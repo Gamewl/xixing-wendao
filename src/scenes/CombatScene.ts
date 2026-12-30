@@ -345,7 +345,7 @@ export class CombatScene extends Phaser.Scene {
 
     this.qiBar = this.add.graphics();
     this.roundText = this.add.text(1140, 34, '', { fontFamily: FONTS.body, fontSize: '20px', fontStyle: 'bold', color: '#ffe2a0' }).setOrigin(0.5);
-    this.comboText = this.add.text(1140, 64, '', { fontFamily: FONTS.body, fontSize: '16px', color: '#ffd98a' }).setOrigin(0.5);
+    this.comboText = this.add.text(1000, 64, '', { fontFamily: FONTS.body, fontSize: '16px', color: '#ffd98a' }).setOrigin(0.5);
     this.fastButton = createButton(this, {
       x: 1196, y: 74, width: 112, height: 36, label: '快速战斗', variant: 'ghost', fontSize: 15, plain: true,
       onClick: () => {

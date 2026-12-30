@@ -115,14 +115,14 @@ export class MainMenuScene extends Phaser.Scene {
     const root = this.add.container(0, 0).setDepth(300).setAlpha(0);
     const g = this.add.graphics();
     drawPanel(g, {
-      x: 880, y: 418, width: 280, height: 262, fill: COLORS.ink, fillAlpha: 0.97,
+      x: 860, y: 418, width: 280, height: 262, fill: COLORS.ink, fillAlpha: 0.97,
       border: COLORS.gold, borderAlpha: 0.9, borderWidth: 2, radius: 14, shadow: true, shadowAlpha: 0.45,
       innerBorder: false, corners: false,
     });
     root.add(g);
     root.add(
       this.add
-        .text(1020, 450, spaced('音 频 设 置', ' '), { fontFamily: FONTS.title, fontSize: '20px', fontStyle: 'bold', color: CSS.goldPale })
+        .text(1000, 450, spaced('音 频 设 置', ' '), { fontFamily: FONTS.title, fontSize: '20px', fontStyle: 'bold', color: CSS.goldPale })
         .setOrigin(0.5),
     );
     const tracks: { track: AudioTrack; label: string }[] = [
@@ -135,7 +135,7 @@ export class MainMenuScene extends Phaser.Scene {
       const key = `${track}Enabled` as 'bgmEnabled';
       const enabled = audio.getSettings()[key];
       const btn = createButton(this, {
-        x: 1020, y: 500 + index * 52, width: 216, height: 42, label: `${label}：${enabled ? '开' : '关'}`,
+        x: 1000, y: 500 + index * 52, width: 216, height: 42, label: `${label}：${enabled ? '开' : '关'}`,
         variant: enabled ? 'gold' : 'ghost', fontSize: 16, plain: true, parent: root,
         onClick: () => {
           audio.playSfx('ui-click');
@@ -148,7 +148,7 @@ export class MainMenuScene extends Phaser.Scene {
       toggles[track] = btn;
     });
     createButton(this, {
-      x: 1020, y: 648, width: 140, height: 34, label: '关闭', variant: 'ghost', fontSize: 15, plain: true, parent: root,
+      x: 1000, y: 648, width: 140, height: 34, label: '关闭', variant: 'ghost', fontSize: 15, plain: true, parent: root,
       onClick: () => this.closeAudioPanel(),
     });
     this.audioPanel = { root, toggles };
@@ -174,7 +174,7 @@ export class MainMenuScene extends Phaser.Scene {
       for (const [track, btn] of Object.entries(this.audioPanel.toggles)) {
         if (btn) buttons[`audio-${track}`] = { ...btn.rect, label: btn.rect.label, enabled: true };
       }
-      buttons['audio-close'] = { x: 1020, y: 648, width: 140, height: 34, label: '关闭', enabled: true };
+      buttons['audio-close'] = { x: 1000, y: 648, width: 140, height: 34, label: '关闭', enabled: true };
     }
     const settings = audio.getSettings();
     patchDebug({
