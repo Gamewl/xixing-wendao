@@ -1,0 +1,469 @@
+import { GAME_VERSION } from '../config/gameConfig';
+import type { Difficulty } from '../data/types';
+import type { SaveDataV3 } from '../domain/rpg/progress';
+import { runtime } from './runtime';
+
+/** 所有坐标均为 720×1280 设计坐标，x/y 表示矩形中心点。 */
+export interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface DebugButton extends Rect {
+  label: string;
+  enabled?: boolean;
+}
+
+export type DebugSceneName =
+  | 'BootScene'
+  | 'BootError'
+  | 'MainMenuScene'
+  | 'WorldMapScene'
+  | 'BattleScene'
+  | 'TrainingScene'
+  | 'CodexScene'
+  | 'CombatScene';
+
+export interface DebugMenu {
+  litCount: number;
+  progressTotal: number;
+  recommendedNan: number;
+  /** 主菜单三轨音频开关状态（无面板时为 null） */
+  audio: { bgmEnabled: boolean; sfxEnabled: boolean; voiceEnabled: boolean } | null;
+}
+
+export interface DebugMapNode {
+  id: number;
+  name: string;
+  /** 当前屏幕坐标（已应用滚动），同时写入 width/height 便于点击 */
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** 是否已按顺序解锁并可点击 */
+  unlocked: boolean;
+  /** 仍不可点击时的原因：progress=未通过上一难；scope=第 11–81 难后续开放；null=可点击 */
+  lockReason: 'progress' | 'scope' | null;
+  clickable: boolean;
+  cleared: boolean;
+  clearedDifficulties: Difficulty[];
+  suggested: boolean;
+  /** 该关历史最高星评（0–5，无成绩为 null），用于节点星标 */
+  bestStars: number | null;
+}
+
+export interface DebugDifficultyOption {
+  difficulty: Difficulty;
+  count: number;
+  selected: boolean;
+  cleared: boolean;
+  bestScore: number | null;
+  bestStars: number | null;
+  rect: Rect;
+}
+
+export interface DebugMapModal {
+  nan: number;
+  levelName: string;
+  summary: string;
+  characters: string;
+  tag: string;
+  selectedDifficulty: Difficulty;
+  options: DebugDifficultyOption[];
+  startButton: DebugButton;
+  closeButton: DebugButton;
+  backButton: DebugButton;
+}
+
+export interface DebugMap {
+  nodes: DebugMapNode[];
+  scroll: number;
+  maxScroll: number;
+  contentHeight: number;
+  viewportTop: number;
+  viewportBottom: number;
+  modal: DebugMapModal | null;
+  /** 劫难简报是否打开（含难号与关卡名） */
+  brief: { nan: number; levelName: string; cast: string[]; foe: string | null } | null;
+  /** 终章卡状态 */
+  finale: {
+    visible: boolean;
+    litCount: number;
+    perfectCount: number;
+    close: DebugButton | null;
+  } | null;
+  /** 筋斗云跳转面板是否打开 */
+  jumpOpen: boolean;
+}
+
+export type DebugOptionState = 'idle' | 'correct' | 'wrong' | 'dimmed';
+
+export interface DebugQuizOption {
+  displayKey: string;
+  sourceKey: string;
+  text: string;
+  state: DebugOptionState;
+  /** 是否已被手动提示排除 */
+  excluded: boolean;
+  /** 是否被火眼金睛自动排除 */
+  autoExcluded: boolean;
+  rect: Rect;
+}
+
+export interface DebugConfirm {
+  continueButton: DebugButton;
+  leaveButton: DebugButton;
+}
+
+export interface DebugQuiz {
+  nan: number;
+  levelName: string;
+  difficulty: Difficulty;
+  questionIndex: number;
+  totalQuestions: number;
+  /** 当前进程分值（从 10.0 起，每错一题按比例扣减） */
+  score: number;
+  /** 剩余手动提示次数 */
+  hintsRemaining: number;
+  /** 已消耗的手动提示次数 */
+  hintsUsed: number;
+  /** 剩余护体次数（未装备为 0） */
+  shieldRemaining: number;
+  /** 已触发的护体抵消次数 */
+  shieldedWrongCount: number;
+  /** 火眼金睛剩余自动排除次数 */
+  autoExclusionsLeft: number;
+  /** 提示按钮（无提示容量或不可用时为 null/disabled） */
+  hintButton: DebugButton | null;
+  /** 本关应劫者（敌方）人名：foe 优先，无 foe 取 cast 首位；无人物时为 null */
+  enemyName: string | null;
+  phase: 'answering' | 'feedback';
+  ended: boolean;
+  questionId: string;
+  questionType: string;
+  stem: string;
+  tag: string;
+  analysis: string;
+  analysisVisible: boolean;
+  selectedDisplayKey: string | null;
+  correctCount: number;
+  options: DebugQuizOption[];
+  nextButton: DebugButton | null;
+  confirm: DebugConfirm | null;
+}
+
+export interface DebugResult {
+  outcome: 'victory' | 'failure';
+  title: string;
+  nan: number;
+  levelName: string;
+  difficulty: Difficulty;
+  correctCount: number;
+  totalQuestions: number;
+  /** 最终得分 0–10（一位小数） */
+  score: number;
+  /** 最终星级 0–5（0.5 步进） */
+  stars: number;
+  expGain: number;
+  firstClear: boolean;
+  previousLevel: number;
+  newLevel: number;
+  leveledUp: boolean;
+  persistenceWarning: boolean;
+  /** 结算页底部状态说明（升级 / 首次点亮解锁 / 三难皆明 / 十难皆明 / 重复通关等） */
+  note: string;
+  shieldedWrongCount: number;
+  hintsUsed: number;
+  expBonus: number;
+  lingshiGain: number;
+  jingwenGain: number;
+  newAchievements: { id: string; name: string; honor: number }[];
+  newTitle: string | null;
+  finalePending: boolean;
+  /** 结算页展示的本关人物名（同 quiz.enemyName） */
+  enemyName: string | null;
+  buttons: Record<string, DebugButton>;
+}
+
+export interface DebugTrainingSkill {
+  id: string;
+  name: string;
+  glyph: string;
+  level: number;
+  maxLevel: number;
+  unlocked: boolean;
+  unlockReason: string | null;
+  unlockCost: { lingshi: number; jingwen: number } | null;
+  canUpgrade: boolean;
+  upgradeReason: string | null;
+  upgradeCost: { lingshi: number; jingwen: number } | null;
+  upgradeRequireLevel: number | null;
+  equipped: boolean;
+  /** 效果说明（{level} 已替换为当前等级） */
+  effect: string;
+  /** 主操作按钮：解锁 / 升级 / 装备 / 卸下 / 禁用 */
+  button: DebugButton;
+  /** 素材图标相对 URL（缺失为 null → 程序化占位） */
+  icon: string | null;
+}
+
+export interface DebugTrainingAchievement {
+  id: string;
+  name: string;
+  description: string;
+  honor: number;
+  unlocked: boolean;
+}
+
+export interface DebugTraining {
+  playerLevel: number;
+  exp: number;
+  /** 下一级所需累计灵力；已满级为 -1 */
+  nextLevelExp: number;
+  maxLevel: number;
+  slots: number;
+  equippedCount: number;
+  title: string;
+  honor: number;
+  lingshi: number;
+  jingwen: number;
+  activeTab: 'skills' | 'honor';
+  skills: DebugTrainingSkill[];
+  achievements: DebugTrainingAchievement[];
+  profile: {
+    litCount: number;
+    perfectCount: number;
+    hellClearCount: number;
+    hellRawPerfectCount: number;
+  };
+}
+
+export interface DebugCodexCard {
+  nan: number;
+  name: string;
+  unlocked: boolean;
+  groupOrdinal: string;
+  bestStars: number | null;
+  rect: Rect;
+}
+
+export interface DebugCodexDetail {
+  nan: number;
+  name: string;
+  summary: string;
+  characters: string;
+  tag: string;
+  groupOrdinal: string;
+  groupTitle: string;
+  bestStars: number | null;
+  clearedDifficulties: Difficulty[];
+}
+
+export interface DebugCodex {
+  collected: number;
+  total: number;
+  /** 当前八程筛选（ordinal，如「第一程」）；null = 全部 */
+  groupFilter: string | null;
+  page: number;
+  totalPages: number;
+  pageSize: number;
+  cards: DebugCodexCard[];
+  detail: DebugCodexDetail | null;
+  groupButtons: DebugButton[];
+}
+
+export interface DebugCombatUnit {
+  id: string;
+  name: string;
+  level: number;
+  hp: number;
+  maxHp: number;
+  isCore: boolean;
+  isEnemy: boolean;
+  defending: boolean;
+  statuses: string[];
+}
+
+export interface DebugCombatOption {
+  displayKey: string;
+  text: string;
+  isCorrect: boolean;
+  rect: Rect;
+}
+
+export interface DebugCombatQuestion {
+  id: string;
+  stem: string;
+  tag: string;
+  options: DebugCombatOption[];
+  kind: 'action' | 'defense';
+  /** 防守判定可跳过 */
+  skippable: boolean;
+}
+
+export interface DebugCombatAction {
+  kind: 'attack' | 'skill' | 'artifact' | 'divine' | 'item' | 'defend' | 'flee';
+  label: string;
+  enabled: boolean;
+  rect: Rect;
+}
+
+export interface DebugCombatMenuEntry {
+  id: string;
+  label: string;
+  enabled: boolean;
+  rect: Rect;
+}
+
+export interface DebugCombat {
+  nan: number;
+  difficulty: Difficulty;
+  round: number;
+  phase: 'party' | 'enemy' | 'ended';
+  result: 'victory' | 'defeat' | null;
+  party: DebugCombatUnit[];
+  enemies: DebugCombatUnit[];
+  qi: number;
+  maxQi: number;
+  combo: number;
+  maxCombo: number;
+  activeActorId: string | null;
+  pendingTargetId: string | null;
+  /** 当前行动/防守判定题（无题时为 null） */
+  question: DebugCombatQuestion | null;
+  /** 我方行动菜单（party 阶段选择行动时可用） */
+  actions: DebugCombatAction[];
+  /** 四体系子菜单（技能/法宝/神通/道具选择中；无则为 null） */
+  menu: { kind: 'skill' | 'artifact' | 'divine' | 'item'; title: string; entries: DebugCombatMenuEntry[] } | null;
+  /** 选目标阶段可点的敌方（rect 为中心） */
+  targetOptions: { enemyId: string; rect: Rect }[];
+  judgments: { correct: number; total: number };
+  stars: number | null;
+  fastCombat: boolean;
+  skipButton: DebugButton | null;
+}
+
+export interface DebugSnapshot {
+  version: string;
+  scene: DebugSceneName;
+  title: string | null;
+  /** 当前浮层提示（如点亮提示、未开放提示），无提示时为 null */
+  toast: string | null;
+  buttons: Record<string, DebugButton>;
+  menu: DebugMenu | null;
+  map: DebugMap | null;
+  quiz: DebugQuiz | null;
+  result: DebugResult | null;
+  training: DebugTraining | null;
+  codex: DebugCodex | null;
+  combat: DebugCombat | null;
+  error: string | null;
+  bank: {
+    loaded: boolean;
+    levels: number | null;
+    questions: number | null;
+    byDifficulty: Record<Difficulty, number> | null;
+    source: {
+      originalQuestions: number;
+      keptSourceQuestions: number;
+      droppedDuplicateRows: number;
+      generatedQuestions: number;
+    } | null;
+  };
+  save: SaveDataV3 | null;
+}
+
+interface InternalState {
+  scene: DebugSceneName;
+  title: string | null;
+  toast: string | null;
+  buttons: Record<string, DebugButton>;
+  menu: DebugMenu | null;
+  map: DebugMap | null;
+  quiz: DebugQuiz | null;
+  result: DebugResult | null;
+  training: DebugTraining | null;
+  codex: DebugCodex | null;
+  combat: DebugCombat | null;
+  error: string | null;
+}
+
+const emptyState = (): InternalState => ({
+  scene: 'BootScene',
+  title: null,
+  toast: null,
+  buttons: {},
+  menu: null,
+  map: null,
+  quiz: null,
+  result: null,
+  training: null,
+  codex: null,
+  combat: null,
+  error: null,
+});
+
+let state: InternalState = emptyState();
+
+/** 每个场景 create() 时调用，清掉上一场景的调试信息。 */
+export function resetDebugScene(scene: DebugSceneName, title: string | null = null): void {
+  state = { ...emptyState(), scene, title };
+}
+
+export function patchDebug(patch: Partial<InternalState>): void {
+  state = { ...state, ...patch };
+}
+
+export function getDebugState(): Readonly<InternalState> {
+  return state;
+}
+
+function clone<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+export function getDebugSnapshot(): DebugSnapshot {
+  const bank = runtime.bank;
+  const store = runtime.saveStore;
+  return clone({
+    version: GAME_VERSION,
+    scene: state.scene,
+    title: state.title,
+    toast: state.toast,
+    buttons: state.buttons,
+    menu: state.menu,
+    map: state.map,
+    quiz: state.quiz,
+    result: state.result,
+    training: state.training,
+    codex: state.codex,
+    combat: state.combat,
+    error: state.error,
+    bank: {
+      loaded: bank !== null,
+      levels: bank?.counts.levels ?? null,
+      questions: bank?.counts.questions ?? null,
+      byDifficulty: bank?.counts.byDifficulty ?? null,
+      source: bank?.sourceInfo ?? null,
+    },
+    save: store ? store.loadV3() : null,
+  });
+}
+
+declare global {
+  interface Window {
+    __XIXING__?: {
+      version: string;
+      getSnapshot: () => DebugSnapshot;
+    };
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.__XIXING__ = {
+    version: GAME_VERSION,
+    getSnapshot: getDebugSnapshot,
+  };
+}

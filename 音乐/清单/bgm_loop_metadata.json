@@ -1,0 +1,116 @@
+{
+ "engine": "seamless-loop",
+ "unit": "ms",
+ "loudnessTarget": "相对对齐 -19 LUFS（只衰减）/ 真峰 ≤ -1.0 dBTP；引擎侧可按需在主总线统一提升，音频本身不限幅",
+ "loopStart": 0,
+ "items": [
+  {
+   "id": "B01",
+   "name": "长夜灵山",
+   "use": "主菜单",
+   "file": "bgm_主菜单_长夜灵山",
+   "durationMs": 73984,
+   "loopStart": 0,
+   "loopEnd": 73984,
+   "loopable": true,
+   "integratedLufs": -19.0,
+   "truePeakDbtp": -1.6
+  },
+  {
+   "id": "B02",
+   "name": "西行路上",
+   "use": "舆图/地图",
+   "file": "bgm_舆图_西行路上",
+   "durationMs": 69750,
+   "loopStart": 0,
+   "loopEnd": 69750,
+   "loopable": true,
+   "integratedLufs": -19.0,
+   "truePeakDbtp": -3.9
+  },
+  {
+   "id": "B03",
+   "name": "劫难将至",
+   "use": "劫难简报/剧情",
+   "file": "bgm_剧情_劫难将至",
+   "durationMs": 49750,
+   "loopStart": 0,
+   "loopEnd": 49750,
+   "loopable": true,
+   "integratedLufs": -19.0,
+   "truePeakDbtp": -3.0
+  },
+  {
+   "id": "B04",
+   "name": "问心破劫",
+   "use": "常规战斗",
+   "file": "bgm_战斗_问心破劫",
+   "durationMs": 65750,
+   "loopStart": 0,
+   "loopEnd": 65750,
+   "loopable": true,
+   "integratedLufs": -19.0,
+   "truePeakDbtp": -2.8
+  },
+  {
+   "id": "B05",
+   "name": "妖王临世",
+   "use": "Boss战斗",
+   "file": "bgm_战斗_妖王临世",
+   "durationMs": 71750,
+   "loopStart": 0,
+   "loopEnd": 71750,
+   "loopable": true,
+   "integratedLufs": -19.0,
+   "truePeakDbtp": -2.8
+  },
+  {
+   "id": "B06",
+   "name": "此难已渡",
+   "use": "胜利结算",
+   "file": "bgm_结算_此难已渡",
+   "durationMs": 31750,
+   "loopStart": 0,
+   "loopEnd": 31750,
+   "loopable": true,
+   "integratedLufs": -19.0,
+   "truePeakDbtp": -3.9
+  },
+  {
+   "id": "B07",
+   "name": "星数未满",
+   "use": "失败",
+   "file": "bgm_结算_星数未满",
+   "durationMs": 31750,
+   "loopStart": 0,
+   "loopEnd": 31750,
+   "loopable": true,
+   "integratedLufs": -19.0,
+   "truePeakDbtp": -1.7
+  },
+  {
+   "id": "B08",
+   "name": "藏经静室",
+   "use": "修行/图鉴",
+   "file": "bgm_修行_藏经静室",
+   "durationMs": 59750,
+   "loopStart": 0,
+   "loopEnd": 59750,
+   "loopable": true,
+   "integratedLufs": -20.0,
+   "truePeakDbtp": -1.0
+  },
+  {
+   "id": "B09",
+   "name": "圆满归真",
+   "use": "终章/81难完成",
+   "file": "bgm_终章_圆满归真",
+   "durationMs": 79750,
+   "loopStart": 0,
+   "loopEnd": 79750,
+   "loopable": true,
+   "integratedLufs": -19.0,
+   "truePeakDbtp": -2.0
+  }
+ ]
+}

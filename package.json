@@ -1,0 +1,33 @@
+{
+  "name": "xixing-wendao",
+  "private": true,
+  "version": "2.0.0",
+  "description": "西行问道 · 八十一难知识闯关游戏（第二阶段 · 全图与修行）",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "predev": "npm run generate:questions",
+    "build": "tsc --noEmit && vite build",
+    "prebuild": "npm run generate:questions",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "generate:questions": "node scripts/build-question-bank.mjs",
+    "pretest": "npm run generate:questions",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "serve:device": "node scripts/serve-device.mjs",
+    "test:device": "npm run build && node scripts/serve-device.mjs"
+  },
+  "dependencies": {
+    "phaser": "3.90.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/node": "^24.0.0",
+    "qrcode": "^1.5.4",
+    "typescript": "~5.9.3",
+    "vite": "^7.3.8",
+    "vitest": "^4.1.12"
+  }
+}

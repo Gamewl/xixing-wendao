@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "maxLevel": 50,
+  "characters": [
+    {
+      "id": "tang-sanzang",
+      "name": "唐僧",
+      "joinNan": 1,
+      "role": "core",
+      "portraitKey": "唐僧",
+      "source": { "chapter": "第八回附录「陈光蕊赴任逢灾 江流僧复仇报本」", "quote": "", "audit": "candidate" },
+      "base": { "hp": 60, "atk": 12, "def": 8, "hit": 92 },
+      "growth": { "hp": 8, "atk": 2, "def": 1, "hit": 0.1 }
+    },
+    {
+      "id": "sun-wukong",
+      "name": "孙悟空",
+      "joinNan": 8,
+      "role": "fighter",
+      "portraitKey": "孙悟空",
+      "source": { "chapter": "第十四回「心猿归正 六贼无踪」", "quote": "", "audit": "candidate" },
+      "base": { "hp": 100, "atk": 30, "def": 12, "hit": 95 },
+      "growth": { "hp": 12, "atk": 3, "def": 1.5, "hit": 0.1 }
+    },
+    {
+      "id": "bailongma",
+      "name": "白龙马",
+      "joinNan": 9,
+      "role": "support",
+      "portraitKey": "白龙马",
+      "source": { "chapter": "第十五回「蛇盘山诸神暗佑 鹰愁涧意马收缰」", "quote": "", "audit": "candidate" },
+      "base": { "hp": 90, "atk": 18, "def": 10, "hit": 90 },
+      "growth": { "hp": 10, "atk": 2, "def": 1, "hit": 0.1 }
+    },
+    {
+      "id": "zhu-bajie",
+      "name": "猪八戒",
+      "joinNan": 12,
+      "role": "fighter",
+      "portraitKey": "猪八戒",
+      "source": { "chapter": "第十九回「云栈洞悟空收八戒」", "quote": "", "audit": "candidate" },
+      "base": { "hp": 130, "atk": 24, "def": 16, "hit": 90 },
+      "growth": { "hp": 14, "atk": 2.5, "def": 2, "hit": 0.1 }
+    },
+    {
+      "id": "sha-wujing",
+      "name": "沙僧",
+      "joinNan": 16,
+      "role": "fighter",
+      "portraitKey": "沙僧",
+      "source": { "chapter": "第二十二回「八戒大战流沙河 木叉奉法收悟净」", "quote": "", "audit": "candidate" },
+      "base": { "hp": 120, "atk": 20, "def": 18, "hit": 92 },
+      "growth": { "hp": 12, "atk": 2.2, "def": 2.2, "hit": 0.1 }
+    }
+  ]
+}

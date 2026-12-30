@@ -1,0 +1,179 @@
+{
+  "version": 1,
+  "note": "法宝体系（主动使用，有次数，强效果）。获取跟随对应劫难战利品（sourceNan），出处必须与原著一致；回目/归属存疑的（人种袋/金铙）保持候选，核实前不上线。 2026-12-30 夜：按用户要求全部先启用（audit=approved），待用户验收；有问题用户会反馈。",
+  "treasures": [
+    {
+      "id": "jingang-zhuo",
+      "name": "金刚琢",
+      "holder": "party",
+      "usesPerBattle": 1,
+      "sourceNan": 39,
+      "sourceLevel": "青牛精劫",
+      "description": "收敌兵器：敌方全体一回合无法攻击。",
+      "effect": {
+        "kind": "control",
+        "status": "stun",
+        "turns": 1,
+        "scope": "all-enemies"
+      },
+      "source": {
+        "chapter": "第六回「观音赴会问原因 小圣施威降大圣」",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "bajiao-shan",
+      "name": "芭蕉扇",
+      "holder": "party",
+      "usesPerBattle": 2,
+      "sourceNan": 47,
+      "sourceLevel": "火焰山 · 铁扇公主",
+      "description": "风系群伤，并可熄灭「火焰」类敌方机制。",
+      "effect": {
+        "kind": "damage",
+        "power": 1.5,
+        "scope": "all-enemies",
+        "element": "wind"
+      },
+      "source": {
+        "chapter": "第五十九回「唐三藏路阻火焰山 孙行者一调芭蕉扇」",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "zijin-honghulu",
+      "name": "紫金红葫芦",
+      "holder": "party",
+      "usesPerBattle": 1,
+      "sourceNan": 24,
+      "sourceLevel": "金角银角劫",
+      "description": "唤名强控：敌单体跳过一回合。",
+      "effect": {
+        "kind": "control",
+        "status": "stun",
+        "turns": 1
+      },
+      "source": {
+        "chapter": "第三十三回「外道迷真性 元神助本心」",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "yangzhi-yujingping",
+      "name": "羊脂玉净瓶",
+      "holder": "party",
+      "usesPerBattle": 1,
+      "sourceNan": 24,
+      "sourceLevel": "金角银角劫",
+      "description": "收缚高伤：对敌单体造成 250% 攻击伤害。",
+      "effect": {
+        "kind": "damage",
+        "power": 2.5
+      },
+      "source": {
+        "chapter": "第三十三回「外道迷真性 元神助本心」",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "huangjin-sheng",
+      "name": "幌金绳",
+      "holder": "party",
+      "usesPerBattle": 1,
+      "sourceNan": 25,
+      "sourceLevel": "金角银角劫",
+      "description": "捆缚：敌单体攻击减半 2 回合。",
+      "effect": {
+        "kind": "debuff",
+        "status": "attackDown",
+        "magnitude": 0.5,
+        "turns": 2
+      },
+      "source": {
+        "chapter": "第三十四回「魔王巧算困心猿 大圣腾那骗宝贝」",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "zhaoyao-jing",
+      "name": "照妖镜",
+      "holder": "party",
+      "usesPerBattle": 1,
+      "sourceNan": 45,
+      "sourceLevel": "六耳猕猴劫",
+      "description": "照破本相：本场「识破」类判定必对。",
+      "effect": {
+        "kind": "reveal"
+      },
+      "source": {
+        "chapter": "第六回「观音赴会问原因 小圣施威降大圣」",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "zijin-ling",
+      "name": "紫金铃",
+      "holder": "party",
+      "usesPerBattle": 1,
+      "sourceNan": 56,
+      "sourceLevel": "赛太岁劫",
+      "description": "放火放烟放沙：群体三连伤害。",
+      "effect": {
+        "kind": "damage",
+        "power": 1.0,
+        "hits": 3,
+        "scope": "all-enemies"
+      },
+      "source": {
+        "chapter": "第七十一回「行者假名降怪犼 观音现象伏妖王」",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "renzhong-dai",
+      "name": "人种袋",
+      "holder": "party",
+      "usesPerBattle": 1,
+      "sourceNan": 53,
+      "sourceLevel": "黄眉劫",
+      "description": "收人控场：敌全体跳过 2 回合（回目归属存疑，候选）。",
+      "effect": {
+        "kind": "control",
+        "status": "stun",
+        "turns": 2,
+        "scope": "all-enemies"
+      },
+      "source": {
+        "chapter": "第六十六回「诸神遭毒手 弥勒缚妖魔」（回目归属待核实）",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "jinnao",
+      "name": "金铙",
+      "holder": "party",
+      "usesPerBattle": 1,
+      "sourceNan": 53,
+      "sourceLevel": "黄眉劫",
+      "description": "金铙合罩：敌单体跳过 2 回合（回目归属存疑，候选）。",
+      "effect": {
+        "kind": "control",
+        "status": "stun",
+        "turns": 2
+      },
+      "source": {
+        "chapter": "第六十五回「妖邪假设小雷音 四众皆遭大厄难」（回目归属待核实）",
+        "quote": "",
+        "audit": "approved"
+      }
+    }
+  ]
+}

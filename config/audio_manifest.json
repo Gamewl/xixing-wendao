@@ -1,0 +1,322 @@
+{
+  "version": 1,
+  "bgm": {
+    "menu": {
+      "name": "长夜灵山",
+      "ogg": "audio/bgm/bgm_主菜单_长夜灵山.ogg",
+      "mp3": "audio/bgm/bgm_主菜单_长夜灵山.mp3",
+      "loop": true,
+      "loopStart": 0,
+      "loopEnd": 73984
+    },
+    "map": {
+      "name": "西行路上",
+      "ogg": "audio/bgm/bgm_舆图_西行路上.ogg",
+      "mp3": "audio/bgm/bgm_舆图_西行路上.mp3",
+      "loop": true,
+      "loopStart": 0,
+      "loopEnd": 69750
+    },
+    "brief": {
+      "name": "劫难将至",
+      "ogg": "audio/bgm/bgm_剧情_劫难将至.ogg",
+      "mp3": "audio/bgm/bgm_剧情_劫难将至.mp3",
+      "loop": true,
+      "loopStart": 0,
+      "loopEnd": 49750
+    },
+    "battle": {
+      "name": "问心破劫",
+      "ogg": "audio/bgm/bgm_战斗_问心破劫.ogg",
+      "mp3": "audio/bgm/bgm_战斗_问心破劫.mp3",
+      "loop": true,
+      "loopStart": 0,
+      "loopEnd": 65750
+    },
+    "boss": {
+      "name": "妖王临世",
+      "ogg": "audio/bgm/bgm_战斗_妖王临世.ogg",
+      "mp3": "audio/bgm/bgm_战斗_妖王临世.mp3",
+      "loop": true,
+      "loopStart": 0,
+      "loopEnd": 71750
+    },
+    "victory": {
+      "name": "此难已渡",
+      "ogg": "audio/bgm/bgm_结算_此难已渡.ogg",
+      "mp3": "audio/bgm/bgm_结算_此难已渡.mp3",
+      "loop": true,
+      "loopStart": 0,
+      "loopEnd": 31750
+    },
+    "defeat": {
+      "name": "星数未满",
+      "ogg": "audio/bgm/bgm_结算_星数未满.ogg",
+      "mp3": "audio/bgm/bgm_结算_星数未满.mp3",
+      "loop": true,
+      "loopStart": 0,
+      "loopEnd": 31750
+    },
+    "training": {
+      "name": "藏经静室",
+      "ogg": "audio/bgm/bgm_修行_藏经静室.ogg",
+      "mp3": "audio/bgm/bgm_修行_藏经静室.mp3",
+      "loop": true,
+      "loopStart": 0,
+      "loopEnd": 59750
+    },
+    "finale": {
+      "name": "圆满归真",
+      "ogg": "audio/bgm/bgm_终章_圆满归真.ogg",
+      "mp3": "audio/bgm/bgm_终章_圆满归真.mp3",
+      "loop": true,
+      "loopStart": 0,
+      "loopEnd": 79750
+    }
+  },
+  "sprite": {
+    "ogg": "audio/sprite/sfx_sprite.ogg",
+    "mp3": "audio/sprite/sfx_sprite.mp3",
+    "frames": {
+      "ui-click": {
+        "start": 0,
+        "end": 150
+      },
+      "ui-confirm": {
+        "start": 270,
+        "end": 470
+      },
+      "ui-cancel": {
+        "start": 590,
+        "end": 790
+      },
+      "ui-scroll": {
+        "start": 910,
+        "end": 1172
+      },
+      "ui-unlock": {
+        "start": 1292,
+        "end": 1663
+      },
+      "ui-node-lit": {
+        "start": 1783,
+        "end": 2365
+      },
+      "ui-item": {
+        "start": 2485,
+        "end": 2887
+      },
+      "ui-levelup": {
+        "start": 3007,
+        "end": 4207
+      },
+      "ui-achievement": {
+        "start": 4327,
+        "end": 5439
+      },
+      "combat-staff": {
+        "start": 5559,
+        "end": 5831
+      },
+      "combat-rake": {
+        "start": 5951,
+        "end": 6351
+      },
+      "combat-wand": {
+        "start": 6471,
+        "end": 6871
+      },
+      "combat-crozier": {
+        "start": 6991,
+        "end": 7391
+      },
+      "combat-miss": {
+        "start": 7511,
+        "end": 7761
+      },
+      "combat-crit": {
+        "start": 7881,
+        "end": 8401
+      },
+      "combat-combo": {
+        "start": 8521,
+        "end": 8671
+      },
+      "combat-skill": {
+        "start": 8791,
+        "end": 9691
+      },
+      "combat-artifact": {
+        "start": 9811,
+        "end": 10618
+      },
+      "combat-divine": {
+        "start": 10738,
+        "end": 11538
+      },
+      "combat-block": {
+        "start": 11658,
+        "end": 11958
+      },
+      "combat-dodge": {
+        "start": 12078,
+        "end": 12378
+      },
+      "combat-heal": {
+        "start": 12498,
+        "end": 13498
+      },
+      "combat-qi-full": {
+        "start": 13618,
+        "end": 13897
+      },
+      "enemy-turn": {
+        "start": 14017,
+        "end": 14317
+      },
+      "enemy-hit": {
+        "start": 14437,
+        "end": 14737
+      },
+      "enemy-counter": {
+        "start": 14857,
+        "end": 15257
+      },
+      "enemy-defense-ok": {
+        "start": 15377,
+        "end": 15677
+      },
+      "enemy-defense-fail": {
+        "start": 15797,
+        "end": 16055
+      },
+      "enemy-dispel": {
+        "start": 16175,
+        "end": 17175
+      },
+      "enemy-boss-enter": {
+        "start": 17295,
+        "end": 19689
+      },
+      "enemy-boss-roar": {
+        "start": 19809,
+        "end": 21309
+      },
+      "enemy-see-through": {
+        "start": 21429,
+        "end": 21929
+      },
+      "enemy-tang-alert": {
+        "start": 22049,
+        "end": 23288
+      },
+      "sys-map-move": {
+        "start": 23408,
+        "end": 23708
+      },
+      "sys-cloud": {
+        "start": 23828,
+        "end": 24528
+      },
+      "sys-finale-bell": {
+        "start": 24648,
+        "end": 27366
+      },
+      "sys-fail": {
+        "start": 27486,
+        "end": 29258
+      },
+      "sys-victory": {
+        "start": 29378,
+        "end": 31098
+      }
+    }
+  },
+  "sfx": {
+    "boss-liuer-enter": {
+      "name": "六耳猕猴·登场",
+      "ogg": "audio/sfx/sfx_boss_六耳猕猴_登场.ogg",
+      "mp3": "audio/sfx/sfx_boss_六耳猕猴_登场.mp3"
+    },
+    "boss-liuer-roar": {
+      "name": "六耳猕猴·咆哮",
+      "ogg": "audio/sfx/sfx_boss_六耳猕猴_咆哮.ogg",
+      "mp3": "audio/sfx/sfx_boss_六耳猕猴_咆哮.mp3"
+    },
+    "boss-dapeng-enter": {
+      "name": "大鹏金翅雕·登场",
+      "ogg": "audio/sfx/sfx_boss_大鹏金翅雕_登场.ogg",
+      "mp3": "audio/sfx/sfx_boss_大鹏金翅雕_登场.mp3"
+    },
+    "boss-dapeng-roar": {
+      "name": "大鹏金翅雕·咆哮",
+      "ogg": "audio/sfx/sfx_boss_大鹏金翅雕_咆哮.ogg",
+      "mp3": "audio/sfx/sfx_boss_大鹏金翅雕_咆哮.mp3"
+    },
+    "boss-niumo-enter": {
+      "name": "牛魔王·登场",
+      "ogg": "audio/sfx/sfx_boss_牛魔王_登场.ogg",
+      "mp3": "audio/sfx/sfx_boss_牛魔王_登场.mp3"
+    },
+    "boss-niumo-roar": {
+      "name": "牛魔王·咆哮",
+      "ogg": "audio/sfx/sfx_boss_牛魔王_咆哮.ogg",
+      "mp3": "audio/sfx/sfx_boss_牛魔王_咆哮.mp3"
+    },
+    "boss-baixiang-enter": {
+      "name": "白象精·登场",
+      "ogg": "audio/sfx/sfx_boss_白象精_登场.ogg",
+      "mp3": "audio/sfx/sfx_boss_白象精_登场.mp3"
+    },
+    "boss-baixiang-roar": {
+      "name": "白象精·咆哮",
+      "ogg": "audio/sfx/sfx_boss_白象精_咆哮.ogg",
+      "mp3": "audio/sfx/sfx_boss_白象精_咆哮.mp3"
+    },
+    "boss-baigu-enter": {
+      "name": "白骨精·登场",
+      "ogg": "audio/sfx/sfx_boss_白骨精_登场.ogg",
+      "mp3": "audio/sfx/sfx_boss_白骨精_登场.mp3"
+    },
+    "boss-baigu-roar": {
+      "name": "白骨精·咆哮",
+      "ogg": "audio/sfx/sfx_boss_白骨精_咆哮.ogg",
+      "mp3": "audio/sfx/sfx_boss_白骨精_咆哮.mp3"
+    },
+    "boss-qingniu-enter": {
+      "name": "青牛精·登场",
+      "ogg": "audio/sfx/sfx_boss_青牛精_登场.ogg",
+      "mp3": "audio/sfx/sfx_boss_青牛精_登场.mp3"
+    },
+    "boss-qingniu-roar": {
+      "name": "青牛精·咆哮",
+      "ogg": "audio/sfx/sfx_boss_青牛精_咆哮.ogg",
+      "mp3": "audio/sfx/sfx_boss_青牛精_咆哮.mp3"
+    },
+    "boss-qingshi-enter": {
+      "name": "青狮精·登场",
+      "ogg": "audio/sfx/sfx_boss_青狮精_登场.ogg",
+      "mp3": "audio/sfx/sfx_boss_青狮精_登场.mp3"
+    },
+    "boss-qingshi-roar": {
+      "name": "青狮精·咆哮",
+      "ogg": "audio/sfx/sfx_boss_青狮精_咆哮.ogg",
+      "mp3": "audio/sfx/sfx_boss_青狮精_咆哮.mp3"
+    },
+    "boss-huangfeng-enter": {
+      "name": "黄风怪·登场",
+      "ogg": "audio/sfx/sfx_boss_黄风怪_登场.ogg",
+      "mp3": "audio/sfx/sfx_boss_黄风怪_登场.mp3"
+    },
+    "boss-huangfeng-roar": {
+      "name": "黄风怪·咆哮",
+      "ogg": "audio/sfx/sfx_boss_黄风怪_咆哮.ogg",
+      "mp3": "audio/sfx/sfx_boss_黄风怪_咆哮.mp3"
+    }
+  },
+  "license": {
+    "status": "待复核",
+    "source": "原创（AI 生成）",
+    "registry": "音乐/清单/授权登记表.csv"
+  }
+}

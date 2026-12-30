@@ -1,0 +1,248 @@
+import { expect, type Page, type TestInfo } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
+import type { DebugButton, DebugSnapshot, Rect } from '../../src/app/debug';
+import type { Difficulty } from '../../src/data/types';
+
+/** 横屏 1280×720 设计分辨率（v0.3.0）。 */
+export const DESIGN_WIDTH = 1280;
+export const DESIGN_HEIGHT = 720;
+export const SAVE_KEY = 'xixing_wendao_save_v1';
+
+export interface RawLevel {
+  id: number;
+  name: string;
+  summary: string;
+  characters: string;
+  tag: string;
+}
+
+interface RawBank {
+  levels: RawLevel[];
+  questions: unknown[];
+}
+
+// 题库由 dev 的 predev（scripts 生成器）发布；helpers 只读关卡名用于断言。
+const bankPath = path.resolve(process.cwd(), 'data/questions_expanded.json');
+export const BANK = JSON.parse(fs.readFileSync(bankPath, 'utf8')) as RawBank;
+
+export interface ErrorCollector {
+  errors: string[];
+  infos: string[];
+  warns: string[];
+}
+
+/** 收集控制台 error、未捕获异常、非中止的网络失败与 HTTP ≥ 400；warn/info 单独记录。 */
+export function collectErrors(page: Page): ErrorCollector {
+  const collector: ErrorCollector = { errors: [], infos: [], warns: [] };
+  page.on('pageerror', (error) => {
+    collector.errors.push(`[pageerror] ${error.message}`);
+  });
+  page.on('console', (message) => {
+    if (message.type() === 'error') collector.errors.push(`[console.error] ${message.text()}`);
+    else if (message.type() === 'warning') collector.warns.push(message.text());
+    else if (message.type() === 'info') collector.infos.push(message.text());
+  });
+  page.on('requestfailed', (request) => {
+    const failure = request.failure()?.errorText ?? '';
+    // 页面重载可能中止尚未完成的请求，属于导航行为而非应用错误。
+    if (!failure.includes('ERR_ABORTED')) {
+      collector.errors.push(`[requestfailed] ${request.url()} ${failure}`);
+    }
+  });
+  page.on('response', (response) => {
+    if (response.status() >= 400) collector.errors.push(`[http ${response.status()}] ${response.url()}`);
+  });
+  return collector;
+}
+
+export function expectNoErrors(collector: ErrorCollector): void {
+  expect(collector.errors, '控制台 / 页面不应有报错').toEqual([]);
+}
+
+export async function snapshot(page: Page): Promise<DebugSnapshot> {
+  const value = await page.evaluate(() => window.__XIXING__?.getSnapshot());
+  expect(value, 'window.__XIXING__.getSnapshot() 应可用').toBeTruthy();
+  return value as DebugSnapshot;
+}
+
+export async function waitForScene(page: Page, scene: DebugSnapshot['scene']): Promise<void> {
+  await page.waitForFunction(
+    (name) => window.__XIXING__?.getSnapshot().scene === name,
+    scene,
+    { timeout: 25_000 },
+  );
+  await page.waitForTimeout(260);
+}
+
+/** 等待战斗快照就绪（combat 非空且匹配难号/难度）。 */
+export async function waitForCombat(
+  page: Page,
+  nan?: number,
+  difficulty?: Difficulty,
+): Promise<DebugSnapshot> {
+  await page.waitForFunction(
+    ({ n, d }) => {
+      const s = window.__XIXING__?.getSnapshot();
+      return (
+        s?.scene === 'CombatScene' &&
+        Boolean(s.combat) &&
+        (n === undefined || s.combat?.nan === n) &&
+        (d === undefined || s.combat?.difficulty === d)
+      );
+    },
+    { n: nan, d: difficulty },
+    { timeout: 25_000 },
+  );
+  await page.waitForTimeout(300);
+  return snapshot(page);
+}
+
+/** 主菜单（新 context 无存档 → 新档）。 */
+export async function gotoMenu(page: Page): Promise<DebugSnapshot> {
+  await page.goto('/', { waitUntil: 'networkidle' });
+  await waitForScene(page, 'MainMenuScene');
+  await page.waitForTimeout(400);
+  return snapshot(page);
+}
+
+/** Boot 直达战斗：?scene=combat&nan=N&diff=难度。 */
+export async function gotoCombat(
+  page: Page,
+  nan = 8,
+  difficulty: Difficulty = '基础',
+): Promise<DebugSnapshot> {
+  await page.goto(`/?scene=combat&nan=${nan}&diff=${encodeURIComponent(difficulty)}`, {
+    waitUntil: 'networkidle',
+  });
+  return waitForCombat(page, nan, difficulty);
+}
+
+/** 把 1280×720 设计坐标换算为当前页面坐标（适配 FIT 缩放与居中留白）。 */
+export async function designPoint(
+  page: Page,
+  x: number,
+  y: number,
+): Promise<{ x: number; y: number }> {
+  const box = await page.locator('canvas').boundingBox();
+  expect(box, 'canvas 应已渲染').not.toBeNull();
+  if (!box) return { x, y };
+  return {
+    x: box.x + (x / DESIGN_WIDTH) * box.width,
+    y: box.y + (y / DESIGN_HEIGHT) * box.height,
+  };
+}
+
+export async function designClick(page: Page, x: number, y: number): Promise<void> {
+  const point = await designPoint(page, x, y);
+  await page.mouse.click(point.x, point.y);
+}
+
+export async function clickRect(page: Page, rect: Rect, waitMs = 180): Promise<void> {
+  await designClick(page, rect.x, rect.y);
+  await page.waitForTimeout(waitMs);
+}
+
+export async function clickButton(page: Page, button: DebugButton, waitMs = 180): Promise<void> {
+  await clickRect(page, button, waitMs);
+}
+
+export async function readStoredSave(page: Page): Promise<Record<string, unknown> | null> {
+  return page.evaluate((key) => {
+    const raw = window.localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as Record<string, unknown>) : null;
+  }, SAVE_KEY);
+}
+
+export async function saveScreenshot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
+  const file = testInfo.outputPath(`${name}.png`);
+  await page.screenshot({ path: file });
+  await testInfo.attach(name, { path: file, contentType: 'image/png' });
+}
+
+// ---------------------------------------------------------------------------
+// 战斗（CombatScene）操作
+// ---------------------------------------------------------------------------
+
+/** 点击判定题中「正确/错误」的某个选项（按 isCorrect 查找），并等待题目翻篇。 */
+export async function chooseCombatOption(page: Page, correct: boolean): Promise<DebugSnapshot> {
+  const snap = await snapshot(page);
+  const question = snap.combat?.question;
+  expect(question, '应有战斗判定题').toBeTruthy();
+  const option = question!.options.find((entry) => entry.isCorrect === correct);
+  expect(option, `应有${correct ? '正确' : '错误'}选项可点`).toBeTruthy();
+  await clickRect(page, option!.rect, 180);
+  await waitQuestionResolved(page, question!.id);
+  return snapshot(page);
+}
+
+/** 防守判定「跳过防守」（全额受击）。 */
+export async function skipDefense(page: Page): Promise<DebugSnapshot> {
+  const snap = await snapshot(page);
+  const question = snap.combat?.question;
+  expect(question?.kind, '当前应是防守判定题').toBe('defense');
+  const skip = snap.combat!.skipButton;
+  expect(skip?.enabled, '跳过防守按钮应可用').toBe(true);
+  await clickButton(page, skip!, 180);
+  await waitQuestionResolved(page, question!.id);
+  return snapshot(page);
+}
+
+/** 等待当前判定题被处理（题目消失 / 换题 / 战斗结束）。 */
+async function waitQuestionResolved(page: Page, prevId: string): Promise<void> {
+  await page.waitForFunction(
+    (id) => {
+      const s = window.__XIXING__?.getSnapshot();
+      const q = s?.combat?.question;
+      return s?.combat?.result !== null || q === null || q?.id !== id;
+    },
+    prevId,
+    { timeout: 8_000 },
+  );
+  await page.waitForTimeout(160);
+}
+
+export interface FightOptions {
+  /** 行动判定答对（true）/ 全错（false）。 */
+  correct?: boolean;
+  /** 防守判定：skip=点跳过（默认）；correct=答对减伤（Boss 关求稳用）。 */
+  defense?: 'skip' | 'correct';
+  /** 最大循环步数（防止死循环）。 */
+  maxSteps?: number;
+}
+
+/** 自动打完整场战斗：循环处理判定题与行动菜单，直到 result 非空。 */
+export async function fightToEnd(page: Page, options: FightOptions = {}): Promise<DebugSnapshot> {
+  const { correct = true, defense = 'skip', maxSteps = 120 } = options;
+  for (let step = 1; step <= maxSteps; step += 1) {
+    const snap = await snapshot(page);
+    const combat = snap.combat;
+    expect(combat, '战斗快照应存在').toBeTruthy();
+    if (combat!.result) return snap;
+    if (combat!.question) {
+      if (combat!.question.kind === 'defense' && defense === 'skip' && combat!.skipButton) {
+        await skipDefense(page);
+      } else {
+        await chooseCombatOption(page, correct);
+      }
+      continue;
+    }
+    const attack = combat!.actions.find((action) => action.kind === 'attack');
+    if (attack?.enabled) {
+      await clickRect(page, attack.rect, 200);
+      await page.waitForFunction(
+        () => {
+          const s = window.__XIXING__?.getSnapshot();
+          return s?.combat?.question !== null || s?.combat?.result !== null;
+        },
+        null,
+        { timeout: 8_000 },
+      );
+      await page.waitForTimeout(160);
+      continue;
+    }
+    // 敌方阶段进行中：稍候再轮询。
+    await page.waitForTimeout(200);
+  }
+  throw new Error(`战斗未在 ${maxSteps} 步内结束`);
+}

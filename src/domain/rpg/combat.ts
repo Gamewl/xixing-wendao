@@ -1,0 +1,773 @@
+import { COMBAT_RULES } from '../../config/gameConfig';
+import type { Difficulty } from '../../data/types';
+
+/**
+ * 横屏回合制战斗纯逻辑（v0.3.0）：
+ * - 行动以 1 道题判定：答对命中（连对 1.25/1.5/2.0 倍）、答错落空并遭反击；
+ * - 敌方回合可对受击目标做「防守判定」（答对减伤 60%，连对达标完全格挡；跳过/答错全额受击）；
+ * - 胜利 = 敌方全灭；失败 = 唐僧倒地（不写档）；逃跑 = 主动认负；
+ * - 战斗评价 1–5★ 只影响奖励，不作通关门槛。
+ * 全部函数纯函数（rng 可注入），表现层只负责演出。
+ */
+
+export type RandomSource = () => number;
+
+export interface SourceRef {
+  chapter: string;
+  quote: string;
+  audit: 'candidate' | 'approved';
+}
+
+export interface UnitTemplate {
+  id: string;
+  name: string;
+  portraitKey: string;
+  isCore: boolean;
+  base: { hp: number; atk: number; def: number; hit: number };
+  growth: { hp: number; atk: number; def: number; hit: number };
+}
+
+export interface UnitStats {
+  id: string;
+  name: string;
+  portraitKey: string;
+  level: number;
+  maxHp: number;
+  hp: number;
+  atk: number;
+  def: number;
+  hit: number;
+  isCore: boolean;
+  isEnemy: boolean;
+  statuses: StatusEffect[];
+  /**
+   * 常驻修正（四体系被动聚合：装备/被动神通）。由 systems.applyPassiveLoadout 写入；
+   * 引擎伤害/回复计算时读取。不可变共享对象（浅拷贝安全）。
+   */
+  mods: UnitMods;
+}
+
+export interface UnitMods {
+  /** 攻击无视防御比例 0–1 */
+  ignoreDefPct: number;
+  /** 连对伤害加成比例（对连对 ≥2 层生效） */
+  comboDamagePct: number;
+  /** 对妖类伤害加成比例 */
+  dmgVsDemonPct: number;
+  /** 受击减伤比例 */
+  dmgTakenPct: number;
+  /** 元素伤害减免（火/水/风），0–1 */
+  elementReduce: Record<string, number>;
+  /** 免疫的元素列表 */
+  immuneTo: string[];
+  /** 每回合开始为队伍气池回复的比例（0–1） */
+  qiRegenPct: number;
+}
+
+export function emptyMods(): UnitMods {
+  return { ignoreDefPct: 0, comboDamagePct: 0, dmgVsDemonPct: 0, dmgTakenPct: 0, elementReduce: {}, immuneTo: [], qiRegenPct: 0 };
+}
+
+export type StatusKind =
+  | 'stun'
+  | 'shield'
+  | 'attackUp'
+  | 'defenseUp'
+  | 'burn'
+  | 'dodge'
+  | 'sealed'
+  | 'attackDown'
+  | 'counter'
+  | 'guard';
+
+export interface StatusEffect {
+  kind: StatusKind;
+  turnsLeft: number;
+  magnitude: number;
+}
+
+export type ActionKind = 'attack' | 'skill' | 'artifact' | 'divine' | 'item' | 'defend' | 'flee';
+
+export interface ActionIntent {
+  kind: ActionKind;
+  actorId: string;
+  targetId: string | null;
+  entryId?: string;
+}
+
+export interface CombatEvent {
+  type:
+    | 'action-start'
+    | 'hit'
+    | 'critical'
+    | 'miss'
+    | 'countered'
+    | 'damage'
+    | 'heal'
+    | 'ko'
+    | 'defending'
+    | 'defense-offered'
+    | 'blocked'
+    | 'partial-block'
+    | 'status'
+    | 'qi'
+    | 'enemy-turn'
+    | 'victory'
+    | 'defeat'
+    | 'fled'
+    | 'info';
+  actorId?: string;
+  targetId?: string;
+  amount?: number;
+  text?: string;
+}
+
+export interface CombatState {
+  nan: number;
+  difficulty: Difficulty;
+  round: number;
+  phase: 'party' | 'enemy' | 'ended';
+  result: 'victory' | 'defeat' | null;
+  party: UnitStats[];
+  enemies: UnitStats[];
+  /** 队伍共享气池 */
+  qi: number;
+  maxQi: number;
+  /** 当前连对层数（连续答对次数，答错归零） */
+  combo: number;
+  maxCombo: number;
+  /** 行动角色索引（party 阶段） */
+  activePartyIndex: number;
+  /** 敌方行动队列（enemy 阶段） */
+  enemyQueue: number[];
+  /** 本轮已行动的我方角色 id（全部行动完进入敌方阶段） */
+  actedPartyIds: Set<string>;
+  defendingIds: Set<string>;
+  judgments: { correct: number; total: number };
+  events: CombatEvent[];
+  rng: RandomSource;
+  /** 每难每难度战斗评价（结算时写入） */
+  stars: number | null;
+  /**
+   * 节奏比例制（v2.0）：每答对一题造成敌方最大气血的比例伤害。
+   * 默认 = 1 / (3 × 初始队伍人数)（3 回合全对可击杀）；Boss 关可经 roundsFactor 拉长。
+   */
+  damagePerQuestionPct: number;
+  /** 法宝本场已用次数（key = 法宝 id） */
+  artifactUses: Record<string, number>;
+  /** 道具本场已用次数（key = 道具 id） */
+  itemUses: Record<string, number>;
+  /** 免死条目（由 systems 注入：锦襕袈裟等） */
+  deathSaveEntries: { entryId: string; holderId: string; healPct: number }[];
+  /** 已触发过的免死条目 id */
+  deathSavesUsed: string[];
+  /** 识破（火眼金睛）：本场剩余次数 */
+  seeThrough: { usesLeft: number; maxPerBattle: number };
+  /** 照妖镜等：本场「识破」类判定必对 */
+  revealActive: boolean;
+  /** 敌方技能表（enemyId → 技能，由 enemies 配置经审核后注入） */
+  enemySkills: Record<string, EnemySkillSpec[]>;
+}
+
+export interface EnemySkillSpec {
+  name: string;
+  power: number;
+  element?: 'fire' | 'water' | 'wind';
+  status?: StatusKind;
+  magnitude?: number;
+  turns?: number;
+}
+
+export function comboMultiplier(consecutiveCorrect: number): number {
+  const tiers = COMBAT_RULES.comboMultipliers;
+  if (consecutiveCorrect <= 0) return 0;
+  return tiers[Math.min(consecutiveCorrect - 1, tiers.length - 1)] ?? tiers[tiers.length - 1] ?? 1;
+}
+
+export function qiGainFor(consecutiveCorrect: number): number {
+  if (consecutiveCorrect <= 0) return 0;
+  return COMBAT_RULES.qiGainCorrect + COMBAT_RULES.qiGainComboBonus * Math.max(0, consecutiveCorrect - 1);
+}
+
+export function statsForLevel(template: UnitTemplate, level: number): UnitStats {
+  const l = Math.max(1, Math.floor(level));
+  const scale = (value: number, growth: number): number => Math.round(value + growth * (l - 1));
+  const hp = scale(template.base.hp, template.growth.hp);
+  return {
+    id: template.id,
+    name: template.name,
+    portraitKey: template.portraitKey,
+    level: l,
+    maxHp: hp,
+    hp: hp,
+    atk: scale(template.base.atk, template.growth.atk),
+    def: scale(template.base.def, template.growth.def),
+    hit: Math.min(100, scale(template.base.hit, template.growth.hit)),
+    isCore: template.isCore,
+    isEnemy: false,
+    statuses: [],
+    mods: emptyMods(),
+  };
+}
+
+export function cloneUnit(unit: UnitStats): UnitStats {
+  return { ...unit, statuses: unit.statuses.map((s) => ({ ...s })), mods: { ...unit.mods, elementReduce: { ...unit.mods.elementReduce }, immuneTo: [...unit.mods.immuneTo] } };
+}
+
+export function createCombat(options: {
+  nan: number;
+  difficulty: Difficulty;
+  party: UnitStats[];
+  enemies: UnitStats[];
+  rng?: RandomSource;
+  /** 击杀所需回合系数（Boss 关 1.5 → 约 4.5 回合全对击杀）。 */
+  roundsFactor?: number;
+}): CombatState {
+  const rng = options.rng ?? Math.random;
+  const enemies = options.enemies.map(cloneUnit);
+  const partySize = Math.max(1, options.party.length);
+  const roundsFactor = Math.max(0.5, options.roundsFactor ?? 1);
+  return {
+    nan: options.nan,
+    difficulty: options.difficulty,
+    round: 1,
+    phase: 'party',
+    result: null,
+    party: options.party.map(cloneUnit),
+    enemies,
+    qi: 0,
+    maxQi: COMBAT_RULES.maxQi,
+    combo: 0,
+    maxCombo: 0,
+    activePartyIndex: 0,
+    enemyQueue: [],
+    actedPartyIds: new Set<string>(),
+    defendingIds: new Set<string>(),
+    judgments: { correct: 0, total: 0 },
+    events: [],
+    rng,
+    stars: null,
+    damagePerQuestionPct: 1 / (3 * partySize * roundsFactor),
+    artifactUses: {},
+    itemUses: {},
+    deathSaveEntries: [],
+    deathSavesUsed: [],
+    seeThrough: { usesLeft: 0, maxPerBattle: 0 },
+    revealActive: false,
+    enemySkills: {},
+  };
+}
+
+export function alive(units: UnitStats[]): UnitStats[] {
+  return units.filter((u) => u.hp > 0);
+}
+
+export function push(state: CombatState, event: CombatEvent): void {
+  state.events.push(event);
+}
+
+/** 状态查找/叠加/移除（供 systems 与引擎共用）。 */
+export function addStatus(unit: UnitStats, status: StatusEffect): void {
+  const existing = unit.statuses.find((s) => s.kind === status.kind);
+  if (existing) {
+    existing.turnsLeft = Math.max(existing.turnsLeft, status.turnsLeft);
+    existing.magnitude = status.magnitude;
+  } else {
+    unit.statuses.push({ ...status });
+  }
+}
+
+export function removeStatus(unit: UnitStats, kind: StatusKind): void {
+  unit.statuses = unit.statuses.filter((s) => s.kind !== kind);
+}
+
+/** 攻击力（含攻/守与增减益修正）。 */
+export function effectiveAtk(unit: UnitStats): number {
+  let atk = unit.atk;
+  for (const status of unit.statuses) {
+    if (status.kind === 'attackUp') atk *= 1 + status.magnitude;
+    if (status.kind === 'attackDown') atk *= 1 - Math.min(1, status.magnitude);
+  }
+  return Math.max(1, atk);
+}
+
+/** 防御力（含防御增益修正）。 */
+export function effectiveDef(unit: UnitStats): number {
+  let def = unit.def;
+  for (const status of unit.statuses) {
+    if (status.kind === 'defenseUp') def *= 1 + status.magnitude;
+  }
+  return Math.max(0, def);
+}
+
+/**
+ * 节奏比例制我方伤害：敌方最大气血 × 每题比例 × 倍率。
+ * 3 回合全对（连对系数递增）可击杀普通关；Boss 关按 roundsFactor 拉长。
+ */
+export function rhythmicDamage(
+  state: CombatState,
+  actor: UnitStats | null,
+  target: UnitStats,
+  power = 1,
+  comboMult = 1,
+): number {
+  let mult = Math.max(1, comboMult) * Math.max(0.1, power);
+  if (actor) {
+    const up = actor.statuses.find((s) => s.kind === 'attackUp');
+    if (up) mult *= 1 + up.magnitude;
+    if (state.combo >= 2 && actor.mods.comboDamagePct > 0) mult *= 1 + actor.mods.comboDamagePct;
+  }
+  return Math.max(1, Math.ceil(target.maxHp * state.damagePerQuestionPct * mult));
+}
+
+/** 节奏比例制敌方伤害：目标最大气血 × 难度系数 × 技能倍率 ×（attackDown 减半）。 */
+export function enemyHitDamage(
+  state: CombatState,
+  enemy: UnitStats,
+  target: UnitStats,
+  power = 1,
+): number {
+  let pct = COMBAT_RULES.enemyDamagePct * COMBAT_RULES.difficultyMultipliers[state.difficulty] * Math.max(0.1, power);
+  const down = enemy.statuses.find((s) => s.kind === 'attackDown');
+  if (down) pct *= 1 - Math.min(1, down.magnitude);
+  return Math.max(1, Math.ceil(target.maxHp * pct));
+}
+
+function tickStatuses(units: UnitStats[], state: CombatState): void {
+  for (const unit of units) {
+    unit.statuses = unit.statuses.filter((status) => {
+      if (status.kind === 'burn' && unit.hp > 0) {
+        const amount = Math.max(1, Math.ceil(status.magnitude));
+        unit.hp = Math.max(0, unit.hp - amount);
+        push(state, { type: 'damage', targetId: unit.id, amount, text: `${unit.name} 被灼烧` });
+        if (unit.hp === 0) push(state, { type: 'ko', targetId: unit.id, text: `${unit.name} 倒下` });
+      }
+      // 定身/封禁在轮到该单位行动时消耗（敌方在 beginEnemyStep、我方在 resolvePartyAction）。
+      if (status.kind === 'stun' || status.kind === 'sealed') return true;
+      status.turnsLeft -= 1;
+      return status.turnsLeft > 0;
+    });
+  }
+}
+
+export function unitById(state: CombatState, id: string): UnitStats | null {
+  return state.party.find((u) => u.id === id) ?? state.enemies.find((u) => u.id === id) ?? null;
+}
+
+function isDefending(state: CombatState, unitId: string): boolean {
+  return state.defendingIds.has(unitId);
+}
+
+/** 记录判定并维护连对层数。 */
+function recordJudgment(state: CombatState, correct: boolean): number {
+  state.judgments.total += 1;
+  if (correct) {
+    state.judgments.correct += 1;
+    state.combo += 1;
+    state.maxCombo = Math.max(state.maxCombo, state.combo);
+    const qi = qiGainFor(state.combo);
+    state.qi = Math.min(state.maxQi, state.qi + qi);
+    if (qi > 0) push(state, { type: 'qi', amount: qi, text: `气 +${qi}` });
+  } else {
+    state.combo = 0;
+  }
+  return state.combo;
+}
+
+/**
+ * 结算一次伤害：目标护盾减伤 → 目标常驻减伤 → 元素减免/免疫 → 至少 1 点。
+ * source 为攻击方（用于命中率修正等扩展）；element 为伤害元素。
+ */
+export function damageUnit(
+  state: CombatState,
+  target: UnitStats,
+  rawAmount: number,
+  source: UnitStats | null,
+  element?: string,
+): void {
+  if (target.hp <= 0) return;
+  let raw = rawAmount;
+  if (element) {
+    if (target.mods.immuneTo.includes(element)) {
+      push(state, { type: 'info', targetId: target.id, text: `${target.name} 免疫${element === 'fire' ? '火' : element === 'water' ? '水' : '风'}系伤害` });
+      return;
+    }
+    const reduce = target.mods.elementReduce[element] ?? 0;
+    if (reduce > 0) raw *= 1 - Math.min(1, reduce);
+  }
+  const shield = target.statuses.find((s) => s.kind === 'shield');
+  if (shield) raw *= 1 - Math.min(1, shield.magnitude);
+  const defenseUp = target.statuses.find((s) => s.kind === 'defenseUp');
+  if (defenseUp) raw *= 1 - Math.min(0.75, defenseUp.magnitude * 0.5);
+  if (target.mods.dmgTakenPct > 0) raw *= 1 - Math.min(1, target.mods.dmgTakenPct);
+  const amount = Math.max(1, Math.ceil(raw));
+  target.hp = Math.max(0, target.hp - amount);
+  push(state, { type: 'damage', actorId: source?.id, targetId: target.id, amount, text: `${target.name} 受到 ${amount} 点伤害` });
+  if (target.hp === 0) push(state, { type: 'ko', targetId: target.id, text: `${target.name} 被击败` });
+}
+
+/** 治疗：不超过最大气血。 */
+export function healUnit(state: CombatState, target: UnitStats, amount: number): void {
+  if (target.hp <= 0) return;
+  const before = target.hp;
+  target.hp = Math.min(target.maxHp, target.hp + Math.max(1, Math.ceil(amount)));
+  const healed = target.hp - before;
+  if (healed > 0) push(state, { type: 'heal', targetId: target.id, amount: healed, text: `${target.name} 回复 ${healed} 点气血` });
+}
+
+/** 复活倒地单位（救命毫毛等）：以最大气血比例起身。 */
+export function reviveUnit(state: CombatState, target: UnitStats, healPct: number): void {
+  if (target.hp > 0) return;
+  target.hp = Math.max(1, Math.ceil(target.maxHp * Math.max(0.01, healPct)));
+  push(state, { type: 'heal', targetId: target.id, amount: target.hp, text: `${target.name} 死而复生！` });
+}
+
+/** 我方行动判定：答对/答错决定行动结果。 */
+export function resolvePartyAction(
+  state: CombatState,
+  intent: ActionIntent,
+  correct: boolean,
+): CombatState {
+  if (state.phase !== 'party' || state.result) return state;
+  const explicitIndex = state.party.findIndex((u) => u.id === intent.actorId);
+  const actor = (explicitIndex >= 0 ? state.party[explicitIndex] : state.party[state.activePartyIndex]) ?? state.party[state.activePartyIndex];
+  if (!actor || actor.hp <= 0) return state;
+  if (state.actedPartyIds.has(actor.id)) return state; // 同一轮不能重复行动
+  // 被封禁（金刚琢收兵等）：本回合无法行动，消耗状态并让位。
+  if (actor.statuses.some((s) => s.kind === 'sealed')) {
+    removeStatus(actor, 'sealed');
+    push(state, { type: 'status', actorId: actor.id, text: `${actor.name} 兵器被收，无法行动` });
+    if (checkEnd(state)) return state;
+    advanceToNextPartyActor(state, actor.id);
+    return state;
+  }
+  if (actor.statuses.some((s) => s.kind === 'stun')) {
+    const status = actor.statuses.find((s) => s.kind === 'stun')!;
+    status.turnsLeft -= 1;
+    if (status.turnsLeft <= 0) removeStatus(actor, 'stun');
+    push(state, { type: 'status', actorId: actor.id, text: `${actor.name} 被定身，无法行动` });
+    if (checkEnd(state)) return state;
+    advanceToNextPartyActor(state, actor.id);
+    return state;
+  }
+  const target = intent.targetId ? unitById(state, intent.targetId) : null;
+  push(state, { type: 'action-start', actorId: actor.id, targetId: target?.id, text: `${actor.name} 使用「${actionLabel(intent.kind)}」` });
+
+  if (intent.kind === 'flee') {
+    state.phase = 'ended';
+    state.result = 'defeat';
+    push(state, { type: 'fled', text: '队伍撤退，本场作罢（不写档）' });
+    return state;
+  }
+
+  const combo = recordJudgment(state, correct);
+
+  if (intent.kind === 'defend') {
+    if (correct) {
+      state.defendingIds.add(actor.id);
+      push(state, { type: 'defending', actorId: actor.id, text: `${actor.name} 摆出防御姿态（下次受击 −30%）` });
+    } else {
+      state.defendingIds.delete(actor.id);
+      push(state, { type: 'info', actorId: actor.id, text: `${actor.name} 防御失败，未进入姿态` });
+    }
+    if (checkEnd(state)) return state;
+    advanceToNextPartyActor(state, actor.id);
+    return state;
+  }
+
+  if (intent.kind === 'attack') {
+    const enemy = target ?? alive(state.enemies)[0];
+    if (!enemy) {
+      advanceToNextPartyActor(state, actor.id);
+      return state;
+    }
+    if (!correct) {
+      push(state, { type: 'miss', actorId: actor.id, targetId: enemy.id, text: `${actor.name} 攻击落空` });
+      // 答错遭敌方反击（节奏比例制：反击 = 受击者最大气血 × counterPct）
+      const counter = Math.max(1, Math.ceil(actor.maxHp * COMBAT_RULES.counterPct * COMBAT_RULES.difficultyMultipliers[state.difficulty]));
+      damageUnit(state, actor, counter, enemy);
+      push(state, { type: 'countered', actorId: enemy.id, targetId: actor.id, amount: counter, text: `${enemy.name} 反击` });
+      if (checkEnd(state)) return state;
+    } else {
+      const mult = comboMultiplier(combo);
+      const raw = rhythmicDamage(state, actor, enemy, 1, mult);
+      damageUnit(state, enemy, raw, actor);
+      if (mult >= 2) push(state, { type: 'critical', actorId: actor.id, targetId: enemy.id, text: '暴击！' });
+      else push(state, { type: 'hit', actorId: actor.id, targetId: enemy.id, amount: raw });
+    }
+    state.defendingIds.delete(actor.id);
+    if (checkEnd(state)) return state;
+    advanceToNextPartyActor(state, actor.id);
+    return state;
+  }
+
+  // 技能/法宝/神通/道具：M2 起交给四体系执行器（systems.ts 注册）；未注册或无条目时按普攻兜底。
+  if (systemActionExecutor) {
+    const handled = systemActionExecutor(state, intent, correct);
+    if (handled) {
+      if (checkEnd(state)) return state;
+      advanceToNextPartyActor(state, actor.id);
+      return state;
+    }
+  }
+  const enemy = target ?? alive(state.enemies)[0];
+  if (enemy && correct) {
+    const raw = rhythmicDamage(state, actor, enemy, 1, comboMultiplier(combo));
+    damageUnit(state, enemy, raw, actor);
+    push(state, { type: 'hit', actorId: actor.id, targetId: enemy.id, amount: raw, text: `${actor.name} 行动奏效` });
+  } else if (enemy) {
+    push(state, { type: 'miss', actorId: actor.id, targetId: enemy.id, text: `${actor.name} 行动失败` });
+    const counter = Math.max(1, Math.ceil(actor.maxHp * COMBAT_RULES.counterPct * COMBAT_RULES.difficultyMultipliers[state.difficulty]));
+    damageUnit(state, actor, counter, enemy);
+    push(state, { type: 'countered', actorId: enemy.id, targetId: actor.id, amount: counter, text: `${enemy.name} 反击` });
+  }
+  if (checkEnd(state)) return state;
+  advanceToNextPartyActor(state, actor.id);
+  return state;
+}
+
+/**
+ * 四体系行动执行器（systems.ts 注册）。返回 true 表示已处理（引擎负责回合推进），
+ * false 表示无对应条目（引擎按普攻兜底）。type-only 依赖避免与 systems 的运行时循环。
+ */
+export type SystemActionExecutor = (state: CombatState, intent: ActionIntent, correct: boolean) => boolean;
+
+let systemActionExecutor: SystemActionExecutor | null = null;
+
+export function registerSystemActionExecutor(executor: SystemActionExecutor): void {
+  systemActionExecutor = executor;
+}
+
+function actionLabel(kind: ActionKind): string {
+  switch (kind) {
+    case 'attack': return '攻击';
+    case 'skill': return '技能';
+    case 'artifact': return '法宝';
+    case 'divine': return '神通';
+    case 'item': return '道具';
+    case 'defend': return '防御';
+    case 'flee': return '逃跑';
+  }
+}
+
+/** 我方阶段：轮到下一个存活角色；全部行动完进入敌方阶段。 */
+function advanceToNextPartyActor(state: CombatState, actedId: string): void {
+  state.actedPartyIds.add(actedId);
+  const members = state.party;
+  for (let step = 1; step <= members.length; step += 1) {
+    const index = (state.activePartyIndex + step) % members.length;
+    const member = members[index];
+    if (member && member.hp > 0 && !state.actedPartyIds.has(member.id)) {
+      state.activePartyIndex = index;
+      return;
+    }
+  }
+  beginEnemyTurn(state);
+}
+
+function beginEnemyTurn(state: CombatState): void {
+  if (checkEnd(state)) return;
+  state.actedPartyIds.clear();
+  state.round += 1;
+  state.phase = 'enemy';
+  state.enemyQueue = alive(state.enemies).map((enemy) => state.enemies.indexOf(enemy));
+  push(state, { type: 'enemy-turn', text: `第 ${state.round} 回合 · 敌方行动` });
+}
+
+export interface PendingEnemyStep {
+  enemyId: string;
+  targetId: string;
+  skill?: EnemySkillSpec;
+}
+
+/** 敌方回合开始一个行动：返回待防守判定的目标（供场景出题）。 */
+export function beginEnemyStep(state: CombatState): PendingEnemyStep | null {
+  if (state.phase !== 'enemy' || state.result) return null;
+  for (;;) {
+    const index = state.enemyQueue[0];
+    if (index === undefined) {
+      endEnemyTurn(state);
+      return null;
+    }
+    state.enemyQueue.shift();
+    const enemy = state.enemies[index];
+    if (!enemy || enemy.hp <= 0) continue;
+    // 定身/强控：跳过本回合行动并消耗状态（Boss 免疫由 M3 敌方配置决定）。
+    const stun = enemy.statuses.findIndex((s) => s.kind === 'stun');
+    if (stun >= 0) {
+      const status = enemy.statuses[stun]!;
+      status.turnsLeft -= 1;
+      if (status.turnsLeft <= 0) enemy.statuses.splice(stun, 1);
+      push(state, { type: 'status', targetId: enemy.id, text: `${enemy.name} 被定住，无法行动` });
+      continue;
+    }
+    const targets = alive(state.party);
+    const target = targets.length > 0 ? targets[Math.floor(state.rng() * targets.length)] ?? targets[0]! : null;
+    if (!target) continue;
+    push(state, { type: 'defense-offered', actorId: enemy.id, targetId: target.id, text: `${enemy.name} 攻击 ${target.name}！` });
+    const skills = state.enemySkills[enemy.id] ?? [];
+    const skill = skills.length > 0 ? skills[Math.floor(state.rng() * skills.length)] : undefined;
+    if (skill) push(state, { type: 'status', actorId: enemy.id, text: `${enemy.name} 施展「${skill.name}」！` });
+    return { enemyId: enemy.id, targetId: target.id, skill };
+  }
+}
+
+/** 应用敌方一步：传入防守判定结果（跳过 = skipped）。 */
+export function applyEnemyStep(
+  state: CombatState,
+  pending: PendingEnemyStep,
+  defenseJudgment: { correct: boolean; skipped: boolean },
+): CombatState {
+  if (state.phase !== 'enemy' || state.result) return state;
+  const enemy = unitById(state, pending.enemyId);
+  const target = unitById(state, pending.targetId);
+  if (!enemy || !target || enemy.hp <= 0 || target.hp <= 0) {
+    if (state.enemyQueue.length === 0) endEnemyTurn(state);
+    return state;
+  }
+  // 变化规避（七十二变等）：本次攻击落空。
+  if (target.statuses.some((s) => s.kind === 'dodge')) {
+    removeStatus(target, 'dodge');
+    push(state, { type: 'info', targetId: target.id, text: `${target.name} 变化规避，攻击落空` });
+    if (state.enemyQueue.length === 0) endEnemyTurn(state);
+    return state;
+  }
+  // 护法挡伤（卷帘护法/化龙护主）：伤害转移到守护者。
+  const guarder = alive(state.party).find(
+    (u) => u.id !== target.id && u.statuses.some((s) => s.kind === 'guard'),
+  );
+  const hitTarget = guarder ?? target;
+  if (guarder) push(state, { type: 'info', actorId: guarder.id, text: `${guarder.name} 为 ${target.name} 挡下攻击` });
+  const raw = enemyHitDamage(state, enemy, hitTarget, pending.skill?.power && pending.skill.power > 0 ? pending.skill.power : 1);
+  const wasDefending = isDefending(state, target.id);
+  let damage = raw;
+  if (wasDefending) {
+    damage = Math.max(1, Math.ceil(raw * (1 - COMBAT_RULES.defendDamageReduction)));
+  }
+  if (!defenseJudgment.skipped) {
+    const combo = recordJudgment(state, defenseJudgment.correct);
+    if (defenseJudgment.correct && combo >= COMBAT_RULES.perfectBlockCombo) {
+      push(state, { type: 'blocked', actorId: hitTarget.id, text: `${hitTarget.name} 完美格挡！` });
+      state.defendingIds.delete(target.id);
+      if (state.enemyQueue.length === 0) endEnemyTurn(state);
+      return state;
+    }
+    if (defenseJudgment.correct) {
+      damage = Math.max(1, Math.ceil(damage * (1 - COMBAT_RULES.defenseReduction)));
+      push(state, { type: 'partial-block', actorId: hitTarget.id, text: `${hitTarget.name} 格挡，减伤 60%` });
+    }
+  }
+  if (pending.skill?.power === 0) {
+    // 纯控制技能（收兵/收人）：不造成直接伤害。
+    push(state, { type: 'status', targetId: hitTarget.id, text: `「${pending.skill.name}」命中 ${hitTarget.name}` });
+  } else {
+    damageUnit(state, hitTarget, damage, enemy, pending.skill?.element);
+  }
+  if (pending.skill?.status && hitTarget.hp > 0) {
+    addStatus(hitTarget, {
+      kind: pending.skill.status,
+      turnsLeft: pending.skill.turns ?? 1,
+      magnitude: pending.skill.magnitude ?? 0.3,
+    });
+  }
+  state.defendingIds.delete(target.id);
+  if (checkEnd(state)) return state;
+  // 受击反击（倒打一耙）：每受击一次反击一次。
+  const counterStatus = hitTarget.statuses.find((s) => s.kind === 'counter');
+  if (counterStatus && hitTarget.hp > 0 && enemy.hp > 0) {
+    const counter = rhythmicDamage(state, hitTarget, enemy, counterStatus.magnitude, 1);
+    damageUnit(state, enemy, counter, hitTarget);
+    push(state, { type: 'countered', actorId: hitTarget.id, targetId: enemy.id, amount: counter, text: `${hitTarget.name} 倒打一耙` });
+    if (checkEnd(state)) return state;
+  }
+  if (state.enemyQueue.length === 0) endEnemyTurn(state);
+  return state;
+}
+
+/** 敌方阶段结束：清理防御姿态、回合切换回我方。 */
+function endEnemyTurn(state: CombatState): void {
+  if (checkEnd(state)) return;
+  tickStatuses(state.party, state);
+  tickStatuses(state.enemies, state);
+  if (checkEnd(state)) return;
+  // 锡杖等：回合开始回气。
+  const qiRegenPct = alive(state.party).reduce((sum, u) => sum + u.mods.qiRegenPct, 0);
+  if (qiRegenPct > 0) {
+    const gain = Math.ceil(state.maxQi * Math.min(1, qiRegenPct));
+    state.qi = Math.min(state.maxQi, state.qi + gain);
+    push(state, { type: 'qi', amount: gain, text: `锡杖安禅 · 气 +${gain}` });
+  }
+  state.defendingIds.clear();
+  state.phase = 'party';
+  state.actedPartyIds.clear();
+  state.activePartyIndex = state.party.findIndex((u) => u.hp > 0);
+  if (state.activePartyIndex < 0) state.activePartyIndex = 0;
+  push(state, { type: 'info', text: `第 ${state.round} 回合 · 我方行动` });
+}
+
+export function checkEnd(state: CombatState): boolean {
+  if (state.result) return true;
+  // 免死（锦襕袈裟等）：hp 归零且免死未消耗时立即起身。
+  applyDeathSaves(state);
+  const enemiesAlive = alive(state.enemies).length > 0;
+  const tang = state.party.find((u) => u.isCore);
+  const tangDown = tang !== undefined && tang.hp <= 0;
+  if (!enemiesAlive) {
+    state.result = 'victory';
+    state.phase = 'ended';
+    push(state, { type: 'victory', text: '敌方全灭 · 此难已渡' });
+    return true;
+  }
+  if (tangDown) {
+    state.result = 'defeat';
+    state.phase = 'ended';
+    push(state, { type: 'defeat', text: '师父被擒 · 本场失败（不写档）' });
+    return true;
+  }
+  if (alive(state.party).length === 0) {
+    state.result = 'defeat';
+    state.phase = 'ended';
+    push(state, { type: 'defeat', text: '全队倒地 · 本场失败（不写档）' });
+    return true;
+  }
+  return false;
+}
+
+function applyDeathSaves(state: CombatState): void {
+  for (const unit of state.party) {
+    if (unit.hp > 0) continue;
+    const entry = state.deathSaveEntries.find(
+      (e) => e.holderId === unit.id && !state.deathSavesUsed.includes(e.entryId),
+    );
+    if (!entry) continue;
+    state.deathSavesUsed.push(entry.entryId);
+    reviveUnit(state, unit, entry.healPct);
+  }
+}
+
+/** 战斗评价 1–5★（只影响奖励，不作通关门槛）。 */
+export function computeEvaluation(state: CombatState): { stars: number; breakdown: { hp: number; accuracy: number; combo: number; round: number } } {
+  const weights = COMBAT_RULES.eval;
+  const hpRatio = state.party.reduce((sum, u) => sum + Math.max(0, u.hp), 0) /
+    Math.max(1, state.party.reduce((sum, u) => sum + u.maxHp, 0));
+  const accuracy = state.judgments.total > 0 ? state.judgments.correct / state.judgments.total : 0;
+  const comboScore = Math.min(1, state.maxCombo / 5);
+  const roundScore = Math.max(0, 1 - state.round / weights.maxBonusRounds);
+  const total = hpRatio * weights.hpWeight + accuracy * weights.accuracyWeight + comboScore * weights.comboWeight + roundScore * weights.roundWeight;
+  const stars = Math.min(5, Math.max(1, Math.round(total * 5)));
+  return { stars, breakdown: { hp: hpRatio, accuracy, combo: comboScore, round: roundScore } };
+}
+
+/** 敌方属性按难度倍率缩放（配置化）。 */
+export function scaleEnemyForDifficulty(stats: UnitStats, difficulty: Difficulty): UnitStats {
+  const mult = COMBAT_RULES.difficultyMultipliers[difficulty];
+  const scale = (value: number): number => Math.max(1, Math.ceil(value * mult));
+  const hp = scale(stats.maxHp);
+  return {
+    ...cloneUnit(stats),
+    maxHp: hp,
+    hp,
+    atk: scale(stats.atk),
+    def: scale(stats.def),
+  };
+}

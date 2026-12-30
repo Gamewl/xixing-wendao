@@ -1,0 +1,460 @@
+import {
+  COMBAT_RULES,
+  DIVINE_ARTS_CONFIG,
+  EQUIPMENT_CONFIG,
+  SKILLS_RPG_CONFIG,
+  TREASURES_CONFIG,
+} from '../../config/gameConfig';
+import type {
+  DivineArtDef,
+  EquipmentDef,
+  EquipmentPassive,
+  SkillRpgDef,
+  SystemEffectSpec,
+  TreasureDef,
+} from '../../config/gameConfig';
+import {
+  addStatus,
+  alive,
+  damageUnit,
+  emptyMods,
+  healUnit,
+  push,
+  registerSystemActionExecutor,
+  removeStatus,
+  reviveUnit,
+  rhythmicDamage,
+  unitById,
+} from './combat';
+import type { ActionIntent, CombatState, StatusEffect, StatusKind, UnitMods, UnitStats } from './combat';
+
+/**
+ * 四大体系纯逻辑（v0.3.0）：
+ * - 目录：全部条目（含候选）供修行页展示；audit=approved 才在战斗中生效；
+ * - 技能：消耗气（答对全耗、答错按 skillFailQiFactor 折耗）；效果 = 伤害/治疗/增益/守护/反击；
+ * - 法宝：每场限次，答错也消耗一次；强控/群伤/识破；
+ * - 神通：被动常驻（觔斗云/避火避水/火眼金睛），主动答错被打断按普攻处理；
+ * - 装备/道具：passive 常驻聚合（入队即装备），item 类主动使用（救命毫毛/定风丹/蟠桃/人参果）；
+ * - 免死（锦襕袈裟）与识破（火眼金睛）注入战斗状态，由引擎在受击/出题时消费。
+ * 全部纯函数、catalog 可注入（单测用 approved 副本验证执行路径）。
+ */
+
+export interface SystemCatalogs {
+  skills: readonly SkillRpgDef[];
+  equipment: readonly EquipmentDef[];
+  treasures: readonly TreasureDef[];
+  divineArts: readonly DivineArtDef[];
+}
+
+export const DEFAULT_CATALOGS: SystemCatalogs = {
+  skills: SKILLS_RPG_CONFIG.skills,
+  equipment: EQUIPMENT_CONFIG.equipment,
+  treasures: TREASURES_CONFIG.treasures,
+  divineArts: DIVINE_ARTS_CONFIG.divineArts,
+};
+
+/** 运行时目录（测试可注入 approved 副本验证执行路径）。 */
+let runtimeCatalogs: SystemCatalogs = DEFAULT_CATALOGS;
+
+export function setRuntimeCatalogs(catalogs: SystemCatalogs): void {
+  runtimeCatalogs = catalogs;
+}
+
+export interface DeathSaveEntry {
+  entryId: string;
+  holderId: string;
+  healPct: number;
+}
+
+// ---------------------------------------------------------------------------
+// 目录与过滤（candidate 不生效、仅展示）
+// ---------------------------------------------------------------------------
+
+export function isApproved(entry: { source: { audit: string } }): boolean {
+  return entry.source.audit === 'approved';
+}
+
+export function getSkillEntries(catalogs: SystemCatalogs = DEFAULT_CATALOGS): readonly SkillRpgDef[] {
+  return catalogs.skills;
+}
+
+export function getEquipmentEntries(catalogs: SystemCatalogs = DEFAULT_CATALOGS): readonly EquipmentDef[] {
+  return catalogs.equipment;
+}
+
+export function getTreasureEntries(catalogs: SystemCatalogs = DEFAULT_CATALOGS): readonly TreasureDef[] {
+  return catalogs.treasures;
+}
+
+export function getDivineArtEntries(catalogs: SystemCatalogs = DEFAULT_CATALOGS): readonly DivineArtDef[] {
+  return catalogs.divineArts;
+}
+
+/** 该角色可用（approved）的主动技能。 */
+export function activeSkillsFor(holderId: string, catalogs: SystemCatalogs = DEFAULT_CATALOGS): SkillRpgDef[] {
+  return catalogs.skills.filter((s) => s.holder === holderId && isApproved(s));
+}
+
+/** 队伍法宝（approved，holder=party）。 */
+export function activeTreasures(catalogs: SystemCatalogs = DEFAULT_CATALOGS): TreasureDef[] {
+  return catalogs.treasures.filter((t) => t.holder === 'party' && isApproved(t));
+}
+
+/** 该角色可用（approved）的主动神通。 */
+export function activeDivineArtsFor(holderId: string, catalogs: SystemCatalogs = DEFAULT_CATALOGS): DivineArtDef[] {
+  return catalogs.divineArts.filter((d) => d.holder === holderId && d.mode === 'active' && isApproved(d));
+}
+
+/** 该角色可用（approved）的道具（holder=party 或本人）。 */
+export function activeItemsFor(holderId: string, catalogs: SystemCatalogs = DEFAULT_CATALOGS): EquipmentDef[] {
+  return catalogs.equipment.filter(
+    (e) => e.type === 'item' && (e.holder === holderId || e.holder === 'party') && isApproved(e),
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 被动聚合（装备 + 被动神通）
+// ---------------------------------------------------------------------------
+
+export interface PassiveTotals {
+  atkFlat: number;
+  defFlat: number;
+  hpPct: number;
+  hitFlat: number;
+  mods: UnitMods;
+  deathSave: { entryId: string; healPct: number } | null;
+}
+
+export function passiveTotalsFor(holderId: string, catalogs: SystemCatalogs = DEFAULT_CATALOGS): PassiveTotals {
+  const totals: PassiveTotals = {
+    atkFlat: 0,
+    defFlat: 0,
+    hpPct: 0,
+    hitFlat: 0,
+    mods: emptyMods(),
+    deathSave: null,
+  };
+  const mergePassive = (passive: EquipmentPassive | undefined, entryId: string): void => {
+    if (!passive) return;
+    totals.atkFlat += passive.atkFlat ?? 0;
+    totals.defFlat += passive.defFlat ?? 0;
+    totals.hpPct += passive.hpPct ?? 0;
+    totals.hitFlat += passive.hitFlat ?? 0;
+    totals.mods.ignoreDefPct = Math.min(1, totals.mods.ignoreDefPct + (passive.ignoreDefPct ?? 0));
+    totals.mods.comboDamagePct += passive.comboDamagePct ?? 0;
+    totals.mods.dmgVsDemonPct += passive.dmgVsDemonPct ?? 0;
+    totals.mods.qiRegenPct += passive.qiRegenPct ?? 0;
+    for (const element of passive.immuneTo ?? []) {
+      if (!totals.mods.immuneTo.includes(element)) totals.mods.immuneTo.push(element);
+    }
+    if (passive.deathSave && !totals.deathSave) {
+      totals.deathSave = { entryId, healPct: passive.deathSaveHealPct ?? 0.5 };
+    }
+  };
+  for (const equipment of catalogs.equipment) {
+    if (equipment.holder === holderId && isApproved(equipment)) mergePassive(equipment.passive, equipment.id);
+  }
+  for (const art of catalogs.divineArts) {
+    if (art.holder !== holderId || art.mode !== 'passive' || !isApproved(art) || !art.passive) continue;
+    for (const [element, reduce] of Object.entries(art.passive.elementReduce ?? {})) {
+      totals.mods.elementReduce[element] = Math.max(totals.mods.elementReduce[element] ?? 0, reduce);
+    }
+  }
+  return totals;
+}
+
+/** 上阵准备：装备/被动神通落盘到单位属性与 mods，并收集免死与识破能力。 */
+export function prepareParty(
+  units: UnitStats[],
+  catalogs: SystemCatalogs = DEFAULT_CATALOGS,
+): { units: UnitStats[]; deathSaves: DeathSaveEntry[]; seeThrough: { usesLeft: number; maxPerBattle: number } } {
+  const prepared = units.map((unit) => {
+    const totals = passiveTotalsFor(unit.id, catalogs);
+    const clone: UnitStats = {
+      ...unit,
+      mods: totals.mods,
+      statuses: unit.statuses.map((s) => ({ ...s })),
+    };
+    clone.atk += totals.atkFlat;
+    clone.def += totals.defFlat;
+    clone.hit = Math.min(100, clone.hit + totals.hitFlat);
+    if (totals.hpPct > 0) {
+      const bonus = Math.round(clone.maxHp * totals.hpPct);
+      clone.maxHp += bonus;
+      clone.hp += bonus;
+    }
+    return clone;
+  });
+  const deathSaves: DeathSaveEntry[] = [];
+  for (const unit of prepared) {
+    const totals = passiveTotalsFor(unit.id, catalogs);
+    if (totals.deathSave) {
+      deathSaves.push({ entryId: totals.deathSave.entryId, holderId: unit.id, healPct: totals.deathSave.healPct });
+    }
+  }
+  let seeThrough = { usesLeft: 0, maxPerBattle: 0 };
+  for (const unit of prepared) {
+    for (const art of catalogs.divineArts) {
+      if (art.holder !== unit.id || art.mode !== 'passive' || !isApproved(art) || !art.passive?.seeThrough) continue;
+      seeThrough = { usesLeft: art.passive.seeThrough, maxPerBattle: art.passive.seeThrough };
+    }
+  }
+  return { units: prepared, deathSaves, seeThrough };
+}
+
+/** 识破消耗（火眼金睛）：场景对「识破」类题出题前调用。 */
+export function spendSeeThrough(state: CombatState): boolean {
+  if (state.seeThrough.usesLeft <= 0) return false;
+  state.seeThrough.usesLeft -= 1;
+  return true;
+}
+
+// ---------------------------------------------------------------------------
+// 行动执行（由 combat.ts 的 resolvePartyAction 经注册器调用）
+// ---------------------------------------------------------------------------
+
+interface ResolvedEntry {
+  group: 'skill' | 'artifact' | 'divine' | 'item';
+  entry: SkillRpgDef | TreasureDef | DivineArtDef | EquipmentDef;
+}
+
+function resolveEntry(intent: ActionIntent, catalogs: SystemCatalogs): ResolvedEntry | null {
+  const id = intent.entryId;
+  if (!id) return null;
+  const approved = (entry: { source: { audit: string } }): boolean => isApproved(entry);
+  if (intent.kind === 'skill') {
+    const entry = catalogs.skills.find((s) => s.id === id && approved(s));
+    return entry ? { group: 'skill', entry } : null;
+  }
+  if (intent.kind === 'artifact') {
+    const entry = catalogs.treasures.find((t) => t.id === id && approved(t));
+    return entry ? { group: 'artifact', entry } : null;
+  }
+  if (intent.kind === 'divine') {
+    const entry = catalogs.divineArts.find((d) => d.id === id && d.mode === 'active' && approved(d));
+    return entry ? { group: 'divine', entry } : null;
+  }
+  if (intent.kind === 'item') {
+    const entry = catalogs.equipment.find((e) => e.id === id && e.type === 'item' && approved(e));
+    return entry ? { group: 'item', entry } : null;
+  }
+  return null;
+}
+
+function costOf(entry: ResolvedEntry['entry']): number {
+  return 'cost' in entry ? (entry.cost ?? 0) : 0;
+}
+
+function usesOf(entry: ResolvedEntry['entry']): number | undefined {
+  return 'usesPerBattle' in entry ? entry.usesPerBattle : undefined;
+}
+
+function effectsOf(entry: ResolvedEntry['entry']): SystemEffectSpec[] {
+  if ('extraEffects' in entry && Array.isArray(entry.extraEffects)) {
+    return [entry.effect, ...entry.extraEffects].filter((e): e is SystemEffectSpec => Boolean(e));
+  }
+  if ('effect' in entry && entry.effect) return [entry.effect];
+  if ('active' in entry && entry.active) return [entry.active];
+  return [];
+}
+
+/**
+ * 执行四体系行动；返回 true 表示已处理（含「次数已尽/气不足」等无效情况），
+ * false 表示无对应条目（引擎按普攻兜底）。
+ */
+export function executeSystemAction(
+  state: CombatState,
+  intent: ActionIntent,
+  correct: boolean,
+  catalogs: SystemCatalogs = DEFAULT_CATALOGS,
+): boolean {
+  const resolved = resolveEntry(intent, catalogs);
+  if (!resolved) return false;
+  const actor = unitById(state, intent.actorId);
+  if (!actor || actor.hp <= 0) return true;
+  const target = intent.targetId ? unitById(state, intent.targetId) : null;
+  const { group, entry } = resolved;
+
+  // 次数检查（法宝/道具/神通每场限次）。
+  const perBattle = usesOf(entry);
+  if (perBattle !== undefined && intent.entryId) {
+    const usedKey = group === 'artifact' ? state.artifactUses : group === 'item' ? state.itemUses : null;
+    if (usedKey) {
+      const used = usedKey[intent.entryId] ?? 0;
+      if (used >= perBattle) {
+        push(state, { type: 'info', actorId: actor.id, text: `「${entry.name}」次数已尽` });
+        return true;
+      }
+      usedKey[intent.entryId] = used + 1;
+    } else {
+      // 神通按已行动回合计次（简化：每场限次也走 itemUses 之外的独立计数 → 复用 artifactUses）。
+      const used = state.artifactUses[intent.entryId] ?? 0;
+      if (used >= perBattle) {
+        push(state, { type: 'info', actorId: actor.id, text: `「${entry.name}」次数已尽` });
+        return true;
+      }
+      state.artifactUses[intent.entryId] = used + 1;
+    }
+  }
+
+  // 气消耗（技能/主动神通）。
+  if (group === 'skill' || group === 'divine') {
+    const cost = costOf(entry);
+    if (cost > state.qi) {
+      push(state, { type: 'info', actorId: actor.id, text: '气不足，无法施展' });
+      return true;
+    }
+    const paid = correct ? cost : Math.max(1, Math.ceil(cost * COMBAT_RULES.skillFailQiFactor));
+    state.qi = Math.max(0, state.qi - paid);
+    push(state, { type: 'qi', amount: -paid, text: `气 −${paid}` });
+  }
+
+  if (!correct) {
+    if (group === 'divine') {
+      // 神通被打断：本回合按普攻处理（落空并遭反击）。
+      const enemy = target ?? alive(state.enemies)[0];
+      if (enemy) {
+        push(state, { type: 'miss', actorId: actor.id, targetId: enemy.id, text: `${actor.name} 神通被打断` });
+        const counter = Math.max(1, Math.ceil(actor.maxHp * COMBAT_RULES.counterPct * COMBAT_RULES.difficultyMultipliers[state.difficulty]));
+        damageUnit(state, actor, counter, enemy);
+        push(state, { type: 'countered', actorId: enemy.id, targetId: actor.id, amount: counter, text: `${enemy.name} 反击` });
+      }
+    } else {
+      push(state, { type: 'miss', actorId: actor.id, text: `「${entry.name}」${group === 'artifact' ? '落空，消耗一次使用次数' : '失败'}` });
+    }
+    return true;
+  }
+
+  const combo = state.combo;
+  for (const effect of effectsOf(entry)) {
+    applyEffect(state, actor, target, effect, { combo, skillCombo: group === 'skill' });
+  }
+  push(state, { type: 'status', actorId: actor.id, text: `${actor.name} 施展「${entry.name}」` });
+  return true;
+}
+
+interface EffectContext {
+  combo: number;
+  skillCombo: boolean;
+}
+
+function applyEffect(
+  state: CombatState,
+  actor: UnitStats,
+  target: UnitStats | null,
+  effect: SystemEffectSpec,
+  ctx: EffectContext,
+): void {
+  switch (effect.kind) {
+    case 'damage': {
+      const enemies = effect.scope === 'all-enemies' ? alive(state.enemies) : [target ?? alive(state.enemies)[0]].filter((u): u is UnitStats => Boolean(u));
+      const hits = Math.max(1, Math.min(6, effect.hits ?? 1));
+      const skillBonus = ctx.skillCombo ? 1 + COMBAT_RULES.skillComboBonusPerLayer * Math.max(0, ctx.combo - 1) : 1;
+      for (const enemy of enemies) {
+        if (enemy.hp <= 0) continue;
+        for (let hit = 0; hit < hits; hit += 1) {
+          if (enemy.hp <= 0) break;
+          const raw = rhythmicDamage(state, actor, enemy, (effect.power ?? 1) * skillBonus, 1);
+          damageUnit(state, enemy, raw, actor, effect.element);
+        }
+      }
+      break;
+    }
+    case 'heal': {
+      let targets: UnitStats[];
+      if (effect.scope === 'party') targets = alive(state.party);
+      else if (effect.scope === 'lowest') {
+        const lowest = alive(state.party).reduce<UnitStats | null>(
+          (acc, u) => (acc === null || u.hp / u.maxHp < acc.hp / acc.maxHp ? u : acc),
+          null,
+        );
+        targets = lowest ? [lowest] : [];
+      } else targets = [target && state.party.includes(target) ? target : actor];
+      for (const unit of targets) {
+        healUnit(state, unit, unit.maxHp * (effect.power ?? 0.5));
+      }
+      break;
+    }
+    case 'buff':
+    case 'debuff': {
+      const status = makeStatus(effect);
+      if (!status) return;
+      if (effect.kind === 'buff') {
+        const units =
+          effect.scope === 'party'
+            ? alive(state.party)
+            : effect.targetHolder
+              ? state.party.filter((u) => u.id === effect.targetHolder)
+              : [target && state.party.includes(target) ? target : actor];
+        for (const unit of units) addStatus(unit, status);
+      } else {
+        const units = effect.scope === 'all-enemies' ? alive(state.enemies) : [target].filter((u): u is UnitStats => Boolean(u));
+        for (const unit of units) addStatus(unit, status);
+      }
+      break;
+    }
+    case 'control': {
+      const status = makeStatus(effect);
+      if (!status) return;
+      const units = effect.scope === 'all-enemies' ? alive(state.enemies) : [target].filter((u): u is UnitStats => Boolean(u));
+      for (const unit of units) addStatus(unit, status);
+      break;
+    }
+    case 'guard': {
+      addStatus(actor, { kind: 'guard', turnsLeft: effect.turns ?? 2, magnitude: 0 });
+      push(state, { type: 'status', actorId: actor.id, text: `${actor.name} 摆出护法姿态` });
+      break;
+    }
+    case 'counter': {
+      addStatus(actor, { kind: 'counter', turnsLeft: effect.turns ?? 2, magnitude: effect.power ?? 0.8 });
+      push(state, { type: 'status', actorId: actor.id, text: `${actor.name} 蓄势待发（受击反击）` });
+      break;
+    }
+    case 'revive': {
+      const fallen = state.party.find((u) => u.hp <= 0);
+      if (fallen) {
+        reviveUnit(state, fallen, effect.healPct ?? 0.5);
+      } else {
+        push(state, { type: 'info', actorId: actor.id, text: '没有倒地的队友' });
+      }
+      break;
+    }
+    case 'purify': {
+      const units = effect.scope === 'all-enemies' ? state.enemies : [target].filter((u): u is UnitStats => Boolean(u));
+      for (const unit of units) {
+        for (const kind of ['attackUp', 'defenseUp', 'shield', 'dodge', 'counter', 'guard'] as const) {
+          if (unit.statuses.some((s) => s.kind === kind)) {
+            removeStatus(unit, kind);
+            push(state, { type: 'status', targetId: unit.id, text: `${unit.name} 的增益被变化化解` });
+          }
+        }
+      }
+      break;
+    }
+    case 'reveal': {
+      state.revealActive = true;
+      push(state, { type: 'status', text: '照妖镜：本场「识破」判定必对' });
+      break;
+    }
+  }
+}
+
+function makeStatus(effect: SystemEffectSpec): StatusEffect | null {
+  const kinds: StatusKind[] = [
+    'stun',
+    'shield',
+    'attackUp',
+    'defenseUp',
+    'burn',
+    'dodge',
+    'sealed',
+    'attackDown',
+    'counter',
+    'guard',
+  ];
+  if (!effect.status || !kinds.includes(effect.status as StatusKind)) return null;
+  return { kind: effect.status as StatusKind, turnsLeft: effect.turns ?? 1, magnitude: effect.magnitude ?? 0.3 };
+}
+
+// 注册到引擎：resolvePartyAction 的 skill/artifact/divine/item 分支由此执行。
+registerSystemActionExecutor((state, intent, correct) => executeSystemAction(state, intent, correct, runtimeCatalogs));

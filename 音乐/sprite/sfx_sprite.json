@@ -1,0 +1,442 @@
+{
+ "audio": "sprite/sfx_sprite.ogg",
+ "audio_mp3": "sprite/sfx_sprite.mp3",
+ "sampleRate": 44100,
+ "totalMs": 79717,
+ "frames": [
+  {
+   "id": "S01",
+   "name": "按钮点击",
+   "file": "sfx_ui_按钮点击",
+   "start": 0,
+   "end": 150
+  },
+  {
+   "id": "S02",
+   "name": "确认",
+   "file": "sfx_ui_确认",
+   "start": 270,
+   "end": 470
+  },
+  {
+   "id": "S03",
+   "name": "取消返回",
+   "file": "sfx_ui_取消返回",
+   "start": 590,
+   "end": 790
+  },
+  {
+   "id": "S04",
+   "name": "翻页卷轴",
+   "file": "sfx_ui_翻页卷轴",
+   "start": 910,
+   "end": 1172
+  },
+  {
+   "id": "S05",
+   "name": "解锁",
+   "file": "sfx_ui_解锁",
+   "start": 1292,
+   "end": 1663
+  },
+  {
+   "id": "S06",
+   "name": "点亮节点",
+   "file": "sfx_ui_点亮节点",
+   "start": 1783,
+   "end": 2365
+  },
+  {
+   "id": "S07",
+   "name": "获得道具",
+   "file": "sfx_ui_获得道具",
+   "start": 2485,
+   "end": 2887
+  },
+  {
+   "id": "S08",
+   "name": "升级金光",
+   "file": "sfx_ui_升级金光",
+   "start": 3007,
+   "end": 4207
+  },
+  {
+   "id": "S09",
+   "name": "成就揭晓",
+   "file": "sfx_ui_成就揭晓",
+   "start": 4327,
+   "end": 5439
+  },
+  {
+   "id": "S10",
+   "name": "棒击",
+   "file": "sfx_战斗_棒击",
+   "start": 5559,
+   "end": 5831
+  },
+  {
+   "id": "S11",
+   "name": "钉钯",
+   "file": "sfx_战斗_钉钯",
+   "start": 5951,
+   "end": 6351
+  },
+  {
+   "id": "S12",
+   "name": "宝杖",
+   "file": "sfx_战斗_宝杖",
+   "start": 6471,
+   "end": 6871
+  },
+  {
+   "id": "S13",
+   "name": "锡杖",
+   "file": "sfx_战斗_锡杖",
+   "start": 6991,
+   "end": 7391
+  },
+  {
+   "id": "S14",
+   "name": "攻击落空",
+   "file": "sfx_战斗_攻击落空",
+   "start": 7511,
+   "end": 7761
+  },
+  {
+   "id": "S15",
+   "name": "暴击",
+   "file": "sfx_战斗_暴击",
+   "start": 7881,
+   "end": 8401
+  },
+  {
+   "id": "S16",
+   "name": "连击计数",
+   "file": "sfx_战斗_连击计数",
+   "start": 8521,
+   "end": 8671
+  },
+  {
+   "id": "S17",
+   "name": "技能释放",
+   "file": "sfx_战斗_技能释放",
+   "start": 8791,
+   "end": 9691
+  },
+  {
+   "id": "S18",
+   "name": "法宝触发",
+   "file": "sfx_战斗_法宝触发",
+   "start": 9811,
+   "end": 10618
+  },
+  {
+   "id": "S19",
+   "name": "神通变化",
+   "file": "sfx_战斗_神通变化",
+   "start": 10738,
+   "end": 11538
+  },
+  {
+   "id": "S20",
+   "name": "格挡",
+   "file": "sfx_战斗_格挡",
+   "start": 11658,
+   "end": 11958
+  },
+  {
+   "id": "S21",
+   "name": "闪避",
+   "file": "sfx_战斗_闪避",
+   "start": 12078,
+   "end": 12378
+  },
+  {
+   "id": "S22",
+   "name": "治疗",
+   "file": "sfx_战斗_治疗",
+   "start": 12498,
+   "end": 13498
+  },
+  {
+   "id": "S23",
+   "name": "气条攒满",
+   "file": "sfx_战斗_气条攒满",
+   "start": 13618,
+   "end": 13897
+  },
+  {
+   "id": "S24",
+   "name": "回合提示",
+   "file": "sfx_敌方_回合提示",
+   "start": 14017,
+   "end": 14317
+  },
+  {
+   "id": "S25",
+   "name": "受击",
+   "file": "sfx_敌方_受击",
+   "start": 14437,
+   "end": 14737
+  },
+  {
+   "id": "S26",
+   "name": "反击",
+   "file": "sfx_敌方_反击",
+   "start": 14857,
+   "end": 15257
+  },
+  {
+   "id": "S27",
+   "name": "防守成功",
+   "file": "sfx_敌方_防守成功",
+   "start": 15377,
+   "end": 15677
+  },
+  {
+   "id": "S28",
+   "name": "防守失败",
+   "file": "sfx_敌方_防守失败",
+   "start": 15797,
+   "end": 16055
+  },
+  {
+   "id": "S29",
+   "name": "消散",
+   "file": "sfx_敌方_消散",
+   "start": 16175,
+   "end": 17175
+  },
+  {
+   "id": "S30",
+   "name": "Boss登场",
+   "file": "sfx_敌方_Boss登场",
+   "start": 17295,
+   "end": 19689
+  },
+  {
+   "id": "S31",
+   "name": "Boss咆哮",
+   "file": "sfx_敌方_Boss咆哮",
+   "start": 19809,
+   "end": 21309
+  },
+  {
+   "id": "S32",
+   "name": "识破成功",
+   "file": "sfx_敌方_识破成功",
+   "start": 21429,
+   "end": 21929
+  },
+  {
+   "id": "S33",
+   "name": "唐僧被擒警报",
+   "file": "sfx_敌方_唐僧被擒警报",
+   "start": 22049,
+   "end": 23288
+  },
+  {
+   "id": "S34",
+   "name": "舆图移动",
+   "file": "sfx_系统_舆图移动",
+   "start": 23408,
+   "end": 23708
+  },
+  {
+   "id": "S35",
+   "name": "云雾",
+   "file": "sfx_系统_云雾",
+   "start": 23828,
+   "end": 24528
+  },
+  {
+   "id": "S36",
+   "name": "终章钟声",
+   "file": "sfx_系统_终章钟声",
+   "start": 24648,
+   "end": 27366
+  },
+  {
+   "id": "S37",
+   "name": "失败",
+   "file": "sfx_系统_失败",
+   "start": 27486,
+   "end": 29258
+  },
+  {
+   "id": "S38",
+   "name": "胜利号角",
+   "file": "sfx_系统_胜利号角",
+   "start": 29378,
+   "end": 31098
+  },
+  {
+   "id": "S39",
+   "name": "白骨精登场",
+   "file": "sfx_boss_白骨精_登场",
+   "start": 31218,
+   "end": 33698
+  },
+  {
+   "id": "S40",
+   "name": "白骨精咆哮",
+   "file": "sfx_boss_白骨精_咆哮",
+   "start": 33818,
+   "end": 35318
+  },
+  {
+   "id": "S41",
+   "name": "青牛精登场",
+   "file": "sfx_boss_青牛精_登场",
+   "start": 35438,
+   "end": 37911
+  },
+  {
+   "id": "S42",
+   "name": "青牛精咆哮",
+   "file": "sfx_boss_青牛精_咆哮",
+   "start": 38031,
+   "end": 39106
+  },
+  {
+   "id": "S43",
+   "name": "六耳猕猴登场",
+   "file": "sfx_boss_六耳猕猴_登场",
+   "start": 39226,
+   "end": 41706
+  },
+  {
+   "id": "S44",
+   "name": "六耳猕猴咆哮",
+   "file": "sfx_boss_六耳猕猴_咆哮",
+   "start": 41826,
+   "end": 42979
+  },
+  {
+   "id": "S45",
+   "name": "牛魔王登场",
+   "file": "sfx_boss_牛魔王_登场",
+   "start": 43099,
+   "end": 46099
+  },
+  {
+   "id": "S46",
+   "name": "牛魔王咆哮",
+   "file": "sfx_boss_牛魔王_咆哮",
+   "start": 46219,
+   "end": 47719
+  },
+  {
+   "id": "S47",
+   "name": "青狮精登场",
+   "file": "sfx_boss_青狮精_登场",
+   "start": 47839,
+   "end": 50408
+  },
+  {
+   "id": "S48",
+   "name": "青狮精咆哮",
+   "file": "sfx_boss_青狮精_咆哮",
+   "start": 50528,
+   "end": 52028
+  },
+  {
+   "id": "S49",
+   "name": "白象精登场",
+   "file": "sfx_boss_白象精_登场",
+   "start": 52148,
+   "end": 54934
+  },
+  {
+   "id": "S50",
+   "name": "白象精咆哮",
+   "file": "sfx_boss_白象精_咆哮",
+   "start": 55054,
+   "end": 56443
+  },
+  {
+   "id": "S51",
+   "name": "大鹏金翅雕登场",
+   "file": "sfx_boss_大鹏金翅雕_登场",
+   "start": 56563,
+   "end": 58739
+  },
+  {
+   "id": "S52",
+   "name": "大鹏金翅雕咆哮",
+   "file": "sfx_boss_大鹏金翅雕_咆哮",
+   "start": 58859,
+   "end": 60035
+  },
+  {
+   "id": "S53",
+   "name": "黄风怪登场",
+   "file": "sfx_boss_黄风怪_登场",
+   "start": 60155,
+   "end": 62632
+  },
+  {
+   "id": "S54",
+   "name": "黄风怪咆哮",
+   "file": "sfx_boss_黄风怪_咆哮",
+   "start": 62752,
+   "end": 63925
+  },
+  {
+   "id": "S55",
+   "name": "蝎子精登场",
+   "file": "sfx_boss_蝎子精_登场",
+   "start": 64045,
+   "end": 66325
+  },
+  {
+   "id": "S56",
+   "name": "蝎子精咆哮",
+   "file": "sfx_boss_蝎子精_咆哮",
+   "start": 66445,
+   "end": 67945
+  },
+  {
+   "id": "S57",
+   "name": "百眼魔君登场",
+   "file": "sfx_boss_百眼魔君_登场",
+   "start": 68065,
+   "end": 70465
+  },
+  {
+   "id": "S58",
+   "name": "百眼魔君咆哮",
+   "file": "sfx_boss_百眼魔君_咆哮",
+   "start": 70585,
+   "end": 71785
+  },
+  {
+   "id": "S59",
+   "name": "九灵元圣登场",
+   "file": "sfx_boss_九灵元圣_登场",
+   "start": 71905,
+   "end": 74660
+  },
+  {
+   "id": "S60",
+   "name": "九灵元圣咆哮",
+   "file": "sfx_boss_九灵元圣_咆哮",
+   "start": 74780,
+   "end": 76175
+  },
+  {
+   "id": "S61",
+   "name": "玉兔精登场",
+   "file": "sfx_boss_玉兔精_登场",
+   "start": 76295,
+   "end": 78410
+  },
+  {
+   "id": "S62",
+   "name": "玉兔精咆哮",
+   "file": "sfx_boss_玉兔精_咆哮",
+   "start": 78530,
+   "end": 79717
+  }
+ ]
+}

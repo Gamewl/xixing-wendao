@@ -1,0 +1,214 @@
+{
+  "version": 1,
+  "note": "装备体系（武器/防具/饰物/道具）。passive 为常驻被动（入队即装备于配置持有者），active 为战斗中主动使用（道具类）。每条带原著出处；audit=candidate 审核前不生效。 2026-12-30 夜：按用户要求全部先启用（audit=approved），待用户验收；有问题用户会反馈。",
+  "equipment": [
+    {
+      "id": "jingubang",
+      "name": "如意金箍棒（天河定底神珍铁）",
+      "type": "weapon",
+      "holder": "sun-wukong",
+      "description": "悟空攻击 +10，连对伤害额外 +15%。",
+      "passive": {
+        "atkFlat": 10,
+        "comboDamagePct": 0.15
+      },
+      "source": {
+        "chapter": "第三回「四海千山皆拱伏 九幽十类尽除名」",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "jiuchi-dingpa",
+      "name": "九齿钉钯（上宝沁金钯）",
+      "type": "weapon",
+      "holder": "zhu-bajie",
+      "description": "八戒攻击无视敌方 15% 防御。",
+      "passive": {
+        "ignoreDefPct": 0.15
+      },
+      "source": {
+        "chapter": "第十九回「云栈洞悟空收八戒 浮屠山玄奘受心经」",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "xiangyao-baozhang",
+      "name": "降妖宝杖",
+      "type": "weapon",
+      "holder": "sha-wujing",
+      "description": "沙僧对妖类伤害 +15%。",
+      "passive": {
+        "dmgVsDemonPct": 0.15
+      },
+      "source": {
+        "chapter": "第二十二回「八戒大战流沙河 木叉奉法收悟净」",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "jiuhuan-xizhang",
+      "name": "九环锡杖",
+      "type": "weapon",
+      "holder": "tang-sanzang",
+      "description": "唐僧持杖安禅：每回合开始全队气 +10%。",
+      "passive": {
+        "qiRegenPct": 0.1
+      },
+      "source": {
+        "chapter": "第八回「我佛造经传极乐 观音奉旨上长安」",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "suozi-huangjinjia",
+      "name": "锁子黄金甲",
+      "type": "armor",
+      "holder": "sun-wukong",
+      "description": "悟空防御 +8。",
+      "passive": {
+        "defFlat": 8
+      },
+      "source": {
+        "chapter": "第三回「四海千山皆拱伏 九幽十类尽除名」",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "fengchi-zijinguan",
+      "name": "凤翅紫金冠",
+      "type": "armor",
+      "holder": "sun-wukong",
+      "description": "悟空最大气血 +12%。",
+      "passive": {
+        "hpPct": 0.12
+      },
+      "source": {
+        "chapter": "第三回「四海千山皆拱伏 九幽十类尽除名」",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "ousi-buyunlv",
+      "name": "藕丝步云履",
+      "type": "armor",
+      "holder": "sun-wukong",
+      "description": "悟空命中 +3。",
+      "passive": {
+        "hitFlat": 3
+      },
+      "source": {
+        "chapter": "第三回「四海千山皆拱伏 九幽十类尽除名」",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "jinlan-jiasha",
+      "name": "锦襕袈裟",
+      "type": "armor",
+      "holder": "tang-sanzang",
+      "description": "唐僧每场免死一次（受致命伤时以 50% 气血起身）。",
+      "passive": {
+        "deathSave": true,
+        "deathSaveHealPct": 0.5
+      },
+      "source": {
+        "chapter": "第十二回「玄奘秉诚建大会 观音显象化金蝉」",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "jingu-er",
+      "name": "紧箍儿（剧情绑定）",
+      "type": "trinket",
+      "holder": "sun-wukong",
+      "description": "剧情件：与「紧箍儿咒」神通联动。",
+      "passive": {
+        "bindJinguzhou": true
+      },
+      "source": {
+        "chapter": "第十四回「心猿归正 六贼无踪」",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "jiuming-haomao",
+      "name": "救命毫毛",
+      "type": "item",
+      "holder": "sun-wukong",
+      "usesPerBattle": 1,
+      "description": "阵亡后以 50% 气血复活一次（每场限一次）。",
+      "active": {
+        "kind": "revive",
+        "healPct": 0.5
+      },
+      "source": {
+        "chapter": "第十五回「蛇盘山诸神暗佑 鹰愁涧意马收缰」",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "dingfeng-dan",
+      "name": "定风丹",
+      "type": "item",
+      "holder": "sun-wukong",
+      "usesPerBattle": 1,
+      "description": "服用后本场免疫风系伤害。",
+      "passive": {
+        "immuneTo": [
+          "wind"
+        ]
+      },
+      "source": {
+        "chapter": "第二十一回「护法设庄留大圣 须弥灵吉定风魔」",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "pantao",
+      "name": "蟠桃（一次性）",
+      "type": "item",
+      "holder": "party",
+      "usesPerBattle": 2,
+      "description": "全队回复 50% 最大气血。",
+      "active": {
+        "kind": "heal",
+        "power": 0.5,
+        "scope": "party"
+      },
+      "source": {
+        "chapter": "第五回「乱蟠桃大圣偷丹 反天宫诸神捉怪」",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "renshen-guo",
+      "name": "人参果（一次性）",
+      "type": "item",
+      "holder": "party",
+      "usesPerBattle": 2,
+      "description": "气血最低的队友回复 100% 最大气血。",
+      "active": {
+        "kind": "heal",
+        "power": 1.0,
+        "scope": "lowest"
+      },
+      "source": {
+        "chapter": "第二十四回「万寿山大仙留故友 五庄观行者窃人参」",
+        "quote": "",
+        "audit": "approved"
+      }
+    }
+  ]
+}

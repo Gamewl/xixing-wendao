@@ -1,0 +1,1833 @@
+{
+  "version": 1,
+  "note": "81 难敌方与 Boss 配置（v0.3.0 M3）。每条带原著出处；audit=candidate 审核前不生效（Boss 机制仅展示）。属性为基础值（队伍等级 1），运行时按队伍等级与难度缩放。 2026-12-30 夜：按用户要求全部先启用（audit=approved），待用户验收；有问题用户会反馈。 2026-12-30 夜：修正第1/3/7难敌方（心魔/刘洪/老虎），收服关队伍不含被收服者。",
+  "levels": {
+    "1": {
+      "foe": "心魔",
+      "kind": "spirit",
+      "count": 1,
+      "base": {
+        "hp": 53,
+        "atk": 14,
+        "def": 3,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": {
+        "name": "轻慢之障",
+        "description": "金蝉子轻慢佛法所生心障，非外魔；以心性问答破之。",
+        "breakBy": "正念问答"
+      },
+      "skills": [],
+      "source": {
+        "chapter": "第八回「我佛造经传极乐 观音奉旨上长安」/第一百回（金蝉子轻慢佛法被贬，心性之障）",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "2": {
+      "foe": "刘洪",
+      "kind": "human",
+      "count": 1,
+      "base": {
+        "hp": 55,
+        "atk": 14,
+        "def": 4,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第九回 陈光蕊赴任逢灾 江流僧复雠报本",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "3": {
+      "foe": "刘洪",
+      "kind": "human",
+      "count": 1,
+      "base": {
+        "hp": 57,
+        "atk": 15,
+        "def": 4,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第八回附录「陈光蕊赴任逢灾 江流僧复仇报本」（满月抛江）",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "4": {
+      "foe": "刘洪",
+      "kind": "human",
+      "count": 1,
+      "base": {
+        "hp": 59,
+        "atk": 16,
+        "def": 4,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第九回 陈光蕊赴任逢灾 江流僧复雠报本",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "5": {
+      "foe": "老虎",
+      "kind": "beast",
+      "count": 1,
+      "base": {
+        "hp": 60,
+        "atk": 16,
+        "def": 4,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第十三回 陷虎穴金星解厄 双叉岭伯钦留僧",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "6": {
+      "foe": "寅将军",
+      "kind": "demon",
+      "count": 1,
+      "base": {
+        "hp": 62,
+        "atk": 17,
+        "def": 5,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第十三回 陷虎穴金星解厄 双叉岭伯钦留僧",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "7": {
+      "foe": "老虎",
+      "kind": "beast",
+      "count": 1,
+      "base": {
+        "hp": 64,
+        "atk": 17,
+        "def": 5,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第十三回「陷虎穴金星解厄 双叉岭伯钦留僧」",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "8": {
+      "foe": "孙悟空",
+      "kind": "celestial",
+      "count": 1,
+      "base": {
+        "hp": 66,
+        "atk": 18,
+        "def": 5,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第十四回 心猿归正 六贼无踪",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "9": {
+      "foe": "白龙马",
+      "kind": "dragon",
+      "count": 1,
+      "base": {
+        "hp": 68,
+        "atk": 19,
+        "def": 5,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第十五回 蛇盘山诸神暗佑 鹰愁涧意马收缰",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "10": {
+      "foe": "金池长老",
+      "kind": "human",
+      "count": 1,
+      "base": {
+        "hp": 69,
+        "atk": 19,
+        "def": 6,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第十六回 观音院僧谋宝贝 黑风山怪窃袈裟",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "11": {
+      "foe": "黑熊精",
+      "kind": "demon",
+      "count": 1,
+      "base": {
+        "hp": 71,
+        "atk": 20,
+        "def": 6,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第十六回 观音院僧谋宝贝 黑风山怪窃袈裟",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "12": {
+      "foe": "猪八戒",
+      "kind": "celestial",
+      "count": 1,
+      "base": {
+        "hp": 73,
+        "atk": 20,
+        "def": 6,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第十八回 观音院唐僧脱难 高老庄大圣除魔",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "13": {
+      "foe": "黄风怪",
+      "kind": "boss",
+      "count": 1,
+      "base": {
+        "hp": 75,
+        "atk": 21,
+        "def": 6,
+        "hit": 92
+      },
+      "element": "wind",
+      "weakness": "定风丹（免疫风系）",
+      "mechanic": {
+        "name": "三昧神风",
+        "description": "黄风怪吹起三昧神风，风系群伤并降低我方命中；定风丹可免疫。",
+        "breakBy": "定风丹（免疫风系）"
+      },
+      "skills": [
+        {
+          "name": "三昧神风",
+          "element": "wind",
+          "power": 1.5,
+          "turns": 1,
+          "status": null,
+          "description": "风系群伤，命中后我方命中下降（机制预留）",
+          "source": {
+            "chapter": "第二十一回「护法设庄留大圣 须弥灵吉定风魔」",
+            "quote": "",
+            "audit": "approved"
+          }
+        }
+      ],
+      "source": {
+        "chapter": "第二十一回「护法设庄留大圣 须弥灵吉定风魔」",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "14": {
+      "foe": "黄风怪",
+      "kind": "demon",
+      "count": 1,
+      "base": {
+        "hp": 77,
+        "atk": 22,
+        "def": 7,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第二十一回 护法设庄留大圣 须弥灵吉定风魔",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "15": {
+      "foe": "沙僧",
+      "kind": "celestial",
+      "count": 1,
+      "base": {
+        "hp": 78,
+        "atk": 22,
+        "def": 7,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第二十二回 八戒大战流沙河 木叉奉法收悟净",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "16": {
+      "foe": "沙僧",
+      "kind": "celestial",
+      "count": 1,
+      "base": {
+        "hp": 80,
+        "atk": 23,
+        "def": 7,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第二十二回 八戒大战流沙河 木叉奉法收悟净",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "17": {
+      "foe": "黎山老母",
+      "kind": "celestial",
+      "count": 2,
+      "base": {
+        "hp": 82,
+        "atk": 23,
+        "def": 7,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第二十三回 三藏不忘本 四圣试禅心",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "18": {
+      "foe": "镇元大仙",
+      "kind": "celestial",
+      "count": 3,
+      "base": {
+        "hp": 84,
+        "atk": 24,
+        "def": 8,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第二十四回 万寿山大仙留故友 五庄观行者窃人参",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "19": {
+      "foe": "观音菩萨",
+      "kind": "celestial",
+      "count": 2,
+      "base": {
+        "hp": 86,
+        "atk": 25,
+        "def": 8,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第二十六回 孙悟空三岛求方 观世音甘泉活树",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "20": {
+      "foe": "白骨精",
+      "kind": "boss",
+      "count": 2,
+      "base": {
+        "hp": 87,
+        "atk": 25,
+        "def": 8,
+        "hit": 92
+      },
+      "element": null,
+      "weakness": "识破",
+      "mechanic": {
+        "name": "三变解尸",
+        "description": "白骨精三戏变化（少女/老妇/老翁），需在「识破」判定中识破本相，识破后本回合原形毕露。",
+        "breakBy": "识破"
+      },
+      "skills": [],
+      "source": {
+        "chapter": "第二十七回「尸魔三戏唐三藏 圣僧恨逐美猴王」",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "21": {
+      "foe": "黄袍怪",
+      "kind": "demon",
+      "count": 3,
+      "base": {
+        "hp": 89,
+        "atk": 26,
+        "def": 8,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第二十八回 花果山群妖聚义 黑松林三藏逢魔",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "22": {
+      "foe": "百花羞",
+      "kind": "demon",
+      "count": 2,
+      "base": {
+        "hp": 91,
+        "atk": 27,
+        "def": 8,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第二十九回 脱难江流来国土 承恩八戒转山林",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "23": {
+      "foe": "黄袍怪",
+      "kind": "demon",
+      "count": 2,
+      "base": {
+        "hp": 93,
+        "atk": 27,
+        "def": 9,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第三十回 邪魔侵正法 意马忆心猿",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "24": {
+      "foe": "金角大王",
+      "kind": "demon",
+      "count": 3,
+      "base": {
+        "hp": 95,
+        "atk": 28,
+        "def": 9,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第三十二回 平顶山功曹传信 莲花洞木母逢灾",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "25": {
+      "foe": "银角大王",
+      "kind": "demon",
+      "count": 2,
+      "base": {
+        "hp": 96,
+        "atk": 28,
+        "def": 9,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第三十三回 外道迷真性 元神助本心",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "26": {
+      "foe": "青狮精",
+      "kind": "demon",
+      "count": 2,
+      "base": {
+        "hp": 98,
+        "atk": 29,
+        "def": 9,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第三十七回 鬼王夜谒唐三藏 悟空神化引婴儿",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "27": {
+      "foe": "文殊菩萨",
+      "kind": "demon",
+      "count": 3,
+      "base": {
+        "hp": 100,
+        "atk": 30,
+        "def": 10,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第三十九回 一粒丹砂天上得 三年故主世间生",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "28": {
+      "foe": "红孩儿",
+      "kind": "demon",
+      "count": 2,
+      "base": {
+        "hp": 102,
+        "atk": 30,
+        "def": 10,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第四十回 婴儿戏化禅心乱 猿马刀归木母空",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "29": {
+      "foe": "红孩儿",
+      "kind": "demon",
+      "count": 2,
+      "base": {
+        "hp": 103,
+        "atk": 31,
+        "def": 10,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第四十回 婴儿戏化禅心乱 猿马刀归木母空",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "30": {
+      "foe": "红孩儿",
+      "kind": "boss",
+      "count": 3,
+      "base": {
+        "hp": 105,
+        "atk": 31,
+        "def": 10,
+        "hit": 92
+      },
+      "element": "fire",
+      "weakness": "避火诀（火系减免）",
+      "mechanic": {
+        "name": "三昧真火",
+        "description": "红孩儿口吐三昧真火，命中后附加灼烧；避火诀可减免。",
+        "breakBy": "避火诀（火系减免）"
+      },
+      "skills": [
+        {
+          "name": "三昧真火",
+          "element": "fire",
+          "power": 1.6,
+          "turns": 2,
+          "status": "burn",
+          "magnitude": 0.15,
+          "description": "命中附加灼烧，每回合烧损气血",
+          "source": {
+            "chapter": "第四十一回「心猿遭火败 木母被魔擒」",
+            "quote": "",
+            "audit": "approved"
+          }
+        }
+      ],
+      "source": {
+        "chapter": "第四十一回「心猿遭火败 木母被魔擒」",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "31": {
+      "foe": "观音菩萨",
+      "kind": "demon",
+      "count": 2,
+      "base": {
+        "hp": 107,
+        "atk": 32,
+        "def": 11,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第四十二回 大圣殷勤拜南海 观音慈善缚红孩",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "32": {
+      "foe": "小鼍龙",
+      "kind": "demon",
+      "count": 2,
+      "base": {
+        "hp": 109,
+        "atk": 33,
+        "def": 11,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第四十三回 黑河妖孽擒僧去 西洋龙子捉鼍回",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "33": {
+      "foe": "虎力大仙",
+      "kind": "demon",
+      "count": 3,
+      "base": {
+        "hp": 111,
+        "atk": 33,
+        "def": 11,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第四十四回 法身元运逢车力 心正妖邪度脊关",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "34": {
+      "foe": "鹿力大仙",
+      "kind": "demon",
+      "count": 2,
+      "base": {
+        "hp": 112,
+        "atk": 34,
+        "def": 11,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第四十五回 三清观大圣留名 车迟国猴王显法",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "35": {
+      "foe": "唐僧",
+      "kind": "demon",
+      "count": 2,
+      "base": {
+        "hp": 114,
+        "atk": 34,
+        "def": 12,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第四十六回 外道弄强欺正法 心猿显圣灭诸邪",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "36": {
+      "foe": "灵感大王",
+      "kind": "demon",
+      "count": 3,
+      "base": {
+        "hp": 116,
+        "atk": 35,
+        "def": 12,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第四十七回 圣僧夜阻通天水 金木垂慈救小童",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "37": {
+      "foe": "灵感大王",
+      "kind": "demon",
+      "count": 2,
+      "base": {
+        "hp": 118,
+        "atk": 36,
+        "def": 12,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第四十八回 魔弄寒风飘大雪 僧思拜佛履层冰",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "38": {
+      "foe": "观音菩萨",
+      "kind": "demon",
+      "count": 2,
+      "base": {
+        "hp": 120,
+        "atk": 36,
+        "def": 12,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第四十九回 三藏有灾沉水宅 观音救难现鱼篮",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "39": {
+      "foe": "青牛精",
+      "kind": "demon",
+      "count": 3,
+      "base": {
+        "hp": 121,
+        "atk": 37,
+        "def": 13,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第五十回 情乱性从因爱欲 神昏心动遇魔头",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "40": {
+      "foe": "青牛精",
+      "kind": "boss",
+      "count": 2,
+      "base": {
+        "hp": 123,
+        "atk": 37,
+        "def": 13,
+        "hit": 92
+      },
+      "element": null,
+      "weakness": "识破/如来暗示（后续机制）",
+      "mechanic": {
+        "name": "金刚琢收兵",
+        "description": "青牛精抛金刚琢套走我方兵器，我方一回合无法攻击。",
+        "breakBy": "识破/如来暗示（后续机制）"
+      },
+      "skills": [
+        {
+          "name": "金刚琢收兵",
+          "element": null,
+          "power": 0.0,
+          "turns": 1,
+          "status": "sealed",
+          "description": "套走兵器：目标一回合无法行动（以封禁呈现）",
+          "source": {
+            "chapter": "第五十回「情乱性从因爱欲 神昏心动遇魔头」",
+            "quote": "",
+            "audit": "approved"
+          }
+        }
+      ],
+      "source": {
+        "chapter": "第五十回「情乱性从因爱欲 神昏心动遇魔头」",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "41": {
+      "foe": "太上老君",
+      "kind": "demon",
+      "count": 2,
+      "base": {
+        "hp": 125,
+        "atk": 38,
+        "def": 13,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第五十二回 悟空大闹金兜洞 如来暗示主人公",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "42": {
+      "foe": "如意真仙",
+      "kind": "demon",
+      "count": 3,
+      "base": {
+        "hp": 127,
+        "atk": 39,
+        "def": 13,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第五十三回 禅主吞餐怀鬼孕 黄婆运水解邪胎",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "43": {
+      "foe": "女儿国国王",
+      "kind": "demon",
+      "count": 2,
+      "base": {
+        "hp": 129,
+        "atk": 39,
+        "def": 13,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第五十四回 法性西来逢女国 心猿定计脱烟花",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "44": {
+      "foe": "蝎子精",
+      "kind": "demon",
+      "count": 2,
+      "base": {
+        "hp": 130,
+        "atk": 40,
+        "def": 14,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第五十五回 色邪淫戏唐三藏 性正修持不坏身",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "45": {
+      "foe": "六耳猕猴",
+      "kind": "demon",
+      "count": 3,
+      "base": {
+        "hp": 132,
+        "atk": 40,
+        "def": 14,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第五十六回 神狂诛草寇 道迷放心猿",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "46": {
+      "foe": "六耳猕猴",
+      "kind": "boss",
+      "count": 2,
+      "base": {
+        "hp": 134,
+        "atk": 41,
+        "def": 14,
+        "hit": 92
+      },
+      "element": null,
+      "weakness": "照妖镜/识破",
+      "mechanic": {
+        "name": "真假难辨",
+        "description": "六耳猕猴变化作悟空本相，需「识破」判定分辨真假，识破失败受重击。",
+        "breakBy": "照妖镜/识破"
+      },
+      "skills": [
+        {
+          "name": "分身棍法",
+          "element": null,
+          "power": 1.8,
+          "turns": 1,
+          "status": null,
+          "description": "真假分身双击",
+          "source": {
+            "chapter": "第五十八回「二心搅乱大乾坤 一体难修真寂灭」",
+            "quote": "",
+            "audit": "approved"
+          }
+        }
+      ],
+      "source": {
+        "chapter": "第五十八回「二心搅乱大乾坤 一体难修真寂灭」",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "47": {
+      "foe": "铁扇公主",
+      "kind": "demon",
+      "count": 2,
+      "base": {
+        "hp": 136,
+        "atk": 42,
+        "def": 14,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第五十九回 唐三藏路阻火焰山 孙行者一调芭蕉扇",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "48": {
+      "foe": "铁扇公主",
+      "kind": "demon",
+      "count": 3,
+      "base": {
+        "hp": 138,
+        "atk": 42,
+        "def": 15,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第五十九回 唐三藏路阻火焰山 孙行者一调芭蕉扇",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "49": {
+      "foe": "牛魔王",
+      "kind": "boss",
+      "count": 2,
+      "base": {
+        "hp": 139,
+        "atk": 43,
+        "def": 15,
+        "hit": 92
+      },
+      "element": null,
+      "weakness": "芭蕉扇（风系）",
+      "mechanic": {
+        "name": "变身斗法",
+        "description": "牛魔王连番变化（百丈魔躯/原身白牛），按变化形态切换攻防。",
+        "breakBy": "芭蕉扇（风系）"
+      },
+      "skills": [
+        {
+          "name": "魔躯横扫",
+          "element": null,
+          "power": 1.6,
+          "turns": 1,
+          "status": null,
+          "description": "百丈魔躯横扫",
+          "source": {
+            "chapter": "第六十一回「猪八戒助力败魔王 孙行者三调芭蕉扇」",
+            "quote": "",
+            "audit": "approved"
+          }
+        }
+      ],
+      "source": {
+        "chapter": "第六十一回「猪八戒助力败魔王 孙行者三调芭蕉扇」",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "50": {
+      "foe": "九头虫",
+      "kind": "demon",
+      "count": 2,
+      "base": {
+        "hp": 141,
+        "atk": 43,
+        "def": 15,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第六十二回 涤垢洗心惟扫塔 缚魔归主乃修身",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "51": {
+      "foe": "九头虫",
+      "kind": "demon",
+      "count": 3,
+      "base": {
+        "hp": 143,
+        "atk": 44,
+        "def": 15,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第六十三回 二僧荡怪闹龙宫 群圣除邪获宝贝",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "52": {
+      "foe": "树精",
+      "kind": "demon",
+      "count": 2,
+      "base": {
+        "hp": 145,
+        "atk": 45,
+        "def": 16,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第六十四回 荆棘岭悟能努力 木仙庵三藏谈诗",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "53": {
+      "foe": "黄眉怪",
+      "kind": "demon",
+      "count": 2,
+      "base": {
+        "hp": 146,
+        "atk": 45,
+        "def": 16,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第六十五回 妖邪假设小雷音 四众皆遭大厄难",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "54": {
+      "foe": "黄眉怪",
+      "kind": "boss",
+      "count": 3,
+      "base": {
+        "hp": 148,
+        "atk": 46,
+        "def": 16,
+        "hit": 92
+      },
+      "element": null,
+      "weakness": "弥勒后天袋子（剧情）",
+      "mechanic": {
+        "name": "人种袋收人",
+        "description": "黄眉怪抛人种袋收我方法宝，被收者一回合无法行动。",
+        "breakBy": "弥勒后天袋子（剧情）"
+      },
+      "skills": [
+        {
+          "name": "人种袋",
+          "element": null,
+          "power": 0.0,
+          "turns": 1,
+          "status": "stun",
+          "description": "收人：目标一回合无法行动",
+          "source": {
+            "chapter": "第六十五回「妖邪假设小雷音 四众皆遭大厄难」",
+            "quote": "",
+            "audit": "approved"
+          }
+        }
+      ],
+      "source": {
+        "chapter": "第六十五回「妖邪假设小雷音 四众皆遭大厄难」",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "55": {
+      "foe": "红鳞大蟒",
+      "kind": "demon",
+      "count": 2,
+      "base": {
+        "hp": 150,
+        "atk": 46,
+        "def": 16,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第六十七回 拯救驼罗禅性稳 脱离秽污道心清",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "56": {
+      "foe": "赛太岁",
+      "kind": "boss",
+      "count": 2,
+      "base": {
+        "hp": 152,
+        "atk": 47,
+        "def": 17,
+        "hit": 92
+      },
+      "element": null,
+      "weakness": "盗铃换假（剧情）",
+      "mechanic": {
+        "name": "紫金铃三昧",
+        "description": "赛太岁摇紫金铃放火放烟放沙，群体三连伤害。",
+        "breakBy": "盗铃换假（剧情）"
+      },
+      "skills": [
+        {
+          "name": "紫金铃",
+          "element": "fire",
+          "power": 1.2,
+          "turns": 1,
+          "status": null,
+          "description": "放火放烟放沙三连",
+          "source": {
+            "chapter": "第七十一回「行者假名降怪犼 观音现象伏妖王」",
+            "quote": "",
+            "audit": "approved"
+          }
+        }
+      ],
+      "source": {
+        "chapter": "第七十一回「行者假名降怪犼 观音现象伏妖王」",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "57": {
+      "foe": "金毛犼",
+      "kind": "demon",
+      "count": 3,
+      "base": {
+        "hp": 154,
+        "atk": 48,
+        "def": 17,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第七十回 妖魔宝放烟沙火 悟空计盗紫金铃",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "58": {
+      "foe": "蜘蛛精_红",
+      "kind": "demon",
+      "count": 2,
+      "base": {
+        "hp": 155,
+        "atk": 48,
+        "def": 17,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第七十二回 盘丝洞七情迷本 濯垢泉八戒忘形",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "59": {
+      "foe": "百眼魔君",
+      "kind": "demon",
+      "count": 2,
+      "base": {
+        "hp": 157,
+        "atk": 49,
+        "def": 17,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第七十三回 情因旧恨生灾毒 心主遭魔幸破光",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "60": {
+      "foe": "青狮精",
+      "kind": "boss",
+      "count": 3,
+      "base": {
+        "hp": 159,
+        "atk": 50,
+        "def": 17,
+        "hit": 92
+      },
+      "element": null,
+      "weakness": "腹中作怪",
+      "mechanic": {
+        "name": "吞人",
+        "description": "青狮精张口吞人，被吞者一回合无法行动。",
+        "breakBy": "腹中作怪"
+      },
+      "skills": [
+        {
+          "name": "吞人",
+          "element": null,
+          "power": 0.0,
+          "turns": 1,
+          "status": "stun",
+          "description": "吞人：目标一回合无法行动",
+          "source": {
+            "chapter": "第七十四回「长庚传报魔头狠 行者施为变化能」",
+            "quote": "",
+            "audit": "approved"
+          }
+        }
+      ],
+      "source": {
+        "chapter": "第七十四回「长庚传报魔头狠 行者施为变化能」",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "61": {
+      "foe": "白象精",
+      "kind": "boss",
+      "count": 2,
+      "base": {
+        "hp": 161,
+        "atk": 50,
+        "def": 18,
+        "hit": 92
+      },
+      "element": null,
+      "weakness": "金箍棒捅鼻",
+      "mechanic": {
+        "name": "卷鼻",
+        "description": "白象精长鼻卷人，被卷者一回合无法行动。",
+        "breakBy": "金箍棒捅鼻"
+      },
+      "skills": [
+        {
+          "name": "卷鼻",
+          "element": null,
+          "power": 0.0,
+          "turns": 1,
+          "status": "stun",
+          "description": "卷鼻：目标一回合无法行动",
+          "source": {
+            "chapter": "第七十五回「心猿钻透阴阳窍 魔王还归大道真」",
+            "quote": "",
+            "audit": "approved"
+          }
+        }
+      ],
+      "source": {
+        "chapter": "第七十五回「心猿钻透阴阳窍 魔王还归大道真」",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "62": {
+      "foe": "大鹏金翅雕",
+      "kind": "boss",
+      "count": 2,
+      "base": {
+        "hp": 163,
+        "atk": 51,
+        "def": 18,
+        "hit": 92
+      },
+      "element": null,
+      "weakness": "如来降伏（剧情）",
+      "mechanic": {
+        "name": "双翅席卷",
+        "description": "大鹏金翅雕双翅扇动，群体风伤；飞遁先手。",
+        "breakBy": "如来降伏（剧情）"
+      },
+      "skills": [
+        {
+          "name": "双翅席卷",
+          "element": "wind",
+          "power": 1.5,
+          "turns": 1,
+          "status": null,
+          "description": "双翅扇动，群体风伤",
+          "source": {
+            "chapter": "第七十七回「群魔欺本性 一体拜真如」",
+            "quote": "",
+            "audit": "approved"
+          }
+        }
+      ],
+      "source": {
+        "chapter": "第七十七回「群魔欺本性 一体拜真如」",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "63": {
+      "foe": "白鹿精",
+      "kind": "demon",
+      "count": 3,
+      "base": {
+        "hp": 164,
+        "atk": 51,
+        "def": 18,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第七十八回 比丘怜子遣阴神 金殿识魔谈道德",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "64": {
+      "foe": "白鹿精",
+      "kind": "demon",
+      "count": 2,
+      "base": {
+        "hp": 166,
+        "atk": 52,
+        "def": 18,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第七十九回 寻洞擒妖逢老寿 当朝正主救婴儿",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "65": {
+      "foe": "金鼻白毛老鼠精",
+      "kind": "demon",
+      "count": 2,
+      "base": {
+        "hp": 168,
+        "atk": 53,
+        "def": 19,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第八十回 姹女育阳求配偶 心猿护主识妖邪",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "66": {
+      "foe": "唐僧",
+      "kind": "demon",
+      "count": 3,
+      "base": {
+        "hp": 170,
+        "atk": 53,
+        "def": 19,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第八十一回 镇海寺心猿知怪 黑松林三众寻师",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "67": {
+      "foe": "金鼻白毛老鼠精",
+      "kind": "demon",
+      "count": 2,
+      "base": {
+        "hp": 172,
+        "atk": 54,
+        "def": 19,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第八十二回 姹女求阳 元神护道",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "68": {
+      "foe": "灭法国王",
+      "kind": "demon",
+      "count": 2,
+      "base": {
+        "hp": 173,
+        "atk": 54,
+        "def": 19,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第八十四回 难灭伽持圆大觉 法王成正体天然",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "69": {
+      "foe": "豹子精",
+      "kind": "demon",
+      "count": 3,
+      "base": {
+        "hp": 175,
+        "atk": 55,
+        "def": 20,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第八十五回 心猿妒木母 魔主计吞禅",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "70": {
+      "foe": "郡侯",
+      "kind": "demon",
+      "count": 2,
+      "base": {
+        "hp": 177,
+        "atk": 56,
+        "def": 20,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第八十七回 凤仙郡冒天止雨 孙大圣劝善施霖",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "71": {
+      "foe": "黄狮精",
+      "kind": "demon",
+      "count": 2,
+      "base": {
+        "hp": 179,
+        "atk": 56,
+        "def": 20,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第八十八回 禅到玉华施法会 心猿木母授门人",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "72": {
+      "foe": "黄狮精",
+      "kind": "demon",
+      "count": 3,
+      "base": {
+        "hp": 181,
+        "atk": 57,
+        "def": 20,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第八十九回 黄狮精虚设钉钯宴 金木土计闹豹头山",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "73": {
+      "foe": "九灵元圣",
+      "kind": "boss",
+      "count": 2,
+      "base": {
+        "hp": 182,
+        "atk": 57,
+        "def": 21,
+        "hit": 92
+      },
+      "element": null,
+      "weakness": "太乙救苦天尊（剧情）",
+      "mechanic": {
+        "name": "九口擒人",
+        "description": "九灵元圣九口齐张，多段擒拿攻击。",
+        "breakBy": "太乙救苦天尊（剧情）"
+      },
+      "skills": [
+        {
+          "name": "九口擒人",
+          "element": null,
+          "power": 1.5,
+          "turns": 1,
+          "status": null,
+          "description": "九口齐张多段擒拿",
+          "source": {
+            "chapter": "第九十回「师狮授受同归一 盗道缠禅静九灵」",
+            "quote": "",
+            "audit": "approved"
+          }
+        }
+      ],
+      "source": {
+        "chapter": "第九十回「师狮授受同归一 盗道缠禅静九灵」",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "74": {
+      "foe": "九灵元圣",
+      "kind": "demon",
+      "count": 2,
+      "base": {
+        "hp": 184,
+        "atk": 58,
+        "def": 21,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第九十一回 金平府元夜观灯 玄英洞唐僧供状",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "75": {
+      "foe": "犀牛精",
+      "kind": "demon",
+      "count": 3,
+      "base": {
+        "hp": 186,
+        "atk": 59,
+        "def": 21,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第九十二回 三僧大战青龙山 四星挟捉犀牛怪",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "76": {
+      "foe": "玉兔精",
+      "kind": "demon",
+      "count": 2,
+      "base": {
+        "hp": 188,
+        "atk": 59,
+        "def": 21,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第九十三回 给孤园问古谈因 天竺国朝王遇偶",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "77": {
+      "foe": "寇员外",
+      "kind": "demon",
+      "count": 2,
+      "base": {
+        "hp": 190,
+        "atk": 60,
+        "def": 22,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第九十六回 寇员外喜待高僧 唐长老不贪富贵",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "78": {
+      "foe": "接引佛祖",
+      "kind": "demon",
+      "count": 3,
+      "base": {
+        "hp": 191,
+        "atk": 60,
+        "def": 22,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第九十八回 猿熟马驯方脱壳 功成行满见真如",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "79": {
+      "foe": "阿傩尊者",
+      "kind": "demon",
+      "count": 2,
+      "base": {
+        "hp": 193,
+        "atk": 61,
+        "def": 22,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第九十八回 猿熟马驯方脱壳 功成行满见真如",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "80": {
+      "foe": "通天河老鼋",
+      "kind": "demon",
+      "count": 2,
+      "base": {
+        "hp": 195,
+        "atk": 62,
+        "def": 22,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第九十九回 九九数完魔灭尽 三三行满道归根",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    "81": {
+      "foe": "唐太宗",
+      "kind": "demon",
+      "count": 3,
+      "base": {
+        "hp": 197,
+        "atk": 62,
+        "def": 22,
+        "hit": 88
+      },
+      "element": null,
+      "weakness": null,
+      "mechanic": null,
+      "skills": [],
+      "source": {
+        "chapter": "第一百回 径回东土 五圣成真",
+        "quote": "",
+        "audit": "approved"
+      }
+    }
+  }
+}

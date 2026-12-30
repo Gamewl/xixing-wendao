@@ -1,0 +1,270 @@
+:root {
+  color-scheme: dark;
+  font-family: "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
+  background: #050d17;
+  --gold: #d4a017;
+  --gold-bright: #ffd76b;
+  --ink: #06121f;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #050d17;
+}
+
+body {
+  background:
+    radial-gradient(ellipse 58% 70% at 50% 46%, rgba(34, 67, 88, 0.42) 0%, rgba(8, 21, 35, 0) 68%),
+    radial-gradient(ellipse 80% 45% at 50% 102%, rgba(150, 92, 35, 0.18) 0%, rgba(5, 13, 23, 0) 70%),
+    #050d17;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.22;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.72' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.38'/%3E%3C/svg%3E");
+  mix-blend-mode: soft-light;
+}
+
+#app {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+#game {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+
+#game canvas {
+  display: block;
+  border-radius: 20px;
+  outline: 1px solid rgba(242, 193, 78, 0.26);
+  outline-offset: -1px;
+  box-shadow:
+    0 34px 90px rgba(0, 0, 0, 0.68),
+    0 0 0 1px rgba(5, 13, 23, 0.9),
+    0 0 70px rgba(212, 160, 23, 0.1);
+  touch-action: none;
+}
+
+#game canvas:focus {
+  outline: 1px solid rgba(255, 215, 107, 0.65);
+  outline-offset: -1px;
+}
+
+/* 竖屏旋转提示：横屏 1280×720 游戏在竖屏下仍可运行，仅提示旋转设备。
+   pointer-events: none 保证不拦截 #game 画布的任何触控。 */
+#rotate-hint {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  padding: 24px;
+  pointer-events: none;
+  user-select: none;
+  text-align: center;
+  color: #f5e6ba;
+  background:
+    radial-gradient(ellipse 60% 42% at 50% 46%, rgba(245, 197, 88, 0.12) 0%, rgba(7, 22, 36, 0) 70%),
+    linear-gradient(180deg, rgba(5, 13, 23, 0.94) 0%, rgba(8, 20, 33, 0.94) 100%);
+}
+
+#rotate-hint.is-visible {
+  display: flex;
+}
+
+.rotate-hint-icon {
+  width: 108px;
+  height: 108px;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid rgba(240, 196, 106, 0.72);
+  border-radius: 50%;
+  color: #ffe9b1;
+  font-size: 58px;
+  line-height: 1;
+  text-shadow: 0 0 22px rgba(255, 205, 105, 0.5);
+  background: rgba(11, 29, 48, 0.72);
+  box-shadow:
+    inset 0 0 24px rgba(255, 205, 105, 0.12),
+    0 10px 34px rgba(0, 0, 0, 0.5);
+  animation: rotate-hint-spin 2.4s linear infinite;
+}
+
+.rotate-hint-text {
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-indent: 0.12em;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
+}
+
+@keyframes rotate-hint-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* CSS 兜底：JS 尚未初始化时也按方向自动显示（JS 路径与之保持一致）。 */
+@media (orientation: portrait) {
+  #rotate-hint {
+    display: flex;
+  }
+}
+
+/* Fast first paint while Phaser boots. */
+#boot-splash {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  color: #f5e6ba;
+  background:
+    radial-gradient(ellipse 55% 36% at 50% 46%, rgba(245, 197, 88, 0.17) 0%, rgba(7, 22, 36, 0) 72%),
+    linear-gradient(180deg, #071624 0%, #0c2234 48%, #07131f 100%);
+  opacity: 1;
+  transition: opacity 0.38s ease, visibility 0s linear 0.38s;
+}
+
+#boot-splash.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.splash-glow {
+  position: absolute;
+  top: 31%;
+  left: 50%;
+  width: 420px;
+  height: 420px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 208, 110, 0.2) 0%, rgba(255, 208, 110, 0.05) 46%, transparent 70%);
+  filter: blur(4px);
+}
+
+.splash-seal {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  margin-bottom: 22px;
+  border: 1.5px solid #f0c46a;
+  border-radius: 7px;
+  color: #ffe9b1;
+  background: #b22033;
+  font-size: 27px;
+  font-weight: 700;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+  transform: rotate(-3deg);
+}
+
+.splash-title {
+  position: relative;
+  color: #f9d77e;
+  font-size: clamp(46px, 8vw, 82px);
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  text-indent: 0.14em;
+  text-shadow:
+    0 3px 0 #6e4410,
+    0 0 34px rgba(255, 205, 105, 0.36);
+}
+
+.splash-rule {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+  color: rgba(244, 215, 160, 0.75);
+  font-size: 11px;
+}
+
+.splash-rule span {
+  width: 66px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(244, 215, 160, 0.62));
+}
+
+.splash-rule span:last-child {
+  transform: scaleX(-1);
+}
+
+.splash-sub {
+  position: relative;
+  margin-top: 14px;
+  color: rgba(242, 228, 196, 0.86);
+  font-size: 17px;
+  letter-spacing: 0.34em;
+  text-indent: 0.34em;
+}
+
+.splash-loading {
+  position: absolute;
+  bottom: 8vh;
+  color: rgba(220, 207, 176, 0.56);
+  font-size: 13px;
+  letter-spacing: 0.2em;
+  animation: splash-breathe 1.8s ease-in-out infinite;
+}
+
+@keyframes splash-breathe {
+  0%,
+  100% {
+    opacity: 0.38;
+  }
+  50% {
+    opacity: 0.86;
+  }
+}
+
+@media (max-width: 840px), (max-height: 640px) {
+  #game canvas {
+    border-radius: 0;
+    outline: none;
+    box-shadow: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-loading {
+    animation: none;
+  }
+
+  .rotate-hint-icon {
+    animation: none;
+  }
+}

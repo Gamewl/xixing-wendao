@@ -1,0 +1,23 @@
+{
+  "name": "西行问道",
+  "nameEn": "XixingWenDao",
+  "version": "2.0.0",
+  "engine": "Phaser3 + TypeScript + Vite",
+  "orientation": "landscape",
+  "designResolution": {
+    "width": 1280,
+    "height": 720
+  },
+  "difficulties": [
+    "基础",
+    "困难",
+    "地狱"
+  ],
+  "questionsPerDifficulty": {
+    "基础": 6,
+    "困难": 10,
+    "地狱": 15
+  },
+  "saveKey": "xixing_wendao_save_v1",
+  "saveSchemaVersion": 3
+}

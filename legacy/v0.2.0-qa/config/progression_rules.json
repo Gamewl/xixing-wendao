@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "maxLevel": 50,
+  "tier1": { "from": 1, "to": 30, "perLevel": 100 },
+  "tier2": { "anchorLevel": 30, "anchorExp": 2900, "linear": 200, "quadratic": 25, "steps": 20 },
+  "slots": [
+    { "fromLevel": 1, "toLevel": 9, "count": 2 },
+    { "fromLevel": 10, "toLevel": 50, "count": 3 }
+  ],
+  "freeHintBonusLevels": [10, 20, 30, 40, 50]
+}

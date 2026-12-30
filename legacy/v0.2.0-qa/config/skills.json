@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "skills": [
+    {
+      "id": "guanyin-hint",
+      "name": "观音提示",
+      "glyph": "音",
+      "maxLevel": 3,
+      "effect": "每局免费提示 +{level} 次",
+      "unlock": { "type": "initial" },
+      "unlockCost": null,
+      "upgrades": [
+        { "toLevel": 2, "requireLevel": 10, "cost": { "lingshi": 20, "jingwen": 1 } },
+        { "toLevel": 3, "requireLevel": 20, "cost": { "lingshi": 40, "jingwen": 2 } }
+      ]
+    },
+    {
+      "id": "staff-strike",
+      "name": "金箍棒怒击",
+      "glyph": "棒",
+      "maxLevel": 3,
+      "effect": "首次通关灵力 +{level}0%（向下取整）",
+      "unlock": { "type": "playerLevel", "value": 3 },
+      "unlockCost": { "lingshi": 20 },
+      "upgrades": [
+        { "toLevel": 2, "requireLevel": 10, "cost": { "lingshi": 30, "jingwen": 1 } },
+        { "toLevel": 3, "requireLevel": 20, "cost": { "lingshi": 60, "jingwen": 2 } }
+      ]
+    },
+    {
+      "id": "fiery-eyes",
+      "name": "火眼金睛",
+      "glyph": "睛",
+      "maxLevel": 3,
+      "effect": "每局前 {level} 道可排除题自动排除一个错误项",
+      "unlock": { "type": "honor", "value": 20 },
+      "unlockCost": { "lingshi": 30 },
+      "upgrades": [
+        { "toLevel": 2, "requireLevel": 10, "cost": { "lingshi": 30, "jingwen": 1 } },
+        { "toLevel": 3, "requireLevel": 20, "cost": { "lingshi": 60, "jingwen": 2 } }
+      ]
+    },
+    {
+      "id": "somersault-cloud",
+      "name": "筋斗云",
+      "glyph": "云",
+      "maxLevel": 1,
+      "effect": "舆图增加跳转已解锁节点的选点入口",
+      "unlock": { "type": "codex", "value": 10 },
+      "unlockCost": { "lingshi": 20 },
+      "upgrades": []
+    },
+    {
+      "id": "headband-shield",
+      "name": "紧箍咒护体",
+      "glyph": "箍",
+      "maxLevel": 3,
+      "effect": "每局前 {level} 次答错不扣分",
+      "unlock": { "type": "hellClear", "value": 1 },
+      "unlockCost": { "lingshi": 40 },
+      "upgrades": [
+        { "toLevel": 2, "requireLevel": 10, "cost": { "lingshi": 40, "jingwen": 1 } },
+        { "toLevel": 3, "requireLevel": 20, "cost": { "lingshi": 80, "jingwen": 2 } }
+      ]
+    },
+    {
+      "id": "banana-fan",
+      "name": "芭蕉扇清凉",
+      "glyph": "扇",
+      "maxLevel": 1,
+      "effect": "每局第一次手动提示额外排除一个错误项",
+      "unlock": { "type": "anyPerfect", "value": 1 },
+      "unlockCost": { "lingshi": 30 },
+      "upgrades": []
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "基础": { "count": 3, "hintFree": 1, "penalty": "light", "rewardMul": 1.0, "lingshi": 2 },
+  "困难": { "count": 5, "hintFree": 0, "penalty": "medium", "rewardMul": 1.5, "lingshi": 4 },
+  "地狱": { "count": 10, "hintFree": 0, "penalty": "heavy", "rewardMul": 2.5, "lingshi": 8 }
+}

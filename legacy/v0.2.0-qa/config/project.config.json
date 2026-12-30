@@ -1,0 +1,13 @@
+{
+  "name": "西行问道",
+  "nameEn": "XixingWenDao",
+  "version": "0.2.0",
+  "engine": "Phaser3 + TypeScript + Vite (Harness first) / Cocos Creator 3.x (formal)",
+  "orientation": "portrait",
+  "designResolution": { "width": 720, "height": 1280 },
+  "difficulties": ["基础", "困难", "地狱"],
+  "questionsPerDifficulty": { "基础": 3, "困难": 5, "地狱": 10 },
+  "maxSkillsEquipped": 3,
+  "saveKey": "xixing_wendao_save_v1",
+  "saveSchemaVersion": 2
+}

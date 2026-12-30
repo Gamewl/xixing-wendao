@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "achievements": [
+    { "id": "first-light", "name": "初入西行", "description": "点亮至少 1 难", "honor": 5, "condition": { "type": "litCountMin", "value": 1 } },
+    { "id": "any-perfect", "name": "三难皆明", "description": "至少 1 关三档通关", "honor": 10, "condition": { "type": "perfectCountMin", "value": 1 } },
+    { "id": "ten-lit", "name": "十难皆明", "description": "点亮至少 10 难", "honor": 10, "condition": { "type": "litCountMin", "value": 10 } },
+    { "id": "bone-demon", "name": "白骨克星", "description": "点亮第 20 难", "honor": 10, "condition": { "type": "levelLit", "value": 20 } },
+    { "id": "first-hell", "name": "地狱初行", "description": "至少通关 1 个地狱难度", "honor": 10, "condition": { "type": "hellClearMin", "value": 1 } },
+    { "id": "no-hint-master", "name": "无提示通关大师", "description": "10 个不同关卡难度无提示通关", "honor": 15, "condition": { "type": "noHintClearMin", "value": 10 } },
+    { "id": "flame-mountain", "name": "火焰山征服者", "description": "点亮第 49 难", "honor": 15, "condition": { "type": "levelLit", "value": 49 } },
+    { "id": "fifty-lit", "name": "五十难破", "description": "点亮至少 50 难", "honor": 25, "condition": { "type": "litCountMin", "value": 50 } },
+    { "id": "all-lit", "name": "八十一难全通", "description": "点亮全部 81 难", "honor": 60, "condition": { "type": "litCountMin", "value": 81 } },
+    { "id": "all-perfect", "name": "全图圆满", "description": "81 难全部三档通关", "honor": 100, "condition": { "type": "perfectCountMin", "value": 81 } },
+    { "id": "hell-perfect", "name": "地狱全完美", "description": "81 难地狱均有原始全对记录", "honor": 80, "condition": { "type": "rawPerfectHellCount", "value": 81 } }
+  ],
+  "titles": [
+    { "name": "行脚僧", "minHonor": 0 },
+    { "name": "取经人", "minHonor": 30 },
+    { "name": "齐天大圣", "minHonor": 100 },
+    { "name": "灵山行者", "minHonor": 240 }
+  ]
+}

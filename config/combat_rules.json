@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "maxQi": 100,
+  "qiGainCorrect": 20,
+  "qiGainComboBonus": 10,
+  "comboMultipliers": [1.0, 1.25, 1.5, 2.0],
+  "skillFailQiFactor": 0.2,
+  "skillComboBonusPerLayer": 0.25,
+  "defenseReduction": 0.6,
+  "perfectBlockCombo": 3,
+  "defendDamageReduction": 0.3,
+  "counterAttackFactor": 0.5,
+  "enemyDamagePct": 0.12,
+  "counterPct": 0.08,
+  "difficultyMultipliers": { "基础": 1.0, "困难": 1.4, "地狱": 2.0 },
+  "eval": {
+    "hpWeight": 0.3,
+    "accuracyWeight": 0.3,
+    "comboWeight": 0.2,
+    "roundWeight": 0.2,
+    "perfectAccuracy": 1.0,
+    "maxBonusRounds": 8
+  },
+  "expReward": { "base": 20, "bossBonus": 60, "firstClearBonus": 20 },
+  "loot": { "lingshiPerStar": 1, "jingwenPerPerfect": 1 }
+}

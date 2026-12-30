@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "note": "战斗动画定义（M4）：事件类型/行动 → 演出步骤。tween+粒子程序化兜底，快速战斗跳过演出。素材（关键帧/粒子图）就位后按 asset 字段自动替换，缺失一律程序化。",
+  "actions": {
+    "attack": "lunge",
+    "skill": "spark",
+    "artifact": "spark",
+    "divine": "transform",
+    "item": "rise",
+    "defend": "guard",
+    "flee": "fade"
+  },
+  "events": {
+    "hit": "shake",
+    "damage": "shake",
+    "critical": "spark",
+    "miss": "lunge",
+    "countered": "shake",
+    "heal": "rise",
+    "ko": "fade",
+    "blocked": "guard",
+    "partial-block": "guard",
+    "defense-offered": "lunge",
+    "enemy-turn": "lunge",
+    "victory": "spark",
+    "defeat": "fade",
+    "status": "spark",
+    "qi": "rise"
+  },
+  "steps": {
+    "lunge": { "kind": "tween", "motion": "lunge", "distance": 64, "duration": 180, "yoyo": true, "sfx": null },
+    "shake": { "kind": "tween", "motion": "shake", "amplitude": 6, "duration": 220, "flash": "0xffffff", "sfx": null },
+    "spark": { "kind": "particles", "motion": "spark", "count": 14, "duration": 420, "color": "0xffd76b", "sfx": "combat-crit" },
+    "transform": { "kind": "tween", "motion": "transform", "scale": 1.18, "duration": 320, "yoyo": true, "sfx": "combat-skill" },
+    "rise": { "kind": "tween", "motion": "rise", "distance": 22, "duration": 260, "yoyo": true, "sfx": "combat-heal" },
+    "guard": { "kind": "tween", "motion": "guard", "scale": 1.06, "duration": 160, "yoyo": true, "sfx": "combat-block" },
+    "fade": { "kind": "tween", "motion": "fade", "alpha": 0.18, "duration": 300, "sfx": null }
+  },
+  "fastCombat": {
+    "skipAllSteps": true,
+    "keep": []
+  }
+}

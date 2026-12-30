@@ -1,0 +1,10 @@
+[
+  { "from": 1, "to": 10, "ordinal": "第一程", "title": "缘起与初难" },
+  { "from": 11, "to": 20, "ordinal": "第二程", "title": "白骨与金角" },
+  { "from": 21, "to": 30, "ordinal": "第三程", "title": "乌鸡车迟通天" },
+  { "from": 31, "to": 40, "ordinal": "第四程", "title": "金兜女儿真假" },
+  { "from": 41, "to": 50, "ordinal": "第五程", "title": "火焰盘丝黄花" },
+  { "from": 51, "to": 60, "ordinal": "第六程", "title": "狮驼比丘无底" },
+  { "from": 61, "to": 70, "ordinal": "第七程", "title": "玉华天竺" },
+  { "from": 71, "to": 81, "ordinal": "第八程", "title": "最终与圆满" }
+]

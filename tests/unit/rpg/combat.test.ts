@@ -1,0 +1,308 @@
+import { describe, expect, it } from 'vitest';
+import {
+  applyEnemyStep,
+  beginEnemyStep,
+  comboMultiplier,
+  computeEvaluation,
+  createCombat,
+  qiGainFor,
+  resolvePartyAction,
+  rhythmicDamage,
+  scaleEnemyForDifficulty,
+  statsForLevel,
+  emptyMods,
+  type CombatState,
+  type UnitStats,
+} from '../../../src/domain/rpg/combat';
+import { partyForNan, partyUnitsForNan, teamLevelFromExp } from '../../../src/domain/rpg/team';
+import { createBattlePool } from '../../../src/domain/rpg/questionPools';
+import { loadQuestionBank } from '../../../src/data/questionBank';
+
+function enemy(id: string, name: string, hp: number, atk: number, def: number, isCore = false): UnitStats {
+  return {
+    id,
+    name,
+    portraitKey: name,
+    level: 1,
+    maxHp: hp,
+    hp,
+    atk,
+    def,
+    hit: 90,
+    isCore,
+    isEnemy: true,
+    statuses: [],
+    mods: emptyMods(),
+  };
+}
+
+const tang = { id: 'tang', name: '唐僧', portraitKey: '唐僧', isCore: true, base: { hp: 60, atk: 12, def: 8, hit: 92 }, growth: { hp: 8, atk: 2, def: 1, hit: 0.1 } };
+const wukong = { id: 'wukong', name: '孙悟空', portraitKey: '孙悟空', isCore: false, base: { hp: 100, atk: 30, def: 12, hit: 95 }, growth: { hp: 12, atk: 3, def: 1.5, hit: 0.1 } };
+
+function battle(over: { party?: UnitStats[]; enemies?: UnitStats[]; roundsFactor?: number } = {}): CombatState {
+  return createCombat({
+    nan: 8,
+    difficulty: '基础',
+    party: over.party ?? [statsForLevel(tang, 1), statsForLevel(wukong, 1)],
+    enemies: over.enemies ?? [enemy('e1', '虎先锋', 40, 18, 5)],
+    rng: () => 0.5,
+    roundsFactor: over.roundsFactor,
+  });
+}
+
+describe('节奏比例制伤害与连对倍率（v2.0）', () => {
+  it('系数：命中 1.0、连对 2/3/4+ 依次 1.25/1.5/2.0；落空 0', () => {
+    expect(comboMultiplier(1)).toBe(1);
+    expect(comboMultiplier(2)).toBe(1.25);
+    expect(comboMultiplier(3)).toBe(1.5);
+    expect(comboMultiplier(4)).toBe(2);
+    expect(comboMultiplier(10)).toBe(2);
+    expect(comboMultiplier(0)).toBe(0);
+  });
+
+  it('答对伤害 = 敌方最大气血 × (1/(3×人数)) × 连对系数；不受攻击/防御数值影响', () => {
+    const state = battle(); // 2 人队：每题 1/6 敌方最大气血
+    resolvePartyAction(state, { kind: 'attack', actorId: 'wukong', targetId: 'e1' }, true);
+    const e = state.enemies[0]!;
+    // ceil(40 × 1/6 × 1.0) = 7
+    expect(e.hp).toBe(40 - 7);
+    expect(state.combo).toBe(1);
+    expect(state.qi).toBe(20);
+    // 直接验证函数：同一目标不同连对系数
+    expect(rhythmicDamage(state, state.party[1]!, enemy('x', 'X', 3000, 0, 0), 1, 1)).toBe(500);
+    expect(rhythmicDamage(state, state.party[1]!, enemy('x', 'X', 3000, 0, 0), 1, 1.25)).toBe(625);
+    expect(rhythmicDamage(state, state.party[1]!, enemy('x', 'X', 3000, 0, 0), 1, 1.5)).toBe(750);
+    expect(rhythmicDamage(state, state.party[1]!, enemy('x', 'X', 3000, 0, 0), 1, 2)).toBe(1000);
+  });
+
+  it('3 回合全对可击杀：单人 3 题 / 双人 3 回合（≤6 题）', () => {
+    const solo = battle({ party: [statsForLevel(wukong, 1)], enemies: [enemy('e1', '妖', 1000, 0, 0)] });
+    for (let i = 0; i < 3; i += 1) {
+      resolvePartyAction(solo, { kind: 'attack', actorId: 'wukong', targetId: 'e1' }, true);
+      if (solo.phase === 'enemy' && !solo.result) {
+        const p = beginEnemyStep(solo);
+        if (p) applyEnemyStep(solo, p, { correct: false, skipped: true });
+      }
+    }
+    expect(solo.result).toBe('victory');
+    const dmg = solo.events.filter((e) => e.type === 'damage' && e.targetId === 'e1').map((e) => e.amount);
+    expect(dmg).toEqual([334, 417, 500]); // 连对 1.0 / 1.25 / 1.5
+
+    const duo = battle({ enemies: [enemy('e1', '妖', 1000, 0, 0)] }); // 2 人队 → 每题 1/6
+    let guard = 0;
+    while (!duo.result && guard++ < 12) {
+      if (duo.phase === 'party') {
+        const actor = duo.party[duo.activePartyIndex]!;
+        resolvePartyAction(duo, { kind: 'attack', actorId: actor.id, targetId: 'e1' }, true);
+      } else if (duo.phase === 'enemy') {
+        const p = beginEnemyStep(duo);
+        if (p) applyEnemyStep(duo, p, { correct: false, skipped: true });
+      }
+    }
+    expect(duo.result).toBe('victory');
+    expect(duo.round).toBeLessThanOrEqual(3);
+  });
+
+  it('答错落空并遭反击：反击 = 受击者最大气血 × 0.08（× 难度），连对归零', () => {
+    const state = battle({ party: [statsForLevel(wukong, 1)], enemies: [enemy('e1', '妖', 40, 18, 5)] });
+    resolvePartyAction(state, { kind: 'attack', actorId: 'wukong', targetId: 'e1' }, true);
+    expect(state.combo).toBe(1);
+    if (state.phase === 'enemy') {
+      const skip = beginEnemyStep(state);
+      if (skip) applyEnemyStep(state, skip, { correct: false, skipped: true });
+    }
+    const hpBefore = state.party.find((u) => u.id === 'wukong')!.hp;
+    resolvePartyAction(state, { kind: 'attack', actorId: 'wukong', targetId: 'e1' }, false);
+    const wukongUnit = state.party.find((u) => u.id === 'wukong')!;
+    // ceil(100 × 0.08) = 8
+    expect(wukongUnit.hp).toBe(hpBefore - 8);
+    expect(state.combo).toBe(0);
+    expect(state.enemies[0]!.hp).toBe(40 - 14); // 首击 ceil(40/3)=14，未再受伤
+  });
+
+  it('气上限 100；答对 +20、连对每层 +10', () => {
+    expect(qiGainFor(1)).toBe(20);
+    expect(qiGainFor(2)).toBe(30);
+    expect(qiGainFor(4)).toBe(50);
+    const state = battle({ party: [statsForLevel(wukong, 1)], enemies: [enemy('e1', '妖', 1000, 5, 0)] });
+    state.qi = 95;
+    resolvePartyAction(state, { kind: 'attack', actorId: 'wukong', targetId: 'e1' }, true);
+    expect(state.qi).toBe(100); // 95+20 → 封顶 100
+  });
+});
+
+describe('防御 / 防守判定 / 敌方回合', () => {
+  it('防御姿态：答对进入防御，下次受击 −30%；答错不进入', () => {
+    const state = battle();
+    resolvePartyAction(state, { kind: 'defend', actorId: 'tang', targetId: null }, true);
+    expect(state.defendingIds.has('tang')).toBe(true);
+    resolvePartyAction(state, { kind: 'defend', actorId: 'wukong', targetId: null }, false);
+    expect(state.defendingIds.has('wukong')).toBe(false);
+  });
+
+  it('防守判定：答对减伤 60%；跳过全额；完美连对（连对≥3）完全格挡', () => {
+    // 答对减伤（rng=0.5 → 目标为 2 号位悟空，最大气血 100 → 基础受击 ceil(100×0.12)=12，减伤后 ceil(12×0.4)=5）
+    const s1 = battle({ enemies: [enemy('e1', '妖', 500, 18, 0)] });
+    for (const id of ['tang', 'wukong']) {
+      resolvePartyAction(s1, { kind: 'defend', actorId: id, targetId: null }, false); // 连对归零、无反击
+    }
+    expect(s1.phase).toBe('enemy');
+    const p1 = beginEnemyStep(s1);
+    expect(p1).toBeTruthy();
+    const target1 = s1.party.find((u) => u.id === p1!.targetId)!;
+    const hpBefore = target1.hp;
+    applyEnemyStep(s1, p1!, { correct: true, skipped: false });
+    const raw1 = Math.ceil(target1.maxHp * 0.12);
+    expect(target1.hp).toBe(hpBefore - Math.ceil(raw1 * (1 - 0.6)));
+
+    // 跳过全额
+    const s2 = battle({ enemies: [enemy('e1', '妖', 500, 18, 0)] });
+    for (const id of ['tang', 'wukong']) {
+      resolvePartyAction(s2, { kind: 'defend', actorId: id, targetId: null }, false);
+    }
+    const p2 = beginEnemyStep(s2);
+    const target2 = s2.party.find((u) => u.id === p2!.targetId)!;
+    const hpBefore2 = target2.hp;
+    applyEnemyStep(s2, p2!, { correct: false, skipped: true });
+    expect(target2.hp).toBe(hpBefore2 - Math.ceil(target2.maxHp * 0.12));
+
+    // 完美格挡：单人队，先两次攻击答对攒连对 2，第三次防御答对 → 连对 3，防守判定答对 → 连对 4 ≥ 3 → 完全格挡
+    const s3 = battle({ party: [statsForLevel(wukong, 1)], enemies: [enemy('e1', '妖', 500, 8, 0)] });
+    for (let i = 0; i < 2; i += 1) {
+      resolvePartyAction(s3, { kind: 'attack', actorId: 'wukong', targetId: 'e1' }, true);
+      if (s3.phase === 'enemy') {
+        const skip = beginEnemyStep(s3);
+        if (skip) applyEnemyStep(s3, skip, { correct: false, skipped: true });
+      }
+    }
+    expect(s3.combo).toBe(2);
+    resolvePartyAction(s3, { kind: 'defend', actorId: 'wukong', targetId: null }, true);
+    expect(s3.combo).toBe(3);
+    expect(s3.phase).toBe('enemy');
+    const p3 = beginEnemyStep(s3);
+    expect(p3).toBeTruthy();
+    const target3 = s3.party.find((u) => u.id === p3!.targetId)!;
+    const hpBefore3 = target3.hp;
+    applyEnemyStep(s3, p3!, { correct: true, skipped: false });
+    expect(target3.hp).toBe(hpBefore3);
+    expect(s3.events.some((e) => e.type === 'blocked')).toBe(true);
+  });
+
+  it('敌方回合逐个行动；我方阶段回合切换正确', () => {
+    const state = battle({ enemies: [enemy('e1', '甲', 100, 10, 0), enemy('e2', '乙', 100, 10, 0)] });
+    // 我方两人攻击后进入敌方阶段
+    resolvePartyAction(state, { kind: 'attack', actorId: 'tang', targetId: 'e1' }, true);
+    expect(state.phase).toBe('party');
+    resolvePartyAction(state, { kind: 'attack', actorId: 'wukong', targetId: 'e1' }, true);
+    expect(state.phase).toBe('enemy');
+    expect(state.enemyQueue).toHaveLength(2);
+    const p1 = beginEnemyStep(state);
+    expect(p1).toBeTruthy();
+    applyEnemyStep(state, p1!, { correct: false, skipped: true });
+    expect(state.enemyQueue).toHaveLength(1);
+    const p2 = beginEnemyStep(state);
+    applyEnemyStep(state, p2!, { correct: false, skipped: true });
+    expect(state.phase).toBe('party');
+    expect(state.round).toBe(2);
+  });
+});
+
+describe('胜负与评价', () => {
+  it('敌方全灭 = 胜利；唐僧倒地 = 失败；逃跑 = 认负', () => {
+    const win = battle({ enemies: [enemy('e1', '妖', 1, 10, 0)] });
+    resolvePartyAction(win, { kind: 'attack', actorId: 'wukong', targetId: 'e1' }, true);
+    expect(win.result).toBe('victory');
+    expect(win.phase).toBe('ended');
+
+    const lose = battle();
+    // 唐僧攻击落空遭反击 → 反击打回唐僧 → 唐僧倒地 → 失败
+    lose.party.find((u) => u.id === 'tang')!.hp = 1;
+    resolvePartyAction(lose, { kind: 'attack', actorId: 'tang', targetId: 'e1' }, false);
+    expect(lose.result).toBe('defeat');
+
+    const flee = battle();
+    resolvePartyAction(flee, { kind: 'flee', actorId: 'tang', targetId: null }, false);
+    expect(flee.result).toBe('defeat');
+    expect(flee.events.some((e) => e.type === 'fled')).toBe(true);
+  });
+
+  it('战斗评价 1–5★：全对速胜 = 5★，纯挂机被击 = 1★', () => {
+    const perfect = battle({ party: [statsForLevel(wukong, 1)], enemies: [enemy('e1', '妖', 500, 0, 0)] });
+    perfect.result = 'victory';
+    perfect.phase = 'ended';
+    perfect.judgments = { correct: 5, total: 5 };
+    perfect.maxCombo = 5;
+    perfect.round = 1;
+    const evalPerfect = computeEvaluation(perfect);
+    expect(evalPerfect.stars).toBe(5);
+
+    const poor = battle({ enemies: [enemy('e1', '妖', 500, 5, 0)] });
+    poor.judgments = { correct: 0, total: 8 };
+    poor.maxCombo = 0;
+    poor.round = 8;
+    poor.party.forEach((u) => { u.hp = 1; });
+    expect(computeEvaluation(poor).stars).toBe(1);
+  });
+
+  it('难度缩放（配置层）：困难 ×1.4、地狱 ×2.0（向上取整，至少 1）', () => {
+    const base = enemy('e1', '妖', 40, 18, 5);
+    expect(scaleEnemyForDifficulty(base, '基础').maxHp).toBe(40);
+    expect(scaleEnemyForDifficulty(base, '困难').maxHp).toBe(56);
+    expect(scaleEnemyForDifficulty(base, '地狱').maxHp).toBe(80);
+    expect(scaleEnemyForDifficulty(base, '地狱').atk).toBe(36);
+  });
+
+  it('Boss 关 roundsFactor：击杀需更多回合（1.5 → 约 4.5 回合全对）', () => {
+    const s = battle({ party: [statsForLevel(wukong, 1)], enemies: [enemy('e1', '妖', 1000, 0, 0)], roundsFactor: 1.5 });
+    expect(s.damagePerQuestionPct).toBeCloseTo(1 / (3 * 1 * 1.5));
+    resolvePartyAction(s, { kind: 'attack', actorId: 'wukong', targetId: 'e1' }, true);
+    const dmg = s.events.filter((e) => e.type === 'damage' && e.targetId === 'e1').pop()!.amount!;
+    expect(dmg).toBe(Math.ceil(1000 * (1 / 4.5)));
+  });
+});
+
+describe('队伍时间线与题池', () => {
+  it('入队时间线（收服关不含被收服者）：1–8 唐僧独行、9 悟空、12 白龙马、16 八戒、17 沙僧', () => {
+    expect(partyForNan(1).map((c) => c.id)).toEqual(['tang-sanzang']);
+    expect(partyForNan(7).map((c) => c.id)).toEqual(['tang-sanzang']);
+    // 第 8 难两界山是收服悟空之战：战斗时队伍只有唐僧，悟空是对手
+    expect(partyForNan(8).map((c) => c.id)).toEqual(['tang-sanzang']);
+    expect(partyForNan(9).map((c) => c.id)).toEqual(['tang-sanzang', 'sun-wukong']);
+    expect(partyForNan(12).map((c) => c.id)).toEqual(['tang-sanzang', 'sun-wukong', 'bailongma']);
+    expect(partyForNan(16).map((c) => c.id)).toEqual(['tang-sanzang', 'sun-wukong', 'bailongma', 'zhu-bajie']);
+    expect(partyForNan(17).map((c) => c.id)).toEqual(['tang-sanzang', 'sun-wukong', 'bailongma', 'zhu-bajie', 'sha-wujing']);
+    expect(partyForNan(81)).toHaveLength(5);
+  });
+
+  it('队伍等级沿灵力曲线派生；出战单位属性随等级成长', () => {
+    expect(teamLevelFromExp(0)).toBe(1);
+    expect(teamLevelFromExp(2400)).toBe(25);
+    const units = partyUnitsForNan(13, 10);
+    expect(units.map((u) => u.id)).toEqual(['tang-sanzang', 'sun-wukong', 'bailongma', 'zhu-bajie']);
+    expect(units.find((u) => u.id === 'tang-sanzang')?.isCore).toBe(true);
+    expect(units.find((u) => u.id === 'sun-wukong')!.atk).toBe(30 + 3 * 9);
+  });
+
+  it('战斗题池：答对不再出现、答错放回可重复；rng 可注入', async () => {
+    const bank = await loadQuestionBank();
+    const rngValues = [0.1, 0.5, 0.9, 0.3, 0.7, 0.2, 0.6, 0.4, 0.8, 0.15];
+    let cursor = 0;
+    const pool = createBattlePool(bank, 8, '基础', () => {
+      const value = rngValues[cursor % rngValues.length] ?? 0.5;
+      cursor += 1;
+      return value;
+    });
+    expect(pool.total).toBe(9);
+    const first = Array.from({ length: 9 }, () => pool.draw().id);
+    expect(new Set(first).size).toBe(9); // 未回写结果时整池首轮不重复
+    // 前 8 题答对（不再出现）、第 9 题答错（放回可重复）
+    first.slice(0, 8).forEach((id) => pool.markAnswered(id, true));
+    pool.markAnswered(first[8]!, false);
+    expect(pool.answeredCorrectCount()).toBe(8);
+    for (let i = 0; i < 4; i += 1) {
+      const q = pool.draw();
+      expect(q.id).toBe(first[8]); // 只剩答错的那题循环出现
+      pool.markAnswered(q.id, false); // 答错 → 放回，可重复
+    }
+  });
+});

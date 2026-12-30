@@ -1,0 +1,158 @@
+{
+  "version": 1,
+  "note": "技能体系（战斗主动技，消耗气）。每条必须带原著出处；audit=candidate 表示待内容负责人审核，审核前不在战斗中生效、仅修行页展示。quote 可为空，chapter 必填。 2026-12-30 夜：按用户要求全部先启用（audit=approved），待用户验收；有问题用户会反馈。",
+  "skills": [
+    {
+      "id": "jingubang-fa",
+      "name": "如意金箍棒法",
+      "holder": "sun-wukong",
+      "cost": 40,
+      "description": "攻击伤害 +30%，连对每层额外 +10%。",
+      "effect": {
+        "kind": "damage",
+        "power": 1.3
+      },
+      "source": {
+        "chapter": "第三回「四海千山皆拱伏 九幽十类尽除名」",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "fenshen-tuxi",
+      "name": "分身突袭",
+      "holder": "sun-wukong",
+      "cost": 60,
+      "description": "拔毫毛变分身，对目标连续两次判定攻击。",
+      "effect": {
+        "kind": "damage",
+        "power": 0.8,
+        "hits": 2
+      },
+      "source": {
+        "chapter": "第二回「悟彻菩提真妙理 断魔归本合元神」",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "jiuchi-hengpa",
+      "name": "九齿钉钯横耙",
+      "holder": "zhu-bajie",
+      "cost": 40,
+      "description": "破防横耙：无视敌方 30% 防御。",
+      "effect": {
+        "kind": "damage",
+        "power": 1.1,
+        "ignoreDefPct": 0.3
+      },
+      "source": {
+        "chapter": "第十九回「云栈洞悟空收八戒 浮屠山玄奘受心经」",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "daoda-yipa",
+      "name": "倒打一耙",
+      "holder": "zhu-bajie",
+      "cost": 30,
+      "description": "受击后伺机反击，2 回合内每次受击反击一次。",
+      "effect": {
+        "kind": "counter",
+        "turns": 2,
+        "power": 0.8
+      },
+      "source": {
+        "chapter": "第四十七回「圣僧夜阻通天水 金木垂慈救小童」",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "xiangyao-pibo",
+      "name": "降妖宝杖劈波",
+      "holder": "sha-wujing",
+      "cost": 40,
+      "description": "宝杖劈波：对妖类增伤，水战威力更高。",
+      "effect": {
+        "kind": "damage",
+        "power": 1.2,
+        "element": "water"
+      },
+      "source": {
+        "chapter": "第二十二回「八戒大战流沙河 木叉奉法收悟净」",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "juanlian-hufa",
+      "name": "卷帘护法",
+      "holder": "sha-wujing",
+      "cost": 30,
+      "description": "护法姿态：2 回合内为队友挡下伤害。",
+      "effect": {
+        "kind": "guard",
+        "turns": 2
+      },
+      "source": {
+        "chapter": "第二十二回「八戒大战流沙河 木叉奉法收悟净」",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "jiasha-huti",
+      "name": "袈裟护体",
+      "holder": "tang-sanzang",
+      "cost": 50,
+      "description": "锦襕袈裟庇护全队：一回合内全队受击减伤 30%。",
+      "effect": {
+        "kind": "buff",
+        "status": "shield",
+        "magnitude": 0.3,
+        "turns": 1,
+        "scope": "party"
+      },
+      "source": {
+        "chapter": "第十二回「玄奘秉诚建大会 观音显象化金蝉」",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "yinzong-chongzhen",
+      "name": "银鬃冲阵",
+      "holder": "bailongma",
+      "cost": 30,
+      "description": "白马化形冲阵，支援攻击敌方单体。",
+      "effect": {
+        "kind": "damage",
+        "power": 1.0
+      },
+      "source": {
+        "chapter": "第十五回「蛇盘山诸神暗佑 鹰愁涧意马收缰」",
+        "quote": "",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "hualong-huzhu",
+      "name": "化龙护主",
+      "holder": "bailongma",
+      "cost": 40,
+      "description": "化为龙形：2 回合内为唐僧挡下伤害。",
+      "effect": {
+        "kind": "guard",
+        "turns": 2,
+        "scope": "self"
+      },
+      "source": {
+        "chapter": "第三十回「邪魔侵正法 意马忆心猿」",
+        "quote": "",
+        "audit": "approved"
+      }
+    }
+  ]
+}
