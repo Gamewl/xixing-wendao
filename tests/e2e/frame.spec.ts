@@ -34,6 +34,29 @@ async function assertButtonsInFrame(page: Page, scene: string, filter?: (name: s
   }
 }
 
+/** 弹出面板内的按钮须收在面板自身的画框内（含 margin 内边距）。 */
+async function assertButtonsWithin(
+  page: Page,
+  scene: string,
+  names: string[],
+  box: { x: number; y: number; width: number; height: number },
+  margin = 14,
+): Promise<void> {
+  const snap = await snapshot(page);
+  const left = box.x + margin;
+  const right = box.x + box.width - margin;
+  const top = box.y + margin;
+  const bottom = box.y + box.height - margin;
+  for (const name of names) {
+    const b = snap.buttons[name];
+    if (!b || typeof b.x !== 'number') continue;
+    expect(b.x - b.width / 2, `${scene} · ${name} 左越出面板`).toBeGreaterThanOrEqual(left);
+    expect(b.x + b.width / 2, `${scene} · ${name} 右越出面板`).toBeLessThanOrEqual(right);
+    expect(b.y - b.height / 2, `${scene} · ${name} 上越出面板`).toBeGreaterThanOrEqual(top);
+    expect(b.y + b.height / 2, `${scene} · ${name} 下越出面板`).toBeLessThanOrEqual(bottom);
+  }
+}
+
 test.describe('画框约束（V2.0：有框按钮须在画框内）', () => {
   test('l1 · 主菜单（含音频面板）/ 舆图 / 修行 / 图鉴：全部按钮在画框内', async ({ page }) => {
     const collector = collectErrors(page);
@@ -43,6 +66,9 @@ test.describe('画框约束（V2.0：有框按钮须在画框内）', () => {
     snap = await snapshot(page);
     expect(snap.buttons['audio-close']).toBeTruthy();
     await assertButtonsInFrame(page, '主菜单(音频面板)');
+    await assertButtonsWithin(page, '主菜单(音频面板)', ['audio-bgm', 'audio-sfx', 'audio-voice', 'audio-close'], {
+      x: 860, y: 418, width: 280, height: 262,
+    });
     await clickButton(page, snap.buttons['audio-close']!, 260);
 
     await clickButton(page, snap.buttons.start!, 400);
@@ -54,11 +80,28 @@ test.describe('画框约束（V2.0：有框按钮须在画框内）', () => {
     await page.waitForFunction(() => window.__XIXING__?.getSnapshot().map?.brief !== null, null, { timeout: 8_000 });
     await page.waitForTimeout(200);
     await assertButtonsInFrame(page, '舆图(简报)');
+    await assertButtonsWithin(page, '舆图(简报)', ['brief-start', 'brief-skip'], { x: 170, y: 120, width: 940, height: 470 });
     snap = await snapshot(page);
     await clickButton(page, snap.buttons['brief-start']!, 260);
     await page.waitForFunction(() => window.__XIXING__?.getSnapshot().map?.modal !== null, null, { timeout: 8_000 });
     await page.waitForTimeout(200);
     await assertButtonsInFrame(page, '舆图(难度弹层)');
+    // 难度弹层：弹层自身面板内的按钮/卡片（debug 记录在 map.modal 下，不在 buttons 表）
+    {
+      const modalSnap = await snapshot(page);
+      const modal = modalSnap.map!.modal!;
+      const mLeft = 150 + 14;
+      const mRight = 150 + 980 - 14;
+      const mTop = 90 + 14;
+      const mBottom = 90 + 540 - 14;
+      const rects = [modal.startButton, modal.closeButton, modal.backButton, ...modal.options.map((o) => o.rect)];
+      for (const r of rects) {
+        expect(r.x - r.width / 2, '弹层按钮左越出面板').toBeGreaterThanOrEqual(mLeft);
+        expect(r.x + r.width / 2, '弹层按钮右越出面板').toBeLessThanOrEqual(mRight);
+        expect(r.y - r.height / 2, '弹层按钮上越出面板').toBeGreaterThanOrEqual(mTop);
+        expect(r.y + r.height / 2, '弹层按钮下越出面板').toBeLessThanOrEqual(mBottom);
+      }
+    }
     await page.keyboard.press('Escape');
     await page.waitForTimeout(200);
     await page.keyboard.press('Escape');
@@ -137,6 +180,12 @@ test.describe('画框约束（V2.0：有框按钮须在画框内）', () => {
     expect(snap.combat?.result).toBeTruthy();
     expect(snap.buttons['result-primary']).toBeTruthy();
     await assertButtonsInFrame(page, '战斗(结算)');
+    await assertButtonsWithin(
+      page,
+      '战斗(结算)',
+      Object.keys(snap.buttons).filter((n) => n.startsWith('result-')),
+      { x: 260, y: 110, width: 760, height: 500 },
+    );
     expectNoErrors(collector);
   });
 });

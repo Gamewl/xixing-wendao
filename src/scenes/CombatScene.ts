@@ -1211,17 +1211,18 @@ export class CombatScene extends Phaser.Scene {
     const secondaryLabel = victory ? '再战一次' : '返回世界地图';
     const hasNext = victory && this.state.nan < 81;
     const threeWay = victory && hasNext;
+    // 三按钮须收在结算面板（x 260–1020，内边距 22 → 可用 282–998）之内
     createButton(this, {
-      x: threeWay ? 380 : 480, y: 540, width: threeWay ? 280 : 300, height: 56, label: primaryLabel, variant: 'primary', fontSize: threeWay ? 22 : 24,
+      x: threeWay ? 398 : 480, y: 540, width: threeWay ? 232 : 300, height: 56, label: primaryLabel, variant: 'primary', fontSize: threeWay ? 20 : 24,
       parent: root, onClick: () => (victory ? this.returnToMap() : this.retry()),
     });
     createButton(this, {
-      x: threeWay ? 660 : 830, y: 540, width: threeWay ? 240 : 260, height: 56, label: secondaryLabel, variant: 'paperOutline', fontSize: 22,
+      x: threeWay ? 632 : 830, y: 540, width: threeWay ? 204 : 260, height: 56, label: secondaryLabel, variant: 'paperOutline', fontSize: threeWay ? 20 : 22,
       parent: root, onClick: () => (victory ? this.retry() : this.returnToMap()),
     });
     if (threeWay) {
       createButton(this, {
-        x: 950, y: 540, width: 300, height: 56, label: '开始下一关挑战 →', variant: 'gold', fontSize: 22,
+        x: 874, y: 540, width: 248, height: 56, label: '开始下一关挑战 →', variant: 'gold', fontSize: 19,
         parent: root, onClick: () => this.nextLevel(),
       });
     }
@@ -1443,15 +1444,15 @@ export class CombatScene extends Phaser.Scene {
     if (this.resultUi) {
       const threeWay = this.resultUi.outcome === 'victory' && this.state.nan < 81;
       buttons['result-primary'] = {
-        x: threeWay ? 380 : 480, y: 540, width: threeWay ? 280 : 300, height: 56,
+        x: threeWay ? 398 : 480, y: 540, width: threeWay ? 232 : 300, height: 56,
         label: this.resultUi.outcome === 'victory' ? '返回世界地图' : '重新挑战', enabled: true,
       };
       buttons['result-secondary'] = {
-        x: threeWay ? 660 : 830, y: 540, width: threeWay ? 240 : 260, height: 56,
+        x: threeWay ? 632 : 830, y: 540, width: threeWay ? 204 : 260, height: 56,
         label: this.resultUi.outcome === 'victory' ? '再战一次' : '返回世界地图', enabled: true,
       };
       if (threeWay) {
-        buttons['result-next'] = { x: 950, y: 540, width: 300, height: 56, label: '开始下一关挑战 →', enabled: true };
+        buttons['result-next'] = { x: 874, y: 540, width: 248, height: 56, label: '开始下一关挑战 →', enabled: true };
       }
     }
     patchDebug({

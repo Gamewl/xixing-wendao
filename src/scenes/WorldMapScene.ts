@@ -1423,8 +1423,8 @@ export class WorldMapScene extends Phaser.Scene {
       onClick: () => this.openBrief(level.id, true),
     });
     const close = createButton(this, {
-      x: 1104,
-      y: 112,
+      x: 1098,
+      y: 122,
       width: 36,
       height: 36,
       label: '✕',
@@ -1701,7 +1701,7 @@ export class WorldMapScene extends Phaser.Scene {
 
     const primaryLabel = fromModal ? '返回难度选择' : '开始选关';
     const start = createButton(this, {
-      x: 800,
+      x: 770,
       y: 545,
       width: 220,
       height: 52,
@@ -1717,7 +1717,7 @@ export class WorldMapScene extends Phaser.Scene {
       },
     });
     const skip = createButton(this, {
-      x: 1040,
+      x: 1020,
       y: 545,
       width: 120,
       height: 52,
