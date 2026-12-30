@@ -264,7 +264,7 @@ export class CombatScene extends Phaser.Scene {
       .setOrigin(0.5);
     if (this.bossName) {
       this.add
-        .text(640, 92, `妖王临世 · ${this.bossName}${this.bossMechanic ? ` ｜ 机制「${this.bossMechanic.name}」（待核）` : ''}`, {
+        .text(640, 92, `妖王临世 · ${this.bossName}${this.bossMechanic ? ` ｜ 机制「${this.bossMechanic.name}」` : ''}`, {
           fontFamily: FONTS.kai, fontSize: '15px', color: '#ff9d8a',
         })
         .setOrigin(0.5);
