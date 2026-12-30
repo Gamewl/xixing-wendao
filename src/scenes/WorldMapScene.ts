@@ -743,8 +743,8 @@ export class WorldMapScene extends Phaser.Scene {
     }
 
     this.backButton = createButton(this, {
-      x: 76,
-      y: 38,
+      x: 90,
+      y: 46,
       width: 128,
       height: 42,
       label: '返回山门',
@@ -841,7 +841,7 @@ export class WorldMapScene extends Phaser.Scene {
     if (getLitCountV3(this.save) >= TOTAL_LEVELS && !shouldShowFinaleV3(this.save)) {
       this.finaleReviewButton = createButton(this, {
         x: 1160,
-        y: 684,
+        y: 672,
         width: 180,
         height: 40,
         label: '终章回顾',
@@ -1928,7 +1928,7 @@ export class WorldMapScene extends Phaser.Scene {
     if (getLitCountV3(this.save) < TOTAL_LEVELS || shouldShowFinaleV3(this.save)) return;
     this.finaleReviewButton = createButton(this, {
       x: 1160,
-      y: 684,
+      y: 672,
       width: 180,
       height: 40,
       label: '终章回顾',

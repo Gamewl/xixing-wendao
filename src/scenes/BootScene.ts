@@ -43,10 +43,10 @@ export class BootScene extends Phaser.Scene {
 
     this.add.image(GAME_WIDTH / 2, GAME_HEIGHT / 2, TEX.menuBg);
     this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x040d16, 0.46);
-    this.add.image(360, 500, TEX.title).setScale(0.84);
+    this.add.image(GAME_WIDTH / 2, 300, TEX.title).setScale(0.74);
 
     this.add
-      .text(360, 650, '正 在 展 开 西 行 舆 图', {
+      .text(GAME_WIDTH / 2, 520, '正 在 展 开 西 行 舆 图', {
         fontFamily: FONTS.title,
         fontSize: '26px',
         fontStyle: 'bold',
@@ -55,7 +55,7 @@ export class BootScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setAlpha(0.92);
     this.add
-      .text(360, 700, '校 阅 八 十 一 难 经 卷', {
+      .text(GAME_WIDTH / 2, 566, '校 阅 八 十 一 难 经 卷', {
         fontFamily: FONTS.body,
         fontSize: '18px',
         color: CSS.mist,
@@ -63,11 +63,11 @@ export class BootScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setAlpha(0.7);
 
-    this.add.rectangle(360, 750, 280, 2, 0xd4a017, 0.22).setOrigin(0.5);
-    const runner = this.add.rectangle(234, 750, 54, 2, 0xffd76b, 0.95).setOrigin(0.5);
+    this.add.rectangle(GAME_WIDTH / 2, 610, 280, 2, 0xd4a017, 0.22).setOrigin(0.5);
+    const runner = this.add.rectangle(GAME_WIDTH / 2 - 126, 610, 54, 2, 0xffd76b, 0.95).setOrigin(0.5);
     this.tweens.add({
       targets: runner,
-      x: 486,
+      x: GAME_WIDTH / 2 + 126,
       duration: 900,
       yoyo: true,
       repeat: -1,
@@ -141,7 +141,7 @@ export class BootScene extends Phaser.Scene {
     }
     this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x06121f, 0.56);
     this.add
-      .text(360, 430, '经 卷 未 展', {
+      .text(GAME_WIDTH / 2, 200, '经 卷 未 展', {
         fontFamily: FONTS.title,
         fontSize: '64px',
         fontStyle: 'bold',
@@ -151,37 +151,37 @@ export class BootScene extends Phaser.Scene {
       .setShadow(0, 4, 'rgba(0,0,0,0.5)', 8);
     this.add
       .text(
-        360,
-        520,
-        '题库读取失败，请确认 data/questions_full.json 完整后重试。',
+        GAME_WIDTH / 2,
+        290,
+        '题库读取失败，请确认精编题库（data/questions_curated.json）完整后重试。',
         {
           fontFamily: FONTS.body,
           fontSize: '23px',
           color: CSS.mistPale,
           align: 'center',
-          wordWrap: { width: 560 },
+          wordWrap: { width: 760 },
           lineSpacing: 10,
         },
       )
       .setOrigin(0.5, 0);
     this.add
-      .text(360, 640, message.slice(0, 160), {
+      .text(GAME_WIDTH / 2, 400, message.slice(0, 160), {
         fontFamily: FONTS.body,
         fontSize: '18px',
         color: CSS.dangerSoft,
         align: 'center',
-        wordWrap: { width: 560 },
+        wordWrap: { width: 760 },
         lineSpacing: 8,
       })
       .setOrigin(0.5, 0);
     createButton(this, {
-      x: 360,
-      y: 800,
+      x: GAME_WIDTH / 2,
+      y: 556,
       width: 360,
-      height: 82,
+      height: 68,
       label: '重新展开经卷',
       variant: 'primary',
-      fontSize: 30,
+      fontSize: 26,
       onClick: () => window.location.reload(),
     });
   }

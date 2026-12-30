@@ -75,7 +75,7 @@ npm run test:device    # 构建 + 启动真机测试服务器（8080，含测试
 | `npm run typecheck` | TypeScript 严格检查 |
 | `npm test` | Vitest 单测（战斗/存档/四体系/敌方/行动标签/动画规划/舆图/音频清单/配置） |
 | `npm run build` | 生产构建（prebuild 自动发布题库） |
-| `npm run test:e2e` | Playwright E2E（1280×720，dev 服务 4174 自起，11 用例：竖屏提示/主菜单/舆图简报与三档/战斗闭环胜利写档/失败零写入/快速战斗/四体系菜单/Boss 关/修行图鉴/音频三轨面板/无素材态回退） |
+| `npm run test:e2e` | Playwright E2E（1280×720，dev 服务 4174 自起，13 用例：竖屏提示/主菜单/舆图简报与三档/战斗闭环胜利写档/失败零写入/快速战斗/四体系菜单/Boss 关/修行图鉴/音频三轨面板/无素材态回退） |
 | `npm run serve:device` / `test:device` | 真机测试服务器（8080，v3 测试台） |
 
 只读调试接口：`window.__XIXING__.getSnapshot()` 返回结构化快照（场景/按钮/舆图节点/战斗状态/四体系菜单/修行/图鉴/存档），供自动化验收；战斗可经 `?scene=combat&nan=N&diff=难度` 直达。

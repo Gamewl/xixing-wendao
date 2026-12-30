@@ -321,7 +321,7 @@ export class CombatScene extends Phaser.Scene {
 
   private buildHud(nan: number, difficulty: Difficulty): void {
     this.backButton = createButton(this, {
-      x: 76, y: 40, width: 120, height: 44, label: '撤退', variant: 'ghost', fontSize: 20, plain: true,
+      x: 90, y: 47, width: 120, height: 44, label: '撤退', variant: 'ghost', fontSize: 20, plain: true,
       onClick: () => this.requestFlee(),
     });
     this.add
@@ -347,7 +347,7 @@ export class CombatScene extends Phaser.Scene {
     this.roundText = this.add.text(1140, 34, '', { fontFamily: FONTS.body, fontSize: '20px', fontStyle: 'bold', color: '#ffe2a0' }).setOrigin(0.5);
     this.comboText = this.add.text(1140, 64, '', { fontFamily: FONTS.body, fontSize: '16px', color: '#ffd98a' }).setOrigin(0.5);
     this.fastButton = createButton(this, {
-      x: 1208, y: 74, width: 112, height: 36, label: '快速战斗', variant: 'ghost', fontSize: 15, plain: true,
+      x: 1196, y: 74, width: 112, height: 36, label: '快速战斗', variant: 'ghost', fontSize: 15, plain: true,
       onClick: () => {
         this.fastCombat = !this.fastCombat;
         if (this.animator) this.animator.fastCombat = this.fastCombat;
@@ -502,7 +502,7 @@ export class CombatScene extends Phaser.Scene {
   private buildActionMenu(): void {
     ACTIONS.forEach((action, index) =>
       createButton(this, {
-        x: 96 + index * 176,
+        x: 103 + index * 176,
         y: 668,
         width: 158,
         height: 52,
@@ -519,13 +519,13 @@ export class CombatScene extends Phaser.Scene {
     const g = this.qiBar;
     g.clear();
     g.fillStyle(0x0a1a2a, 0.9);
-    g.fillRoundedRect(170, 16, 320, 16, 8);
+    g.fillRoundedRect(170, 24, 320, 16, 8);
     g.lineStyle(1, 0xd4a017, 0.7);
-    g.strokeRoundedRect(170, 16, 320, 16, 8);
+    g.strokeRoundedRect(170, 24, 320, 16, 8);
     const ratio = this.state ? Math.min(1, this.state.qi / this.state.maxQi) : 0;
     if (ratio > 0) {
       g.fillStyle(0xffd76b, 0.95);
-      g.fillRoundedRect(172, 18, 316 * ratio, 12, 6);
+      g.fillRoundedRect(172, 26, 316 * ratio, 12, 6);
     }
     if (this.state) {
       this.roundText.setText(`第 ${this.state.round} 回合`);
@@ -838,7 +838,8 @@ export class CombatScene extends Phaser.Scene {
     question.options.forEach((option, index) => {
       const col = index % 2;
       const row = Math.floor(index / 2);
-      const cx = Math.max(150, Math.min(1130, anchorX + (col === 0 ? -133 : 133)));
+      // 画框内线安全区（24 边距）：气泡半宽 130 → 中心 clamp 到 [156, 1124]
+      const cx = Math.max(156, Math.min(1124, anchorX + (col === 0 ? -133 : 133)));
       const cy = baseY - 250 + row * 68;
       const rect = { x: cx, y: cy, width: 260, height: 64 };
       const og = this.add.graphics();
@@ -1403,7 +1404,7 @@ export class CombatScene extends Phaser.Scene {
           !this.questionUi &&
           !this.resultUi &&
           !this.menuUi,
-        rect: { x: 96 + index * 176, y: 668, width: 158, height: 52 },
+        rect: { x: 103 + index * 176, y: 668, width: 158, height: 52 },
       })),
       menu: this.menuUi
         ? { kind: this.menuUi.kind, title: this.menuUi.title, entries: this.menuUi.rows }
@@ -1423,7 +1424,7 @@ export class CombatScene extends Phaser.Scene {
     buttons['fast-toggle'] = { ...this.fastButton.rect, enabled: true };
     ACTIONS.forEach((action, index) => {
       buttons[`action-${action.kind}`] = {
-        x: 96 + index * 176, y: 668, width: 158, height: 52,
+        x: 103 + index * 176, y: 668, width: 158, height: 52,
         label: action.label,
         enabled:
           this.baseActionEnabled(action.kind) &&
