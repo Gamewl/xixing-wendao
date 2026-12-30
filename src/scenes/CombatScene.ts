@@ -40,6 +40,7 @@ import {
   prepareParty,
 } from '../domain/rpg/systems';
 import { buildEnemyUnits } from '../domain/rpg/enemies';
+import { battleSceneIndexForNan } from '../domain/rpg/sceneMap';
 import { createBattlePool, type BattleQuestionPool } from '../domain/rpg/questionPools';
 import { tagForActionKind } from '../domain/rpg/actionTags';
 import {
@@ -55,7 +56,6 @@ import animsConfig from '../../config/anims.json';
 import { applyCombatVictory, type SaveDataV3 } from '../domain/rpg/progress';
 import { assetLookup, portraitUrlsForNames, resolveAssetUrl } from '../services/assetMap';
 import { loadAssetsWithFallback } from '../services/assetLoader';
-import { groupForNan } from '../domain/codex';
 import { TEX } from '../ui/art';
 import { createButton, drawPanel, showToast, type ButtonHandle } from '../ui/components';
 import { audio } from '../services/audio';
@@ -87,9 +87,18 @@ const ANIMS = animsConfig as unknown as AnimConfig;
 interface UnitView {
   unit: UnitStats;
   container: Phaser.GameObjects.Container;
+  /** 抠图立绘（透明底，素材缺失时为 null → 显示名字牌剪影） */
+  art: Phaser.GameObjects.Image | null;
+  /** 素材缺失时的名字牌剪影 */
+  fallback: Phaser.GameObjects.Container;
+  artBaseY: number;
+  artHeight: number;
   hpBar: Phaser.GameObjects.Graphics;
   hpText: Phaser.GameObjects.Text;
   frame: Phaser.GameObjects.Graphics;
+  idleTween?: Phaser.Tweens.Tween;
+  baseX: number;
+  baseY: number;
 }
 
 interface QuestionUi {
@@ -229,21 +238,85 @@ export class CombatScene extends Phaser.Scene {
   }
 
   private buildBackdrop(nan: number): void {
-    const group = groupForNan(nan);
-    const battlePath = assetLookup.scenePath(`battle:${Math.ceil(group.from / 10)}`);
-    const bg = this.add.image(GAME_WIDTH / 2, GAME_HEIGHT / 2, TEX.menuBg).setTint(0x8fa2b8);
-    this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x040d16, 0.55);
-    this.children.sendToBack(bg);
+    // V2.0：每关一张场景背景（按原著地点映射 8 张场景图；缺失回退程序化横屏底）+ 环境动效
+    const fallback = this.add.image(GAME_WIDTH / 2, GAME_HEIGHT / 2, TEX.rpgBattleBg).setDepth(-100);
+    fallback.setScale(Math.max(GAME_WIDTH / (fallback.width || 1), GAME_HEIGHT / (fallback.height || 1)));
+    const battlePath = assetLookup.scenePath(`battle:${battleSceneIndexForNan(nan)}`);
     if (battlePath) {
       void loadAssetsWithFallback(this, [{ key: `combat-bg-${nan}`, path: resolveAssetUrl(battlePath) }]).then((loaded) => {
         if (!this.sys.isActive() || !loaded.has(`combat-bg-${nan}`)) return;
-        const image = this.add.image(GAME_WIDTH / 2, GAME_HEIGHT / 2, `combat-bg-${nan}`);
-        const scale = Math.max(GAME_WIDTH / (image.width || 1), GAME_HEIGHT / (image.height || 1));
-        image.setScale(scale).setAlpha(0.42);
-        this.children.sendToBack(image);
-        this.children.sendToBack(bg);
+        const image = this.add.image(GAME_WIDTH / 2, GAME_HEIGHT / 2, `combat-bg-${nan}`).setDepth(-90);
+        const cover = Math.max(GAME_WIDTH / (image.width || 1), GAME_HEIGHT / (image.height || 1));
+        image.setScale(cover);
+        image.setAlpha(0);
+        // 缓慢推近（Ken Burns）：让静态背景有呼吸感
+        this.tweens.add({ targets: image, alpha: 1, duration: 520, ease: 'Sine.easeOut' });
+        this.tweens.add({
+          targets: image,
+          scale: cover * 1.07,
+          x: GAME_WIDTH / 2 - 16,
+          duration: 17000,
+          yoyo: true,
+          repeat: -1,
+          ease: 'Sine.easeInOut',
+        });
+        fallback.setAlpha(0);
       });
     }
+    this.buildAtmosphere(battlePath !== null);
+  }
+
+  /** 氛围层：漂移雾带 + 上浮金尘 + 上下暗角（保证 HUD / 题干可读）。 */
+  private buildAtmosphere(hasScene: boolean): void {
+    const mist1 = this.add
+      .image(GAME_WIDTH / 2, 350, TEX.mist)
+      .setDepth(-80)
+      .setAlpha(hasScene ? 0.10 : 0.16)
+      .setTint(0xbfd8ec)
+      .setBlendMode(Phaser.BlendModes.SCREEN);
+    mist1.setDisplaySize(GAME_WIDTH * 1.35, 250);
+    this.tweens.add({ targets: mist1, x: GAME_WIDTH / 2 + 72, duration: 16000, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    const mist2 = this.add
+      .image(GAME_WIDTH / 2 - 40, 500, TEX.mist)
+      .setDepth(-78)
+      .setAlpha(hasScene ? 0.08 : 0.13)
+      .setTint(0x9fb9d0)
+      .setBlendMode(Phaser.BlendModes.SCREEN);
+    mist2.setDisplaySize(GAME_WIDTH * 1.55, 280);
+    this.tweens.add({ targets: mist2, x: GAME_WIDTH / 2 - 110, duration: 21000, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    // 金尘光点（16 颗）
+    let seed = 20261230;
+    const rnd = (): number => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 0x1_0000_0000;
+    };
+    for (let i = 0; i < 16; i += 1) {
+      const x = 40 + rnd() * (GAME_WIDTH - 80);
+      const y = 190 + rnd() * 430;
+      const baseAlpha = 0.10 + rnd() * 0.22;
+      const scale = 0.05 + rnd() * 0.12;
+      const mote = this.add
+        .image(x, y, TEX.glow)
+        .setDepth(-70)
+        .setTint(i % 5 === 0 ? 0xffb37a : 0xffe2a0)
+        .setAlpha(baseAlpha)
+        .setScale(scale)
+        .setBlendMode(Phaser.BlendModes.ADD);
+      this.tweens.add({
+        targets: mote,
+        y: y - 40 - rnd() * 90,
+        x: x + (rnd() - 0.5) * 60,
+        alpha: baseAlpha * 0.2,
+        duration: 3200 + rnd() * 3600,
+        delay: rnd() * 2400,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
+    }
+    // 上下暗角
+    this.add.rectangle(GAME_WIDTH / 2, 54, GAME_WIDTH, 108, 0x040d16, 0.5).setDepth(-60);
+    this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT - 46, GAME_WIDTH, 92, 0x040d16, 0.52).setDepth(-60);
   }
 
   private buildHud(nan: number, difficulty: Difficulty): void {
@@ -308,58 +381,121 @@ export class CombatScene extends Phaser.Scene {
   }
 
   private buildRoster(): void {
-    this.state.party.forEach((unit, index) => {
-      const x = 90 + index * 116;
-      const y = 505;
-      const view = this.createUnitView(unit, x, y);
+    // 站位：我方左下（以 x=320 居中），敌方右侧（以 x=960 居中）；脚底基线 y 即容器位置
+    const party = this.state.party;
+    party.forEach((unit, index) => {
+      const x = 320 - ((party.length - 1) * 112) / 2 + index * 112;
+      const view = this.createUnitView(unit, x, 500, 152);
       this.unitViews.set(unit.id, view);
+      void this.loadUnitPortrait(unit, view, index);
     });
-    this.state.enemies.forEach((unit, index) => {
-      const x = 760 + index * 200;
-      const y = 300;
-      const view = this.createUnitView(unit, x, y);
+    const enemies = this.state.enemies;
+    enemies.forEach((unit, index) => {
+      const x = 960 - ((enemies.length - 1) * 156) / 2 + index * 156;
+      const view = this.createUnitView(unit, x, 442, 148);
       this.unitViews.set(unit.id, view);
-      void this.loadUnitPortrait(unit, view);
+      void this.loadUnitPortrait(unit, view, index + party.length);
     });
-    void this.loadPartyPortraits();
-  }
-
-  private createUnitView(unit: UnitStats, x: number, y: number): UnitView {
-    const container = this.add.container(x, y);
-    const frame = this.add.graphics();
-    const portrait = this.add.rectangle(0, -90, 96, 128, 0x123049, 0.95).setStrokeStyle(1.5, 0xd4a017, 0.7);
-    const name = this.add
-      .text(0, 6, unit.name, { fontFamily: FONTS.title, fontSize: '16px', fontStyle: 'bold', color: '#f3d79d' })
-      .setOrigin(0.5);
-    const hpBar = this.add.graphics();
-    const hpText = this.add
-      .text(0, 30, '', { fontFamily: FONTS.body, fontSize: '13px', color: '#e8e0cc' })
-      .setOrigin(0.5);
-    const coreMark = this.add
-      .text(-52, -148, unit.isCore ? '核' : '', { fontFamily: FONTS.kai, fontSize: '16px', fontStyle: 'bold', color: '#ff9d8a' })
-      .setOrigin(0.5);
-    container.add([frame, portrait, name, hpBar, hpText, coreMark]);
-    const view: UnitView = { unit, container, hpBar, hpText, frame };
-    return view;
-  }
-
-  private async loadUnitPortrait(unit: UnitStats, view: UnitView): Promise<void> {
-    const urls = portraitUrlsForNames([unit.portraitKey], 1);
-    if (urls[0]) {
-      const loaded = await loadAssetsWithFallback(this, [{ key: `combat-portrait-${unit.id}`, path: urls[0] }]);
-      if (!this.sys.isActive() || !loaded.has(`combat-portrait-${unit.id}`)) return;
-      // 注意：必须用容器本地坐标创建（0, -90），再插到占位矩形之上（index 2）。
-      const image = this.add.image(0, -90, `combat-portrait-${unit.id}`);
-      const scale = Math.min(92 / (image.width || 1), 124 / (image.height || 1), 1);
-      image.setScale(scale);
-      view.container.addAt(image, 2);
+    // 入场动效：我方自左滑入、敌方自右滑入（快速战斗跳过）
+    if (!this.fastCombat) {
+      for (const view of this.unitViews.values()) {
+        const isEnemy = view.unit.isEnemy;
+        const baseX = view.baseX;
+        view.container.setX(baseX + (isEnemy ? 110 : -110)).setAlpha(0);
+        this.tweens.add({
+          targets: view.container,
+          x: baseX,
+          alpha: 1,
+          duration: 420,
+          delay: isEnemy ? 220 : 70,
+          ease: 'Cubic.easeOut',
+        });
+      }
     }
   }
 
-  private async loadPartyPortraits(): Promise<void> {
-    for (const unit of this.state.party) {
-      const view = this.unitViews.get(unit.id);
-      if (view) await this.loadUnitPortrait(unit, view);
+  /** 抠图立绘直接悬浮站位（无卡牌框）：地面影子 + 立绘 + 名字/血条；素材缺失回退名字牌剪影。 */
+  private createUnitView(unit: UnitStats, x: number, y: number, artHeight: number): UnitView {
+    const container = this.add.container(x, y);
+    const frame = this.add.graphics();
+    const shadow = this.add.ellipse(0, 2, artHeight * 0.62, artHeight * 0.15, 0x02070d, 0.4);
+    const fallback = this.add.container(0, -artHeight * 0.5);
+    fallback.add([
+      this.add.circle(0, 0, 40, 0x123049, 0.5).setStrokeStyle(1.5, 0xd4a017, 0.42),
+      this.add.text(0, 0, unit.name.slice(0, 1), { fontFamily: FONTS.title, fontSize: '34px', fontStyle: 'bold', color: '#f5e2b3' }).setOrigin(0.5),
+      this.add.text(0, 48, unit.name, { fontFamily: FONTS.kai, fontSize: '14px', color: '#d8c79a' }).setOrigin(0.5),
+    ]);
+    const name = this.add
+      .text(0, 19, unit.name, { fontFamily: FONTS.title, fontSize: '16px', fontStyle: 'bold', color: '#f7e6b8' })
+      .setOrigin(0.5)
+      .setShadow(0, 1, 'rgba(0,0,0,0.9)', 4);
+    const hpBar = this.add.graphics();
+    const hpText = this.add
+      .text(0, 58, '', { fontFamily: FONTS.body, fontSize: '13px', color: '#e8e0cc' })
+      .setOrigin(0.5)
+      .setShadow(0, 1, 'rgba(0,0,0,0.85)', 3);
+    const coreMark = this.add
+      .text(-46, -artHeight - 8, unit.isCore ? '核' : '', { fontFamily: FONTS.kai, fontSize: '16px', fontStyle: 'bold', color: '#ff9d8a' })
+      .setOrigin(0.5);
+    // 名牌底板：小圆角深色片（只垫在名字/血条下，不包围人物）
+    const plate = this.add.graphics();
+    plate.fillStyle(0x06121f, 0.46);
+    plate.fillRoundedRect(-52, 8, 104, 60, 10);
+    container.add([frame, shadow, fallback, plate, name, hpBar, hpText, coreMark]);
+    const view: UnitView = { unit, container, art: null, fallback, artBaseY: 2, artHeight, hpBar, hpText, frame, baseX: x, baseY: y };
+    return view;
+  }
+
+  private async loadUnitPortrait(unit: UnitStats, view: UnitView, index = 0): Promise<void> {
+    const urls = portraitUrlsForNames([unit.portraitKey], 1);
+    if (!urls[0]) {
+      this.startIdle(view, index);
+      return;
+    }
+    const key = `combat-portrait-${unit.id}`;
+    const loaded = await loadAssetsWithFallback(this, [{ key, path: urls[0] }]);
+    if (!this.sys.isActive() || !loaded.has(key)) {
+      this.startIdle(view, index);
+      return;
+    }
+    const image = this.add.image(0, view.artBaseY, key).setOrigin(0.5, 1);
+    const h = view.artHeight;
+    const scale = Math.min(h / (image.height || 1), (h * 0.98) / (image.width || 1), 1.2);
+    image.setScale(scale);
+    image.setAlpha(0);
+    view.container.addAt(image, 2); // 影子(1)之上、名字(3)之下
+    // 剪影占位在立绘就绪后隐藏
+    view.fallback.setVisible(false);
+    view.art = image;
+    this.tweens.add({ targets: image, alpha: 1, duration: 280, delay: 100 + index * 45, ease: 'Sine.easeOut' });
+    this.startIdle(view, index);
+  }
+
+  /** 待机动效：我方呼吸起伏、敌方悬浮轻晃（快速战斗跳过）。 */
+  private startIdle(view: UnitView, index: number): void {
+    if (!view.art || this.fastCombat || !this.sys.isActive()) return;
+    const art = view.art;
+    const amp = view.unit.isEnemy ? 6 : 4;
+    const duration = 1600 + (index % 3) * 220;
+    view.idleTween?.remove();
+    view.idleTween = this.tweens.add({
+      targets: art,
+      y: view.artBaseY - amp,
+      duration,
+      delay: index * 140,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
+    if (view.unit.isEnemy) {
+      this.tweens.add({
+        targets: art,
+        angle: index % 2 === 0 ? 1.8 : -1.8,
+        duration: duration * 1.5,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
     }
   }
 
@@ -403,16 +539,28 @@ export class CombatScene extends Phaser.Scene {
       if (!unit) continue;
       view.hpBar.clear();
       const ratio = Math.max(0, unit.hp / unit.maxHp);
-      const w = 96;
-      view.hpBar.fillStyle(0x1c2a33, 1);
-      view.hpBar.fillRoundedRect(view.container.x - w / 2, view.container.y + 16, w, 10, 5);
+      const w = view.unit.isEnemy ? 92 : 84;
+      view.hpBar.fillStyle(0x0a1a2a, 0.88);
+      view.hpBar.fillRoundedRect(-w / 2, 35, w, 8, 4);
+      view.hpBar.lineStyle(1, 0xd4a017, 0.6);
+      view.hpBar.strokeRoundedRect(-w / 2, 35, w, 8, 4);
       const color = ratio > 0.5 ? 0x4fc97a : ratio > 0.25 ? 0xe8a33d : 0xd9483f;
       if (ratio > 0) {
         view.hpBar.fillStyle(color, 1);
-        view.hpBar.fillRoundedRect(view.container.x - w / 2 + 1, view.container.y + 17, (w - 2) * ratio, 8, 4);
+        view.hpBar.fillRoundedRect(-w / 2 + 1, 36, (w - 2) * ratio, 6, 3);
       }
       view.hpText.setText(`${Math.max(0, unit.hp)} / ${unit.maxHp}`);
-      view.container.setAlpha(unit.hp <= 0 ? 0.28 : 1);
+      const down = unit.hp <= 0;
+      view.container.setAlpha(down ? 0.4 : 1);
+      if (view.art) {
+        if (down) {
+          view.art.setTint(0x6a6a6a);
+          view.idleTween?.pause();
+        } else {
+          view.art.clearTint();
+          view.idleTween?.resume();
+        }
+      }
     }
   }
 
@@ -422,8 +570,11 @@ export class CombatScene extends Phaser.Scene {
       const isActive = id === active?.id && this.state.phase === 'party' && this.state.result === null;
       view.frame.clear();
       if (isActive) {
-        view.frame.lineStyle(2.5, 0xffd76b, 1);
-        view.frame.strokeRoundedRect(view.container.x - 52, view.container.y - 156, 104, 208, 14);
+        // 选中光环：地面椭圆（不再用方框卡牌）
+        view.frame.fillStyle(0xffd76b, 0.14);
+        view.frame.fillEllipse(0, 3, 118, 28);
+        view.frame.lineStyle(3, 0xffd76b, 0.95);
+        view.frame.strokeEllipse(0, 3, 118, 28);
       }
     }
   }
@@ -656,70 +807,61 @@ export class CombatScene extends Phaser.Scene {
     const actorView = this.unitViews.get(actorId);
     const actorUnit = this.state.party.find((u) => u.id === actorId) ?? this.state.enemies.find((u) => u.id === actorId);
     const anchorX = Math.max(165, Math.min(1115, actorView?.container.x ?? 640));
-    const baseY = actorView?.container.y ?? 470;
+    const baseY = actorView?.container.y ?? 500;
     const root = this.add.container(0, 0).setDepth(400).setAlpha(0);
-
-    // 判定类型小标（不挡画面）
-    root.add(
-      this.add
-        .text(640, 132, `${kind === 'defense' ? '防守判定' : '行动判定'}${actorUnit ? ` · ${actorUnit.name}` : ''}${this.state.combo > 0 ? ` · 连对 ×${this.state.combo}` : ''}`, {
-          fontFamily: FONTS.body, fontSize: '16px', fontStyle: 'bold', color: kind === 'defense' ? '#ffd98a' : '#ffe2a0',
-        })
-        .setOrigin(0.5)
-        .setShadow(0, 1, 'rgba(0,0,0,0.8)', 4),
-    );
-    // 题干：画面正中央（紧凑半透明底板，不再是整块大面板）
-    const stemFontSize = question.stem.length > 64 ? 21 : question.stem.length > 48 ? 23 : 26;
-    const stemLines = wrapTextByWidth(question.stem, 640, {
+    void actorUnit;
+    // 题干：画面正中央（紧凑半透明底板，无大面板）
+    const stemFontSize = question.stem.length > 64 ? 20 : question.stem.length > 48 ? 22 : 25;
+    const stemLines = wrapTextByWidth(question.stem, 660, {
       fontFamily: FONTS.title,
       fontSize: stemFontSize,
       fontStyle: 'bold',
     });
     const stemText = this.add
-      .text(640, 180, stemLines.join('\n'), {
+      .text(640, 142, stemLines.join('\n'), {
         fontFamily: FONTS.title, fontSize: `${stemFontSize}px`, fontStyle: 'bold', color: '#fff6e0',
-        align: 'center', lineSpacing: stemFontSize > 23 ? 3 : 6,
+        align: 'center', lineSpacing: stemFontSize > 22 ? 3 : 6,
       })
       .setOrigin(0.5, 0)
       .setShadow(0, 2, 'rgba(0,0,0,0.85)', 6);
     const stemH = stemText.height;
     const sg = this.add.graphics();
-    sg.fillStyle(0x06121f, 0.72);
-    sg.fillRoundedRect(640 - 356, 160, 712, stemH + 40, 16);
+    sg.fillStyle(0x06121f, 0.74);
+    sg.fillRoundedRect(640 - 350, 126, 700, stemH + 38, 16);
     sg.lineStyle(1.2, 0xd4a017, 0.55);
-    sg.strokeRoundedRect(640 - 356, 160, 712, stemH + 40, 16);
+    sg.strokeRoundedRect(640 - 350, 126, 700, stemH + 38, 16);
     root.add(sg);
     root.add(stemText);
 
-    // 选项：2×2 气泡围绕行动者头顶
+    // 选项：2×2 气泡围绕行动者头顶（紧凑 260×64，位于头顶上方不遮脸）
     const options: QuestionUi['options'] = [];
     question.options.forEach((option, index) => {
       const col = index % 2;
       const row = Math.floor(index / 2);
-      const cx = Math.max(150, Math.min(1130, anchorX + (col === 0 ? -141 : 141)));
-      const cy = baseY - 220 + row * 90;
-      const rect = { x: cx, y: cy, width: 270, height: 76 };
+      const cx = Math.max(150, Math.min(1130, anchorX + (col === 0 ? -133 : 133)));
+      const cy = baseY - 250 + row * 68;
+      const rect = { x: cx, y: cy, width: 260, height: 64 };
       const og = this.add.graphics();
       og.fillStyle(0x0d2233, 0.94);
-      og.fillRoundedRect(cx - 135, cy - 38, 270, 76, 14);
+      og.fillRoundedRect(cx - 130, cy - 32, 260, 64, 12);
       og.lineStyle(1.6, 0xd4a017, 0.85);
-      og.strokeRoundedRect(cx - 135, cy - 38, 270, 76, 14);
+      og.strokeRoundedRect(cx - 130, cy - 32, 260, 64, 12);
       root.add(og);
-      root.add(this.add.circle(cx - 116, cy, 14, 0xd4a017, 1));
+      root.add(this.add.circle(cx - 112, cy, 12, 0xd4a017, 1));
       root.add(
         this.add
-          .text(cx - 116, cy, option.displayKey, { fontFamily: FONTS.title, fontSize: '15px', fontStyle: 'bold', color: '#1a1206' })
+          .text(cx - 112, cy, option.displayKey, { fontFamily: FONTS.title, fontSize: '13px', fontStyle: 'bold', color: '#1a1206' })
           .setOrigin(0.5),
       );
-      const fs = option.text.length > 44 ? 13 : option.text.length > 30 ? 15 : 16;
-      const lines = wrapTextByWidth(option.text, 210, { fontFamily: FONTS.body, fontSize: fs });
+      const fs = option.text.length > 40 ? 12 : option.text.length > 26 ? 13 : 14;
+      const lines = wrapTextByWidth(option.text, 196, { fontFamily: FONTS.body, fontSize: fs });
       if (lines.length > 3) {
         lines.length = 3;
         lines[2] = `${lines[2]!.slice(0, -1)}…`;
       }
       root.add(
         this.add
-          .text(cx - 94, cy, lines.join('\n'), {
+          .text(cx - 92, cy, lines.join('\n'), {
             fontFamily: FONTS.body,
             fontSize: `${fs}px`,
             color: '#f4ecd8',
@@ -727,7 +869,7 @@ export class CombatScene extends Phaser.Scene {
           })
           .setOrigin(0, 0.5),
       );
-      const zone = this.add.zone(cx, cy, 270, 76).setOrigin(0.5).setInteractive({ useHandCursor: true });
+      const zone = this.add.zone(cx, cy, 260, 64).setOrigin(0.5).setInteractive({ useHandCursor: true });
       root.add(zone);
       zone.on('pointerup', () => this.answerQuestion(option.isCorrect));
       options.push({ displayKey: option.displayKey, text: option.text, isCorrect: option.isCorrect, rect, zone });
@@ -1268,7 +1410,8 @@ export class CombatScene extends Phaser.Scene {
         : null,
       targetOptions: this.state.enemies.filter((u) => u.hp > 0).map((u) => {
         const view = this.unitViews.get(u.id);
-        return { enemyId: u.id, rect: { x: view?.container.x ?? 0, y: view?.container.y ?? 0, width: 96, height: 128 } };
+        const h = view?.artHeight ?? 128;
+        return { enemyId: u.id, rect: { x: view?.baseX ?? 0, y: (view?.baseY ?? 0) - h / 2, width: 96, height: h } };
       }),
       judgments: { ...this.state.judgments },
       stars: this.state.stars,
