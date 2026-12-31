@@ -48,7 +48,7 @@ const EXTRA_CAST_EQUIV: Record<string, string> = { 赛太岁: '金毛犼', 金�
  * 用途：简报与图鉴详情的「其他人物」小立绘行 —— 让李天王/哪吒/弥勒佛等配角立绘在对应关卡可见；
  * 不修改用户确认过的 level_characters 出场表；无立绘的名字（如尚未补齐的「十八公」）自动跳过。
  */
-export function getLevelExtraCast(nan: number, dataCharacters: string, max = 4): string[] {
+export function getLevelExtraCast(nan: number, dataCharacters: string, max = 5): string[] {
   const cast = getLevelCast(nan, dataCharacters);
   const canon = new Set<string>();
   const addCanon = (name: string): void => {

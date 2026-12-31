@@ -615,7 +615,7 @@ export class CodexScene extends Phaser.Scene {
       );
     }
     // 其他人物（题库行文中已补齐立绘、但不在出场表 cast 中的角色，最多 4 人）：小立绘 + 名字
-    const extras = getLevelExtraCast(card.nan, card.characters, 4);
+    const extras = getLevelExtraCast(card.nan, card.characters, 5);
     if (extras.length > 0) {
       box.add(
         this.add
@@ -627,7 +627,7 @@ export class CodexScene extends Phaser.Scene {
           .setOrigin(0, 0.5),
       );
       extras.forEach((name, j) => {
-        const cx = 176 + j * 92;
+        const cx = 176 + j * 90;
         const key = `codex-char-${card.nan}-x-${j}`;
         if (this.textures.exists(key)) {
           const image = this.add.image(cx, 566, key).setOrigin(0.5, 1);
@@ -695,7 +695,7 @@ export class CodexScene extends Phaser.Scene {
       key: `codex-char-${card.nan}-${index}`,
       path: url,
     }));
-    getLevelExtraCast(card.nan, card.characters, 4).forEach((name, j) => {
+    getLevelExtraCast(card.nan, card.characters, 5).forEach((name, j) => {
       const url = portraitUrlsForNames([name], 1)[0];
       if (url) entries.push({ key: `codex-char-${card.nan}-x-${j}`, path: url });
     });
