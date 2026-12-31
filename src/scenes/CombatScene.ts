@@ -40,7 +40,7 @@ import {
   prepareParty,
 } from '../domain/rpg/systems';
 import { buildEnemyUnits } from '../domain/rpg/enemies';
-import { battleSceneIndexForNan } from '../domain/rpg/sceneMap';
+import { battleBackgroundKeysForNan } from '../domain/rpg/sceneMap';
 import { createBattlePool, type BattleQuestionPool } from '../domain/rpg/questionPools';
 import { tagForActionKind } from '../domain/rpg/actionTags';
 import {
@@ -238,14 +238,23 @@ export class CombatScene extends Phaser.Scene {
   }
 
   private buildBackdrop(nan: number): void {
-    // V2.0：每关一张场景背景（按原著地点映射 8 张场景图；缺失回退程序化横屏底）+ 环境动效
+    // V2.0：每关专属横屏背景（81 张）→ 缺失回退 8 张地点场景 → 再回退程序化横屏底 + 环境动效
     const fallback = this.add.image(GAME_WIDTH / 2, GAME_HEIGHT / 2, TEX.rpgBattleBg).setDepth(-100);
     fallback.setScale(Math.max(GAME_WIDTH / (fallback.width || 1), GAME_HEIGHT / (fallback.height || 1)));
-    const battlePath = assetLookup.scenePath(`battle:${battleSceneIndexForNan(nan)}`);
-    if (battlePath) {
-      void loadAssetsWithFallback(this, [{ key: `combat-bg-${nan}`, path: resolveAssetUrl(battlePath) }]).then((loaded) => {
-        if (!this.sys.isActive() || !loaded.has(`combat-bg-${nan}`)) return;
-        const image = this.add.image(GAME_WIDTH / 2, GAME_HEIGHT / 2, `combat-bg-${nan}`).setDepth(-90);
+    const candidates = battleBackgroundKeysForNan(nan)
+      .map((key) => ({ key, path: assetLookup.scenePath(key) }))
+      .filter((entry): entry is { key: string; path: string } => Boolean(entry.path));
+    const applyBg = (index: number): void => {
+      if (index >= candidates.length) return;
+      const { key, path } = candidates[index]!;
+      const textureKey = `combat-bg-${nan}-${index}`;
+      void loadAssetsWithFallback(this, [{ key: textureKey, path: resolveAssetUrl(path) }]).then((loaded) => {
+        if (!this.sys.isActive()) return;
+        if (!loaded.has(textureKey)) {
+          applyBg(index + 1);
+          return;
+        }
+        const image = this.add.image(GAME_WIDTH / 2, GAME_HEIGHT / 2, textureKey).setDepth(-90);
         const cover = Math.max(GAME_WIDTH / (image.width || 1), GAME_HEIGHT / (image.height || 1));
         image.setScale(cover);
         image.setAlpha(0);
@@ -253,8 +262,8 @@ export class CombatScene extends Phaser.Scene {
         this.tweens.add({ targets: image, alpha: 1, duration: 520, ease: 'Sine.easeOut' });
         this.tweens.add({
           targets: image,
-          scale: cover * 1.07,
-          x: GAME_WIDTH / 2 - 16,
+          scale: cover * (key.startsWith('level:') ? 1.05 : 1.07),
+          x: GAME_WIDTH / 2 - (key.startsWith('level:') ? 10 : 16),
           duration: 17000,
           yoyo: true,
           repeat: -1,
@@ -262,8 +271,9 @@ export class CombatScene extends Phaser.Scene {
         });
         fallback.setAlpha(0);
       });
-    }
-    this.buildAtmosphere(battlePath !== null);
+    };
+    applyBg(0);
+    this.buildAtmosphere(candidates.length > 0);
   }
 
   /** 氛围层：漂移雾带 + 上浮金尘 + 上下暗角（保证 HUD / 题干可读）。 */

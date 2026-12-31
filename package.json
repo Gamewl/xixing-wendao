@@ -17,7 +17,8 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "serve:device": "node scripts/serve-device.mjs",
-    "test:device": "npm run build && node scripts/serve-device.mjs"
+    "test:device": "npm run build && node scripts/serve-device.mjs",
+    "sync:art": "node scripts/sync-character-art.mjs"
   },
   "dependencies": {
     "phaser": "3.90.0"
