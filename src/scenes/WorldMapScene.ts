@@ -32,7 +32,7 @@ import {
 } from '../domain/rpg/progress';
 import { assetLookup, portraitUrlsForNames, resolveAssetUrl } from '../services/assetMap';
 import { loadAssetsWithFallback } from '../services/assetLoader';
-import { getLevelCast } from '../services/levelCast';
+import { getLevelCast, getLevelExtraCast } from '../services/levelCast';
 import { audio } from '../services/audio';
 import { enemyCountForNan, getEnemyConfig } from '../domain/rpg/enemies';
 import { TEX } from '../ui/art';
@@ -1603,6 +1603,8 @@ export class WorldMapScene extends Phaser.Scene {
 
     // 左：人物立绘（1–2 张）+ 名牌；缺失回退命名剪影
     this.paintBriefCast(root, nan, names, urls);
+    // 其他人物（题库行文中已补齐立绘、但不在出场表 cast 中的角色，最多 4 人）：小立绘行
+    this.paintBriefExtraCast(root, nan, getLevelExtraCast(nan, level.characters, 4));
 
     // 右：关卡名 / 程引言 / 摘要 / 同行人物 / 知识标签 / 敌方预告 / 三档题量
     const x0 = BRIEF.textLeft;
@@ -1648,15 +1650,16 @@ export class WorldMapScene extends Phaser.Scene {
       );
     }
     const castText = cast.cast.length > 0 ? `同行人物 · ${cast.cast.join(' / ')}` : '同行人物 · 无记录';
+    const castFontSize = 16;
     const castLines = this.clipLines(
-      wrapTextByWidth(castText, BRIEF.textWidth, { fontFamily: FONTS.body, fontSize: 16 }),
+      wrapTextByWidth(castText, BRIEF.textWidth, { fontFamily: FONTS.body, fontSize: castFontSize }),
       2,
     );
     root.add(
       this.add
         .text(x0, 356, castLines.join('\n'), {
           fontFamily: FONTS.body,
-          fontSize: '16px',
+          fontSize: `${castFontSize}px`,
           color: '#e7d4ab',
           lineSpacing: 4,
         })
@@ -1796,6 +1799,47 @@ export class WorldMapScene extends Phaser.Scene {
     root.destroy(true);
     audio.playBgm('map');
     this.updateDebugMap();
+  }
+
+  /** 简报左栏下方「其他人物」小立绘行（cast 第 3 位起，最多 4 人；素材缺失回退首字牌）。 */
+  private paintBriefExtraCast(root: Phaser.GameObjects.Container, nan: number, names: string[]): void {
+    if (names.length === 0) return;
+    root.add(
+      this.add
+        .text(190, 468, `其他人物 · ${names.length} 位`, {
+          fontFamily: FONTS.body,
+          fontSize: '13px',
+          color: '#c8b88f',
+        })
+        .setOrigin(0, 0.5),
+    );
+    const entries: { key: string; path: string }[] = [];
+    names.forEach((name, j) => {
+      const cx = 206 + j * 84;
+      const url = portraitUrlsForNames([name], 1)[0];
+      if (url) entries.push({ key: `brief-x-${nan}-${j}`, path: url });
+      root.add(
+        this.add
+          .text(cx, 552, name, {
+            fontFamily: FONTS.body,
+            fontSize: '12px',
+            color: '#e7d4ab',
+          })
+          .setOrigin(0.5, 0.5),
+      );
+    });
+    if (entries.length === 0) return;
+    void loadAssetsWithFallback(this, entries).then((loaded) => {
+      if (!this.sys.isActive() || !this.briefUi || this.briefUi.root !== root) return;
+      names.forEach((_name, j) => {
+        const key = `brief-x-${nan}-${j}`;
+        if (!loaded.has(key)) return;
+        const image = this.add.image(206 + j * 84, 542, key).setOrigin(0.5, 1);
+        const scale = Math.min(56 / (image.width || 1), 68 / (image.height || 1), 0.9);
+        image.setScale(scale);
+        root.add(image);
+      });
+    });
   }
 
   /** 回到当前难：定位顺序前沿（满 81 难定位第 81 难）。 */

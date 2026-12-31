@@ -25,8 +25,8 @@ describe('素材映射与兜底', () => {
     for (const [key, rel] of Object.entries(ASSET_MAP_CONFIG.banners)) check(rel, `banners.${key}`);
     if (ASSET_MAP_CONFIG.menuBackground) check(ASSET_MAP_CONFIG.menuBackground, 'menuBackground');
     expect(missing).toEqual([]);
-    // V2.0：豆包 2026-12-31 更新全部角色（94 张立绘，含新增 23 个角色/变体）
-    expect(Object.keys(ASSET_MAP_CONFIG.characters).length).toBeGreaterThanOrEqual(94);
+    // V2.0：豆包 2026-12-31 先后两批补齐全部角色（第二批 +36 → 130 张立绘）
+    expect(Object.keys(ASSET_MAP_CONFIG.characters).length).toBeGreaterThanOrEqual(130);
     expect(Object.keys(ASSET_MAP_CONFIG.icons).length).toBeGreaterThanOrEqual(40);
   });
 
@@ -68,6 +68,15 @@ describe('素材映射与兜底', () => {
     expect(lookup.characterPath('赛太岁')).toBeTruthy();
     expect(lookup.characterPath('心魔')).toBeTruthy();
     expect(lookup.characterPath('老虎')).toBeTruthy();
+    // 第二批补齐（12-31 晚）：神仙/国王/配角 36 个
+    for (const name of [
+      '李天王', '哪吒', '二郎神', '弥勒佛', '寿星', '昴日星官', '太阴星君', '嫦娥', '玉帝',
+      '比丘国王', '车迟国王', '朱紫国王', '高太公', '虎先锋', '木叉', '陈光蕊', '陈澄', '陈关保',
+      '一秤金', '万圣龙王', '紫阳真人', '众神', '四木禽星', '井木犴', '小钻风', '谛听', '细犬',
+      '金圣宫', '玉面公主', '寇梁', '凌空子', '拂云叟', '杏仙', '太乙救苦天尊', '摩昂太子',
+    ]) {
+      expect(lookup.characterPath(name), `缺少 ${name} 立绘`).toBeTruthy();
+    }
     expect(lookup.characterPath('玄奘')).toContain('唐僧'); // 新增别名
     expect(lookup.characterPath('凤仙郡侯')).toBeTruthy();
     expect(lookup.characterPath('南山大王')).toBeTruthy();
@@ -79,10 +88,12 @@ describe('素材映射与兜底', () => {
     expect(urls).toHaveLength(2);
     expect(urls[0]).toContain('金蝉子');
     expect(urls[1]).toContain('如来佛祖');
-    const none = characterPortraitUrls('哪吒/玉帝'); // 仍无立绘的名称回退为空
+    // 仅剩「十八公」无立绘（第二批未补）；无名氏回退为空
+    const none = characterPortraitUrls('十八公/无名氏');
     expect(none).toEqual([]);
     const now = characterPortraitUrls('红孩儿/九头虫');
     expect(now).toHaveLength(2);
+    expect(characterPortraitUrls('李天王/哪吒')).toHaveLength(2);
   });
 
   it('resolveAssetUrl 返回可请求的相对 URL，不包含 .. 或绝对根路径', () => {
@@ -106,6 +117,28 @@ describe('素材映射与兜底', () => {
       for (const target of list) {
         expect(ASSET_MAP_CONFIG.characters[target] ?? null, `别名 ${aliasKey} → ${target} 缺失素材`).not.toBeNull();
       }
+    }
+  });
+
+  it('V2.0：其他人物（getLevelExtraCast）取题库行文中已补齐立绘、且不在出场表 cast 的角色，最多 4 人', async () => {
+    const { getLevelExtraCast } = await import('../../src/services/levelCast');
+    const bank = JSON.parse(fs.readFileSync(path.join(root, 'data/questions_curated.json'), 'utf8')) as {
+      levels: { id: number; characters: string }[];
+    };
+    const byNan = new Map(bank.levels.map((lv) => [lv.id, lv.characters]));
+    // 第 40 难：出场表为 青牛精/孙悟空；其他人物 = 李天王/哪吒/众神
+    expect(getLevelExtraCast(40, byNan.get(40)!)).toEqual(['李天王', '哪吒', '众神']);
+    // 第 52 难：十八公仍无立绘 → 跳过；其余四树精入列
+    expect(getLevelExtraCast(52, byNan.get(52)!)).toEqual(['孤直公', '凌空子', '拂云叟', '杏仙']);
+    // 第 76 难：太阴星君/嫦娥
+    expect(getLevelExtraCast(76, byNan.get(76)!)).toEqual(['太阴星君', '嫦娥']);
+    // 第 57 难：赛太岁与金毛犼同人异名 → 去重；金圣宫/紫阳真人/观音菩萨入列
+    expect(getLevelExtraCast(57, byNan.get(57)!)).toEqual(['金圣宫', '紫阳真人', '观音菩萨']);
+    // 所有其他人物均有立绘且不超过 4 人
+    for (const lv of bank.levels) {
+      const extras = getLevelExtraCast(lv.id, lv.characters);
+      expect(extras.length, `第${lv.id}难其他人物超过 4 人`).toBeLessThanOrEqual(4);
+      for (const name of extras) expect(lookup.characterPath(name), `第${lv.id}难其他人物「${name}」缺立绘`).toBeTruthy();
     }
   });
 });

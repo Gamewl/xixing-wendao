@@ -14,7 +14,7 @@ import type { SaveDataV3 } from '../domain/rpg/progress';
 import { assetLookup, portraitUrlsForNames, resolveAssetUrl } from '../services/assetMap';
 import { loadAssetsWithFallback, loadOptionalTexture } from '../services/assetLoader';
 import type { AssetEntry } from '../services/assetLoader';
-import { getLevelCast } from '../services/levelCast';
+import { getLevelCast, getLevelExtraCast } from '../services/levelCast';
 import { audio } from '../services/audio';
 import {
   createButton,
@@ -590,7 +590,8 @@ export class CodexScene extends Phaser.Scene {
     const content = this.detailContent;
     if (!content) return;
     const names = getLevelCast(card.nan, card.characters).cast;
-    const urls = portraitUrlsForNames(names, 2);
+    const bigNames = names.slice(0, 2);
+    const urls = portraitUrlsForNames(bigNames, 2);
     const xs = urls.length >= 2 ? [250, 430] : [270];
     const cy = 336;
     const box = this.add.container(0, 0);
@@ -605,7 +606,7 @@ export class CodexScene extends Phaser.Scene {
       }
       box.add(
         this.add
-          .text(xs[i]!, cy + 118, names[i] ?? '', {
+          .text(xs[i]!, cy + 118, bigNames[i] ?? '', {
             fontFamily: FONTS.body,
             fontSize: '15px',
             color: CSS.goldPale,
@@ -613,12 +614,57 @@ export class CodexScene extends Phaser.Scene {
           .setOrigin(0.5),
       );
     }
+    // 其他人物（题库行文中已补齐立绘、但不在出场表 cast 中的角色，最多 4 人）：小立绘 + 名字
+    const extras = getLevelExtraCast(card.nan, card.characters, 4);
+    if (extras.length > 0) {
+      box.add(
+        this.add
+          .text(150, 484, `其他人物 · ${extras.length} 位`, {
+            fontFamily: FONTS.body,
+            fontSize: '13px',
+            color: CSS.mist,
+          })
+          .setOrigin(0, 0.5),
+      );
+      extras.forEach((name, j) => {
+        const cx = 176 + j * 92;
+        const key = `codex-char-${card.nan}-x-${j}`;
+        if (this.textures.exists(key)) {
+          const image = this.add.image(cx, 566, key).setOrigin(0.5, 1);
+          const scale = Math.min(58 / (image.width || 1), 74 / (image.height || 1), 0.9);
+          image.setScale(scale);
+          box.add(image);
+        } else {
+          const g = this.add.graphics();
+          g.fillStyle(COLORS.inkSoft, 1);
+          g.fillRoundedRect(cx - 28, 492, 56, 74, 8);
+          g.lineStyle(1.2, COLORS.gold, 0.45);
+          g.strokeRoundedRect(cx - 28, 492, 56, 74, 8);
+          g.fillStyle(COLORS.navyLight, 1);
+          g.fillCircle(cx, 516, 14);
+          g.fillRoundedRect(cx - 18, 530, 36, 28, 8);
+          box.add(g);
+          if (portraitUrlsForNames([name], 1).length > 0) missing = true;
+        }
+        box.add(
+          this.add
+            .text(cx, 584, name, {
+              fontFamily: FONTS.body,
+              fontSize: '12px',
+              color: CSS.goldPale,
+            })
+            .setOrigin(0.5),
+        );
+      });
+    }
     content.add(box);
     this.portraitBox = box;
-    if (missing && urls.length > 0) {
+    if (missing && (urls.length > 0 || extras.length > 0)) {
       void this.loadPortraitBatch(card).then(() => {
         if (this.detailCard?.nan !== card.nan || !this.portraitBox) return;
-        const anyLoaded = urls.some((_url, index) => this.textures.exists(`codex-char-${card.nan}-${index}`));
+        const anyLoaded =
+          urls.some((_url, index) => this.textures.exists(`codex-char-${card.nan}-${index}`)) ||
+          extras.some((_name, j) => this.textures.exists(`codex-char-${card.nan}-x-${j}`));
         if (!anyLoaded) return;
         this.portraitBox.destroy(true);
         this.portraitBox = null;
@@ -644,11 +690,15 @@ export class CodexScene extends Phaser.Scene {
   private async loadPortraitBatch(card: CodexCard): Promise<void> {
     const gen = this.generation;
     const names = getLevelCast(card.nan, card.characters).cast;
-    const urls = portraitUrlsForNames(names, 2);
+    const urls = portraitUrlsForNames(names.slice(0, 2), 2);
     const entries: AssetEntry[] = urls.map((url, index) => ({
       key: `codex-char-${card.nan}-${index}`,
       path: url,
     }));
+    getLevelExtraCast(card.nan, card.characters, 4).forEach((name, j) => {
+      const url = portraitUrlsForNames([name], 1)[0];
+      if (url) entries.push({ key: `codex-char-${card.nan}-x-${j}`, path: url });
+    });
     if (entries.length === 0) return;
     await loadAssetsWithFallback(this, entries);
     if (gen !== this.generation || !this.scene.isActive()) return;
