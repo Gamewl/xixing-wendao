@@ -13,13 +13,20 @@ import combatRulesConfig from '../../config/combat_rules.json';
 import partyConfig from '../../config/party.json';
 import type { CombatRules, PartyCharacterDef } from '../config/gameConfig';
 import audioManifestConfig from '../../config/audio_manifest.json';
+import type { CombatSfxEntry, CombatSfxRole } from './audio';
 import skillsRpgConfig from '../../config/skills_rpg.json';
 import equipmentConfig from '../../config/equipment.json';
 import treasuresConfig from '../../config/treasures.json';
 import divineArtsConfig from '../../config/divine_arts.json';
 import enemiesConfig from '../../config/enemies.json';
 import animsConfig from '../../config/anims.json';
-import { validateAnimConfig } from '../domain/rpg/animator';
+import combatPresentationConfig from '../../config/combat_presentation.json';
+import enemyPresentationConfig from '../../config/enemy_presentation.json';
+import {
+  validateAnimConfig,
+  validateCombatPresentation,
+  validateEnemyPresentation,
+} from '../domain/rpg/animator';
 import type {
   AchievementDef,
   AssetMapConfig,
@@ -209,6 +216,7 @@ export function validateAssetMap(config: AssetMapConfig): void {
   validateStringMap(config.scenes, 'scenes');
   validateStringMap(config.icons, 'icons');
   validateStringMap(config.banners, 'banners');
+  if (config.fx !== undefined) validateStringMap(config.fx, 'fx');
   if (config.menuBackground !== null && (typeof config.menuBackground !== 'string' || !config.menuBackground.trim())) {
     fail('asset_map.menuBackground 必须为 null 或相对路径');
   }
@@ -309,7 +317,40 @@ export function validateParty(config: { version: number; maxLevel: number; chara
   if (!hasCore) fail('party 必须包含 core 角色（唐僧）');
 }
 
-/** 音频清单：结构合法、id 唯一、帧区间有效、路径相对。 */
+/** combatSfx.role 允许集合；与 audio.ts 的 CombatSfxRole 绑定，任一侧增删角色都会在编译期暴露。 */
+const COMBAT_SFX_ROLE_LIST: readonly CombatSfxRole[] = [
+  'attack',
+  'signature',
+  'cast',
+  'hit',
+  'hurt',
+  'block',
+  'perfect-block',
+  'dodge',
+  'shield',
+  'heal',
+  'revive',
+  'dot',
+  'status',
+  'buff',
+  'debuff',
+  'guard',
+  'defend',
+  'counter',
+  'miss',
+  'death',
+  'captured',
+  'boss',
+  'whoosh',
+];
+const COMBAT_SFX_ROLES: ReadonlySet<string> = new Set(COMBAT_SFX_ROLE_LIST);
+
+/**
+ * 音频清单：结构合法、id 唯一、帧区间有效、路径相对；
+ * combatSfx（issue #1 战斗音效）每条必须有 name/role/wav：wav 非空、不含 ".."、以 .wav 结尾，
+ * role 必须在允许集合内；combatLicense 必须存在且如实标注（原创/来源/无外部采样）。
+ * 既有 bgm / sprite / sfx 校验保持不变。
+ */
 export function validateAudioManifest(config: unknown): void {
   if (!config || typeof config !== 'object') fail('audio_manifest 缺失');
   const raw = config as {
@@ -317,6 +358,8 @@ export function validateAudioManifest(config: unknown): void {
     bgm?: unknown;
     sprite?: unknown;
     sfx?: unknown;
+    combatSfx?: unknown;
+    combatLicense?: unknown;
   };
   if (!isPositiveInt(raw.version)) fail('audio_manifest.version 非法');
   if (!raw.bgm || typeof raw.bgm !== 'object') fail('audio_manifest.bgm 缺失');
@@ -347,6 +390,40 @@ export function validateAudioManifest(config: unknown): void {
         fail(`audio_manifest.sfx.${id} 路径非法`);
       }
     }
+  }
+  // 战斗音效（issue #1）：99 条程序化原创 wav；独立文件，路径相对、不可越界。
+  if (!raw.combatSfx || typeof raw.combatSfx !== 'object' || Array.isArray(raw.combatSfx)) {
+    fail('audio_manifest.combatSfx 缺失');
+  }
+  const combatSfx = raw.combatSfx as Record<string, unknown>;
+  if (Object.keys(combatSfx).length === 0) fail('audio_manifest.combatSfx 为空');
+  for (const [id, entry] of Object.entries(combatSfx)) {
+    const e = entry as Partial<CombatSfxEntry> | null;
+    if (!e || typeof e !== 'object' || Array.isArray(e)) fail(`audio_manifest.combatSfx.${id} 非法`);
+    if (typeof e.name !== 'string' || !e.name.trim()) fail(`audio_manifest.combatSfx.${id}.name 非法`);
+    if (typeof e.role !== 'string' || !COMBAT_SFX_ROLES.has(e.role)) {
+      fail(`audio_manifest.combatSfx.${id}.role 非法：${String(e.role)}`);
+    }
+    if (typeof e.wav !== 'string' || !e.wav.trim() || e.wav.includes('..') || !e.wav.endsWith('.wav')) {
+      fail(`audio_manifest.combatSfx.${id}.wav 非法`);
+    }
+    for (const field of ['ogg', 'mp3'] as const) {
+      const value = e[field];
+      if (value !== undefined && (typeof value !== 'string' || !value.trim() || value.includes('..'))) {
+        fail(`audio_manifest.combatSfx.${id}.${field} 非法`);
+      }
+    }
+    if (e.license !== undefined && (typeof e.license !== 'string' || !e.license.trim())) {
+      fail(`audio_manifest.combatSfx.${id}.license 非法`);
+    }
+  }
+  const combatLicense = raw.combatLicense as Partial<Record<'status' | 'source' | 'note', unknown>> | null;
+  if (!combatLicense || typeof combatLicense !== 'object' || Array.isArray(combatLicense)) {
+    fail('audio_manifest.combatLicense 缺失');
+  }
+  for (const field of ['status', 'source', 'note'] as const) {
+    const value = combatLicense[field];
+    if (typeof value !== 'string' || !value.trim()) fail(`audio_manifest.combatLicense.${field} 非法`);
   }
   void bgmIds;
 }
@@ -577,5 +654,18 @@ export function validateGameConfigs(): void {
   validateTreasures(treasuresConfig as { version: number; treasures: TreasureDef[] });
   validateDivineArts(divineArtsConfig as { version: number; divineArts: DivineArtDef[] });
   validateEnemies(enemiesConfig as { version: number; levels: Record<string, EnemyLevelDef> });
-  validateAnimConfig(animsConfig, fail);
+  // 打斗表现体系（issue #1）：全部动作/特效/音效引用与 81 难 / 12 Boss / 41 条四体系 / 11 敌方技能覆盖校验。
+  const audioManifest = audioManifestConfig as unknown as {
+    sprite?: { frames?: Record<string, unknown> };
+    sfx?: Record<string, unknown>;
+    combatSfx?: Record<string, unknown>;
+  };
+  const knownSfx = new Set<string>([
+    ...Object.keys(audioManifest.sprite?.frames ?? {}),
+    ...Object.keys(audioManifest.sfx ?? {}),
+    ...Object.keys(audioManifest.combatSfx ?? {}),
+  ]);
+  validateAnimConfig(animsConfig, fail, knownSfx);
+  validateCombatPresentation(combatPresentationConfig, animsConfig, knownSfx, fail);
+  validateEnemyPresentation(enemyPresentationConfig, enemiesConfig, animsConfig, fail);
 }

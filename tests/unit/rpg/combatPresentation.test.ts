@@ -1,0 +1,246 @@
+import { describe, expect, it } from 'vitest';
+import animsConfig from '../../../config/anims.json';
+import combatPresentationConfig from '../../../config/combat_presentation.json';
+import enemyPresentationConfig from '../../../config/enemy_presentation.json';
+import audioManifestConfig from '../../../config/audio_manifest.json';
+import enemiesConfig from '../../../config/enemies.json';
+import skillsRpgConfig from '../../../config/skills_rpg.json';
+import treasuresConfig from '../../../config/treasures.json';
+import divineArtsConfig from '../../../config/divine_arts.json';
+import equipmentConfig from '../../../config/equipment.json';
+import {
+  derivePresentationExpectations,
+  validateAnimConfig,
+  validateCombatPresentation,
+  validateEnemyPresentation,
+  type AnimConfig,
+  type CombatPresentationConfig,
+  type EnemyPresentationConfig,
+} from '../../../src/domain/rpg/animator';
+import { ENEMY_ARCHETYPES, FX_SHAPES, REACTION_KINDS, SCENE_THEMES } from '../../../src/domain/rpg/presentationTypes';
+
+const ANIMS = animsConfig as unknown as AnimConfig;
+const PRES = combatPresentationConfig as unknown as CombatPresentationConfig;
+const ENEMY_PRES = enemyPresentationConfig as unknown as EnemyPresentationConfig;
+
+function fail(message: string): never {
+  throw new Error(message);
+}
+
+function knownSfxIds(): Set<string> {
+  const manifest = audioManifestConfig as unknown as {
+    sprite: { frames: Record<string, unknown> };
+    sfx: Record<string, unknown>;
+    combatSfx?: Record<string, unknown>;
+  };
+  return new Set([
+    ...Object.keys(manifest.sprite.frames),
+    ...Object.keys(manifest.sfx),
+    ...Object.keys(manifest.combatSfx ?? {}),
+  ]);
+}
+
+describe('打斗表现配置（issue #1）：完整性与覆盖', () => {
+  it('Boot 校验：anims / combat_presentation / enemy_presentation 全部通过', () => {
+    const known = knownSfxIds();
+    expect(() => validateAnimConfig(ANIMS, fail, known)).not.toThrow();
+    expect(() => validateCombatPresentation(PRES, ANIMS, known, fail)).not.toThrow();
+    expect(() => validateEnemyPresentation(ENEMY_PRES, enemiesConfig, ANIMS, fail)).not.toThrow();
+  });
+
+  it('覆盖数量：5 人 / 11 种族 / 8 主题 / 81 难 / 12 Boss / 41 条四体系 / 11 敌方技能 / 29 种反应', () => {
+    expect(Object.keys(ANIMS.actors.party)).toEqual(
+      expect.arrayContaining(['tang-sanzang', 'sun-wukong', 'bailongma', 'zhu-bajie', 'sha-wujing']),
+    );
+    expect(Object.keys(ANIMS.actors.enemyArchetypes).sort()).toEqual([...ENEMY_ARCHETYPES].sort());
+    expect(Object.keys(ANIMS.themes).sort()).toEqual([...SCENE_THEMES].sort());
+    expect(Object.keys(ANIMS.reactions).sort()).toEqual([...REACTION_KINDS].sort());
+    expect(Object.keys(ANIMS.fx).length).toBeGreaterThanOrEqual(40);
+    expect(Object.keys(ANIMS.motions).length).toBeGreaterThanOrEqual(120);
+
+    expect(Object.keys(ENEMY_PRES.levels).sort((a, b) => Number(a) - Number(b))).toEqual(
+      Array.from({ length: 81 }, (_, i) => String(i + 1)),
+    );
+    expect(PRES.entries).toBeDefined();
+    const active = Object.values(PRES.entries).filter((e) => e.active);
+    const passive = Object.values(PRES.entries).filter((e) => !e.active);
+    expect(active).toHaveLength(28);
+    expect(passive).toHaveLength(13);
+    expect(Object.keys(PRES.entries)).toHaveLength(41);
+    expect(Object.keys(PRES.enemySkills)).toHaveLength(11);
+    expect(Object.keys(PRES.bosses)).toHaveLength(12);
+
+    // 四体系源配置 41 条逐条覆盖
+    const ids = [
+      ...skillsRpgConfig.skills.map((s) => s.id),
+      ...treasuresConfig.treasures.map((t) => t.id),
+      ...divineArtsConfig.divineArts.map((d) => d.id),
+      ...equipmentConfig.equipment.map((e) => e.id),
+    ];
+    for (const id of ids) expect(PRES.entries[id], `缺少四体系条目映射：${id}`).toBeTruthy();
+    // 每个 active 条目都有独立签名音与专属 burst 特效
+    const sigs = new Set<string>();
+    const fxs = new Set<string>();
+    for (const entry of active) {
+      expect(entry.windup, `${entry.name} 缺 windup`).toBeTruthy();
+      expect(entry.recover, `${entry.name} 缺 recover`).toBeTruthy();
+      expect(entry.burst, `${entry.name} 缺 burst`).toBeTruthy();
+      expect(entry.burst!.sfx.startsWith('sig-')).toBe(true);
+      expect(sigs.has(entry.burst!.sfx), `签名音重复：${entry.burst!.sfx}`).toBe(false);
+      expect(fxs.has(entry.burst!.fx), `专属特效重复：${entry.burst!.fx}`).toBe(false);
+      sigs.add(entry.burst!.sfx);
+      fxs.add(entry.burst!.fx);
+    }
+    expect(sigs.size).toBe(28);
+    expect(fxs.size).toBe(28);
+    // 13 条 passive 都有触发演出（不混入通用占位）
+    for (const entry of passive) {
+      expect(entry.trigger, `${entry.name} 缺 passive trigger`).toBeTruthy();
+      expect(entry.trigger!.sfx).toBeTruthy();
+    }
+    // 敌方技能与 Boss
+    const enemySkillNames = new Set<string>();
+    for (const level of Object.values((enemiesConfig as { levels: Record<string, { kind: string; foe: string; skills: { name: string }[] }> }).levels)) {
+      for (const skill of level.skills ?? []) enemySkillNames.add(skill.name);
+    }
+    expect([...enemySkillNames].sort()).toEqual(Object.keys(PRES.enemySkills).sort());
+    for (const level of Object.values((enemiesConfig as { levels: Record<string, { kind: string; foe: string }> }).levels)) {
+      if (level.kind === 'boss') expect(PRES.bosses[level.foe], `缺少 Boss 入场：${level.foe}`).toBeTruthy();
+    }
+  });
+
+  it('阴影引用全部有效：motion/fx/sfx/camera 无悬空，且所有形状均在 FX_SHAPES 内', () => {
+    const known = knownSfxIds();
+    const fxIds = new Set([...Object.keys(ANIMS.fx), ...Object.keys(PRES.fx)]);
+    const motionIds = new Set(Object.keys(ANIMS.motions));
+    const cameraIds = new Set(Object.keys(ANIMS.camera.presets));
+    const checkProfile = (profile: { motion?: string; fx?: string; fx2?: string; sfx?: string; windupSfx?: string; camera?: string } | undefined): void => {
+      if (!profile) return;
+      if (profile.motion) expect(motionIds.has(profile.motion), `未定义 motion：${profile.motion}`).toBe(true);
+      for (const key of [profile.fx, profile.fx2]) if (key) expect(fxIds.has(key), `未定义 fx：${key}`).toBe(true);
+      for (const key of [profile.sfx, profile.windupSfx]) if (key) expect(known.has(key), `未注册 sfx：${key}`).toBe(true);
+      if (profile.camera) expect(cameraIds.has(profile.camera), `未定义 camera：${profile.camera}`).toBe(true);
+    };
+    for (const actor of Object.values(ANIMS.actors.party)) {
+      for (const tier of ['1', '2', '3', '4'] as const) checkProfile(actor.attacks[tier]);
+      for (const action of ['defend', 'cast', 'hurt', 'guard', 'dodge', 'victory', 'down', 'revive'] as const) checkProfile(actor[action]);
+    }
+    for (const arch of Object.values(ANIMS.actors.enemyArchetypes)) {
+      arch.attacks.forEach((atk) => checkProfile(atk));
+      for (const action of ['cast', 'hurt', 'guard', 'dodge', 'death'] as const) checkProfile(arch[action]);
+    }
+    const reactionMotionAliases = new Set(['hurt', 'guard', 'dodge', 'down', 'death', 'revive', 'cast', 'victory', 'attack', 'defend']);
+    for (const reaction of Object.values(ANIMS.reactions)) {
+      const { motion: reactionMotion, ...rest } = reaction as { motion?: string } & Record<string, unknown>;
+      if (reactionMotion) {
+        expect(
+          reactionMotionAliases.has(reactionMotion) || motionIds.has(reactionMotion),
+          `reaction.motion 既非别名也非显式动作：${reactionMotion}`,
+        ).toBe(true);
+      }
+      checkProfile(rest as never);
+      for (const key of [(reaction as { sfx?: string }).sfx, (reaction as { sfx2?: string }).sfx2]) {
+        if (key) expect(known.has(key), `未注册 sfx：${key}`).toBe(true);
+      }
+    }
+    for (const preset of [...Object.values(ANIMS.fx), ...Object.values(PRES.fx)]) {
+      expect(FX_SHAPES).toContain(preset.shape);
+    }
+    for (const entry of [...Object.values(PRES.entries), ...Object.values(PRES.enemySkills)]) {
+      if (entry.active) {
+        checkProfile({ ...entry.windup, sfx: entry.windup?.sfx, motion: entry.windup?.motion });
+        checkProfile({ ...entry.burst, sfx: entry.burst?.sfx, fx: entry.burst?.fx, fx2: entry.burst?.fx2, camera: entry.burst?.camera });
+        checkProfile({ ...entry.recover, sfx: entry.recover?.sfx, motion: entry.recover?.motion });
+      } else {
+        checkProfile({ fx: entry.trigger?.fx, fx2: entry.trigger?.fx2, sfx: entry.trigger?.sfx });
+      }
+    }
+    for (const boss of Object.values(PRES.bosses)) {
+      checkProfile({ motion: boss.motion, fx: boss.fx, fx2: boss.fx2, sfx: boss.sfx, camera: boss.camera });
+      if (boss.roarSfx) expect(known.has(boss.roarSfx), `未注册 Boss 咆哮音：${boss.roarSfx}`).toBe(true);
+    }
+  });
+
+  it('81 难映射：每关都有合法种族/场景主题/攻击变体/缩放/note，Boss 按体型归类', () => {
+    const levels = (enemiesConfig as { levels: Record<string, { kind: string; foe: string }> }).levels;
+    for (let nan = 1; nan <= 81; nan += 1) {
+      const entry = ENEMY_PRES.levels[String(nan)]!;
+      expect(entry, `第 ${nan} 难缺失`).toBeTruthy();
+      expect(ENEMY_ARCHETYPES).toContain(entry.archetype);
+      expect(SCENE_THEMES).toContain(entry.theme);
+      expect((entry.note ?? '').length).toBeGreaterThan(0);
+      expect(entry.scale ?? 1).toBeGreaterThanOrEqual(0.7);
+      expect(entry.scale ?? 1).toBeLessThanOrEqual(1.4);
+      const arch = ANIMS.actors.enemyArchetypes[entry.archetype]!;
+      expect(entry.attackVariant ?? 0).toBeLessThan(arch.attacks.length);
+      expect(levels[String(nan)]).toBeTruthy();
+    }
+    const bossLevels = Object.entries(levels).filter(([, level]) => level.kind === 'boss');
+    expect(bossLevels).toHaveLength(12);
+    for (const [nan, level] of bossLevels) {
+      const entry = ENEMY_PRES.levels[nan]!;
+      expect(PRES.bosses[level.foe], `Boss ${level.foe} 缺入场`).toBeTruthy();
+      expect(PRES.bosses[level.foe]!.archetype).toBe(entry.archetype);
+      expect(entry.theme).not.toBe('');
+    }
+    // 主题使用覆盖多种场景（不是全部同一主题）
+    const themes = new Set(Object.values(ENEMY_PRES.levels).map((l) => l.theme));
+    expect(themes.size).toBeGreaterThanOrEqual(6);
+  });
+
+  it('动作配置自检：我方 5 人独立动作、连对 1–4 档、受击/格挡/闪避/胜利/倒地/复活不缺', () => {
+    for (const actor of Object.values(ANIMS.actors.party)) {
+      for (const action of ['defend', 'cast', 'hurt', 'guard', 'dodge', 'victory', 'down', 'revive'] as const) {
+        expect(actor[action].motion, `${actor.name}.${action} 缺 motion`).toBeTruthy();
+        expect(actor[action].fx, `${actor.name}.${action} 缺 fx`).toBeTruthy();
+        expect(actor[action].sfx, `${actor.name}.${action} 缺 sfx`).toBeTruthy();
+      }
+      for (const tier of ['1', '2', '3', '4'] as const) {
+        expect(actor.attacks[tier].motion).toBeTruthy();
+        expect(actor.attacks[tier].fx).toBeTruthy();
+        expect(actor.attacks[tier].sfx).toBeTruthy();
+      }
+      expect(actor.weapon.length).toBeGreaterThan(0);
+      expect(actor.weaponSfx.length).toBeGreaterThan(0);
+    }
+    for (const arch of Object.values(ANIMS.actors.enemyArchetypes)) {
+      expect(arch.attacks.length).toBeGreaterThanOrEqual(1);
+      for (const action of ['cast', 'hurt', 'guard', 'dodge', 'death'] as const) {
+        expect(arch[action].motion).toBeTruthy();
+        expect(arch[action].fx).toBeTruthy();
+        expect(arch[action].sfx).toBeTruthy();
+      }
+    }
+  });
+
+  it('校验器能拦截缺映射 / 重复签名 / 未知音效 / 缺关卡', () => {
+    const known = knownSfxIds();
+    // 缺少反应
+    const noReaction = structuredClone(ANIMS) as unknown as Record<string, any>;
+    delete noReaction.reactions.hit;
+    expect(() => validateAnimConfig(noReaction, fail)).toThrow(/缺少反应/);
+    // 签名音重复
+    const dupPres = structuredClone(PRES) as unknown as Record<string, any>;
+    const ids = Object.keys(dupPres.entries).filter((id) => dupPres.entries[id].active);
+    dupPres.entries[ids[1]!].burst.sfx = dupPres.entries[ids[0]!].burst.sfx;
+    expect(() => validateCombatPresentation(dupPres, ANIMS, known, fail)).toThrow(/签名音/);
+    // 未知音效
+    const badSfx = structuredClone(PRES) as unknown as Record<string, any>;
+    badSfx.entries[ids[0]!].windup.sfx = 'not-a-real-sfx';
+    expect(() => validateCombatPresentation(badSfx, ANIMS, known, fail)).toThrow(/未注册/);
+    // 缺关卡
+    const badEnemy = structuredClone(ENEMY_PRES) as unknown as Record<string, any>;
+    delete badEnemy.levels['81'];
+    expect(() => validateEnemyPresentation(badEnemy, enemiesConfig, ANIMS, fail)).toThrow(/缺少第 81 难/);
+    // 缺技能映射
+    const badPres = structuredClone(PRES) as unknown as Record<string, any>;
+    delete badPres.enemySkills['三昧真火'];
+    expect(() => validateCombatPresentation(badPres, ANIMS, known, fail)).toThrow(/enemySkills\.三昧真火/);
+    // 期望推导
+    const exp = derivePresentationExpectations();
+    expect(Object.keys(exp.activeEntries)).toHaveLength(28);
+    expect(Object.keys(exp.passiveEntries)).toHaveLength(13);
+    expect(exp.enemySkills).toHaveLength(11);
+    expect(exp.bosses).toHaveLength(12);
+  });
+});

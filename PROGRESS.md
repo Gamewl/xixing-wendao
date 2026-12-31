@@ -6,23 +6,23 @@
 > 2. 更新本文件 **§1 当前进度快照**（门禁数字、素材数字、待办状态）；
 > 3. 在 **§6 定稿变更记录** 追加一行（编号 `D-YYYYMMDD-NN`，含定稿内容 / 涉及文件 / 验证 / 状态 / commit）；
 > 4. 涉及素材或内容缺口时同步 `docs/16_角色立绘需求清单.md`；涉及真机项时同步 `docs/15_横屏回合制真机测试指南.md`；
-> 5. `git add -A && git commit`，重大节点移动/新增 tag（当前关键版本：`v2.1.0`；历史存档 `v2.0.0` 保留不动）。
+> 5. `git add -A && git commit`，重大节点移动/新增 tag（当前关键版本：`v2.2.0`；历史存档 `v2.1.0`、`v2.0.0` 保留不动）。
 >
 > 状态图例：✅ 已完成·已验收（用户/真机确认）｜ 🟡 已完成·自动化全绿·待用户验收 ｜ ⚠️ 已启用/使用中但待内容审核 ｜ ⏳ 待办/未测 ｜ ❓ 待用户定夺。
 >
-> 文档版本：v4（V2.1.0 账号与排行）｜ 最近更新：2026-12-31 23:55
+> 文档版本：v5（V2.2.0 打斗表现体系）｜ 最近更新：2027-01-01
 
 ---
 
-## 1. 当前进度快照（截至 2026-12-31 23:55 / V2.1.0）
+## 1. 当前进度快照（截至 2027-01-01 / V2.2.0）
 
 | 项 | 当前值 |
 | --- | --- |
-| 版本号 | **V2.1.0**（`package.json`、`config/project.config.json` 均为 `2.1.0`；主菜单显示 v2.1.0）；V2.0 存档标签保留 |
+| 版本号 | **V2.2.0**（`package.json`、`package-lock.json`、`config/project.config.json` 均为 `2.2.0`；主菜单显示 v2.2.0）；V2.1.0 / V2.0 存档标签保留 |
 | 形态 | 1280×720 横屏回合制 RPG（竖屏提示旋转）；v0.2.0 竖屏问答版已归档 `legacy/v0.2.0-qa/` |
-| 版本存档 | 当前 **V2.1.0**（用户系统 + 排名系统）定稿；新增 annotated tag **`v2.1.0`**；历史 **`v2.0.0`** 标签保持不动；提交/标签见 §6 D-20261231-07 与 git log |
+| 版本存档 | 当前 **V2.2.0**（打斗表现体系 · issue #1）定稿；新增 annotated tag **`v2.2.0`**；历史 **`v2.1.0`**、**`v2.0.0`** 标签保持不动；提交/标签见 §6 D-20270101-01 与 git log |
 | 存档口径 | 存档 v3：key `xixing_wendao_save_v1`、`schemaVersion: 3`、v1→v2→v3 迁移、失败零写入 |
-| 自动化门禁 | typecheck **0 错** ｜ `npm test`（即 `vitest run`）**360/360**（30 个文件，含 `tests/api` 128 条 + 账号客户端单测；原有 178 条全部保留并全过）｜ `npm run build` 成功 ｜ `npx playwright test` **21/21**（原 13 条 + 新增账号 u1–u5、排行 r1–r3；独立 API 4195 / Web 4196 + 临时 DB，约 3 分钟） |
+| 自动化门禁 | typecheck **0 错** ｜ `npm test`（即 `vitest run`）**392/392**（32 个文件，含 `tests/api` 128 条；V2.2 新增 animator 18、打斗配置 6、fxSettings 3、音效 15，原 360 条全部保留并全过）｜ `npm run build` 成功 ｜ `npx playwright test` **28/28**（原 21 条 + 打斗表现 p1–p7；独立 API 4195 / Web 4196 + 临时 DB，约 4 分钟）｜ `node scripts/build-combat-matrix.mjs --check` 通过 |
 | 真机测试服务 | `npm run test:device` / `serve:device` → 8080（`/test` 测试台：6 横屏预设 + 18 项清单）；同一 `createApp` 同时提供账号/排行 API 与静态 dist；本机 `http://127.0.0.1:8080/`；局域网 `http://<电脑IP>:8080/` |
 | 用户系统 | **服务器账号 + 云存档 + 可选游客**：注册/登录/退出/改昵称/上榜开关/改密/注销；`GET /api/auth/session` 恢复会话；游客档与原 key 保留，登录后可选择并入；账号缓存独立；合并只增不减；离线仍可游客游玩；账号弹层（原生 dialog）+ 主菜单入口（印章头像/昵称/同步状态点） |
 | 排名系统 | **西行榜**：总榜（荣誉→总星→通关难度，三项相同并列）+ 单关榜（星数→服务器达成时间）；每页 10 条、9×9 选关盘、难度三段、自己名次；仅同步到服务器的上榜账号；游客可看榜不可上榜；关闭上榜即从两榜消失 |
@@ -30,22 +30,24 @@
 | 角色立绘 | **131 张**透明底抠图立绘（120 个角色目录；`assets/chars/`；`asset_map.characters` 131 键，38 条别名）——**角色全齐，零缺口**（豆包 12-31 22:41 补齐最后 1 个「十八公」） |
 | 关卡背景 | **81 张**每关专属横屏背景（1280×720，`assets/scenes/level/level_01..81.png`，`asset_map` 的 `level:1..81`）+ 8 张地点场景回退（`battle:1..8`）+ 程序化底 |
 | 题库 | 精编源 `data/questions_curated.json` 2916 题（81 关 × 36；题池 基础 9 / 困难 12 / 地狱 15）；运行库 `data/questions_expanded.json` 由 `npm run generate:questions` 确定性发布；旧 1458 题只读保留；哈希见 docs/14 §九 |
-| 音频 | 9 首 BGM + 38 帧音效精灵 + 16 条 Boss 专属音效（`assets/audio/` 53 文件）；三轨开关 UI 在主菜单「音」；VO 无素材；**授权「待复核」** |
+| 音频 | 9 首 BGM + 38 帧音效精灵 + 16 条 Boss 专属音效 + **V2.2 99 条原创战斗音效 `combatSfx`**（`assets/audio/combat/*.wav`；`assets/audio/` 共 152 文件）；三轨开关 UI 在主菜单「音」；VO 无素材；既有 AI 音频**授权「待复核」**，新战斗音效 `combatLicense` 标注程序化原创 |
+| 打斗表现（V2.2） | **issue #1 打斗表现体系**：我方 5 人 60 个独立 motion + 11 种族 77 个敌方模板 motion；连对 1–4 段位递进；41 条四体系（active 28 / passive 13）+ 11 敌方技能 + 12 Boss 入场逐条「动作/特效/音效/命中帧」；29 种受击/状态反应；8 场景主题环境层；命中帧同步/镜头/安全区；快速战斗/减弱动效/低端机/无素材回退；`docs/18` 设计 + 矩阵 |
 | 四体系 | 技能 9 / 装备·道具 13 / 法宝 9 / 神通 10 = 41 条（全部 `approved` 生效，出处回目已填） |
 | 敌方 | 81 关配置 + 12 个 Boss 专属机制（`config/enemies.json`，全部 `approved`） |
 | 队伍 | 唐僧（全程，第 1 难起）/ 孙悟空（第 8 难收服 → 第 9 难起在队）/ 白龙马（第 9 难收服 → 第 10 难起在队）/ 猪八戒（第 12 难收服 → 第 13 难起在队）/ 沙僧（第 16 难收服 → 第 17 难起在队）；等级 1–50 |
-| 测试台/文档 | `docs/14` 实现说明、`docs/15` 真机指南（18 项）、`docs/16` 素材同步与缺失清单、**`docs/17` 用户与排名系统说明**、`docs/11` 重设计方案、`docs/12` 题库说明、`README.md` |
+| 测试台/文档 | `docs/14` 实现说明（含 §十一 V2.2）、`docs/15` 真机指南（18 项）、`docs/16` 素材同步与缺失清单、`docs/17` 用户与排名系统说明、**`docs/18` 打斗表现体系设计 + 打斗表现矩阵**、`docs/11` 重设计方案、`docs/12` 题库说明、`README.md` |
 
-**一句话结论**：V2.1.0 已新增真实的服务器账号、云存档合并与西行榜（总榜+单关榜），原有 V2.0 功能与 131 张立绘/81 张背景不回归；自动化门禁全绿。剩余为真机未测项（账号输入法/横屏软键盘、两台真实设备同账号同步、排行触控、音频听感、竖屏/机型）、公网 HTTPS 部署签核与内容审核/待定条目（§2.3/§4）。
+**一句话结论**：V2.2.0 已交付 issue #1「打斗表现体系」：我方 5 人/敌方 11 种族独立动作与连对 1–4 段位、41 条四体系 + 11 敌方技能 + 12 Boss 入场逐条动作/特效/音效、29 种受击/状态反应、8 场景主题、命中帧同步、快速/减弱/低端机/无素材降级与 99 条原创战斗音效；战斗规则/数值/题库/存档与 V2.1 账号/排行/V2.0 功能均不回归，自动化门禁全绿。剩余主要为真机未测项（打斗动作特效观感与帧率、新音效听感、真机低端机/减弱动效；既有账号输入法、跨真机同步、排行触控、音频 BGM 听感、竖屏/机型）、公网 HTTPS 部署签核与内容审核/待定条目（§2.3/§4）。
 
 ---
 
 ## 2. 功能进度总表
 
-### 2.1 已完成·自动化全绿·待用户验收（V2.0–V2.1 本轮交付）
+### 2.1 已完成·自动化全绿·待用户验收（V2.0–V2.2 本轮交付）
 
 | 模块 | 内容 | 验证 |
 | --- | --- | --- |
+| **打斗表现体系（V2.2 · issue #1）** | 我方 5 人独立动作 + 连对 1–4 段位（直击→横扫→旋转重击→高连击重击）；敌方 11 种族模板（2 普攻变体+施法/受击/应对/闪避/消散）；四体系 41 条（active 28 独立签名/专属特效 + passive 13 触发演出）、11 敌方技能、12 Boss 入场；29 种受击/状态反应；8 场景主题环境层；命中帧同步/镜头/安全区；快速战斗/减弱动效/低端机/无素材回退；99 条原创战斗音效；`asset_map.fx` 覆盖入口；《打斗表现矩阵》 | animator 18、combatPresentation 6、fxSettings 3、audioManifest 15；E2E p1–p7；`build-combat-matrix --check`；`docs/18` |
 | 横屏全场景 | 主菜单 / 西行舆图长卷（81 节点八程、四态、简报、三档难度、终章卡）/ 问心破劫战斗 / 修行（四体系目录+荣誉）/ 图鉴（6×2 分页+详情）；竖屏旋转提示 `#rotate-hint` | E2E a/b/c/h；mapLayout 单测 |
 | 回合制战斗核心 | 1 题判定；连对 1.0/1.25/1.5/2.0；答错落空反击；防守判定减伤 60%；连对≥3 完美格挡；胜利=敌全灭、失败=唐僧倒地零写入可重试；评价 1–5★ 只影响奖励；快速战斗；结算「返回世界地图 / 再战一次 / 开始下一关挑战→」（失败无下一关） | combat.test 15 条；E2E d/e/f/i/k |
 | 节奏比例制 | 每答对伤害 = 敌方最大气血 × 1/(3×初始队伍人数×roundsFactor) × 连对 × 攻击增益（普通关全对 3 回合击杀；Boss roundsFactor 1.5≈4.5 回合）；敌方每击 = 目标最大气血 × 12% × 难度；答错反击 = 自身最大气血 × 8% × 难度 | combat.test 用例；E2E d/f/i |
@@ -54,11 +56,11 @@
 | 队伍时间线 | 收服关不含被收服者：第 1–8 难仅唐僧（第 8 难两界山 solo 对孙悟空）；第 9 难 唐僧+悟空（对白龙马）；第 10–12 难 +白龙马（第 12 难对猪八戒）；第 13–16 难 +猪八戒（第 16 难对沙僧）；第 17 难起 5 人 | combat.test 入队用例；E2E c/g/i |
 | 81 难敌方/Boss | `enemies.json` 81 关全量（foe/数量/属性/元素/弱点/机制/出处）；12 Boss 机制；Boss 关「妖王临世」BGM + 专属登场/咆哮音效；修复 1 心魔、3 刘洪、7 老虎、61 白象精、62 大鹏金翅雕 | enemies.test 9 条；E2E i；截图第 1/30 难 |
 | 题库与 actionTag | 精编 2916 题；原生 actionTag 优先、未标注时关键词→稳定哈希确定性推导（候选口径）；题池 9/12/15 | questionBank/actionTags 测试 |
-| 动画与表现 | 无卡框透明抠图立绘直接站立；地面影子 + 名字/血条小底板；待机呼吸/敌方悬浮轻晃；入场滑入；攻击突进/受击震动闪白/护盾/变化/治疗/消散；行动者地面金色光环；背景 Ken Burns 缓推 + 两层漂移雾带 + 16 颗金尘；快速战斗跳过演出 | animator.test；截图；E2E |
+| 动画与表现 | **V2.2 起**：统一时间轴/状态机按 beat 驱动（label/motion/sfx/fx/camera/flash/popup/sync）；5 人独立动作 + 连对 1–4 段位 + 敌方 11 种族模板 + Boss 专属入场；41 条四体系/13 被动 + 11 敌方技能 + 12 Boss 逐条映射；29 种受击/状态反应；8 场景主题环境层；命中帧同步/镜头/安全区；快速战斗/减弱动效/低端机/无素材回退；详见 docs/18 与矩阵。保留：无卡框立绘、影子/名牌/血条、入场滑入、金色光环、背景 Ken Burns/雾带/金尘 | animator 18、combatPresentation 6、fxSettings 3、audioManifest 15；E2E p1–p7/k/l；`build-combat-matrix --check` |
 | 答题 UI | 题干居中（紧凑半透明底板，无大面板）；顶部滚动字幕；2×2 选项气泡在行动者头顶（防守判定在被击者头顶）；小字提示；选项气泡 clamp [156,1124] | 截图；E2E d/e/f/g/i/k |
 | 画框约束 | 所有有框按钮收进屏幕画框内线安全区（24px）与所在面板画框内（含结算三按钮、主菜单音频面板、简报/弹层、终章回顾、Boot 页横屏化） | frame.spec l1/l2；扫描 0 越界 |
-| 音频系统 | AudioManager 三轨独立开关/音量持久化（`xixing_wendao_audio_settings_v1`）；BGM 交叉淡入循环；手势解锁；38 帧精灵与武器音效；缺素材静默降级；主菜单「音」面板 | audioManifest.test；E2E j/k |
-| 素材缺失两态 | 有/无素材全流程通过（无素材态中止全部 assets 请求仍可打完并写档、无页面异常） | E2E k |
+| 音频系统 | AudioManager 三轨独立开关/音量持久化（`xixing_wendao_audio_settings_v1`）；BGM 交叉淡入循环；手势解锁；38 帧精灵与武器音效；**V2.2 新增 99 条原创战斗音效 `combatSfx`（独立 WAV；playSfx 三级解析 + 缺失静默降级）**；主菜单「音」面板 | audioManifest 15；E2E j/k；p1–p7 |
+| 素材缺失两态 | 有/无素材全流程通过（无素材态中止全部 assets 请求仍可打完并写档、无页面异常；V2.2 断言程序化特效/动作回退与静默音效降级） | E2E k（含 lastPlan.fallback=false、sfxLog 非空） |
 | 素材同步与展示 | `npm run sync:art` 一键同步 131 立绘 + 81 背景并重建 asset_map；`getLevelExtraCast` 使新补角色在图鉴详情/简报「其他人物」小立绘行展示（最多 5 人；同人异名去重；无图自动跳过） | assetMap/levelCast/sceneMap 测试；截图第 40 难（3 位）、第 52 难（五树精 5 位） |
 | 用户系统（V2.1） | 注册/登录/退出、资料页昵称/上榜开关/修改密码/注销账号；游客可选、游客档保留、并入询问与手动导入；主菜单账号入口（印章头像+昵称+同步状态点）；原生 dialog 登录/注册/资料/确认弹层（不输入时暂停游戏按键，横屏软键盘适配）；Cookie 会话、scrypt 哈希、限流 | E2E u1–u5；`tests/api`（auth/rateLimit/httpSecurity/accountAdmin 等）；客户端 `accountService` 单测 |
 | 云存档与同步（V2.1） | 服务器存档校验/合并（并集/取高/幂等/单调/并发安全）；双存档槽（游客 key 不变 + 账号独立缓存）；启动会话恢复；保存后串行上传、最新优先、旧响应不覆盖新进度、退避重试、离线/失败/401过期状态；跨设备续玩 | E2E u2（实战胜利→同步→另一上下文登录取回）；`tests/api/saves/progress/persistence`；客户端同步队列单测 |
@@ -106,6 +108,8 @@
 | --- | --- | --- |
 | **十八公** 立绘 | ✅ 已补齐并入库 | 豆包 12-31 22:41 补充（`十八公_像素_419x640.png`，透明底）；131 张，零缺口 |
 | 真机音频听感 | ⏳ 未测 | 9 首 BGM 切换、连击音效、循环无缝、首次手势出声（docs/15 音频专项） |
+| **V2.2 打斗表现真机验证** | ⏳ 未测 | 横屏 1280×720 真机上的动作/特效观感与帧率、99 条新音效听感与命中帧对齐、真实低端机自动降级、触屏「减弱动效」开关、12 Boss 入场演出；E2E 仅桌面 Chromium 自动化 + 环境模拟（p1–p7） |
+| 独立动作帧 / 外部特效图素材 | ⏳ 未交付 | 当前用立绘关键帧 tween（60 我方 + 77 敌方模板 motion）+ 程序化像素特效（43 shapes）占位；`asset_map.fx` 已预留覆盖入口；需美术/音频后续交付并做缺素材回归 |
 | 竖屏提示 / 多机型兼容 / 触控拖拽舆图 | ⏳ 未测 | docs/15 清单相关 manual 项；自动化不可替代 |
 | 账号/排行真机（输入法、软键盘、横屏弹层） | ⏳ 未测 | 自动化只覆盖桌面 Chromium 1280×720；真机中文输入、密码显示切换、740×360 横屏软键盘遮挡需实测（docs/15 第 15 项） |
 | 两台真实设备同账号云存档 | ⏳ 未测 | E2E 用两个浏览器上下文模拟（u2）；真机需两台设备连同一 Wi-Fi、统一用 `http://<电脑IP>:8080/`，避免 127.0.0.1 与局域网 IP 混用（docs/15 第 17 项） |
@@ -131,9 +135,10 @@
 
 ### 5.2 自动化门禁（每次定稿修改必须全过）
 - `npm run typecheck`：0 错误；
-- `npm test`（`vitest run`）：全部单测/接口测试通过（当前 **360** 条 / 30 文件，含 `tests/api` 128 条与客户端账号/存档槽测试；新增规则须补测试）；
+- `npm test`（`vitest run`）：全部单测/接口测试通过（当前 **392** 条 / 32 文件，含 `tests/api` 128 条与客户端账号/存档槽测试；V2.2 新增 animator 18、打斗配置 6、fxSettings 3、音效 15；新增规则须补测试）；
 - `npm run build`：生产构建成功（prebuild 自动发布题库）；
-- `npx playwright test`：E2E **21** 条全过（1280×720，含无素材态 `k`、画框约束 `l1/l2`、账号 u1–u5、排行 r1–r3；独立 API 4195 + Web 4196 + 全新临时 SQLite，不复用手工服务/不污染正式库）；
+- `npx playwright test`：E2E **28** 条全过（1280×720，含打斗表现 p1–p7、无素材态 `k`、画框约束 `l1/l2`、账号 u1–u5、排行 r1–r3；独立 API 4195 + Web 4196 + 全新临时 SQLite，不复用手工服务/不污染正式库）；
+- 打斗矩阵：`node scripts/build-combat-matrix.mjs --check` 校验配置/矩阵完整性与唯一性（改 anims/combat_presentation/enemy_presentation/audio_manifest 后必须重跑生成）；
 - 素材变更：`npm run sync:art` 校验零缺口（或列出缺口）。
 
 ### 5.3 内容出处审核
@@ -172,7 +177,7 @@
 | D-20261231-04 | 12-31 22:00–22:40 | 素材+展示 | **豆包第二批 36 角色补全**：立绘 94→**130 张**（asset_map 130 键）；`getLevelExtraCast` 新增——图鉴详情与舆图简报增加「其他人物 · N 位」小立绘行（不改用户确认的 `level_characters.json`；赛太岁↔金毛犼 去重；无图跳过）；复查仅剩 **十八公** 1 个 → `docs/16` 更新；**V2.0 关键版本存档** | `assets/chars/*`（+36）、`config/asset_map.json`、`src/services/levelCast.ts`、`CodexScene.ts`、`WorldMapScene.ts`、`docs/16`、`PROGRESS.md` | 单测 **178/178**、E2E 13/13、build；截图第 40 难图鉴/简报；8080 抽查李天王立绘 200 | 🟡 待验收（仅剩十八公）；commit `bc8d91e`；tag **v2.0.0** |
 | D-20261231-05 | 12-31 22:50 | 文档 | **项目进度文档规范化**：重写 `PROGRESS.md` 为「当前进度快照 + 功能总表 + 待办 + 审核标准 + 定稿变更记录」台账；确立「定稿修改必须记录」SOP 与记录模板（本节） | `PROGRESS.md` | 文档审阅；git 提交 | ✅ 本次；commit 见 git log；tag v2.0.0 移至本提交 |
 | D-20261231-06 | 12-31 22:41–23:00 | 素材+展示 | **豆包补齐最后的「十八公」**：立绘 130→**131 张**（`asset_map.characters` 131 键）；`npm run sync:art` 校验 **零缺口**（图鉴行文缺 0）；「其他人物」上限 4→5——第 52 难五树精（十八公/孤直公/凌空子/拂云叟/杏仙）在**图鉴详情**与**舆图简报**全部显示；`docs/16` 更新为全齐 | `assets/chars/十八公_像素_419x640.png`、`config/asset_map.json`、`src/services/levelCast.ts`、`CodexScene.ts`、`WorldMapScene.ts`、`tests/unit/assetMap.test.ts`、`docs/16`、`PROGRESS.md` | 单测 178/178、typecheck 0；截图第 52 难图鉴详情/简报（5 位）；E2E 13/13、build | 🟡 待验收（**角色全齐**）；commit 见 git log；tag **v2.0.0** 移至本提交 |
-| D-20261231-07 | 12-31 23:10–23:55 | 功能+架构 | **V2.1.0 用户系统 + 排名系统**：①服务器账号/会话/SQLite 云存档（Node 内置，无新依赖；`npm run serve` / `serve:device` / `account:admin`）；②账号弹层（注册/登录/资料/并入游客/退出确认/注销）+ 主菜单账号入口；③游客档保留、账号缓存双槽、保存后串行上传、最新优先、退避重试、401 过期、注销清缓存；④服务端存档校验/合并（并集/取高/幂等/单调）、单关达成记录与两张榜单（总榜荣誉→星数→通关数并列；单关榜星数→服务器时间）；⑤V2.1 E2E/API/客户端测试与 docs/17、docs/14/15、README、测试台 18 项 | `server/**`、`scripts/{serve-device,account-admin}.mjs`、`src/services/{account,saveStore}.ts`、`src/app/{runtime,debug}.ts`、`src/ui/accountDialog.*`、`src/scenes/{RankingScene,MainMenuScene,BootScene}.ts`、`src/main.ts`、`config/project.config.json`、`package.json`、`vite/playwright` 配置、`tests/api/**`、`tests/e2e/{account,ranking}.spec.ts`、`tests/unit/accountService.test.ts`、`docs/17` 等 | typecheck 0；`npx vitest run` **360/360**（30 文件）；E2E **21/21**（原 13 + u1–u5 + r1–r3）；build 成功（dist chars 131 / level 81 / audio 53）；真实浏览器手动冒烟注册/登录/游客导入/榜单 | 🟡 已完成·自动化全绿·待用户验收；**V2.1.0**；commit 见 git log；tag **v2.1.0**（`v2.0.0` 保留） |
+| D-20270101-01 | 01-01 | 功能+表现+素材 | **V2.2.0 打斗表现体系（issue #1）**：①`animator.ts` v2 时间轴/状态机（命中帧/多段/反击/灼烧/免死/Boss 入场/结束收束/状态机互斥/快速·减弱·低端裁剪）；②`anims.json` v2（137 motions、97 fx、29 reactions、8 themes、连对 4 档、镜头/安全区/降级）；③`combat_presentation.json`（41 四体系 active 28/passive 13 + 11 敌方技能 + 12 Boss 入场；**每个 active 独立签名音 `sig-*` 与专属 burst fx**）；④`enemy_presentation.json`（81 关种族/主题/变体/缩放）；⑤`combatFx.ts` 43 shapes 程序化硬边像素特效 + `asset_map.fx` 覆盖 + 安全区；⑥`fxSettings.ts` 减弱动效/系统偏好/低端机检测；⑦99 条原创战斗 WAV（`generate-combat-sfx.mjs`）+ `audio_manifest.combatSfx` + AudioManager 三级解析；⑧CombatScene 全量接线（动作/受击/状态/飘字/血条同步/镜头/主题环境/Boss 入场/结算收束/调试字段）；⑨《打斗表现矩阵》生成器与 docs/18；⑩单测 392（+32）、E2E 28（+7：连对/技能/Boss/减弱/系统减弱/低端机/快速）、无素材扩展；版本 2.2.0 | `src/domain/rpg/{presentationTypes,animator,combat}.ts`、`src/ui/combatFx.ts`、`src/scenes/CombatScene.ts`、`src/services/{fxSettings,audio,assetMap,configValidation}.ts`、`src/app/debug.ts`、`src/config/gameConfig.ts`、`config/{anims,combat_presentation,enemy_presentation,audio_manifest,asset_map,project.config}.json`、`assets/audio/combat/**`、`scripts/{generate-combat-sfx,build-combat-matrix}.mjs`、`tests/unit/{rpg/animator,rpg/combatPresentation,fxSettings,audioManifest}.test.ts`、`tests/e2e/{combat-presentation,no-assets,helpers}.*`、`docs/{18_*,14,README,PROGRESS}`、`package*.json` | typecheck 0；`npx vitest run` **392/392**（32 文件）；E2E **28/28**（约 4 分钟；含无素材态/低端机/减弱动效）；build 成功；`node scripts/build-combat-matrix.mjs --check` 通过；真机/听感未测（如实标注） | 🟡 已完成·自动化全绿·待用户验收；**V2.2.0**；分支 `feat/issue-1-combat-presentation`；commit 见 git log；tag **v2.2.0**（v2.1.0 / v2.0.0 保留） |
 
 **下一条记录模板（复制使用）**：
 
@@ -187,15 +192,17 @@
 ```bash
 npm install
 npm run dev            # 开发（predev 自动发布题库）
-npm test               # 单测 + API 测试（pretest 自动发布题库；当前 360）
+npm test               # 单测 + API 测试（pretest 自动发布题库；当前 392）
 npm run build          # 生产构建（prebuild 自动发布题库）
-npx playwright test    # Playwright E2E（自起 API 4195 + Web 4196 + 临时库，21 条）
+npx playwright test    # Playwright E2E（自起 API 4195 + Web 4196 + 临时库，28 条）
+npm run matrix:combat  # 生成《打斗表现矩阵》docs/18_打斗表现矩阵.md（-- --check 仅校验）
+npm run generate:combat-sfx  # 重新合成 99 条原创战斗音效 WAV（确定性）
 npm run sync:art       # 素材同步：角色创建/ → assets/ + 重建 asset_map + 缺口校验
 npm run serve          # 正式服务：dist + 账号/排行 API（8080，无 /test；Node ≥ 24）
 npm run test:device    # 构建 + 真机测试服务器 8080（含 /test 与账号/排行 API）
 npm run serve:device   # 只启动已有 dist 的 8080 真机服务（含 /test 与 API）
 npm run account:admin -- list   # 账号维护：reset-password <用户名> / delete <用户名> --yes
-git log --oneline -1 && git tag    # 当前存档：v2.1.0（历史 v2.0.0）
+git log --oneline -1 && git tag    # 当前存档：v2.2.0（历史 v2.1.0 / v2.0.0）
 ```
 
 > 账号/排行相关命令与数据：默认数据库 `server-data/xixing.sqlite`（不提交）；Vite 开发需把 `/api` 代理到已含 API 的服务（`XIXING_API_ORIGIN`，默认 `127.0.0.1:8080`）；正式/真机服务默认不要同时写同一个库。详见 docs/17。
@@ -205,11 +212,11 @@ git log --oneline -1 && git tag    # 当前存档：v2.1.0（历史 v2.0.0）
 ## 8. 交付物索引
 
 - 进度台账：本文件 `PROGRESS.md`
-- 设计/实现/测试：[docs/11 横屏重设计方案](docs/11_横屏回合制重设计方案.md) · [docs/14 实现说明](docs/14_横屏回合制实现说明.md) · [docs/15 真机测试指南](docs/15_横屏回合制真机测试指南.md) · [docs/16 角色立绘需求清单](docs/16_角色立绘需求清单.md) · [docs/17 用户与排名系统说明](docs/17_用户与排名系统说明.md) · [docs/12 题库优化说明](docs/12_题库优化说明.md) · [README.md](README.md)
-- 测试：`tests/unit/rpg/*`、`tests/unit/*`（含 `accountService` / `saveStore`）、`tests/api/*`（服务端 128 条）、`tests/e2e/*`（21 条：原 13 + 账号 5 + 排行 3）
-- 关键配置：`config/{project.config,combat_rules,anims,enemies,skills_rpg,equipment,treasures,divine_arts,party,audio_manifest,asset_map,level_characters}.json`
+- 设计/实现/测试：[docs/11 横屏重设计方案](docs/11_横屏回合制重设计方案.md) · [docs/14 实现说明](docs/14_横屏回合制实现说明.md) · [docs/15 真机测试指南](docs/15_横屏回合制真机测试指南.md) · [docs/16 角色立绘需求清单](docs/16_角色立绘需求清单.md) · [docs/17 用户与排名系统说明](docs/17_用户与排名系统说明.md) · [docs/18 打斗表现体系设计](docs/18_打斗表现体系设计.md) · [docs/18 打斗表现矩阵](docs/18_打斗表现矩阵.md) · [docs/12 题库优化说明](docs/12_题库优化说明.md) · [README.md](README.md)
+- 测试：`tests/unit/rpg/*`、`tests/unit/*`（含 `accountService` / `saveStore` / `fxSettings`）、`tests/api/*`（服务端 128 条）、`tests/e2e/*`（28 条：原 13 + 账号 5 + 排行 3 + 打斗表现 7）
+- 关键配置：`config/{project.config,combat_rules,anims,combat_presentation,enemy_presentation,enemies,skills_rpg,equipment,treasures,divine_arts,party,audio_manifest,asset_map,level_characters}.json`
 - 账号/排行实现：`server/**`（Node 内置 SQLite 服务）、`src/services/account.ts`、`src/services/saveStore.ts`、`src/ui/accountDialog.{ts,css}`、`src/scenes/RankingScene.ts`、`scripts/account-admin.mjs`
-- 素材：`assets/chars`（131 立绘）· `assets/scenes/level`（81 关卡背景）· `assets/scenes`（地点/页面）· `assets/audio`（53 文件）· 源目录 `角色创建/`、`音乐/`
+- 素材：`assets/chars`（131 立绘）· `assets/scenes/level`（81 关卡背景）· `assets/scenes`（地点/页面）· `assets/audio`（152 文件 = 既有 53 + 战斗 99 WAV）· 源目录 `角色创建/`、`音乐/`
 - 运行数据：`server-data/xixing.sqlite`（不进 Git，备份见 docs/17）
 - 历史归档：`legacy/v0.2.0-qa/`
 
@@ -223,3 +230,4 @@ git log --oneline -1 && git tag    # 当前存档：v2.1.0（历史 v2.0.0）
 | v2 | 2026-12-31 22:50 | 规范化重写：新增「当前进度快照」「功能总表」「素材状态」「定稿变更记录（D 编号）」与「定稿记录 SOP/模板」；同步 130 立绘、其他人物展示、仅剩十八公、178 测试、13 E2E |
 | v3 | 2026-12-31 23:00 | 豆包补齐十八公 → 131 立绘零缺口；「其他人物」上限 5（第 52 难五树精全显）；追加 D-20261231-06；剩余事项仅真机未测与待审核项 |
 | v4 | 2026-12-31 23:55 | V2.1.0：加入服务器账号 + 云存档 + 西行榜（总榜+单关榜）；更新门禁为 360 单测/API 测试、21 E2E；新增 docs/17、账号/排行真机未测项与 D-20261231-07；版本/标签升 v2.1.0（v2.0.0 保留） |
+| v5 | 2027-01-01 | V2.2.0：完成 issue #1 打斗表现体系（动作/技能特效/受击反应/音效/场景主题/降级/素材回退）；更新门禁为 392 单测、28 E2E、矩阵校验；新增 docs/18 设计+矩阵、真机未测项与 D-20270101-01；版本/标签升 v2.2.0（v2.1.0 / v2.0.0 保留） |

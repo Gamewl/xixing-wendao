@@ -1,43 +1,6139 @@
 {
-  "version": 1,
-  "note": "战斗动画定义（M4）：事件类型/行动 → 演出步骤。tween+粒子程序化兜底，快速战斗跳过演出。素材（关键帧/粒子图）就位后按 asset 字段自动替换，缺失一律程序化。",
-  "actions": {
-    "attack": "lunge",
-    "skill": "spark",
-    "artifact": "spark",
-    "divine": "transform",
-    "item": "rise",
-    "defend": "guard",
-    "flee": "fade"
+  "version": 2,
+  "note": "打斗表现体系 v2（issue #1）：我方 5 人独立动作、敌方 11 种族模板、137 个动作关键帧 motions、共享程序化像素特效 fx、29 种受击/状态反应 reactions、连对四档 comboTiers、safeArea/camera、快速战斗/减弱动效/低端机降级与 8 个场景主题 themes。命中帧 = 各 motion.windup.duration；reactions.motion 为动作别名（hurt/guard/dodge/down/death/revive/cast），由时间轴按受击方解析到对应角色/种族的动作；所有 SFX 均取自 audio_manifest 既有 sprite.frames / sfx 或 spec §3 锁定的 combatSfx。",
+  "safeArea": {
+    "x": 72,
+    "y": 132,
+    "width": 1136,
+    "height": 472
   },
-  "events": {
-    "hit": "shake",
-    "damage": "shake",
-    "critical": "spark",
-    "miss": "lunge",
-    "countered": "shake",
-    "heal": "rise",
-    "ko": "fade",
-    "blocked": "guard",
-    "partial-block": "guard",
-    "defense-offered": "lunge",
-    "enemy-turn": "lunge",
-    "victory": "spark",
-    "defeat": "fade",
-    "status": "spark",
-    "qi": "rise"
-  },
-  "steps": {
-    "lunge": { "kind": "tween", "motion": "lunge", "distance": 64, "duration": 180, "yoyo": true, "sfx": null },
-    "shake": { "kind": "tween", "motion": "shake", "amplitude": 6, "duration": 220, "flash": "0xffffff", "sfx": null },
-    "spark": { "kind": "particles", "motion": "spark", "count": 14, "duration": 420, "color": "0xffd76b", "sfx": "combat-crit" },
-    "transform": { "kind": "tween", "motion": "transform", "scale": 1.18, "duration": 320, "yoyo": true, "sfx": "combat-skill" },
-    "rise": { "kind": "tween", "motion": "rise", "distance": 22, "duration": 260, "yoyo": true, "sfx": "combat-heal" },
-    "guard": { "kind": "tween", "motion": "guard", "scale": 1.06, "duration": 160, "yoyo": true, "sfx": "combat-block" },
-    "fade": { "kind": "tween", "motion": "fade", "alpha": 0.18, "duration": 300, "sfx": null }
+  "camera": {
+    "maxIntensity": 0.009,
+    "presets": {
+      "hit": {
+        "duration": 90,
+        "intensity": 0.003
+      },
+      "crit": {
+        "duration": 150,
+        "intensity": 0.006
+      },
+      "boss": {
+        "duration": 190,
+        "intensity": 0.009
+      },
+      "guard": {
+        "duration": 70,
+        "intensity": 0.002
+      }
+    }
   },
   "fastCombat": {
     "skipAllSteps": true,
-    "keep": []
+    "keepSfx": [
+      "combat2-hit",
+      "combat2-hurt-ally",
+      "combat2-hurt-enemy",
+      "combat2-death-enemy",
+      "combat2-death-ally",
+      "combat2-captured",
+      "sys-victory",
+      "sys-fail"
+    ]
+  },
+  "degrade": {
+    "reducedMotion": {
+      "durationScale": 0.35,
+      "minHitFrame": 60,
+      "camera": false,
+      "ambient": false,
+      "keepFlash": true,
+      "keepPopup": true,
+      "keepSfx": true
+    },
+    "lowEnd": {
+      "maxParticles": 4,
+      "camera": false,
+      "afterimages": false,
+      "ambientFactor": 0.4,
+      "durationScale": 0.9,
+      "thresholds": {
+        "maxHardwareConcurrency": 2,
+        "maxDeviceMemory": 1,
+        "saveData": true
+      }
+    }
+  },
+  "comboTiers": [
+    {
+      "tier": 1,
+      "minCombo": 1,
+      "label": "直击",
+      "intensity": 1
+    },
+    {
+      "tier": 2,
+      "minCombo": 2,
+      "label": "横扫",
+      "intensity": 1.15
+    },
+    {
+      "tier": 3,
+      "minCombo": 3,
+      "label": "旋转重击",
+      "intensity": 1.3
+    },
+    {
+      "tier": 4,
+      "minCombo": 4,
+      "label": "高连击·重击",
+      "intensity": 1.5
+    }
+  ],
+  "fx": {
+    "fx-hit-spark": {
+      "shape": "impact-star",
+      "color": "0xffd76b",
+      "color2": "0xffffff",
+      "count": 8,
+      "size": 34,
+      "radius": 68,
+      "duration": 260,
+      "blend": "ADD"
+    },
+    "fx-crit-burst": {
+      "shape": "impact-star",
+      "color": "0xffb347",
+      "color2": "0xffffff",
+      "count": 16,
+      "size": 48,
+      "radius": 96,
+      "duration": 360,
+      "blend": "ADD"
+    },
+    "fx-crit-ring": {
+      "shape": "ring-pulse",
+      "color": "0xffe08a",
+      "color2": "0xff7a45",
+      "count": 3,
+      "size": 72,
+      "radius": 104,
+      "duration": 420,
+      "blend": "ADD",
+      "direction": "out"
+    },
+    "fx-guard-spark": {
+      "shape": "barrier",
+      "color": "0x9fd8ff",
+      "color2": "0xffffff",
+      "count": 6,
+      "size": 36,
+      "radius": 56,
+      "duration": 240,
+      "blend": "ADD",
+      "direction": "out"
+    },
+    "fx-perfect-guard": {
+      "shape": "barrier",
+      "color": "0xfff6c8",
+      "color2": "0x8ff2c8",
+      "count": 12,
+      "size": 58,
+      "radius": 86,
+      "duration": 380,
+      "blend": "ADD",
+      "direction": "out"
+    },
+    "fx-dodge-afterimage": {
+      "shape": "wind-lines",
+      "color": "0xcfe8ff",
+      "color2": "0xffffff",
+      "count": 5,
+      "size": 40,
+      "radius": 60,
+      "duration": 280,
+      "blend": "SCREEN",
+      "direction": "back"
+    },
+    "fx-shield-hit": {
+      "shape": "shield-bubble",
+      "color": "0x8fd8ff",
+      "color2": "0xffffff",
+      "count": 5,
+      "size": 48,
+      "radius": 70,
+      "duration": 300,
+      "blend": "ADD"
+    },
+    "fx-heal-aura": {
+      "shape": "heal-plus",
+      "color": "0x9ff2b0",
+      "color2": "0xffffff",
+      "count": 8,
+      "size": 30,
+      "radius": 76,
+      "duration": 520,
+      "blend": "ADD",
+      "direction": "up"
+    },
+    "fx-revive-rays": {
+      "shape": "revive-rays",
+      "color": "0xfff2b0",
+      "color2": "0xffd76b",
+      "count": 10,
+      "size": 62,
+      "radius": 92,
+      "duration": 620,
+      "blend": "ADD",
+      "direction": "up"
+    },
+    "fx-burn-flames": {
+      "shape": "burn-flames",
+      "color": "0xff7a3c",
+      "color2": "0xffd76b",
+      "count": 8,
+      "size": 38,
+      "radius": 64,
+      "duration": 520,
+      "blend": "ADD",
+      "direction": "up"
+    },
+    "fx-stun-stars": {
+      "shape": "stun-stars",
+      "color": "0xffe66b",
+      "color2": "0xffffff",
+      "count": 5,
+      "size": 24,
+      "radius": 52,
+      "duration": 560,
+      "blend": "ADD"
+    },
+    "fx-seal-ring": {
+      "shape": "seal-ring",
+      "color": "0xffd76b",
+      "color2": "0xff9a5a",
+      "count": 3,
+      "size": 66,
+      "radius": 78,
+      "duration": 520,
+      "blend": "ADD",
+      "glyph": "封"
+    },
+    "fx-buff-aura": {
+      "shape": "aura",
+      "color": "0xffd76b",
+      "color2": "0xfff3b0",
+      "count": 10,
+      "size": 44,
+      "radius": 80,
+      "duration": 520,
+      "blend": "ADD",
+      "direction": "up"
+    },
+    "fx-debuff-aura": {
+      "shape": "aura",
+      "color": "0xb48cff",
+      "color2": "0x6a4ab0",
+      "count": 8,
+      "size": 40,
+      "radius": 72,
+      "duration": 480,
+      "blend": "SCREEN",
+      "direction": "down"
+    },
+    "fx-guard-aura": {
+      "shape": "barrier",
+      "color": "0x9fd8ff",
+      "color2": "0xdff4ff",
+      "count": 8,
+      "size": 52,
+      "radius": 72,
+      "duration": 440,
+      "blend": "ADD",
+      "direction": "out"
+    },
+    "fx-counter-aura": {
+      "shape": "aura",
+      "color": "0xff8a5a",
+      "color2": "0xffe08a",
+      "count": 12,
+      "size": 46,
+      "radius": 86,
+      "duration": 460,
+      "blend": "ADD",
+      "direction": "out"
+    },
+    "fx-dissolve": {
+      "shape": "dissolve",
+      "color": "0xd9c8ff",
+      "color2": "0x7a6aa8",
+      "count": 16,
+      "size": 24,
+      "radius": 84,
+      "duration": 560,
+      "blend": "SCREEN",
+      "direction": "out"
+    },
+    "fx-down": {
+      "shape": "dust",
+      "color": "0x8a8f9a",
+      "color2": "0x4a4f5a",
+      "count": 10,
+      "size": 32,
+      "radius": 66,
+      "duration": 480,
+      "blend": "NORMAL",
+      "direction": "down"
+    },
+    "fx-captured": {
+      "shape": "rope",
+      "color": "0xffd76b",
+      "color2": "0xfff3b0",
+      "count": 8,
+      "size": 48,
+      "radius": 78,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "in"
+    },
+    "fx-capture-ring": {
+      "shape": "seal-ring",
+      "color": "0xffe08a",
+      "color2": "0xffb347",
+      "count": 3,
+      "size": 84,
+      "radius": 96,
+      "duration": 640,
+      "blend": "ADD",
+      "glyph": "擒"
+    },
+    "fx-miss": {
+      "shape": "wind-lines",
+      "color": "0xbfd4e6",
+      "color2": "0xffffff",
+      "count": 4,
+      "size": 36,
+      "radius": 54,
+      "duration": 240,
+      "blend": "SCREEN",
+      "direction": "back"
+    },
+    "fx-counter": {
+      "shape": "crescent",
+      "color": "0xff9a5a",
+      "color2": "0xffe08a",
+      "count": 6,
+      "size": 44,
+      "radius": 70,
+      "duration": 300,
+      "blend": "ADD",
+      "direction": "back"
+    },
+    "fx-immune": {
+      "shape": "sigil",
+      "color": "0xfff2b0",
+      "color2": "0xffd76b",
+      "count": 1,
+      "size": 52,
+      "radius": 60,
+      "duration": 420,
+      "blend": "ADD",
+      "glyph": "免"
+    },
+    "fx-reveal": {
+      "shape": "eye",
+      "color": "0xffe08a",
+      "color2": "0xffffff",
+      "count": 4,
+      "size": 46,
+      "radius": 70,
+      "duration": 460,
+      "blend": "ADD",
+      "direction": "out"
+    },
+    "fx-purify": {
+      "shape": "lotus",
+      "color": "0xd8f6ff",
+      "color2": "0xffffff",
+      "count": 6,
+      "size": 40,
+      "radius": 72,
+      "duration": 520,
+      "blend": "ADD",
+      "direction": "up"
+    },
+    "fx-victory-aura": {
+      "shape": "sparkle",
+      "color": "0xffe08a",
+      "color2": "0xfff6c8",
+      "count": 16,
+      "size": 36,
+      "radius": 100,
+      "duration": 720,
+      "blend": "ADD",
+      "direction": "up"
+    },
+    "fx-defeat": {
+      "shape": "dark-mist",
+      "color": "0x5a5a7a",
+      "color2": "0x2a2a3a",
+      "count": 12,
+      "size": 48,
+      "radius": 100,
+      "duration": 760,
+      "blend": "SCREEN",
+      "direction": "down"
+    },
+    "fx-dust": {
+      "shape": "dust",
+      "color": "0xd9c08a",
+      "color2": "0xb8a078",
+      "count": 8,
+      "size": 28,
+      "radius": 56,
+      "duration": 420,
+      "blend": "NORMAL",
+      "direction": "out"
+    },
+    "fx-defend-aura": {
+      "shape": "barrier",
+      "color": "0x9fd8ff",
+      "color2": "0xffffff",
+      "count": 6,
+      "size": 46,
+      "radius": 70,
+      "duration": 420,
+      "blend": "ADD",
+      "direction": "out"
+    },
+    "fx-tang-lotus": {
+      "shape": "lotus",
+      "color": "0xffe9b0",
+      "color2": "0xffd76b",
+      "count": 6,
+      "size": 42,
+      "radius": 82,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "up"
+    },
+    "fx-wukong-shock-ring": {
+      "shape": "ring-pulse",
+      "color": "0xffd76b",
+      "color2": "0xff9a3c",
+      "count": 4,
+      "size": 88,
+      "radius": 120,
+      "duration": 480,
+      "blend": "ADD",
+      "direction": "out"
+    },
+    "fx-cast-tang": {
+      "shape": "lotus",
+      "color": "0xffe9b0",
+      "color2": "0xffd76b",
+      "count": 8,
+      "size": 38,
+      "radius": 78,
+      "duration": 520,
+      "blend": "ADD",
+      "direction": "up"
+    },
+    "fx-cast-wukong": {
+      "shape": "gold-cloud",
+      "color": "0xffd76b",
+      "color2": "0xffffff",
+      "count": 8,
+      "size": 34,
+      "radius": 84,
+      "duration": 480,
+      "blend": "ADD",
+      "direction": "up"
+    },
+    "fx-cast-bajie": {
+      "shape": "aura",
+      "color": "0xffb86b",
+      "color2": "0xffe0a8",
+      "count": 9,
+      "size": 42,
+      "radius": 76,
+      "duration": 480,
+      "blend": "ADD",
+      "direction": "up"
+    },
+    "fx-cast-shaseng": {
+      "shape": "water-wave",
+      "color": "0x8fe0ff",
+      "color2": "0xffffff",
+      "count": 8,
+      "size": 36,
+      "radius": 80,
+      "duration": 480,
+      "blend": "ADD",
+      "direction": "up"
+    },
+    "fx-cast-bailongma": {
+      "shape": "orbs",
+      "color": "0xbfe6ff",
+      "color2": "0x8fd0ff",
+      "count": 8,
+      "size": 26,
+      "radius": 80,
+      "duration": 500,
+      "blend": "ADD",
+      "direction": "up"
+    },
+    "fx-tang-t1": {
+      "shape": "sigil",
+      "color": "0xffe9b0",
+      "color2": "0xffd76b",
+      "count": 1,
+      "size": 46,
+      "radius": 66,
+      "duration": 360,
+      "blend": "ADD",
+      "glyph": "点"
+    },
+    "fx-tang-t2": {
+      "shape": "sweep-arc",
+      "color": "0xffe08a",
+      "color2": "0xfff6c8",
+      "count": 6,
+      "size": 44,
+      "radius": 82,
+      "duration": 300,
+      "blend": "ADD",
+      "direction": "forward"
+    },
+    "fx-tang-t3": {
+      "shape": "ring-pulse",
+      "color": "0xffe9b0",
+      "color2": "0xffd76b",
+      "count": 5,
+      "size": 52,
+      "radius": 82,
+      "duration": 380,
+      "blend": "ADD",
+      "direction": "out"
+    },
+    "fx-tang-t4": {
+      "shape": "seal-ring",
+      "color": "0xffd76b",
+      "color2": "0xfff6c8",
+      "count": 3,
+      "size": 64,
+      "radius": 86,
+      "duration": 520,
+      "blend": "ADD",
+      "glyph": "镇",
+      "direction": "down"
+    },
+    "fx-wukong-t1": {
+      "shape": "thrust-streak",
+      "color": "0xffd76b",
+      "color2": "0xfff6c8",
+      "count": 6,
+      "size": 44,
+      "radius": 86,
+      "duration": 280,
+      "blend": "ADD",
+      "direction": "forward"
+    },
+    "fx-wukong-t2": {
+      "shape": "sweep-arc",
+      "color": "0xffd76b",
+      "color2": "0xffb347",
+      "count": 8,
+      "size": 52,
+      "radius": 96,
+      "duration": 300,
+      "blend": "ADD",
+      "direction": "forward"
+    },
+    "fx-wukong-t3": {
+      "shape": "spin-ring",
+      "color": "0xffe08a",
+      "color2": "0xfff6c8",
+      "count": 12,
+      "size": 42,
+      "radius": 100,
+      "duration": 360,
+      "blend": "ADD",
+      "direction": "out"
+    },
+    "fx-wukong-t4": {
+      "shape": "smash",
+      "color": "0xffb347",
+      "color2": "0xfff6c8",
+      "count": 14,
+      "size": 72,
+      "radius": 112,
+      "duration": 420,
+      "blend": "ADD",
+      "direction": "down"
+    },
+    "fx-bajie-t1": {
+      "shape": "rake",
+      "color": "0xffc36b",
+      "color2": "0xfff0c0",
+      "count": 5,
+      "size": 48,
+      "radius": 88,
+      "duration": 280,
+      "blend": "ADD",
+      "direction": "forward"
+    },
+    "fx-bajie-t2": {
+      "shape": "sweep-arc",
+      "color": "0xffb347",
+      "color2": "0xffe6a8",
+      "count": 8,
+      "size": 54,
+      "radius": 96,
+      "duration": 300,
+      "blend": "ADD",
+      "direction": "forward"
+    },
+    "fx-bajie-t3": {
+      "shape": "spin-ring",
+      "color": "0xffc36b",
+      "color2": "0xfff0c0",
+      "count": 12,
+      "size": 46,
+      "radius": 102,
+      "duration": 360,
+      "blend": "ADD",
+      "direction": "out"
+    },
+    "fx-bajie-t4": {
+      "shape": "smash",
+      "color": "0xffa04a",
+      "color2": "0xffe6a8",
+      "count": 16,
+      "size": 76,
+      "radius": 116,
+      "duration": 440,
+      "blend": "ADD",
+      "direction": "down"
+    },
+    "fx-shaseng-t1": {
+      "shape": "slash-arc",
+      "color": "0x8fe0ff",
+      "color2": "0xffffff",
+      "count": 5,
+      "size": 48,
+      "radius": 88,
+      "duration": 280,
+      "blend": "ADD",
+      "direction": "down"
+    },
+    "fx-shaseng-t2": {
+      "shape": "sweep-arc",
+      "color": "0x6fc8f0",
+      "color2": "0xdff4ff",
+      "count": 9,
+      "size": 56,
+      "radius": 100,
+      "duration": 320,
+      "blend": "ADD",
+      "direction": "forward"
+    },
+    "fx-shaseng-t3": {
+      "shape": "spin-ring",
+      "color": "0x7fd4f0",
+      "color2": "0xffffff",
+      "count": 12,
+      "size": 48,
+      "radius": 104,
+      "duration": 380,
+      "blend": "ADD",
+      "direction": "out"
+    },
+    "fx-shaseng-t4": {
+      "shape": "water-wave",
+      "color": "0x4aa8e0",
+      "color2": "0xdff4ff",
+      "count": 18,
+      "size": 80,
+      "radius": 120,
+      "duration": 480,
+      "blend": "ADD",
+      "direction": "forward"
+    },
+    "fx-bailongma-t1": {
+      "shape": "thrust-streak",
+      "color": "0x9fdcff",
+      "color2": "0xffffff",
+      "count": 7,
+      "size": 46,
+      "radius": 90,
+      "duration": 280,
+      "blend": "ADD",
+      "direction": "forward"
+    },
+    "fx-bailongma-t2": {
+      "shape": "crescent",
+      "color": "0x8fd0ff",
+      "color2": "0xdff4ff",
+      "count": 8,
+      "size": 54,
+      "radius": 100,
+      "duration": 320,
+      "blend": "ADD",
+      "direction": "back"
+    },
+    "fx-bailongma-t3": {
+      "shape": "spin-ring",
+      "color": "0x7fc8ff",
+      "color2": "0xffffff",
+      "count": 12,
+      "size": 50,
+      "radius": 106,
+      "duration": 380,
+      "blend": "ADD",
+      "direction": "out"
+    },
+    "fx-bailongma-t4": {
+      "shape": "ring-pulse",
+      "color": "0xbfe6ff",
+      "color2": "0x8fd0ff",
+      "count": 6,
+      "size": 68,
+      "radius": 112,
+      "duration": 460,
+      "blend": "ADD",
+      "direction": "out"
+    },
+    "fx-enemy-human-blade": {
+      "shape": "slash-arc",
+      "color": "0xd9b48a",
+      "color2": "0xfff0d0",
+      "count": 6,
+      "size": 44,
+      "radius": 84,
+      "duration": 300,
+      "blend": "ADD",
+      "direction": "forward"
+    },
+    "fx-enemy-human-fist": {
+      "shape": "impact-star",
+      "color": "0xe6c08a",
+      "color2": "0xffffff",
+      "count": 7,
+      "size": 38,
+      "radius": 72,
+      "duration": 280,
+      "blend": "ADD"
+    },
+    "fx-enemy-demon-axe": {
+      "shape": "slash-arc",
+      "color": "0xff8a5a",
+      "color2": "0xffe0a8",
+      "count": 8,
+      "size": 52,
+      "radius": 92,
+      "duration": 320,
+      "blend": "ADD",
+      "direction": "forward"
+    },
+    "fx-enemy-demon-claw": {
+      "shape": "claw-rake",
+      "color": "0xff6a4a",
+      "color2": "0xffc08a",
+      "count": 5,
+      "size": 50,
+      "radius": 88,
+      "duration": 300,
+      "blend": "ADD",
+      "direction": "forward"
+    },
+    "fx-enemy-beast-pounce": {
+      "shape": "thrust-streak",
+      "color": "0xffb06a",
+      "color2": "0xfff0c8",
+      "count": 8,
+      "size": 54,
+      "radius": 96,
+      "duration": 320,
+      "blend": "ADD",
+      "direction": "forward"
+    },
+    "fx-enemy-beast-claw": {
+      "shape": "claw-rake",
+      "color": "0xffa04a",
+      "color2": "0xffe0a8",
+      "count": 6,
+      "size": 46,
+      "radius": 84,
+      "duration": 280,
+      "blend": "ADD",
+      "direction": "forward"
+    },
+    "fx-enemy-dragon-tail": {
+      "shape": "sweep-arc",
+      "color": "0x6fc8f0",
+      "color2": "0xdff4ff",
+      "count": 9,
+      "size": 60,
+      "radius": 104,
+      "duration": 340,
+      "blend": "ADD",
+      "direction": "back"
+    },
+    "fx-enemy-dragon-wave": {
+      "shape": "water-wave",
+      "color": "0x4aa8e0",
+      "color2": "0xdff4ff",
+      "count": 14,
+      "size": 72,
+      "radius": 112,
+      "duration": 440,
+      "blend": "ADD",
+      "direction": "forward"
+    },
+    "fx-enemy-bird-dive": {
+      "shape": "thrust-streak",
+      "color": "0xbfe6ff",
+      "color2": "0xffffff",
+      "count": 7,
+      "size": 46,
+      "radius": 90,
+      "duration": 280,
+      "blend": "ADD",
+      "direction": "down"
+    },
+    "fx-enemy-bird-feather": {
+      "shape": "feather-burst",
+      "color": "0xd9c98a",
+      "color2": "0xffffff",
+      "count": 12,
+      "size": 38,
+      "radius": 96,
+      "duration": 400,
+      "blend": "ADD",
+      "direction": "forward"
+    },
+    "fx-enemy-tree-vine": {
+      "shape": "roots",
+      "color": "0x8fbf5a",
+      "color2": "0xd8e9a8",
+      "count": 8,
+      "size": 48,
+      "radius": 92,
+      "duration": 420,
+      "blend": "ADD",
+      "direction": "forward"
+    },
+    "fx-enemy-tree-root": {
+      "shape": "thrust-streak",
+      "color": "0x9a8a4a",
+      "color2": "0xd8e9a8",
+      "count": 7,
+      "size": 44,
+      "radius": 88,
+      "duration": 340,
+      "blend": "ADD",
+      "direction": "forward"
+    },
+    "fx-enemy-insect-sting": {
+      "shape": "thrust-streak",
+      "color": "0x9fdf5a",
+      "color2": "0xffffff",
+      "count": 5,
+      "size": 34,
+      "radius": 78,
+      "duration": 240,
+      "blend": "ADD",
+      "direction": "forward"
+    },
+    "fx-enemy-insect-web": {
+      "shape": "rope",
+      "color": "0xd8e9c8",
+      "color2": "0x9fbf7a",
+      "count": 6,
+      "size": 42,
+      "radius": 86,
+      "duration": 380,
+      "blend": "SCREEN",
+      "direction": "forward"
+    },
+    "fx-enemy-snake-bite": {
+      "shape": "crescent",
+      "color": "0x7fbf6a",
+      "color2": "0xd8f0b0",
+      "count": 6,
+      "size": 44,
+      "radius": 82,
+      "duration": 280,
+      "blend": "ADD",
+      "direction": "forward"
+    },
+    "fx-enemy-snake-coil": {
+      "shape": "spin-ring",
+      "color": "0x5a9a6a",
+      "color2": "0xd8f0b0",
+      "count": 10,
+      "size": 52,
+      "radius": 92,
+      "duration": 380,
+      "blend": "ADD",
+      "direction": "in"
+    },
+    "fx-enemy-undead-claw": {
+      "shape": "claw-rake",
+      "color": "0xb0a8c8",
+      "color2": "0xe6dcff",
+      "count": 6,
+      "size": 48,
+      "radius": 88,
+      "duration": 320,
+      "blend": "ADD",
+      "direction": "forward"
+    },
+    "fx-enemy-undead-fire": {
+      "shape": "flame",
+      "color": "0x7fd8a8",
+      "color2": "0xd8ffe0",
+      "count": 8,
+      "size": 42,
+      "radius": 78,
+      "duration": 460,
+      "blend": "ADD",
+      "direction": "up"
+    },
+    "fx-enemy-celestial-palm": {
+      "shape": "wind-lines",
+      "color": "0xffe9b0",
+      "color2": "0xffffff",
+      "count": 8,
+      "size": 48,
+      "radius": 94,
+      "duration": 340,
+      "blend": "ADD",
+      "direction": "forward"
+    },
+    "fx-enemy-celestial-light": {
+      "shape": "pillar",
+      "color": "0xffe08a",
+      "color2": "0xfff6c8",
+      "count": 4,
+      "size": 76,
+      "radius": 92,
+      "duration": 440,
+      "blend": "ADD",
+      "direction": "down"
+    },
+    "fx-enemy-spirit-shadow": {
+      "shape": "dark-mist",
+      "color": "0x9a8ac8",
+      "color2": "0xd0c8ff",
+      "count": 10,
+      "size": 46,
+      "radius": 92,
+      "duration": 380,
+      "blend": "SCREEN",
+      "direction": "forward"
+    },
+    "fx-enemy-spirit-fire": {
+      "shape": "flame",
+      "color": "0xb48cff",
+      "color2": "0xe6d8ff",
+      "count": 9,
+      "size": 40,
+      "radius": 80,
+      "duration": 440,
+      "blend": "ADD",
+      "direction": "up"
+    },
+    "fx-enemy-cast-human": {
+      "shape": "aura",
+      "color": "0xffd9a0",
+      "color2": "0xfff0d0",
+      "count": 8,
+      "size": 40,
+      "radius": 76,
+      "duration": 460,
+      "blend": "ADD",
+      "direction": "up"
+    },
+    "fx-enemy-cast-demon": {
+      "shape": "dark-mist",
+      "color": "0xb45a4a",
+      "color2": "0xff9a6a",
+      "count": 10,
+      "size": 44,
+      "radius": 84,
+      "duration": 480,
+      "blend": "SCREEN",
+      "direction": "up"
+    },
+    "fx-enemy-cast-beast": {
+      "shape": "aura",
+      "color": "0xffb06a",
+      "color2": "0xffe0a8",
+      "count": 10,
+      "size": 44,
+      "radius": 82,
+      "duration": 440,
+      "blend": "ADD",
+      "direction": "up"
+    },
+    "fx-enemy-cast-dragon": {
+      "shape": "water-wave",
+      "color": "0x6fc8f0",
+      "color2": "0xdff4ff",
+      "count": 10,
+      "size": 42,
+      "radius": 88,
+      "duration": 500,
+      "blend": "ADD",
+      "direction": "up"
+    },
+    "fx-enemy-cast-bird": {
+      "shape": "wind-lines",
+      "color": "0xbfe6ff",
+      "color2": "0xffffff",
+      "count": 8,
+      "size": 46,
+      "radius": 92,
+      "duration": 440,
+      "blend": "ADD",
+      "direction": "out"
+    },
+    "fx-enemy-cast-tree": {
+      "shape": "roots",
+      "color": "0x8fbf5a",
+      "color2": "0xd8e9a8",
+      "count": 10,
+      "size": 46,
+      "radius": 86,
+      "duration": 520,
+      "blend": "ADD",
+      "direction": "up"
+    },
+    "fx-enemy-cast-insect": {
+      "shape": "orbs",
+      "color": "0x9fdf5a",
+      "color2": "0xe6ffc8",
+      "count": 10,
+      "size": 22,
+      "radius": 82,
+      "duration": 480,
+      "blend": "ADD",
+      "direction": "up"
+    },
+    "fx-enemy-cast-snake": {
+      "shape": "dark-mist",
+      "color": "0x5a9a6a",
+      "color2": "0xc8f0a0",
+      "count": 8,
+      "size": 42,
+      "radius": 82,
+      "duration": 480,
+      "blend": "SCREEN",
+      "direction": "up"
+    },
+    "fx-enemy-cast-undead": {
+      "shape": "flame",
+      "color": "0x7fd8a8",
+      "color2": "0xd8ffe0",
+      "count": 10,
+      "size": 38,
+      "radius": 82,
+      "duration": 520,
+      "blend": "ADD",
+      "direction": "up"
+    },
+    "fx-enemy-cast-celestial": {
+      "shape": "gold-cloud",
+      "color": "0xffe08a",
+      "color2": "0xfff6c8",
+      "count": 10,
+      "size": 40,
+      "radius": 90,
+      "duration": 520,
+      "blend": "ADD",
+      "direction": "up"
+    },
+    "fx-enemy-cast-spirit": {
+      "shape": "dark-mist",
+      "color": "0x9a8ac8",
+      "color2": "0xd0c8ff",
+      "count": 10,
+      "size": 42,
+      "radius": 86,
+      "duration": 500,
+      "blend": "SCREEN",
+      "direction": "up"
+    },
+    "fx-ambient-ink": {
+      "shape": "dark-mist",
+      "color": "0x9aa7b8",
+      "color2": "0x5a6478",
+      "count": 6,
+      "size": 18,
+      "radius": 80,
+      "duration": 3200,
+      "blend": "SCREEN",
+      "direction": "up"
+    },
+    "fx-ambient-water": {
+      "shape": "water-wave",
+      "color": "0x9fc7e6",
+      "color2": "0xdff4ff",
+      "count": 6,
+      "size": 20,
+      "radius": 70,
+      "duration": 3000,
+      "blend": "SCREEN",
+      "direction": "up"
+    },
+    "fx-ambient-leaf": {
+      "shape": "sparkle",
+      "color": "0xd8e9a8",
+      "color2": "0x9fbf9a",
+      "count": 6,
+      "size": 16,
+      "radius": 80,
+      "duration": 3200,
+      "blend": "NORMAL",
+      "direction": "down"
+    },
+    "fx-ambient-ember": {
+      "shape": "flame",
+      "color": "0xffb36a",
+      "color2": "0xff7a3c",
+      "count": 8,
+      "size": 14,
+      "radius": 80,
+      "duration": 2600,
+      "blend": "ADD",
+      "direction": "up"
+    },
+    "fx-ambient-wind": {
+      "shape": "wind-lines",
+      "color": "0xffe2a0",
+      "color2": "0xd9c08a",
+      "count": 6,
+      "size": 26,
+      "radius": 100,
+      "duration": 2400,
+      "blend": "SCREEN",
+      "direction": "forward"
+    },
+    "fx-ambient-gold": {
+      "shape": "sparkle",
+      "color": "0xffe9b0",
+      "color2": "0xf0d49a",
+      "count": 8,
+      "size": 14,
+      "radius": 90,
+      "duration": 3200,
+      "blend": "ADD",
+      "direction": "up"
+    },
+    "fx-ambient-cloud": {
+      "shape": "gold-cloud",
+      "color": "0xffffff",
+      "color2": "0xc9dcf0",
+      "count": 5,
+      "size": 30,
+      "radius": 100,
+      "duration": 3600,
+      "blend": "SCREEN",
+      "direction": "forward"
+    },
+    "fx-ambient-spirit": {
+      "shape": "orbs",
+      "color": "0xd0d8ff",
+      "color2": "0x9aa6d8",
+      "count": 6,
+      "size": 18,
+      "radius": 84,
+      "duration": 3000,
+      "blend": "ADD",
+      "direction": "up"
+    }
+  },
+  "motions": {
+    "tang-atk1": {
+      "windup": {
+        "advance": -6,
+        "lift": 2,
+        "lean": -2,
+        "scale": 1,
+        "duration": 160,
+        "ease": "Sine.easeInOut"
+      },
+      "strike": {
+        "advance": 34,
+        "lift": -2,
+        "lean": 3,
+        "scale": 1.03,
+        "duration": 130,
+        "ease": "Sine.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 240,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "tang-atk2": {
+      "windup": {
+        "advance": -8,
+        "lift": 4,
+        "lean": -4,
+        "scale": 1,
+        "duration": 180,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 40,
+        "lift": -1,
+        "lean": 6,
+        "scale": 1.04,
+        "duration": 140,
+        "ease": "Sine.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 250,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "tang-atk3": {
+      "windup": {
+        "advance": -10,
+        "lift": 6,
+        "lean": -8,
+        "scale": 0.99,
+        "duration": 200,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 36,
+        "lift": -5,
+        "lean": 12,
+        "scale": 1.06,
+        "duration": 160,
+        "ease": "Sine.easeInOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 270,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "tang-atk4": {
+      "windup": {
+        "advance": -10,
+        "lift": -10,
+        "lean": -4,
+        "scale": 0.99,
+        "duration": 240,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 38,
+        "lift": 4,
+        "lean": 4,
+        "scale": 1.08,
+        "duration": 170,
+        "ease": "Sine.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 300,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "tang-defend": {
+      "windup": {
+        "advance": -6,
+        "lift": 2,
+        "lean": -2,
+        "scale": 1,
+        "duration": 180,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -4,
+        "lift": 2,
+        "lean": 4,
+        "scale": 1.03,
+        "duration": 160,
+        "ease": "Sine.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 240,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "tang-cast": {
+      "windup": {
+        "advance": -6,
+        "lift": -4,
+        "lean": -2,
+        "scale": 1,
+        "duration": 220,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 8,
+        "lift": -8,
+        "lean": 2,
+        "scale": 1.08,
+        "duration": 160,
+        "ease": "Sine.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 300,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "tang-hurt": {
+      "windup": {
+        "advance": -8,
+        "lift": 2,
+        "lean": -6,
+        "scale": 0.99,
+        "duration": 140,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -38,
+        "lift": 4,
+        "lean": -16,
+        "scale": 0.95,
+        "duration": 120,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 280,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "tang-guard": {
+      "windup": {
+        "advance": -6,
+        "lift": 2,
+        "lean": -2,
+        "scale": 1,
+        "duration": 140,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -6,
+        "lift": 0,
+        "lean": 4,
+        "scale": 1.04,
+        "duration": 110,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 220,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "tang-dodge": {
+      "windup": {
+        "advance": -4,
+        "lift": 0,
+        "lean": -4,
+        "scale": 1,
+        "duration": 140,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -46,
+        "lift": 4,
+        "lean": -14,
+        "scale": 0.94,
+        "duration": 110,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 200,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "tang-victory": {
+      "windup": {
+        "advance": 0,
+        "lift": -2,
+        "lean": -2,
+        "scale": 1,
+        "duration": 180,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 6,
+        "lift": -10,
+        "lean": 0,
+        "scale": 1.08,
+        "duration": 160,
+        "ease": "Sine.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 320,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "tang-down": {
+      "windup": {
+        "advance": -2,
+        "lift": 0,
+        "lean": -2,
+        "scale": 1,
+        "duration": 160,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -18,
+        "lift": 12,
+        "lean": -28,
+        "scale": 0.92,
+        "alpha": 0.86,
+        "duration": 180,
+        "ease": "Cubic.easeIn"
+      },
+      "recover": {
+        "advance": -18,
+        "lift": 12,
+        "lean": -28,
+        "scale": 0.92,
+        "alpha": 0.86,
+        "duration": 300,
+        "ease": "Sine.easeOut"
+      }
+    },
+    "tang-revive": {
+      "windup": {
+        "advance": -18,
+        "lift": 12,
+        "lean": -28,
+        "scale": 0.92,
+        "alpha": 0.86,
+        "duration": 200,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -4,
+        "lift": -10,
+        "lean": -4,
+        "scale": 1.06,
+        "alpha": 1,
+        "duration": 180,
+        "ease": "Sine.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "alpha": 1,
+        "duration": 300,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "wukong-atk1": {
+      "windup": {
+        "advance": -10,
+        "lift": 2,
+        "lean": -4,
+        "scale": 0.98,
+        "duration": 150,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 78,
+        "lift": -3,
+        "lean": 6,
+        "scale": 1.04,
+        "duration": 96,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 190,
+        "ease": "Sine.easeInOut"
+      },
+      "afterimages": 1
+    },
+    "wukong-atk2": {
+      "windup": {
+        "advance": -14,
+        "lift": 4,
+        "lean": -8,
+        "scale": 0.97,
+        "duration": 170,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 64,
+        "lift": -2,
+        "lean": 12,
+        "scale": 1.06,
+        "duration": 120,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 210,
+        "ease": "Sine.easeInOut"
+      },
+      "afterimages": 1
+    },
+    "wukong-atk3": {
+      "windup": {
+        "advance": -18,
+        "lift": 8,
+        "lean": -14,
+        "scale": 0.95,
+        "duration": 200,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 58,
+        "lift": -8,
+        "lean": 22,
+        "scale": 1.09,
+        "duration": 150,
+        "ease": "Back.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 250,
+        "ease": "Sine.easeInOut"
+      },
+      "afterimages": 2
+    },
+    "wukong-atk4": {
+      "windup": {
+        "advance": -24,
+        "lift": -18,
+        "lean": -14,
+        "scale": 0.94,
+        "duration": 260,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 86,
+        "lift": 12,
+        "lean": 14,
+        "scale": 1.16,
+        "duration": 160,
+        "ease": "Cubic.easeIn"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 320,
+        "ease": "Sine.easeInOut"
+      },
+      "afterimages": 3
+    },
+    "wukong-defend": {
+      "windup": {
+        "advance": -14,
+        "lift": 2,
+        "lean": -6,
+        "scale": 0.98,
+        "duration": 150,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 8,
+        "lift": 0,
+        "lean": 8,
+        "scale": 1.04,
+        "duration": 140,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 200,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "wukong-cast": {
+      "windup": {
+        "advance": -10,
+        "lift": -6,
+        "lean": -4,
+        "scale": 0.98,
+        "duration": 180,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 24,
+        "lift": -14,
+        "lean": 6,
+        "scale": 1.1,
+        "duration": 140,
+        "ease": "Back.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 250,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "wukong-hurt": {
+      "windup": {
+        "advance": -8,
+        "lift": 2,
+        "lean": -4,
+        "scale": 0.99,
+        "duration": 140,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -26,
+        "lift": 0,
+        "lean": -12,
+        "scale": 0.97,
+        "duration": 110,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 220,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "wukong-guard": {
+      "windup": {
+        "advance": -10,
+        "lift": 0,
+        "lean": -6,
+        "scale": 0.99,
+        "duration": 140,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 10,
+        "lift": -2,
+        "lean": 10,
+        "scale": 1.05,
+        "duration": 100,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 200,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "wukong-dodge": {
+      "windup": {
+        "advance": -8,
+        "lift": 2,
+        "lean": -8,
+        "scale": 0.97,
+        "duration": 140,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -52,
+        "lift": -8,
+        "lean": -24,
+        "scale": 0.92,
+        "duration": 100,
+        "ease": "Back.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 190,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "wukong-victory": {
+      "windup": {
+        "advance": -4,
+        "lift": 0,
+        "lean": -6,
+        "scale": 0.98,
+        "duration": 160,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 12,
+        "lift": -18,
+        "lean": 6,
+        "scale": 1.12,
+        "duration": 140,
+        "ease": "Back.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 280,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "wukong-down": {
+      "windup": {
+        "advance": -4,
+        "lift": 2,
+        "lean": -6,
+        "scale": 0.99,
+        "duration": 150,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -26,
+        "lift": 16,
+        "lean": -34,
+        "scale": 0.9,
+        "alpha": 0.84,
+        "duration": 170,
+        "ease": "Cubic.easeIn"
+      },
+      "recover": {
+        "advance": -26,
+        "lift": 16,
+        "lean": -34,
+        "scale": 0.9,
+        "alpha": 0.84,
+        "duration": 280,
+        "ease": "Sine.easeOut"
+      }
+    },
+    "wukong-revive": {
+      "windup": {
+        "advance": -26,
+        "lift": 16,
+        "lean": -34,
+        "scale": 0.9,
+        "alpha": 0.84,
+        "duration": 180,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 6,
+        "lift": -14,
+        "lean": 4,
+        "scale": 1.1,
+        "alpha": 1,
+        "duration": 150,
+        "ease": "Back.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "alpha": 1,
+        "duration": 260,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "bajie-atk1": {
+      "windup": {
+        "advance": -12,
+        "lift": 4,
+        "lean": -6,
+        "scale": 0.97,
+        "duration": 170,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 72,
+        "lift": -5,
+        "lean": 8,
+        "scale": 1.06,
+        "duration": 120,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 230,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "bajie-atk2": {
+      "windup": {
+        "advance": -16,
+        "lift": 6,
+        "lean": -10,
+        "scale": 0.96,
+        "duration": 190,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 60,
+        "lift": -3,
+        "lean": 14,
+        "scale": 1.08,
+        "duration": 130,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 250,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "bajie-atk3": {
+      "windup": {
+        "advance": -20,
+        "lift": 10,
+        "lean": -16,
+        "scale": 0.94,
+        "duration": 220,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 54,
+        "lift": -8,
+        "lean": 24,
+        "scale": 1.12,
+        "duration": 160,
+        "ease": "Back.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 280,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "bajie-atk4": {
+      "windup": {
+        "advance": -20,
+        "lift": -16,
+        "lean": -10,
+        "scale": 0.95,
+        "duration": 250,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 58,
+        "lift": 14,
+        "lean": 10,
+        "scale": 1.18,
+        "duration": 180,
+        "ease": "Cubic.easeIn"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 320,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "bajie-defend": {
+      "windup": {
+        "advance": -12,
+        "lift": 6,
+        "lean": -6,
+        "scale": 0.97,
+        "duration": 180,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -2,
+        "lift": 4,
+        "lean": 10,
+        "scale": 1.08,
+        "duration": 170,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 240,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "bajie-cast": {
+      "windup": {
+        "advance": -10,
+        "lift": -2,
+        "lean": -4,
+        "scale": 0.98,
+        "duration": 200,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 12,
+        "lift": -8,
+        "lean": 6,
+        "scale": 1.08,
+        "duration": 160,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 270,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "bajie-hurt": {
+      "windup": {
+        "advance": -6,
+        "lift": 4,
+        "lean": -4,
+        "scale": 0.99,
+        "duration": 150,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -18,
+        "lift": 6,
+        "lean": -10,
+        "scale": 1.02,
+        "duration": 120,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 260,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "bajie-guard": {
+      "windup": {
+        "advance": -8,
+        "lift": 2,
+        "lean": -4,
+        "scale": 1,
+        "duration": 150,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -14,
+        "lift": 2,
+        "lean": 8,
+        "scale": 1.08,
+        "duration": 120,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 240,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "bajie-dodge": {
+      "windup": {
+        "advance": -6,
+        "lift": 2,
+        "lean": -6,
+        "scale": 1,
+        "duration": 150,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -38,
+        "lift": 4,
+        "lean": -12,
+        "scale": 0.95,
+        "duration": 120,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 220,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "bajie-victory": {
+      "windup": {
+        "advance": -4,
+        "lift": 2,
+        "lean": -4,
+        "scale": 0.99,
+        "duration": 180,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 6,
+        "lift": -8,
+        "lean": 4,
+        "scale": 1.08,
+        "duration": 170,
+        "ease": "Sine.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 300,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "bajie-down": {
+      "windup": {
+        "advance": -2,
+        "lift": 2,
+        "lean": -4,
+        "scale": 1,
+        "duration": 160,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -14,
+        "lift": 18,
+        "lean": -30,
+        "scale": 0.94,
+        "alpha": 0.86,
+        "duration": 180,
+        "ease": "Cubic.easeIn"
+      },
+      "recover": {
+        "advance": -14,
+        "lift": 18,
+        "lean": -30,
+        "scale": 0.94,
+        "alpha": 0.86,
+        "duration": 300,
+        "ease": "Sine.easeOut"
+      }
+    },
+    "bajie-revive": {
+      "windup": {
+        "advance": -14,
+        "lift": 18,
+        "lean": -30,
+        "scale": 0.94,
+        "alpha": 0.86,
+        "duration": 200,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -2,
+        "lift": -8,
+        "lean": -2,
+        "scale": 1.08,
+        "alpha": 1,
+        "duration": 170,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "alpha": 1,
+        "duration": 290,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "shaseng-atk1": {
+      "windup": {
+        "advance": -10,
+        "lift": -8,
+        "lean": -8,
+        "scale": 0.97,
+        "duration": 160,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 64,
+        "lift": 8,
+        "lean": 10,
+        "scale": 1.06,
+        "duration": 110,
+        "ease": "Cubic.easeIn"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 220,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "shaseng-atk2": {
+      "windup": {
+        "advance": -14,
+        "lift": 2,
+        "lean": -10,
+        "scale": 0.96,
+        "duration": 190,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 70,
+        "lift": -3,
+        "lean": 14,
+        "scale": 1.08,
+        "duration": 130,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 250,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "shaseng-atk3": {
+      "windup": {
+        "advance": -18,
+        "lift": 6,
+        "lean": -18,
+        "scale": 0.95,
+        "duration": 220,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 56,
+        "lift": -8,
+        "lean": 26,
+        "scale": 1.1,
+        "duration": 160,
+        "ease": "Back.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 280,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "shaseng-atk4": {
+      "windup": {
+        "advance": -22,
+        "lift": -8,
+        "lean": -12,
+        "scale": 0.94,
+        "duration": 240,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 78,
+        "lift": 6,
+        "lean": 8,
+        "scale": 1.14,
+        "duration": 180,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 310,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "shaseng-defend": {
+      "windup": {
+        "advance": -10,
+        "lift": 4,
+        "lean": -4,
+        "scale": 0.98,
+        "duration": 170,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 2,
+        "lift": 2,
+        "lean": 6,
+        "scale": 1.05,
+        "duration": 150,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 230,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "shaseng-cast": {
+      "windup": {
+        "advance": -12,
+        "lift": -2,
+        "lean": -4,
+        "scale": 0.98,
+        "duration": 200,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 16,
+        "lift": -10,
+        "lean": 8,
+        "scale": 1.08,
+        "duration": 150,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 270,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "shaseng-hurt": {
+      "windup": {
+        "advance": -8,
+        "lift": 2,
+        "lean": -6,
+        "scale": 0.99,
+        "duration": 140,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -22,
+        "lift": 2,
+        "lean": -12,
+        "scale": 0.98,
+        "duration": 120,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 250,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "shaseng-guard": {
+      "windup": {
+        "advance": -8,
+        "lift": 2,
+        "lean": -4,
+        "scale": 1,
+        "duration": 140,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -8,
+        "lift": 0,
+        "lean": 8,
+        "scale": 1.05,
+        "duration": 110,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 220,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "shaseng-dodge": {
+      "windup": {
+        "advance": -8,
+        "lift": 2,
+        "lean": -8,
+        "scale": 0.98,
+        "duration": 140,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -42,
+        "lift": 2,
+        "lean": -16,
+        "scale": 0.94,
+        "duration": 110,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 210,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "shaseng-victory": {
+      "windup": {
+        "advance": -4,
+        "lift": 0,
+        "lean": -4,
+        "scale": 0.99,
+        "duration": 180,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 8,
+        "lift": -12,
+        "lean": 2,
+        "scale": 1.08,
+        "duration": 160,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 300,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "shaseng-down": {
+      "windup": {
+        "advance": -2,
+        "lift": 2,
+        "lean": -4,
+        "scale": 1,
+        "duration": 160,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -18,
+        "lift": 15,
+        "lean": -30,
+        "scale": 0.92,
+        "alpha": 0.86,
+        "duration": 180,
+        "ease": "Cubic.easeIn"
+      },
+      "recover": {
+        "advance": -18,
+        "lift": 15,
+        "lean": -30,
+        "scale": 0.92,
+        "alpha": 0.86,
+        "duration": 290,
+        "ease": "Sine.easeOut"
+      }
+    },
+    "shaseng-revive": {
+      "windup": {
+        "advance": -18,
+        "lift": 15,
+        "lean": -30,
+        "scale": 0.92,
+        "alpha": 0.86,
+        "duration": 190,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 2,
+        "lift": -10,
+        "lean": 2,
+        "scale": 1.08,
+        "alpha": 1,
+        "duration": 160,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "alpha": 1,
+        "duration": 280,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "bailongma-atk1": {
+      "windup": {
+        "advance": -26,
+        "lift": 4,
+        "lean": -12,
+        "scale": 0.94,
+        "duration": 160,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 96,
+        "lift": -6,
+        "lean": 14,
+        "scale": 1.08,
+        "duration": 100,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 220,
+        "ease": "Sine.easeInOut"
+      },
+      "afterimages": 2
+    },
+    "bailongma-atk2": {
+      "windup": {
+        "advance": -8,
+        "lift": 4,
+        "lean": -16,
+        "scale": 0.97,
+        "duration": 170,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 44,
+        "lift": -4,
+        "lean": 24,
+        "scale": 1.06,
+        "duration": 130,
+        "ease": "Back.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 230,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "bailongma-atk3": {
+      "windup": {
+        "advance": -16,
+        "lift": 8,
+        "lean": -20,
+        "scale": 0.96,
+        "duration": 200,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 60,
+        "lift": -8,
+        "lean": 28,
+        "scale": 1.1,
+        "duration": 150,
+        "ease": "Back.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 270,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "bailongma-atk4": {
+      "windup": {
+        "advance": -12,
+        "lift": -8,
+        "lean": -6,
+        "scale": 0.98,
+        "duration": 220,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 70,
+        "lift": -6,
+        "lean": 6,
+        "scale": 1.14,
+        "duration": 150,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 290,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "bailongma-defend": {
+      "windup": {
+        "advance": -18,
+        "lift": 0,
+        "lean": -8,
+        "scale": 0.97,
+        "duration": 170,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -6,
+        "lift": 2,
+        "lean": 6,
+        "scale": 1.04,
+        "duration": 150,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 240,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "bailongma-cast": {
+      "windup": {
+        "advance": -18,
+        "lift": 2,
+        "lean": -10,
+        "scale": 0.96,
+        "duration": 190,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 28,
+        "lift": -12,
+        "lean": 10,
+        "scale": 1.1,
+        "duration": 150,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 260,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "bailongma-hurt": {
+      "windup": {
+        "advance": -12,
+        "lift": 2,
+        "lean": -8,
+        "scale": 0.98,
+        "duration": 140,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -34,
+        "lift": 2,
+        "lean": -14,
+        "scale": 0.96,
+        "duration": 120,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 240,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "bailongma-guard": {
+      "windup": {
+        "advance": -12,
+        "lift": 0,
+        "lean": -8,
+        "scale": 0.98,
+        "duration": 150,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -4,
+        "lift": 2,
+        "lean": 8,
+        "scale": 1.05,
+        "duration": 110,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 230,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "bailongma-dodge": {
+      "windup": {
+        "advance": -12,
+        "lift": 0,
+        "lean": -10,
+        "scale": 0.97,
+        "duration": 140,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -48,
+        "lift": -4,
+        "lean": -20,
+        "scale": 0.93,
+        "duration": 110,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 210,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "bailongma-victory": {
+      "windup": {
+        "advance": -8,
+        "lift": 0,
+        "lean": -8,
+        "scale": 0.98,
+        "duration": 170,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 16,
+        "lift": -16,
+        "lean": 4,
+        "scale": 1.12,
+        "duration": 150,
+        "ease": "Back.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 290,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "bailongma-down": {
+      "windup": {
+        "advance": -6,
+        "lift": 0,
+        "lean": -8,
+        "scale": 0.98,
+        "duration": 160,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -24,
+        "lift": 12,
+        "lean": -32,
+        "scale": 0.9,
+        "alpha": 0.84,
+        "duration": 180,
+        "ease": "Cubic.easeIn"
+      },
+      "recover": {
+        "advance": -24,
+        "lift": 12,
+        "lean": -32,
+        "scale": 0.9,
+        "alpha": 0.84,
+        "duration": 290,
+        "ease": "Sine.easeOut"
+      }
+    },
+    "bailongma-revive": {
+      "windup": {
+        "advance": -24,
+        "lift": 12,
+        "lean": -32,
+        "scale": 0.9,
+        "alpha": 0.84,
+        "duration": 190,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 10,
+        "lift": -12,
+        "lean": 6,
+        "scale": 1.1,
+        "alpha": 1,
+        "duration": 150,
+        "ease": "Back.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "alpha": 1,
+        "duration": 270,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-human-atk1": {
+      "windup": {
+        "advance": -10,
+        "lift": 0,
+        "lean": -6,
+        "scale": 0.98,
+        "duration": 160,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 56,
+        "lift": -2,
+        "lean": 10,
+        "scale": 1.04,
+        "duration": 110,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 210,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-human-atk2": {
+      "windup": {
+        "advance": -8,
+        "lift": 2,
+        "lean": -4,
+        "scale": 0.98,
+        "duration": 150,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 44,
+        "lift": -4,
+        "lean": 8,
+        "scale": 1.05,
+        "duration": 100,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 190,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-human-cast": {
+      "windup": {
+        "advance": -4,
+        "lift": -2,
+        "lean": -2,
+        "scale": 1,
+        "duration": 200,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 4,
+        "lift": -6,
+        "lean": 2,
+        "scale": 1.05,
+        "duration": 150,
+        "ease": "Sine.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 260,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-human-hurt": {
+      "windup": {
+        "advance": -6,
+        "lift": 0,
+        "lean": -4,
+        "scale": 0.99,
+        "duration": 140,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -28,
+        "lift": 4,
+        "lean": -14,
+        "scale": 0.96,
+        "duration": 110,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 220,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-human-guard": {
+      "windup": {
+        "advance": -6,
+        "lift": 2,
+        "lean": -4,
+        "scale": 1,
+        "duration": 140,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -8,
+        "lift": 0,
+        "lean": 8,
+        "scale": 1.04,
+        "duration": 110,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 200,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-human-dodge": {
+      "windup": {
+        "advance": -6,
+        "lift": 0,
+        "lean": -6,
+        "scale": 0.98,
+        "duration": 140,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -38,
+        "lift": 2,
+        "lean": -16,
+        "scale": 0.94,
+        "duration": 110,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 200,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-human-death": {
+      "windup": {
+        "advance": -2,
+        "lift": 0,
+        "lean": -2,
+        "scale": 1,
+        "duration": 150,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -16,
+        "lift": 14,
+        "lean": -28,
+        "scale": 0.92,
+        "alpha": 0.85,
+        "duration": 180,
+        "ease": "Cubic.easeIn"
+      },
+      "recover": {
+        "advance": -16,
+        "lift": 14,
+        "lean": -28,
+        "scale": 0.92,
+        "alpha": 0.85,
+        "duration": 280,
+        "ease": "Sine.easeOut"
+      }
+    },
+    "enemy-demon-atk1": {
+      "windup": {
+        "advance": -14,
+        "lift": 2,
+        "lean": -10,
+        "scale": 0.96,
+        "duration": 180,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 64,
+        "lift": -4,
+        "lean": 14,
+        "scale": 1.08,
+        "duration": 130,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 240,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-demon-atk2": {
+      "windup": {
+        "advance": -18,
+        "lift": 6,
+        "lean": -14,
+        "scale": 0.94,
+        "duration": 190,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 74,
+        "lift": -6,
+        "lean": 18,
+        "scale": 1.1,
+        "duration": 140,
+        "ease": "Back.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 250,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-demon-cast": {
+      "windup": {
+        "advance": -10,
+        "lift": -4,
+        "lean": -6,
+        "scale": 0.97,
+        "duration": 200,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 10,
+        "lift": -10,
+        "lean": 4,
+        "scale": 1.08,
+        "duration": 160,
+        "ease": "Sine.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 270,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-demon-hurt": {
+      "windup": {
+        "advance": -6,
+        "lift": 2,
+        "lean": -4,
+        "scale": 0.99,
+        "duration": 140,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -20,
+        "lift": 5,
+        "lean": -12,
+        "scale": 0.97,
+        "duration": 120,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 230,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-demon-guard": {
+      "windup": {
+        "advance": -8,
+        "lift": 2,
+        "lean": -6,
+        "scale": 1,
+        "duration": 150,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -6,
+        "lift": 0,
+        "lean": 10,
+        "scale": 1.06,
+        "duration": 120,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 220,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-demon-dodge": {
+      "windup": {
+        "advance": -8,
+        "lift": 0,
+        "lean": -8,
+        "scale": 0.98,
+        "duration": 150,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -34,
+        "lift": 4,
+        "lean": -18,
+        "scale": 0.94,
+        "duration": 120,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 210,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-demon-death": {
+      "windup": {
+        "advance": -4,
+        "lift": 2,
+        "lean": -6,
+        "scale": 0.99,
+        "duration": 160,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -24,
+        "lift": 18,
+        "lean": -34,
+        "scale": 0.9,
+        "alpha": 0.82,
+        "duration": 180,
+        "ease": "Cubic.easeIn"
+      },
+      "recover": {
+        "advance": -24,
+        "lift": 18,
+        "lean": -34,
+        "scale": 0.9,
+        "alpha": 0.82,
+        "duration": 300,
+        "ease": "Sine.easeOut"
+      }
+    },
+    "enemy-beast-atk1": {
+      "windup": {
+        "advance": -22,
+        "lift": 10,
+        "lean": -14,
+        "scale": 0.9,
+        "duration": 180,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 88,
+        "lift": -18,
+        "lean": 18,
+        "scale": 1.12,
+        "duration": 110,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 230,
+        "ease": "Sine.easeInOut"
+      },
+      "afterimages": 2
+    },
+    "enemy-beast-atk2": {
+      "windup": {
+        "advance": -12,
+        "lift": 4,
+        "lean": -10,
+        "scale": 0.94,
+        "duration": 150,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 58,
+        "lift": -6,
+        "lean": 16,
+        "scale": 1.08,
+        "duration": 100,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 200,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-beast-cast": {
+      "windup": {
+        "advance": -14,
+        "lift": 6,
+        "lean": -10,
+        "scale": 0.92,
+        "duration": 200,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 8,
+        "lift": -10,
+        "lean": 8,
+        "scale": 1.1,
+        "duration": 150,
+        "ease": "Back.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 270,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-beast-hurt": {
+      "windup": {
+        "advance": -8,
+        "lift": 4,
+        "lean": -8,
+        "scale": 0.97,
+        "duration": 140,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -32,
+        "lift": 8,
+        "lean": -16,
+        "scale": 0.94,
+        "duration": 110,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 220,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-beast-guard": {
+      "windup": {
+        "advance": -8,
+        "lift": 4,
+        "lean": -6,
+        "scale": 0.97,
+        "duration": 140,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -12,
+        "lift": 2,
+        "lean": 10,
+        "scale": 1.04,
+        "duration": 110,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 210,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-beast-dodge": {
+      "windup": {
+        "advance": -12,
+        "lift": 4,
+        "lean": -8,
+        "scale": 0.96,
+        "duration": 140,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -44,
+        "lift": -6,
+        "lean": -22,
+        "scale": 0.92,
+        "duration": 110,
+        "ease": "Back.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 210,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-beast-death": {
+      "windup": {
+        "advance": -6,
+        "lift": 4,
+        "lean": -6,
+        "scale": 0.97,
+        "duration": 150,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -26,
+        "lift": 20,
+        "lean": -38,
+        "scale": 0.88,
+        "alpha": 0.82,
+        "duration": 180,
+        "ease": "Cubic.easeIn"
+      },
+      "recover": {
+        "advance": -26,
+        "lift": 20,
+        "lean": -38,
+        "scale": 0.88,
+        "alpha": 0.82,
+        "duration": 290,
+        "ease": "Sine.easeOut"
+      }
+    },
+    "enemy-dragon-atk1": {
+      "windup": {
+        "advance": -16,
+        "lift": -6,
+        "lean": -18,
+        "scale": 0.96,
+        "duration": 200,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 54,
+        "lift": 2,
+        "lean": 26,
+        "scale": 1.1,
+        "duration": 140,
+        "ease": "Back.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 260,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-dragon-atk2": {
+      "windup": {
+        "advance": -12,
+        "lift": -8,
+        "lean": -12,
+        "scale": 0.98,
+        "duration": 210,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 70,
+        "lift": -4,
+        "lean": 10,
+        "scale": 1.12,
+        "duration": 150,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 270,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-dragon-cast": {
+      "windup": {
+        "advance": -20,
+        "lift": -10,
+        "lean": -22,
+        "scale": 0.94,
+        "duration": 230,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 12,
+        "lift": -16,
+        "lean": 8,
+        "scale": 1.14,
+        "duration": 160,
+        "ease": "Sine.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 300,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-dragon-hurt": {
+      "windup": {
+        "advance": -8,
+        "lift": 2,
+        "lean": -8,
+        "scale": 0.98,
+        "duration": 150,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -24,
+        "lift": 6,
+        "lean": -18,
+        "scale": 0.95,
+        "duration": 130,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 250,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-dragon-guard": {
+      "windup": {
+        "advance": -12,
+        "lift": 2,
+        "lean": -10,
+        "scale": 0.98,
+        "duration": 160,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -6,
+        "lift": 0,
+        "lean": 12,
+        "scale": 1.07,
+        "duration": 130,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 240,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-dragon-dodge": {
+      "windup": {
+        "advance": -14,
+        "lift": 2,
+        "lean": -12,
+        "scale": 0.97,
+        "duration": 160,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -40,
+        "lift": -8,
+        "lean": -24,
+        "scale": 0.92,
+        "duration": 130,
+        "ease": "Back.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 230,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-dragon-death": {
+      "windup": {
+        "advance": -8,
+        "lift": -2,
+        "lean": -10,
+        "scale": 0.98,
+        "duration": 180,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -22,
+        "lift": 20,
+        "lean": -40,
+        "scale": 0.86,
+        "alpha": 0.8,
+        "duration": 180,
+        "ease": "Cubic.easeIn"
+      },
+      "recover": {
+        "advance": -22,
+        "lift": 20,
+        "lean": -40,
+        "scale": 0.86,
+        "alpha": 0.8,
+        "duration": 310,
+        "ease": "Sine.easeOut"
+      }
+    },
+    "enemy-bird-atk1": {
+      "windup": {
+        "advance": -20,
+        "lift": -26,
+        "lean": -12,
+        "scale": 0.92,
+        "duration": 170,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 92,
+        "lift": 20,
+        "lean": 16,
+        "scale": 1.1,
+        "duration": 100,
+        "ease": "Cubic.easeIn"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 230,
+        "ease": "Sine.easeInOut"
+      },
+      "afterimages": 2
+    },
+    "enemy-bird-atk2": {
+      "windup": {
+        "advance": -10,
+        "lift": -10,
+        "lean": -10,
+        "scale": 0.96,
+        "duration": 180,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 44,
+        "lift": -4,
+        "lean": 12,
+        "scale": 1.08,
+        "duration": 140,
+        "ease": "Sine.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 240,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-bird-cast": {
+      "windup": {
+        "advance": -16,
+        "lift": -16,
+        "lean": -8,
+        "scale": 0.95,
+        "duration": 210,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 16,
+        "lift": -22,
+        "lean": 8,
+        "scale": 1.12,
+        "duration": 160,
+        "ease": "Back.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 280,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-bird-hurt": {
+      "windup": {
+        "advance": -10,
+        "lift": 0,
+        "lean": -8,
+        "scale": 0.98,
+        "duration": 140,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -36,
+        "lift": 8,
+        "lean": -20,
+        "scale": 0.93,
+        "duration": 120,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 220,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-bird-guard": {
+      "windup": {
+        "advance": -8,
+        "lift": -4,
+        "lean": -6,
+        "scale": 0.98,
+        "duration": 140,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -4,
+        "lift": -8,
+        "lean": 10,
+        "scale": 1.05,
+        "duration": 110,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 210,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-bird-dodge": {
+      "windup": {
+        "advance": -10,
+        "lift": -8,
+        "lean": -10,
+        "scale": 0.96,
+        "duration": 140,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -46,
+        "lift": -18,
+        "lean": -26,
+        "scale": 0.9,
+        "duration": 110,
+        "ease": "Back.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 200,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-bird-death": {
+      "windup": {
+        "advance": -6,
+        "lift": -4,
+        "lean": -8,
+        "scale": 0.98,
+        "duration": 160,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -20,
+        "lift": 22,
+        "lean": -42,
+        "scale": 0.86,
+        "alpha": 0.8,
+        "duration": 180,
+        "ease": "Cubic.easeIn"
+      },
+      "recover": {
+        "advance": -20,
+        "lift": 22,
+        "lean": -42,
+        "scale": 0.86,
+        "alpha": 0.8,
+        "duration": 300,
+        "ease": "Sine.easeOut"
+      }
+    },
+    "enemy-tree-atk1": {
+      "windup": {
+        "advance": -8,
+        "lift": -4,
+        "lean": -8,
+        "scale": 0.94,
+        "duration": 210,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 62,
+        "lift": 0,
+        "lean": 16,
+        "scale": 1.1,
+        "duration": 150,
+        "ease": "Sine.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 270,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-tree-atk2": {
+      "windup": {
+        "advance": -4,
+        "lift": 6,
+        "lean": -4,
+        "scale": 0.96,
+        "duration": 190,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 70,
+        "lift": -8,
+        "lean": 10,
+        "scale": 1.08,
+        "duration": 130,
+        "ease": "Back.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 250,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-tree-cast": {
+      "windup": {
+        "advance": -10,
+        "lift": -6,
+        "lean": -10,
+        "scale": 0.92,
+        "duration": 230,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 8,
+        "lift": -14,
+        "lean": 12,
+        "scale": 1.12,
+        "duration": 170,
+        "ease": "Sine.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 300,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-tree-hurt": {
+      "windup": {
+        "advance": -4,
+        "lift": 2,
+        "lean": -6,
+        "scale": 0.98,
+        "duration": 160,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -18,
+        "lift": 4,
+        "lean": -16,
+        "scale": 0.94,
+        "duration": 140,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 250,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-tree-guard": {
+      "windup": {
+        "advance": -6,
+        "lift": 4,
+        "lean": -6,
+        "scale": 0.97,
+        "duration": 160,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -4,
+        "lift": 0,
+        "lean": 10,
+        "scale": 1.06,
+        "duration": 130,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 230,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-tree-dodge": {
+      "windup": {
+        "advance": -4,
+        "lift": 2,
+        "lean": -8,
+        "scale": 0.95,
+        "duration": 160,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -14,
+        "lift": 10,
+        "lean": -18,
+        "scale": 0.9,
+        "duration": 140,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 230,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-tree-death": {
+      "windup": {
+        "advance": -2,
+        "lift": 2,
+        "lean": -6,
+        "scale": 0.97,
+        "duration": 180,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -10,
+        "lift": 16,
+        "lean": -32,
+        "scale": 0.86,
+        "alpha": 0.8,
+        "duration": 180,
+        "ease": "Cubic.easeIn"
+      },
+      "recover": {
+        "advance": -10,
+        "lift": 16,
+        "lean": -32,
+        "scale": 0.86,
+        "alpha": 0.8,
+        "duration": 320,
+        "ease": "Sine.easeOut"
+      }
+    },
+    "enemy-insect-atk1": {
+      "windup": {
+        "advance": -8,
+        "lift": 0,
+        "lean": -6,
+        "scale": 0.98,
+        "duration": 140,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 66,
+        "lift": -2,
+        "lean": 12,
+        "scale": 1.06,
+        "duration": 90,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 190,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-insect-atk2": {
+      "windup": {
+        "advance": -12,
+        "lift": -4,
+        "lean": -8,
+        "scale": 0.97,
+        "duration": 160,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 48,
+        "lift": -6,
+        "lean": 10,
+        "scale": 1.08,
+        "duration": 120,
+        "ease": "Sine.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 220,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-insect-cast": {
+      "windup": {
+        "advance": -10,
+        "lift": -6,
+        "lean": -8,
+        "scale": 0.96,
+        "duration": 180,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 10,
+        "lift": -12,
+        "lean": 8,
+        "scale": 1.08,
+        "duration": 140,
+        "ease": "Back.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 250,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-insect-hurt": {
+      "windup": {
+        "advance": -6,
+        "lift": 2,
+        "lean": -6,
+        "scale": 0.98,
+        "duration": 140,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -30,
+        "lift": 6,
+        "lean": -20,
+        "scale": 0.92,
+        "duration": 110,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 210,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-insect-guard": {
+      "windup": {
+        "advance": -6,
+        "lift": 2,
+        "lean": -4,
+        "scale": 0.98,
+        "duration": 140,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -8,
+        "lift": 0,
+        "lean": 8,
+        "scale": 1.05,
+        "duration": 100,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 200,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-insect-dodge": {
+      "windup": {
+        "advance": -8,
+        "lift": 2,
+        "lean": -6,
+        "scale": 0.97,
+        "duration": 140,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -40,
+        "lift": -4,
+        "lean": -18,
+        "scale": 0.92,
+        "duration": 90,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 190,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-insect-death": {
+      "windup": {
+        "advance": -4,
+        "lift": 0,
+        "lean": -6,
+        "scale": 0.98,
+        "duration": 150,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -22,
+        "lift": 12,
+        "lean": -32,
+        "scale": 0.86,
+        "alpha": 0.8,
+        "duration": 170,
+        "ease": "Cubic.easeIn"
+      },
+      "recover": {
+        "advance": -22,
+        "lift": 12,
+        "lean": -32,
+        "scale": 0.86,
+        "alpha": 0.8,
+        "duration": 260,
+        "ease": "Sine.easeOut"
+      }
+    },
+    "enemy-snake-atk1": {
+      "windup": {
+        "advance": -14,
+        "lift": 2,
+        "lean": -16,
+        "scale": 0.94,
+        "duration": 160,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 70,
+        "lift": -6,
+        "lean": 22,
+        "scale": 1.08,
+        "duration": 100,
+        "ease": "Back.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 220,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-snake-atk2": {
+      "windup": {
+        "advance": -18,
+        "lift": 4,
+        "lean": -24,
+        "scale": 0.92,
+        "duration": 200,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 46,
+        "lift": -2,
+        "lean": 32,
+        "scale": 1.1,
+        "duration": 160,
+        "ease": "Sine.easeInOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 270,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-snake-cast": {
+      "windup": {
+        "advance": -20,
+        "lift": 6,
+        "lean": -26,
+        "scale": 0.9,
+        "duration": 220,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 12,
+        "lift": -12,
+        "lean": 16,
+        "scale": 1.12,
+        "duration": 160,
+        "ease": "Sine.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 280,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-snake-hurt": {
+      "windup": {
+        "advance": -8,
+        "lift": 2,
+        "lean": -10,
+        "scale": 0.97,
+        "duration": 140,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -28,
+        "lift": 6,
+        "lean": -20,
+        "scale": 0.94,
+        "duration": 120,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 230,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-snake-guard": {
+      "windup": {
+        "advance": -10,
+        "lift": 4,
+        "lean": -12,
+        "scale": 0.96,
+        "duration": 150,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -8,
+        "lift": 0,
+        "lean": 12,
+        "scale": 1.06,
+        "duration": 120,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 220,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-snake-dodge": {
+      "windup": {
+        "advance": -10,
+        "lift": 4,
+        "lean": -14,
+        "scale": 0.95,
+        "duration": 150,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -40,
+        "lift": -2,
+        "lean": -26,
+        "scale": 0.9,
+        "duration": 120,
+        "ease": "Back.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 220,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-snake-death": {
+      "windup": {
+        "advance": -6,
+        "lift": 2,
+        "lean": -10,
+        "scale": 0.97,
+        "duration": 160,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -20,
+        "lift": 16,
+        "lean": -38,
+        "scale": 0.86,
+        "alpha": 0.8,
+        "duration": 180,
+        "ease": "Cubic.easeIn"
+      },
+      "recover": {
+        "advance": -20,
+        "lift": 16,
+        "lean": -38,
+        "scale": 0.86,
+        "alpha": 0.8,
+        "duration": 300,
+        "ease": "Sine.easeOut"
+      }
+    },
+    "enemy-undead-atk1": {
+      "windup": {
+        "advance": -8,
+        "lift": -6,
+        "lean": -10,
+        "scale": 0.94,
+        "duration": 190,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 58,
+        "lift": 2,
+        "lean": 16,
+        "scale": 1.06,
+        "duration": 140,
+        "ease": "Sine.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 260,
+        "ease": "Sine.easeInOut"
+      },
+      "afterimages": 1
+    },
+    "enemy-undead-atk2": {
+      "windup": {
+        "advance": -6,
+        "lift": -8,
+        "lean": -8,
+        "scale": 0.95,
+        "duration": 210,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 48,
+        "lift": -10,
+        "lean": 12,
+        "scale": 1.08,
+        "duration": 150,
+        "ease": "Sine.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 270,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-undead-cast": {
+      "windup": {
+        "advance": -10,
+        "lift": -12,
+        "lean": -10,
+        "scale": 0.92,
+        "duration": 230,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 8,
+        "lift": -16,
+        "lean": 8,
+        "scale": 1.12,
+        "duration": 170,
+        "ease": "Sine.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 300,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-undead-hurt": {
+      "windup": {
+        "advance": -6,
+        "lift": -2,
+        "lean": -8,
+        "scale": 0.97,
+        "duration": 150,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -22,
+        "lift": 4,
+        "lean": -18,
+        "scale": 0.93,
+        "duration": 130,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 240,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-undead-guard": {
+      "windup": {
+        "advance": -8,
+        "lift": -4,
+        "lean": -8,
+        "scale": 0.96,
+        "duration": 160,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -6,
+        "lift": 0,
+        "lean": 10,
+        "scale": 1.06,
+        "duration": 130,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 230,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-undead-dodge": {
+      "windup": {
+        "advance": -8,
+        "lift": -4,
+        "lean": -10,
+        "scale": 0.95,
+        "duration": 160,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -36,
+        "lift": -10,
+        "lean": -22,
+        "scale": 0.9,
+        "duration": 130,
+        "ease": "Sine.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 220,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-undead-death": {
+      "windup": {
+        "advance": -6,
+        "lift": -4,
+        "lean": -8,
+        "scale": 0.97,
+        "duration": 180,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -18,
+        "lift": 14,
+        "lean": -36,
+        "scale": 0.85,
+        "alpha": 0.72,
+        "duration": 180,
+        "ease": "Cubic.easeIn"
+      },
+      "recover": {
+        "advance": -18,
+        "lift": 14,
+        "lean": -36,
+        "scale": 0.85,
+        "alpha": 0.72,
+        "duration": 320,
+        "ease": "Sine.easeOut"
+      }
+    },
+    "enemy-celestial-atk1": {
+      "windup": {
+        "advance": -10,
+        "lift": -6,
+        "lean": -8,
+        "scale": 0.98,
+        "duration": 180,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 52,
+        "lift": -4,
+        "lean": 10,
+        "scale": 1.06,
+        "duration": 130,
+        "ease": "Sine.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 240,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-celestial-atk2": {
+      "windup": {
+        "advance": -12,
+        "lift": -12,
+        "lean": -6,
+        "scale": 0.96,
+        "duration": 220,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 62,
+        "lift": -10,
+        "lean": 8,
+        "scale": 1.14,
+        "duration": 160,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 280,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-celestial-cast": {
+      "windup": {
+        "advance": -8,
+        "lift": -14,
+        "lean": -6,
+        "scale": 0.96,
+        "duration": 230,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 10,
+        "lift": -20,
+        "lean": 4,
+        "scale": 1.16,
+        "duration": 180,
+        "ease": "Sine.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 300,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-celestial-hurt": {
+      "windup": {
+        "advance": -6,
+        "lift": -2,
+        "lean": -6,
+        "scale": 0.98,
+        "duration": 150,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -20,
+        "lift": 2,
+        "lean": -14,
+        "scale": 0.95,
+        "duration": 130,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 240,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-celestial-guard": {
+      "windup": {
+        "advance": -8,
+        "lift": -4,
+        "lean": -6,
+        "scale": 0.98,
+        "duration": 160,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -4,
+        "lift": -2,
+        "lean": 8,
+        "scale": 1.08,
+        "duration": 130,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 230,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-celestial-dodge": {
+      "windup": {
+        "advance": -10,
+        "lift": -4,
+        "lean": -8,
+        "scale": 0.97,
+        "duration": 160,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -38,
+        "lift": -14,
+        "lean": -18,
+        "scale": 0.92,
+        "duration": 130,
+        "ease": "Sine.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 230,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-celestial-death": {
+      "windup": {
+        "advance": -6,
+        "lift": -6,
+        "lean": -8,
+        "scale": 0.97,
+        "duration": 180,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -16,
+        "lift": 14,
+        "lean": -30,
+        "scale": 0.88,
+        "alpha": 0.78,
+        "duration": 180,
+        "ease": "Sine.easeIn"
+      },
+      "recover": {
+        "advance": -16,
+        "lift": 14,
+        "lean": -30,
+        "scale": 0.88,
+        "alpha": 0.78,
+        "duration": 320,
+        "ease": "Sine.easeOut"
+      }
+    },
+    "enemy-spirit-atk1": {
+      "windup": {
+        "advance": -16,
+        "lift": -4,
+        "lean": -14,
+        "scale": 0.92,
+        "duration": 180,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 74,
+        "lift": -8,
+        "lean": 20,
+        "scale": 1.08,
+        "duration": 120,
+        "ease": "Back.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 230,
+        "ease": "Sine.easeInOut"
+      },
+      "afterimages": 2
+    },
+    "enemy-spirit-atk2": {
+      "windup": {
+        "advance": -10,
+        "lift": -10,
+        "lean": -8,
+        "scale": 0.94,
+        "duration": 200,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 46,
+        "lift": -12,
+        "lean": 10,
+        "scale": 1.1,
+        "duration": 150,
+        "ease": "Sine.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 260,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-spirit-cast": {
+      "windup": {
+        "advance": -14,
+        "lift": -12,
+        "lean": -14,
+        "scale": 0.9,
+        "duration": 220,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 8,
+        "lift": -18,
+        "lean": 10,
+        "scale": 1.14,
+        "duration": 170,
+        "ease": "Sine.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 290,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-spirit-hurt": {
+      "windup": {
+        "advance": -8,
+        "lift": -4,
+        "lean": -8,
+        "scale": 0.96,
+        "duration": 150,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -30,
+        "lift": 2,
+        "lean": -20,
+        "scale": 0.9,
+        "duration": 130,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 230,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-spirit-guard": {
+      "windup": {
+        "advance": -8,
+        "lift": -4,
+        "lean": -8,
+        "scale": 0.96,
+        "duration": 160,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -8,
+        "lift": -6,
+        "lean": 10,
+        "scale": 1.04,
+        "duration": 120,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 220,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-spirit-dodge": {
+      "windup": {
+        "advance": -12,
+        "lift": -4,
+        "lean": -12,
+        "scale": 0.94,
+        "duration": 150,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -46,
+        "lift": -12,
+        "lean": -26,
+        "scale": 0.88,
+        "duration": 120,
+        "ease": "Back.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 220,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "enemy-spirit-death": {
+      "windup": {
+        "advance": -8,
+        "lift": -6,
+        "lean": -10,
+        "scale": 0.95,
+        "duration": 180,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -24,
+        "lift": 10,
+        "lean": -30,
+        "scale": 0.8,
+        "alpha": 0.4,
+        "duration": 180,
+        "ease": "Sine.easeIn"
+      },
+      "recover": {
+        "advance": -24,
+        "lift": 10,
+        "lean": -30,
+        "scale": 0.8,
+        "alpha": 0.25,
+        "duration": 320,
+        "ease": "Sine.easeOut"
+      }
+    }
+  },
+  "actors": {
+    "party": {
+      "tang-sanzang": {
+        "name": "唐僧",
+        "weapon": "九环锡杖",
+        "weaponSfx": "combat-crozier",
+        "idle": {
+          "bob": 4,
+          "period": 1800,
+          "sway": 1.5,
+          "delay": 0
+        },
+        "attacks": {
+          "1": {
+            "motion": "tang-atk1",
+            "fx": "fx-tang-t1",
+            "sfx": "atk-tang-t1",
+            "windupSfx": "combat2-whoosh",
+            "camera": "hit",
+            "label": "九环锡杖·点化"
+          },
+          "2": {
+            "motion": "tang-atk2",
+            "fx": "fx-tang-t2",
+            "sfx": "atk-tang-t2",
+            "windupSfx": "combat2-whoosh",
+            "camera": "hit",
+            "label": "九环锡杖·环扫"
+          },
+          "3": {
+            "motion": "tang-atk3",
+            "fx": "fx-tang-t3",
+            "sfx": "atk-tang-t3",
+            "windupSfx": "combat2-whoosh",
+            "camera": "hit",
+            "label": "九环锡杖·回旋"
+          },
+          "4": {
+            "motion": "tang-atk4",
+            "fx": "fx-tang-t4",
+            "fx2": "fx-tang-lotus",
+            "sfx": "atk-tang-t4",
+            "windupSfx": "combat2-whoosh",
+            "camera": "crit",
+            "label": "九环锡杖·镇魔"
+          }
+        },
+        "defend": {
+          "motion": "tang-defend",
+          "fx": "fx-defend-aura",
+          "sfx": "combat2-defend",
+          "camera": "guard",
+          "label": "合十护身"
+        },
+        "cast": {
+          "motion": "tang-cast",
+          "fx": "fx-cast-tang",
+          "sfx": "combat2-cast",
+          "label": "佛光聚气"
+        },
+        "hurt": {
+          "motion": "tang-hurt",
+          "fx": "fx-hit-spark",
+          "sfx": "combat2-hurt-ally",
+          "label": "受击踉跄"
+        },
+        "guard": {
+          "motion": "tang-guard",
+          "fx": "fx-guard-spark",
+          "sfx": "combat2-block",
+          "label": "锡杖格挡"
+        },
+        "dodge": {
+          "motion": "tang-dodge",
+          "fx": "fx-dodge-afterimage",
+          "sfx": "combat2-dodge",
+          "label": "侧步避让"
+        },
+        "victory": {
+          "motion": "tang-victory",
+          "fx": "fx-victory-aura",
+          "sfx": "sys-victory",
+          "label": "佛光普照"
+        },
+        "down": {
+          "motion": "tang-down",
+          "fx": "fx-captured",
+          "fx2": "fx-capture-ring",
+          "sfx": "combat2-death-ally",
+          "label": "唐僧被擒"
+        },
+        "revive": {
+          "motion": "tang-revive",
+          "fx": "fx-revive-rays",
+          "sfx": "combat2-revive",
+          "label": "金蝉归位"
+        }
+      },
+      "sun-wukong": {
+        "name": "孙悟空",
+        "weapon": "如意金箍棒",
+        "weaponSfx": "combat-staff",
+        "idle": {
+          "bob": 6,
+          "period": 1400,
+          "sway": 3,
+          "delay": 120
+        },
+        "attacks": {
+          "1": {
+            "motion": "wukong-atk1",
+            "fx": "fx-wukong-t1",
+            "sfx": "atk-wukong-t1",
+            "windupSfx": "combat2-whoosh",
+            "camera": "hit",
+            "label": "金箍棒·直刺"
+          },
+          "2": {
+            "motion": "wukong-atk2",
+            "fx": "fx-wukong-t2",
+            "sfx": "atk-wukong-t2",
+            "windupSfx": "combat2-whoosh",
+            "camera": "hit",
+            "label": "金箍棒·横扫"
+          },
+          "3": {
+            "motion": "wukong-atk3",
+            "fx": "fx-wukong-t3",
+            "sfx": "atk-wukong-t3",
+            "windupSfx": "combat2-whoosh",
+            "camera": "crit",
+            "label": "金箍棒·旋棒"
+          },
+          "4": {
+            "motion": "wukong-atk4",
+            "fx": "fx-wukong-t4",
+            "fx2": "fx-wukong-shock-ring",
+            "sfx": "atk-wukong-t4",
+            "windupSfx": "combat2-whoosh",
+            "camera": "crit",
+            "label": "金箍棒·巨棒重击"
+          }
+        },
+        "defend": {
+          "motion": "wukong-defend",
+          "fx": "fx-defend-aura",
+          "sfx": "combat2-defend",
+          "camera": "guard",
+          "label": "横棒护身"
+        },
+        "cast": {
+          "motion": "wukong-cast",
+          "fx": "fx-cast-wukong",
+          "sfx": "combat2-cast",
+          "label": "神通聚气"
+        },
+        "hurt": {
+          "motion": "wukong-hurt",
+          "fx": "fx-hit-spark",
+          "sfx": "combat2-hurt-ally",
+          "label": "受击退步"
+        },
+        "guard": {
+          "motion": "wukong-guard",
+          "fx": "fx-guard-spark",
+          "sfx": "combat2-block",
+          "label": "金箍格挡"
+        },
+        "dodge": {
+          "motion": "wukong-dodge",
+          "fx": "fx-dodge-afterimage",
+          "sfx": "combat2-dodge",
+          "label": "筋斗闪避"
+        },
+        "victory": {
+          "motion": "wukong-victory",
+          "fx": "fx-victory-aura",
+          "sfx": "sys-victory",
+          "label": "得胜跃起"
+        },
+        "down": {
+          "motion": "wukong-down",
+          "fx": "fx-down",
+          "sfx": "combat2-death-ally",
+          "label": "力竭倒地"
+        },
+        "revive": {
+          "motion": "wukong-revive",
+          "fx": "fx-revive-rays",
+          "sfx": "combat2-revive",
+          "label": "心猿归位"
+        }
+      },
+      "bailongma": {
+        "name": "白龙马",
+        "weapon": "龙形冲阵",
+        "weaponSfx": "combat-staff",
+        "idle": {
+          "bob": 5,
+          "period": 1600,
+          "sway": 4,
+          "delay": 200
+        },
+        "attacks": {
+          "1": {
+            "motion": "bailongma-atk1",
+            "fx": "fx-bailongma-t1",
+            "sfx": "atk-bailongma-t1",
+            "windupSfx": "combat2-whoosh",
+            "camera": "hit",
+            "label": "龙形冲阵"
+          },
+          "2": {
+            "motion": "bailongma-atk2",
+            "fx": "fx-bailongma-t2",
+            "sfx": "atk-bailongma-t2",
+            "windupSfx": "combat2-whoosh",
+            "camera": "hit",
+            "label": "龙尾横扫"
+          },
+          "3": {
+            "motion": "bailongma-atk3",
+            "fx": "fx-bailongma-t3",
+            "sfx": "atk-bailongma-t3",
+            "windupSfx": "combat2-whoosh",
+            "camera": "crit",
+            "label": "水旋卷浪"
+          },
+          "4": {
+            "motion": "bailongma-atk4",
+            "fx": "fx-bailongma-t4",
+            "sfx": "atk-bailongma-t4",
+            "windupSfx": "combat2-whoosh",
+            "camera": "crit",
+            "label": "龙吟震浪"
+          }
+        },
+        "defend": {
+          "motion": "bailongma-defend",
+          "fx": "fx-defend-aura",
+          "sfx": "combat2-defend",
+          "camera": "guard",
+          "label": "盘身护主"
+        },
+        "cast": {
+          "motion": "bailongma-cast",
+          "fx": "fx-cast-bailongma",
+          "sfx": "combat2-cast",
+          "label": "龙气聚水"
+        },
+        "hurt": {
+          "motion": "bailongma-hurt",
+          "fx": "fx-hit-spark",
+          "sfx": "combat2-hurt-ally",
+          "label": "受击嘶鸣"
+        },
+        "guard": {
+          "motion": "bailongma-guard",
+          "fx": "fx-guard-spark",
+          "sfx": "combat2-block",
+          "label": "龙鳞格挡"
+        },
+        "dodge": {
+          "motion": "bailongma-dodge",
+          "fx": "fx-dodge-afterimage",
+          "sfx": "combat2-dodge",
+          "label": "踏浪闪避"
+        },
+        "victory": {
+          "motion": "bailongma-victory",
+          "fx": "fx-victory-aura",
+          "sfx": "sys-victory",
+          "label": "龙马腾空"
+        },
+        "down": {
+          "motion": "bailongma-down",
+          "fx": "fx-down",
+          "sfx": "combat2-death-ally",
+          "label": "力竭倒地"
+        },
+        "revive": {
+          "motion": "bailongma-revive",
+          "fx": "fx-revive-rays",
+          "sfx": "combat2-revive",
+          "label": "龙马回魂"
+        }
+      },
+      "zhu-bajie": {
+        "name": "猪八戒",
+        "weapon": "九齿钉钯",
+        "weaponSfx": "combat-rake",
+        "idle": {
+          "bob": 4,
+          "period": 1900,
+          "sway": 2,
+          "delay": 300
+        },
+        "attacks": {
+          "1": {
+            "motion": "bajie-atk1",
+            "fx": "fx-bajie-t1",
+            "sfx": "atk-bajie-t1",
+            "windupSfx": "combat2-whoosh",
+            "camera": "hit",
+            "label": "九齿钉钯·直筑"
+          },
+          "2": {
+            "motion": "bajie-atk2",
+            "fx": "fx-bajie-t2",
+            "sfx": "atk-bajie-t2",
+            "windupSfx": "combat2-whoosh",
+            "camera": "hit",
+            "label": "九齿钉钯·横耙"
+          },
+          "3": {
+            "motion": "bajie-atk3",
+            "fx": "fx-bajie-t3",
+            "sfx": "atk-bajie-t3",
+            "windupSfx": "combat2-whoosh",
+            "camera": "crit",
+            "label": "九齿钉钯·旋耙"
+          },
+          "4": {
+            "motion": "bajie-atk4",
+            "fx": "fx-bajie-t4",
+            "sfx": "atk-bajie-t4",
+            "windupSfx": "combat2-whoosh",
+            "camera": "crit",
+            "label": "九齿钉钯·震地"
+          }
+        },
+        "defend": {
+          "motion": "bajie-defend",
+          "fx": "fx-defend-aura",
+          "sfx": "combat2-defend",
+          "camera": "guard",
+          "label": "横钯护身"
+        },
+        "cast": {
+          "motion": "bajie-cast",
+          "fx": "fx-cast-bajie",
+          "sfx": "combat2-cast",
+          "label": "钉钯聚气"
+        },
+        "hurt": {
+          "motion": "bajie-hurt",
+          "fx": "fx-hit-spark",
+          "sfx": "combat2-hurt-ally",
+          "label": "受击踉跄"
+        },
+        "guard": {
+          "motion": "bajie-guard",
+          "fx": "fx-guard-spark",
+          "sfx": "combat2-block",
+          "label": "钉钯格挡"
+        },
+        "dodge": {
+          "motion": "bajie-dodge",
+          "fx": "fx-dodge-afterimage",
+          "sfx": "combat2-dodge",
+          "label": "滚身闪避"
+        },
+        "victory": {
+          "motion": "bajie-victory",
+          "fx": "fx-victory-aura",
+          "sfx": "sys-victory",
+          "label": "拊掌大笑"
+        },
+        "down": {
+          "motion": "bajie-down",
+          "fx": "fx-down",
+          "sfx": "combat2-death-ally",
+          "label": "力竭倒地"
+        },
+        "revive": {
+          "motion": "bajie-revive",
+          "fx": "fx-revive-rays",
+          "sfx": "combat2-revive",
+          "label": "钉钯拄起"
+        }
+      },
+      "sha-wujing": {
+        "name": "沙僧",
+        "weapon": "降妖宝杖",
+        "weaponSfx": "combat-wand",
+        "idle": {
+          "bob": 3.5,
+          "period": 2100,
+          "sway": 2,
+          "delay": 400
+        },
+        "attacks": {
+          "1": {
+            "motion": "shaseng-atk1",
+            "fx": "fx-shaseng-t1",
+            "sfx": "atk-shaseng-t1",
+            "windupSfx": "combat2-whoosh",
+            "camera": "hit",
+            "label": "降妖宝杖·劈"
+          },
+          "2": {
+            "motion": "shaseng-atk2",
+            "fx": "fx-shaseng-t2",
+            "sfx": "atk-shaseng-t2",
+            "windupSfx": "combat2-whoosh",
+            "camera": "hit",
+            "label": "降妖宝杖·劈波横扫"
+          },
+          "3": {
+            "motion": "shaseng-atk3",
+            "fx": "fx-shaseng-t3",
+            "sfx": "atk-shaseng-t3",
+            "windupSfx": "combat2-whoosh",
+            "camera": "crit",
+            "label": "降妖宝杖·水旋"
+          },
+          "4": {
+            "motion": "shaseng-atk4",
+            "fx": "fx-shaseng-t4",
+            "sfx": "atk-shaseng-t4",
+            "windupSfx": "combat2-whoosh",
+            "camera": "crit",
+            "label": "降妖宝杖·重浪"
+          }
+        },
+        "defend": {
+          "motion": "shaseng-defend",
+          "fx": "fx-defend-aura",
+          "sfx": "combat2-defend",
+          "camera": "guard",
+          "label": "横杖护身"
+        },
+        "cast": {
+          "motion": "shaseng-cast",
+          "fx": "fx-cast-shaseng",
+          "sfx": "combat2-cast",
+          "label": "宝杖聚水"
+        },
+        "hurt": {
+          "motion": "shaseng-hurt",
+          "fx": "fx-hit-spark",
+          "sfx": "combat2-hurt-ally",
+          "label": "受击退步"
+        },
+        "guard": {
+          "motion": "shaseng-guard",
+          "fx": "fx-guard-spark",
+          "sfx": "combat2-block",
+          "label": "宝杖格挡"
+        },
+        "dodge": {
+          "motion": "shaseng-dodge",
+          "fx": "fx-dodge-afterimage",
+          "sfx": "combat2-dodge",
+          "label": "踏波闪避"
+        },
+        "victory": {
+          "motion": "shaseng-victory",
+          "fx": "fx-victory-aura",
+          "sfx": "sys-victory",
+          "label": "稳杖而立"
+        },
+        "down": {
+          "motion": "shaseng-down",
+          "fx": "fx-down",
+          "sfx": "combat2-death-ally",
+          "label": "力竭倒地"
+        },
+        "revive": {
+          "motion": "shaseng-revive",
+          "fx": "fx-revive-rays",
+          "sfx": "combat2-revive",
+          "label": "卷帘归位"
+        }
+      }
+    },
+    "enemyArchetypes": {
+      "human": {
+        "label": "凡人",
+        "body": "humanoid",
+        "palette": "0xd9b48a",
+        "idle": {
+          "bob": 3,
+          "period": 1700,
+          "sway": 1.5,
+          "delay": 0
+        },
+        "attacks": [
+          {
+            "motion": "enemy-human-atk1",
+            "fx": "fx-enemy-human-blade",
+            "sfx": "atk-enemy-human",
+            "windupSfx": "combat2-whoosh",
+            "camera": "hit",
+            "label": "刀剑劈砍"
+          },
+          {
+            "motion": "enemy-human-atk2",
+            "fx": "fx-enemy-human-fist",
+            "sfx": "atk-enemy-human",
+            "windupSfx": "combat2-whoosh",
+            "camera": "crit",
+            "label": "拳脚连击"
+          }
+        ],
+        "cast": {
+          "motion": "enemy-human-cast",
+          "fx": "fx-enemy-cast-human",
+          "sfx": "combat2-enemy-cast",
+          "label": "凝神蓄势"
+        },
+        "hurt": {
+          "motion": "enemy-human-hurt",
+          "fx": "fx-hit-spark",
+          "sfx": "combat2-hurt-enemy",
+          "label": "受击踉跄"
+        },
+        "guard": {
+          "motion": "enemy-human-guard",
+          "fx": "fx-guard-spark",
+          "sfx": "combat2-block",
+          "label": "横兵格挡"
+        },
+        "dodge": {
+          "motion": "enemy-human-dodge",
+          "fx": "fx-dodge-afterimage",
+          "sfx": "combat2-dodge",
+          "label": "侧身闪避"
+        },
+        "death": {
+          "motion": "enemy-human-death",
+          "fx": "fx-dissolve",
+          "sfx": "combat2-death-enemy",
+          "label": "溃散倒地"
+        }
+      },
+      "demon": {
+        "label": "妖魔",
+        "body": "fiend",
+        "palette": "0xb45a4a",
+        "idle": {
+          "bob": 5,
+          "period": 1500,
+          "sway": 3,
+          "delay": 120
+        },
+        "attacks": [
+          {
+            "motion": "enemy-demon-atk1",
+            "fx": "fx-enemy-demon-axe",
+            "sfx": "atk-enemy-demon",
+            "windupSfx": "combat2-whoosh",
+            "camera": "hit",
+            "label": "妖兵刀斧"
+          },
+          {
+            "motion": "enemy-demon-atk2",
+            "fx": "fx-enemy-demon-claw",
+            "sfx": "atk-enemy-demon",
+            "windupSfx": "combat2-whoosh",
+            "camera": "crit",
+            "label": "妖爪撕裂"
+          }
+        ],
+        "cast": {
+          "motion": "enemy-demon-cast",
+          "fx": "fx-enemy-cast-demon",
+          "sfx": "combat2-enemy-cast",
+          "label": "妖气聚势"
+        },
+        "hurt": {
+          "motion": "enemy-demon-hurt",
+          "fx": "fx-hit-spark",
+          "sfx": "combat2-hurt-enemy",
+          "label": "受击嘶吼"
+        },
+        "guard": {
+          "motion": "enemy-demon-guard",
+          "fx": "fx-guard-spark",
+          "sfx": "combat2-block",
+          "label": "横臂格挡"
+        },
+        "dodge": {
+          "motion": "enemy-demon-dodge",
+          "fx": "fx-dodge-afterimage",
+          "sfx": "combat2-dodge",
+          "label": "侧闪避锋"
+        },
+        "death": {
+          "motion": "enemy-demon-death",
+          "fx": "fx-dissolve",
+          "sfx": "combat2-death-enemy",
+          "label": "妖气溃散"
+        }
+      },
+      "beast": {
+        "label": "凶兽",
+        "body": "quadruped",
+        "palette": "0xd99a4a",
+        "idle": {
+          "bob": 6,
+          "period": 1100,
+          "sway": 4,
+          "delay": 80
+        },
+        "attacks": [
+          {
+            "motion": "enemy-beast-atk1",
+            "fx": "fx-enemy-beast-pounce",
+            "sfx": "atk-enemy-beast",
+            "windupSfx": "combat2-whoosh",
+            "camera": "hit",
+            "label": "猛兽扑击"
+          },
+          {
+            "motion": "enemy-beast-atk2",
+            "fx": "fx-enemy-beast-claw",
+            "sfx": "atk-enemy-beast",
+            "windupSfx": "combat2-whoosh",
+            "camera": "crit",
+            "label": "利爪撕抓"
+          }
+        ],
+        "cast": {
+          "motion": "enemy-beast-cast",
+          "fx": "fx-enemy-cast-beast",
+          "sfx": "combat2-enemy-cast",
+          "label": "伏身蓄势"
+        },
+        "hurt": {
+          "motion": "enemy-beast-hurt",
+          "fx": "fx-hit-spark",
+          "sfx": "combat2-hurt-enemy",
+          "label": "受击低吼"
+        },
+        "guard": {
+          "motion": "enemy-beast-guard",
+          "fx": "fx-guard-spark",
+          "sfx": "combat2-block",
+          "label": "缩身硬抗"
+        },
+        "dodge": {
+          "motion": "enemy-beast-dodge",
+          "fx": "fx-dodge-afterimage",
+          "sfx": "combat2-dodge",
+          "label": "侧跃闪避"
+        },
+        "death": {
+          "motion": "enemy-beast-death",
+          "fx": "fx-dissolve",
+          "sfx": "combat2-death-enemy",
+          "label": "哀鸣倒地"
+        }
+      },
+      "dragon": {
+        "label": "龙族",
+        "body": "serpent-dragon",
+        "palette": "0x4a9ad9",
+        "idle": {
+          "bob": 8,
+          "period": 2200,
+          "sway": 7,
+          "delay": 160
+        },
+        "attacks": [
+          {
+            "motion": "enemy-dragon-atk1",
+            "fx": "fx-enemy-dragon-tail",
+            "sfx": "atk-enemy-dragon",
+            "windupSfx": "combat2-whoosh",
+            "camera": "hit",
+            "label": "龙尾横扫"
+          },
+          {
+            "motion": "enemy-dragon-atk2",
+            "fx": "fx-enemy-dragon-wave",
+            "sfx": "atk-enemy-dragon",
+            "windupSfx": "combat2-whoosh",
+            "camera": "crit",
+            "label": "水浪翻涌"
+          }
+        ],
+        "cast": {
+          "motion": "enemy-dragon-cast",
+          "fx": "fx-enemy-cast-dragon",
+          "sfx": "combat2-enemy-cast",
+          "label": "盘旋聚水"
+        },
+        "hurt": {
+          "motion": "enemy-dragon-hurt",
+          "fx": "fx-hit-spark",
+          "sfx": "combat2-hurt-enemy",
+          "label": "受击翻腾"
+        },
+        "guard": {
+          "motion": "enemy-dragon-guard",
+          "fx": "fx-guard-spark",
+          "sfx": "combat2-block",
+          "label": "盘身格挡"
+        },
+        "dodge": {
+          "motion": "enemy-dragon-dodge",
+          "fx": "fx-dodge-afterimage",
+          "sfx": "combat2-dodge",
+          "label": "潜渊闪避"
+        },
+        "death": {
+          "motion": "enemy-dragon-death",
+          "fx": "fx-dissolve",
+          "sfx": "combat2-death-enemy",
+          "label": "坠浪沉波"
+        }
+      },
+      "bird": {
+        "label": "飞禽",
+        "body": "winged",
+        "palette": "0xd9b85a",
+        "idle": {
+          "bob": 5,
+          "period": 900,
+          "sway": 3,
+          "delay": 60
+        },
+        "attacks": [
+          {
+            "motion": "enemy-bird-atk1",
+            "fx": "fx-enemy-bird-dive",
+            "sfx": "atk-enemy-bird",
+            "windupSfx": "combat2-whoosh",
+            "camera": "hit",
+            "label": "俯冲攫击"
+          },
+          {
+            "motion": "enemy-bird-atk2",
+            "fx": "fx-enemy-bird-feather",
+            "sfx": "atk-enemy-bird",
+            "windupSfx": "combat2-whoosh",
+            "camera": "crit",
+            "label": "羽风席卷"
+          }
+        ],
+        "cast": {
+          "motion": "enemy-bird-cast",
+          "fx": "fx-enemy-cast-bird",
+          "sfx": "combat2-enemy-cast",
+          "label": "振翅聚风"
+        },
+        "hurt": {
+          "motion": "enemy-bird-hurt",
+          "fx": "fx-hit-spark",
+          "sfx": "combat2-hurt-enemy",
+          "label": "受击坠羽"
+        },
+        "guard": {
+          "motion": "enemy-bird-guard",
+          "fx": "fx-guard-spark",
+          "sfx": "combat2-block",
+          "label": "收翅格挡"
+        },
+        "dodge": {
+          "motion": "enemy-bird-dodge",
+          "fx": "fx-dodge-afterimage",
+          "sfx": "combat2-dodge",
+          "label": "掠空闪避"
+        },
+        "death": {
+          "motion": "enemy-bird-death",
+          "fx": "fx-dissolve",
+          "sfx": "combat2-death-enemy",
+          "label": "折翼坠落"
+        }
+      },
+      "tree": {
+        "label": "树精",
+        "body": "plant",
+        "palette": "0x6a9a5a",
+        "idle": {
+          "bob": 2,
+          "period": 2600,
+          "sway": 6,
+          "delay": 240
+        },
+        "attacks": [
+          {
+            "motion": "enemy-tree-atk1",
+            "fx": "fx-enemy-tree-vine",
+            "sfx": "atk-enemy-tree",
+            "windupSfx": "combat2-whoosh",
+            "camera": "hit",
+            "label": "藤枝伸展"
+          },
+          {
+            "motion": "enemy-tree-atk2",
+            "fx": "fx-enemy-tree-root",
+            "sfx": "atk-enemy-tree",
+            "windupSfx": "combat2-whoosh",
+            "camera": "crit",
+            "label": "根刺穿出"
+          }
+        ],
+        "cast": {
+          "motion": "enemy-tree-cast",
+          "fx": "fx-enemy-cast-tree",
+          "sfx": "combat2-enemy-cast",
+          "label": "盘根蓄势"
+        },
+        "hurt": {
+          "motion": "enemy-tree-hurt",
+          "fx": "fx-hit-spark",
+          "sfx": "combat2-hurt-enemy",
+          "label": "受击枝摇"
+        },
+        "guard": {
+          "motion": "enemy-tree-guard",
+          "fx": "fx-guard-spark",
+          "sfx": "combat2-block",
+          "label": "藤蔓护身"
+        },
+        "dodge": {
+          "motion": "enemy-tree-dodge",
+          "fx": "fx-dodge-afterimage",
+          "sfx": "combat2-dodge",
+          "label": "缩根闪避"
+        },
+        "death": {
+          "motion": "enemy-tree-death",
+          "fx": "fx-dissolve",
+          "sfx": "combat2-death-enemy",
+          "label": "枯枝崩落"
+        }
+      },
+      "insect": {
+        "label": "毒虫",
+        "body": "arthropod",
+        "palette": "0x9ab85a",
+        "idle": {
+          "bob": 3,
+          "period": 700,
+          "sway": 2,
+          "delay": 40
+        },
+        "attacks": [
+          {
+            "motion": "enemy-insect-atk1",
+            "fx": "fx-enemy-insect-sting",
+            "sfx": "atk-enemy-insect",
+            "windupSfx": "combat2-whoosh",
+            "camera": "hit",
+            "label": "毒针疾刺"
+          },
+          {
+            "motion": "enemy-insect-atk2",
+            "fx": "fx-enemy-insect-web",
+            "sfx": "atk-enemy-insect",
+            "windupSfx": "combat2-whoosh",
+            "camera": "crit",
+            "label": "丝网缠缚"
+          }
+        ],
+        "cast": {
+          "motion": "enemy-insect-cast",
+          "fx": "fx-enemy-cast-insect",
+          "sfx": "combat2-enemy-cast",
+          "label": "振翅蓄毒"
+        },
+        "hurt": {
+          "motion": "enemy-insect-hurt",
+          "fx": "fx-hit-spark",
+          "sfx": "combat2-hurt-enemy",
+          "label": "受击翻壳"
+        },
+        "guard": {
+          "motion": "enemy-insect-guard",
+          "fx": "fx-guard-spark",
+          "sfx": "combat2-block",
+          "label": "蜷身格挡"
+        },
+        "dodge": {
+          "motion": "enemy-insect-dodge",
+          "fx": "fx-dodge-afterimage",
+          "sfx": "combat2-dodge",
+          "label": "振翅闪避"
+        },
+        "death": {
+          "motion": "enemy-insect-death",
+          "fx": "fx-dissolve",
+          "sfx": "combat2-death-enemy",
+          "label": "翻壳溃散"
+        }
+      },
+      "snake": {
+        "label": "蛇蟒",
+        "body": "serpent",
+        "palette": "0x5a9a6a",
+        "idle": {
+          "bob": 5,
+          "period": 1400,
+          "sway": 8,
+          "delay": 180
+        },
+        "attacks": [
+          {
+            "motion": "enemy-snake-atk1",
+            "fx": "fx-enemy-snake-bite",
+            "sfx": "atk-enemy-snake",
+            "windupSfx": "combat2-whoosh",
+            "camera": "hit",
+            "label": "毒牙噬咬"
+          },
+          {
+            "motion": "enemy-snake-atk2",
+            "fx": "fx-enemy-snake-coil",
+            "sfx": "atk-enemy-snake",
+            "windupSfx": "combat2-whoosh",
+            "camera": "crit",
+            "label": "盘身绞缠"
+          }
+        ],
+        "cast": {
+          "motion": "enemy-snake-cast",
+          "fx": "fx-enemy-cast-snake",
+          "sfx": "combat2-enemy-cast",
+          "label": "盘身蓄势"
+        },
+        "hurt": {
+          "motion": "enemy-snake-hurt",
+          "fx": "fx-hit-spark",
+          "sfx": "combat2-hurt-enemy",
+          "label": "受击扭身"
+        },
+        "guard": {
+          "motion": "enemy-snake-guard",
+          "fx": "fx-guard-spark",
+          "sfx": "combat2-block",
+          "label": "盘绕格挡"
+        },
+        "dodge": {
+          "motion": "enemy-snake-dodge",
+          "fx": "fx-dodge-afterimage",
+          "sfx": "combat2-dodge",
+          "label": "游身闪避"
+        },
+        "death": {
+          "motion": "enemy-snake-death",
+          "fx": "fx-dissolve",
+          "sfx": "combat2-death-enemy",
+          "label": "瘫软倒地"
+        }
+      },
+      "undead": {
+        "label": "亡魂",
+        "body": "skeleton",
+        "palette": "0xb0a8b8",
+        "idle": {
+          "bob": 6,
+          "period": 2000,
+          "sway": 4,
+          "delay": 300
+        },
+        "attacks": [
+          {
+            "motion": "enemy-undead-atk1",
+            "fx": "fx-enemy-undead-claw",
+            "sfx": "atk-enemy-undead",
+            "windupSfx": "combat2-whoosh",
+            "camera": "hit",
+            "label": "阴爪探魂"
+          },
+          {
+            "motion": "enemy-undead-atk2",
+            "fx": "fx-enemy-undead-fire",
+            "sfx": "atk-enemy-undead",
+            "windupSfx": "combat2-whoosh",
+            "camera": "crit",
+            "label": "鬼火飘燃"
+          }
+        ],
+        "cast": {
+          "motion": "enemy-undead-cast",
+          "fx": "fx-enemy-cast-undead",
+          "sfx": "combat2-enemy-cast",
+          "label": "聚阴凝火"
+        },
+        "hurt": {
+          "motion": "enemy-undead-hurt",
+          "fx": "fx-hit-spark",
+          "sfx": "combat2-hurt-enemy",
+          "label": "受击散魂"
+        },
+        "guard": {
+          "motion": "enemy-undead-guard",
+          "fx": "fx-guard-spark",
+          "sfx": "combat2-block",
+          "label": "阴气护身"
+        },
+        "dodge": {
+          "motion": "enemy-undead-dodge",
+          "fx": "fx-dodge-afterimage",
+          "sfx": "combat2-dodge",
+          "label": "化烟闪避"
+        },
+        "death": {
+          "motion": "enemy-undead-death",
+          "fx": "fx-dissolve",
+          "sfx": "combat2-death-enemy",
+          "label": "魂飞魄散"
+        }
+      },
+      "celestial": {
+        "label": "仙神",
+        "body": "immortal",
+        "palette": "0xe6cf8a",
+        "idle": {
+          "bob": 4,
+          "period": 2400,
+          "sway": 2,
+          "delay": 120
+        },
+        "attacks": [
+          {
+            "motion": "enemy-celestial-atk1",
+            "fx": "fx-enemy-celestial-palm",
+            "sfx": "atk-enemy-celestial",
+            "windupSfx": "combat2-whoosh",
+            "camera": "hit",
+            "label": "掌风拂击"
+          },
+          {
+            "motion": "enemy-celestial-atk2",
+            "fx": "fx-enemy-celestial-light",
+            "sfx": "atk-enemy-celestial",
+            "windupSfx": "combat2-whoosh",
+            "camera": "crit",
+            "label": "金光普照"
+          }
+        ],
+        "cast": {
+          "motion": "enemy-celestial-cast",
+          "fx": "fx-enemy-cast-celestial",
+          "sfx": "combat2-enemy-cast",
+          "label": "仙光聚势"
+        },
+        "hurt": {
+          "motion": "enemy-celestial-hurt",
+          "fx": "fx-hit-spark",
+          "sfx": "combat2-hurt-enemy",
+          "label": "受击蹙眉"
+        },
+        "guard": {
+          "motion": "enemy-celestial-guard",
+          "fx": "fx-guard-spark",
+          "sfx": "combat2-block",
+          "label": "仙气护体"
+        },
+        "dodge": {
+          "motion": "enemy-celestial-dodge",
+          "fx": "fx-dodge-afterimage",
+          "sfx": "combat2-dodge",
+          "label": "腾云闪避"
+        },
+        "death": {
+          "motion": "enemy-celestial-death",
+          "fx": "fx-dissolve",
+          "sfx": "combat2-death-enemy",
+          "label": "金身隐去"
+        }
+      },
+      "spirit": {
+        "label": "幽影",
+        "body": "wraith",
+        "palette": "0x9a8ac8",
+        "idle": {
+          "bob": 7,
+          "period": 1900,
+          "sway": 5,
+          "delay": 360
+        },
+        "attacks": [
+          {
+            "motion": "enemy-spirit-atk1",
+            "fx": "fx-enemy-spirit-shadow",
+            "sfx": "atk-enemy-spirit",
+            "windupSfx": "combat2-whoosh",
+            "camera": "hit",
+            "label": "幽影突袭"
+          },
+          {
+            "motion": "enemy-spirit-atk2",
+            "fx": "fx-enemy-spirit-fire",
+            "sfx": "atk-enemy-spirit",
+            "windupSfx": "combat2-whoosh",
+            "camera": "crit",
+            "label": "魂火灼心"
+          }
+        ],
+        "cast": {
+          "motion": "enemy-spirit-cast",
+          "fx": "fx-enemy-cast-spirit",
+          "sfx": "combat2-enemy-cast",
+          "label": "幽影蓄魂"
+        },
+        "hurt": {
+          "motion": "enemy-spirit-hurt",
+          "fx": "fx-hit-spark",
+          "sfx": "combat2-hurt-enemy",
+          "label": "受击摇曳"
+        },
+        "guard": {
+          "motion": "enemy-spirit-guard",
+          "fx": "fx-guard-spark",
+          "sfx": "combat2-block",
+          "label": "阴雾护身"
+        },
+        "dodge": {
+          "motion": "enemy-spirit-dodge",
+          "fx": "fx-dodge-afterimage",
+          "sfx": "combat2-dodge",
+          "label": "化影闪避"
+        },
+        "death": {
+          "motion": "enemy-spirit-death",
+          "fx": "fx-dissolve",
+          "sfx": "combat2-death-enemy",
+          "label": "烟消影散"
+        }
+      }
+    }
+  },
+  "reactions": {
+    "hit": {
+      "motion": "hurt",
+      "fx": "fx-hit-spark",
+      "sfx": "combat2-hit",
+      "camera": "hit",
+      "flash": "0xffffff",
+      "popup": "damage"
+    },
+    "critical": {
+      "motion": "hurt",
+      "fx": "fx-crit-burst",
+      "fx2": "fx-crit-ring",
+      "sfx": "combat2-hit",
+      "sfx2": "combat-crit",
+      "camera": "crit",
+      "flash": "0xffffff",
+      "popup": "crit"
+    },
+    "partial-block": {
+      "motion": "guard",
+      "fx": "fx-guard-spark",
+      "sfx": "combat2-block",
+      "camera": "guard",
+      "popup": "block"
+    },
+    "perfect-block": {
+      "motion": "guard",
+      "fx": "fx-perfect-guard",
+      "sfx": "combat2-perfect-block",
+      "camera": "guard",
+      "flash": "0x8ff2c8",
+      "popup": "perfect"
+    },
+    "dodge": {
+      "motion": "dodge",
+      "fx": "fx-dodge-afterimage",
+      "sfx": "combat2-dodge",
+      "popup": "dodge"
+    },
+    "shield": {
+      "motion": "guard",
+      "fx": "fx-shield-hit",
+      "sfx": "combat2-shield",
+      "popup": "shield"
+    },
+    "heal": {
+      "fx": "fx-heal-aura",
+      "sfx": "combat2-heal",
+      "popup": "heal"
+    },
+    "revive": {
+      "motion": "revive",
+      "fx": "fx-revive-rays",
+      "sfx": "combat2-revive",
+      "camera": "hit",
+      "flash": "0xfff2c4",
+      "popup": "revive"
+    },
+    "burn": {
+      "fx": "fx-burn-flames",
+      "sfx": "combat2-burn",
+      "popup": "damage"
+    },
+    "stun": {
+      "motion": "hurt",
+      "fx": "fx-stun-stars",
+      "sfx": "combat2-stun",
+      "popup": "status"
+    },
+    "seal": {
+      "motion": "guard",
+      "fx": "fx-seal-ring",
+      "sfx": "combat2-seal",
+      "popup": "status"
+    },
+    "attackUp": {
+      "fx": "fx-buff-aura",
+      "sfx": "combat2-buff",
+      "popup": "status"
+    },
+    "attackDown": {
+      "fx": "fx-debuff-aura",
+      "sfx": "combat2-debuff",
+      "popup": "status"
+    },
+    "defenseUp": {
+      "fx": "fx-buff-aura",
+      "sfx": "combat2-buff",
+      "popup": "status"
+    },
+    "guard": {
+      "motion": "guard",
+      "fx": "fx-guard-aura",
+      "sfx": "combat2-guard",
+      "popup": "status"
+    },
+    "counter": {
+      "motion": "cast",
+      "fx": "fx-counter-aura",
+      "sfx": "combat2-counter",
+      "popup": "status"
+    },
+    "ko-enemy": {
+      "motion": "death",
+      "fx": "fx-dissolve",
+      "sfx": "combat2-death-enemy",
+      "popup": "damage"
+    },
+    "ko-party": {
+      "motion": "down",
+      "fx": "fx-down",
+      "sfx": "combat2-death-ally",
+      "popup": "damage"
+    },
+    "captured": {
+      "motion": "down",
+      "fx": "fx-captured",
+      "fx2": "fx-capture-ring",
+      "sfx": "combat2-captured",
+      "camera": "boss",
+      "popup": "status"
+    },
+    "miss": {
+      "fx": "fx-miss",
+      "sfx": "combat2-miss",
+      "popup": "miss"
+    },
+    "countered": {
+      "fx": "fx-counter",
+      "sfx": "combat2-counter",
+      "camera": "hit",
+      "popup": "damage"
+    },
+    "immune": {
+      "fx": "fx-immune",
+      "sfx": "combat2-hit",
+      "popup": "status"
+    },
+    "buff": {
+      "fx": "fx-buff-aura",
+      "sfx": "combat2-buff",
+      "popup": "status"
+    },
+    "debuff": {
+      "fx": "fx-debuff-aura",
+      "sfx": "combat2-debuff",
+      "popup": "status"
+    },
+    "reveal": {
+      "fx": "fx-reveal",
+      "sfx": "combat2-buff",
+      "popup": "status"
+    },
+    "purify": {
+      "fx": "fx-purify",
+      "sfx": "combat2-debuff",
+      "popup": "status"
+    },
+    "victory": {
+      "fx": "fx-victory-aura",
+      "sfx": "sys-victory",
+      "popup": "status"
+    },
+    "defeat": {
+      "fx": "fx-defeat",
+      "sfx": "sys-fail",
+      "popup": "status"
+    },
+    "fled": {
+      "fx": "fx-dust",
+      "sfx": "combat2-miss",
+      "popup": "miss"
+    }
+  },
+  "themes": {
+    "ink": {
+      "label": "墨色妖雾",
+      "mistTint": "0x9aa7b8",
+      "moteTint": "0xb8c4d4",
+      "ambientFx": "fx-ambient-ink",
+      "ambientCount": 6
+    },
+    "river": {
+      "label": "寒江水汽",
+      "mistTint": "0x9fc7e6",
+      "moteTint": "0xbfe3ff",
+      "ambientFx": "fx-ambient-water",
+      "ambientCount": 8
+    },
+    "forest": {
+      "label": "山野林雾",
+      "mistTint": "0x9fbf9a",
+      "moteTint": "0xd8e9a8",
+      "ambientFx": "fx-ambient-leaf",
+      "ambientCount": 8
+    },
+    "fire": {
+      "label": "烈焰飞灰",
+      "mistTint": "0xff9a6a",
+      "moteTint": "0xffb36a",
+      "ambientFx": "fx-ambient-ember",
+      "ambientCount": 10
+    },
+    "wind": {
+      "label": "黄沙疾风",
+      "mistTint": "0xd9c08a",
+      "moteTint": "0xffe2a0",
+      "ambientFx": "fx-ambient-wind",
+      "ambientCount": 8
+    },
+    "gold": {
+      "label": "金殿香烟",
+      "mistTint": "0xf0d49a",
+      "moteTint": "0xffe9b0",
+      "ambientFx": "fx-ambient-gold",
+      "ambientCount": 8
+    },
+    "cloud": {
+      "label": "云海天光",
+      "mistTint": "0xc9dcf0",
+      "moteTint": "0xffffff",
+      "ambientFx": "fx-ambient-cloud",
+      "ambientCount": 8
+    },
+    "spirit": {
+      "label": "心镜幽光",
+      "mistTint": "0x9aa6d8",
+      "moteTint": "0xd0d8ff",
+      "ambientFx": "fx-ambient-spirit",
+      "ambientCount": 6
+    }
   }
 }

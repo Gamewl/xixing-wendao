@@ -1,0 +1,573 @@
+{
+  "version": 1,
+  "note": "81 难敌方表现映射（issue #1）：逐关指定种族模板 archetype（ENEMY_ARCHETYPES）、场景主题 theme（SCENE_THEMES）、普攻变体 attackVariant（0 → 种族模板 attacks[0]，1 → attacks[1]）、体型缩放 scale 与关卡备注 note；与 config/enemies.json 的 levels 1..81 一一对应。Boss 12 关（13/20/30/40/46/49/54/56/60/61/62/73）按实际体型与剧情定位分配。",
+  "levels": {
+    "1": {
+      "archetype": "spirit",
+      "theme": "spirit",
+      "attackVariant": 0,
+      "scale": 1,
+      "note": "心魔·轻慢之障"
+    },
+    "2": {
+      "archetype": "human",
+      "theme": "river",
+      "attackVariant": 0,
+      "scale": 1,
+      "note": "刘洪·江州水贼"
+    },
+    "3": {
+      "archetype": "human",
+      "theme": "river",
+      "attackVariant": 1,
+      "scale": 1,
+      "note": "刘洪·洪江渡口"
+    },
+    "4": {
+      "archetype": "human",
+      "theme": "river",
+      "attackVariant": 0,
+      "scale": 1.02,
+      "note": "刘洪·赴任逢灾"
+    },
+    "5": {
+      "archetype": "beast",
+      "theme": "forest",
+      "attackVariant": 0,
+      "scale": 1.04,
+      "note": "老虎·双叉岭"
+    },
+    "6": {
+      "archetype": "beast",
+      "theme": "forest",
+      "attackVariant": 1,
+      "scale": 1.08,
+      "note": "寅将军·双叉岭虎精"
+    },
+    "7": {
+      "archetype": "beast",
+      "theme": "forest",
+      "attackVariant": 1,
+      "scale": 1.06,
+      "note": "老虎·双叉岭"
+    },
+    "8": {
+      "archetype": "celestial",
+      "theme": "forest",
+      "attackVariant": 1,
+      "scale": 1.06,
+      "note": "孙悟空·心猿归正"
+    },
+    "9": {
+      "archetype": "dragon",
+      "theme": "river",
+      "attackVariant": 1,
+      "scale": 1.08,
+      "note": "白龙马·鹰愁涧"
+    },
+    "10": {
+      "archetype": "human",
+      "theme": "gold",
+      "attackVariant": 0,
+      "scale": 0.96,
+      "note": "金池长老·观音院"
+    },
+    "11": {
+      "archetype": "beast",
+      "theme": "forest",
+      "attackVariant": 1,
+      "scale": 1.1,
+      "note": "黑熊精·黑风山"
+    },
+    "12": {
+      "archetype": "celestial",
+      "theme": "forest",
+      "attackVariant": 1,
+      "scale": 1.08,
+      "note": "猪八戒·高老庄"
+    },
+    "13": {
+      "archetype": "beast",
+      "theme": "wind",
+      "attackVariant": 1,
+      "scale": 1.12,
+      "note": "黄风怪·三昧神风"
+    },
+    "14": {
+      "archetype": "beast",
+      "theme": "wind",
+      "attackVariant": 0,
+      "scale": 1.08,
+      "note": "黄风怪·黄风岭"
+    },
+    "15": {
+      "archetype": "celestial",
+      "theme": "river",
+      "attackVariant": 1,
+      "scale": 1.06,
+      "note": "沙僧·流沙河"
+    },
+    "16": {
+      "archetype": "celestial",
+      "theme": "river",
+      "attackVariant": 0,
+      "scale": 1.06,
+      "note": "沙僧·流沙河"
+    },
+    "17": {
+      "archetype": "celestial",
+      "theme": "cloud",
+      "attackVariant": 0,
+      "scale": 1,
+      "note": "黎山老母·四圣试禅心"
+    },
+    "18": {
+      "archetype": "celestial",
+      "theme": "forest",
+      "attackVariant": 1,
+      "scale": 1.06,
+      "note": "镇元大仙·五庄观"
+    },
+    "19": {
+      "archetype": "celestial",
+      "theme": "cloud",
+      "attackVariant": 1,
+      "scale": 1.04,
+      "note": "观音菩萨·甘泉活树"
+    },
+    "20": {
+      "archetype": "undead",
+      "theme": "ink",
+      "attackVariant": 1,
+      "scale": 1.08,
+      "note": "白骨精·三变解尸"
+    },
+    "21": {
+      "archetype": "beast",
+      "theme": "ink",
+      "attackVariant": 1,
+      "scale": 1.08,
+      "note": "黄袍怪·碗子山"
+    },
+    "22": {
+      "archetype": "human",
+      "theme": "ink",
+      "attackVariant": 0,
+      "scale": 0.94,
+      "note": "百花羞·宝象国公主"
+    },
+    "23": {
+      "archetype": "beast",
+      "theme": "ink",
+      "attackVariant": 0,
+      "scale": 1.08,
+      "note": "黄袍怪·波月洞"
+    },
+    "24": {
+      "archetype": "demon",
+      "theme": "fire",
+      "attackVariant": 0,
+      "scale": 1.06,
+      "note": "金角大王·莲花洞"
+    },
+    "25": {
+      "archetype": "demon",
+      "theme": "fire",
+      "attackVariant": 1,
+      "scale": 1.06,
+      "note": "银角大王·莲花洞"
+    },
+    "26": {
+      "archetype": "beast",
+      "theme": "gold",
+      "attackVariant": 1,
+      "scale": 1.1,
+      "note": "青狮精·乌鸡国"
+    },
+    "27": {
+      "archetype": "celestial",
+      "theme": "gold",
+      "attackVariant": 1,
+      "scale": 1.06,
+      "note": "文殊菩萨·乌鸡国"
+    },
+    "28": {
+      "archetype": "demon",
+      "theme": "fire",
+      "attackVariant": 0,
+      "scale": 0.96,
+      "note": "红孩儿·号山"
+    },
+    "29": {
+      "archetype": "demon",
+      "theme": "fire",
+      "attackVariant": 1,
+      "scale": 0.98,
+      "note": "红孩儿·火云洞"
+    },
+    "30": {
+      "archetype": "demon",
+      "theme": "fire",
+      "attackVariant": 1,
+      "scale": 1,
+      "note": "红孩儿·三昧真火"
+    },
+    "31": {
+      "archetype": "celestial",
+      "theme": "cloud",
+      "attackVariant": 1,
+      "scale": 1.04,
+      "note": "观音菩萨·南海"
+    },
+    "32": {
+      "archetype": "dragon",
+      "theme": "river",
+      "attackVariant": 1,
+      "scale": 1.08,
+      "note": "小鼍龙·黑水河"
+    },
+    "33": {
+      "archetype": "demon",
+      "theme": "gold",
+      "attackVariant": 0,
+      "scale": 1.02,
+      "note": "虎力大仙·车迟国"
+    },
+    "34": {
+      "archetype": "demon",
+      "theme": "gold",
+      "attackVariant": 1,
+      "scale": 0.98,
+      "note": "鹿力大仙·车迟国"
+    },
+    "35": {
+      "archetype": "human",
+      "theme": "gold",
+      "attackVariant": 0,
+      "scale": 0.98,
+      "note": "唐僧·车迟国斗法"
+    },
+    "36": {
+      "archetype": "dragon",
+      "theme": "river",
+      "attackVariant": 1,
+      "scale": 1.08,
+      "note": "灵感大王·通天河"
+    },
+    "37": {
+      "archetype": "dragon",
+      "theme": "river",
+      "attackVariant": 0,
+      "scale": 1.08,
+      "note": "灵感大王·通天河"
+    },
+    "38": {
+      "archetype": "celestial",
+      "theme": "river",
+      "attackVariant": 1,
+      "scale": 1.04,
+      "note": "观音菩萨·鱼篮现身"
+    },
+    "39": {
+      "archetype": "beast",
+      "theme": "gold",
+      "attackVariant": 0,
+      "scale": 1.1,
+      "note": "青牛精·金兜山"
+    },
+    "40": {
+      "archetype": "beast",
+      "theme": "gold",
+      "attackVariant": 1,
+      "scale": 1.12,
+      "note": "青牛精·金刚琢收兵"
+    },
+    "41": {
+      "archetype": "celestial",
+      "theme": "gold",
+      "attackVariant": 1,
+      "scale": 1.06,
+      "note": "太上老君·金兜洞"
+    },
+    "42": {
+      "archetype": "demon",
+      "theme": "river",
+      "attackVariant": 1,
+      "scale": 1.02,
+      "note": "如意真仙·解阳山"
+    },
+    "43": {
+      "archetype": "human",
+      "theme": "river",
+      "attackVariant": 0,
+      "scale": 0.96,
+      "note": "女儿国国王·子母河"
+    },
+    "44": {
+      "archetype": "insect",
+      "theme": "ink",
+      "attackVariant": 1,
+      "scale": 1.02,
+      "note": "蝎子精·毒敌山"
+    },
+    "45": {
+      "archetype": "beast",
+      "theme": "ink",
+      "attackVariant": 0,
+      "scale": 1.08,
+      "note": "六耳猕猴·真假难辨"
+    },
+    "46": {
+      "archetype": "beast",
+      "theme": "ink",
+      "attackVariant": 1,
+      "scale": 1.1,
+      "note": "六耳猕猴·分身棍法"
+    },
+    "47": {
+      "archetype": "demon",
+      "theme": "fire",
+      "attackVariant": 0,
+      "scale": 1,
+      "note": "铁扇公主·翠云山"
+    },
+    "48": {
+      "archetype": "demon",
+      "theme": "fire",
+      "attackVariant": 1,
+      "scale": 1.02,
+      "note": "铁扇公主·芭蕉扇"
+    },
+    "49": {
+      "archetype": "beast",
+      "theme": "fire",
+      "attackVariant": 1,
+      "scale": 1.12,
+      "note": "牛魔王·百丈魔躯"
+    },
+    "50": {
+      "archetype": "bird",
+      "theme": "river",
+      "attackVariant": 0,
+      "scale": 1.08,
+      "note": "九头虫·碧波潭"
+    },
+    "51": {
+      "archetype": "bird",
+      "theme": "river",
+      "attackVariant": 1,
+      "scale": 1.1,
+      "note": "九头虫·碧波潭"
+    },
+    "52": {
+      "archetype": "tree",
+      "theme": "forest",
+      "attackVariant": 0,
+      "scale": 1.1,
+      "note": "树精·荆棘岭木仙庵"
+    },
+    "53": {
+      "archetype": "demon",
+      "theme": "gold",
+      "attackVariant": 0,
+      "scale": 1.08,
+      "note": "黄眉怪·小雷音寺"
+    },
+    "54": {
+      "archetype": "demon",
+      "theme": "gold",
+      "attackVariant": 1,
+      "scale": 1.1,
+      "note": "黄眉怪·人种袋"
+    },
+    "55": {
+      "archetype": "snake",
+      "theme": "forest",
+      "attackVariant": 1,
+      "scale": 1.12,
+      "note": "红鳞大蟒·七绝山"
+    },
+    "56": {
+      "archetype": "beast",
+      "theme": "fire",
+      "attackVariant": 1,
+      "scale": 1.1,
+      "note": "赛太岁·紫金铃三昧"
+    },
+    "57": {
+      "archetype": "beast",
+      "theme": "fire",
+      "attackVariant": 0,
+      "scale": 1.08,
+      "note": "金毛犼·麒麟山"
+    },
+    "58": {
+      "archetype": "insect",
+      "theme": "ink",
+      "attackVariant": 0,
+      "scale": 1,
+      "note": "蜘蛛精（红）·盘丝洞"
+    },
+    "59": {
+      "archetype": "insect",
+      "theme": "fire",
+      "attackVariant": 1,
+      "scale": 1.06,
+      "note": "百眼魔君·黄花观"
+    },
+    "60": {
+      "archetype": "beast",
+      "theme": "wind",
+      "attackVariant": 1,
+      "scale": 1.12,
+      "note": "青狮精·狮驼岭"
+    },
+    "61": {
+      "archetype": "beast",
+      "theme": "wind",
+      "attackVariant": 1,
+      "scale": 1.12,
+      "note": "白象精·狮驼岭"
+    },
+    "62": {
+      "archetype": "bird",
+      "theme": "wind",
+      "attackVariant": 1,
+      "scale": 1.12,
+      "note": "大鹏金翅雕·双翅席卷"
+    },
+    "63": {
+      "archetype": "beast",
+      "theme": "forest",
+      "attackVariant": 0,
+      "scale": 1.02,
+      "note": "白鹿精·比丘国"
+    },
+    "64": {
+      "archetype": "beast",
+      "theme": "forest",
+      "attackVariant": 1,
+      "scale": 1.04,
+      "note": "白鹿精·清华洞"
+    },
+    "65": {
+      "archetype": "beast",
+      "theme": "ink",
+      "attackVariant": 0,
+      "scale": 0.98,
+      "note": "金鼻白毛老鼠精·无底洞"
+    },
+    "66": {
+      "archetype": "human",
+      "theme": "ink",
+      "attackVariant": 0,
+      "scale": 1,
+      "note": "唐僧·镇海寺"
+    },
+    "67": {
+      "archetype": "beast",
+      "theme": "ink",
+      "attackVariant": 1,
+      "scale": 1,
+      "note": "金鼻白毛老鼠精·无底洞"
+    },
+    "68": {
+      "archetype": "human",
+      "theme": "ink",
+      "attackVariant": 0,
+      "scale": 1.02,
+      "note": "灭法国王·灭法国"
+    },
+    "69": {
+      "archetype": "beast",
+      "theme": "forest",
+      "attackVariant": 1,
+      "scale": 1.08,
+      "note": "豹子精·隐雾山"
+    },
+    "70": {
+      "archetype": "human",
+      "theme": "gold",
+      "attackVariant": 0,
+      "scale": 1,
+      "note": "郡侯·凤仙郡"
+    },
+    "71": {
+      "archetype": "beast",
+      "theme": "forest",
+      "attackVariant": 0,
+      "scale": 1.08,
+      "note": "黄狮精·豹头山"
+    },
+    "72": {
+      "archetype": "beast",
+      "theme": "forest",
+      "attackVariant": 1,
+      "scale": 1.1,
+      "note": "黄狮精·钉钯宴"
+    },
+    "73": {
+      "archetype": "beast",
+      "theme": "forest",
+      "attackVariant": 1,
+      "scale": 1.12,
+      "note": "九灵元圣·九口擒人"
+    },
+    "74": {
+      "archetype": "beast",
+      "theme": "forest",
+      "attackVariant": 0,
+      "scale": 1.1,
+      "note": "九灵元圣·竹节山"
+    },
+    "75": {
+      "archetype": "beast",
+      "theme": "gold",
+      "attackVariant": 1,
+      "scale": 1.12,
+      "note": "犀牛精·金平府玄英洞"
+    },
+    "76": {
+      "archetype": "beast",
+      "theme": "cloud",
+      "attackVariant": 0,
+      "scale": 0.98,
+      "note": "玉兔精·天竺国"
+    },
+    "77": {
+      "archetype": "human",
+      "theme": "gold",
+      "attackVariant": 0,
+      "scale": 0.96,
+      "note": "寇员外·铜台府"
+    },
+    "78": {
+      "archetype": "celestial",
+      "theme": "river",
+      "attackVariant": 1,
+      "scale": 1.06,
+      "note": "接引佛祖·凌云渡"
+    },
+    "79": {
+      "archetype": "celestial",
+      "theme": "gold",
+      "attackVariant": 0,
+      "scale": 1.02,
+      "note": "阿傩尊者·雷音寺"
+    },
+    "80": {
+      "archetype": "dragon",
+      "theme": "river",
+      "attackVariant": 0,
+      "scale": 1.12,
+      "note": "通天河老鼋·通天河"
+    },
+    "81": {
+      "archetype": "human",
+      "theme": "gold",
+      "attackVariant": 0,
+      "scale": 1,
+      "note": "唐太宗·长安"
+    }
+  }
+}

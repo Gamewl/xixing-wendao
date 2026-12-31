@@ -318,5 +318,507 @@
     "status": "待复核",
     "source": "原创（AI 生成）",
     "registry": "音乐/清单/授权登记表.csv"
+  },
+  "combatSfx": {
+    "atk-tang-t1": {
+      "name": "唐僧·九环锡杖·一段",
+      "role": "attack",
+      "wav": "audio/combat/atk-tang-t1.wav"
+    },
+    "atk-tang-t2": {
+      "name": "唐僧·九环锡杖·二段",
+      "role": "attack",
+      "wav": "audio/combat/atk-tang-t2.wav"
+    },
+    "atk-tang-t3": {
+      "name": "唐僧·九环锡杖·三段",
+      "role": "attack",
+      "wav": "audio/combat/atk-tang-t3.wav"
+    },
+    "atk-tang-t4": {
+      "name": "唐僧·九环锡杖·四段",
+      "role": "attack",
+      "wav": "audio/combat/atk-tang-t4.wav"
+    },
+    "atk-wukong-t1": {
+      "name": "孙悟空·如意金箍棒·一段",
+      "role": "attack",
+      "wav": "audio/combat/atk-wukong-t1.wav"
+    },
+    "atk-wukong-t2": {
+      "name": "孙悟空·如意金箍棒·二段",
+      "role": "attack",
+      "wav": "audio/combat/atk-wukong-t2.wav"
+    },
+    "atk-wukong-t3": {
+      "name": "孙悟空·如意金箍棒·三段",
+      "role": "attack",
+      "wav": "audio/combat/atk-wukong-t3.wav"
+    },
+    "atk-wukong-t4": {
+      "name": "孙悟空·如意金箍棒·四段",
+      "role": "attack",
+      "wav": "audio/combat/atk-wukong-t4.wav"
+    },
+    "atk-bailongma-t1": {
+      "name": "白龙马·银鬃冲阵·一段",
+      "role": "attack",
+      "wav": "audio/combat/atk-bailongma-t1.wav"
+    },
+    "atk-bailongma-t2": {
+      "name": "白龙马·银鬃冲阵·二段",
+      "role": "attack",
+      "wav": "audio/combat/atk-bailongma-t2.wav"
+    },
+    "atk-bailongma-t3": {
+      "name": "白龙马·银鬃冲阵·三段",
+      "role": "attack",
+      "wav": "audio/combat/atk-bailongma-t3.wav"
+    },
+    "atk-bailongma-t4": {
+      "name": "白龙马·银鬃冲阵·四段",
+      "role": "attack",
+      "wav": "audio/combat/atk-bailongma-t4.wav"
+    },
+    "atk-bajie-t1": {
+      "name": "猪八戒·九齿钉钯·一段",
+      "role": "attack",
+      "wav": "audio/combat/atk-bajie-t1.wav"
+    },
+    "atk-bajie-t2": {
+      "name": "猪八戒·九齿钉钯·二段",
+      "role": "attack",
+      "wav": "audio/combat/atk-bajie-t2.wav"
+    },
+    "atk-bajie-t3": {
+      "name": "猪八戒·九齿钉钯·三段",
+      "role": "attack",
+      "wav": "audio/combat/atk-bajie-t3.wav"
+    },
+    "atk-bajie-t4": {
+      "name": "猪八戒·九齿钉钯·四段",
+      "role": "attack",
+      "wav": "audio/combat/atk-bajie-t4.wav"
+    },
+    "atk-shaseng-t1": {
+      "name": "沙僧·降妖宝杖·一段",
+      "role": "attack",
+      "wav": "audio/combat/atk-shaseng-t1.wav"
+    },
+    "atk-shaseng-t2": {
+      "name": "沙僧·降妖宝杖·二段",
+      "role": "attack",
+      "wav": "audio/combat/atk-shaseng-t2.wav"
+    },
+    "atk-shaseng-t3": {
+      "name": "沙僧·降妖宝杖·三段",
+      "role": "attack",
+      "wav": "audio/combat/atk-shaseng-t3.wav"
+    },
+    "atk-shaseng-t4": {
+      "name": "沙僧·降妖宝杖·四段",
+      "role": "attack",
+      "wav": "audio/combat/atk-shaseng-t4.wav"
+    },
+    "atk-enemy-human": {
+      "name": "人形妖卒·刀风",
+      "role": "attack",
+      "wav": "audio/combat/atk-enemy-human.wav"
+    },
+    "atk-enemy-demon": {
+      "name": "妖魔·重击",
+      "role": "attack",
+      "wav": "audio/combat/atk-enemy-demon.wav"
+    },
+    "atk-enemy-beast": {
+      "name": "走兽·扑咬",
+      "role": "attack",
+      "wav": "audio/combat/atk-enemy-beast.wav"
+    },
+    "atk-enemy-dragon": {
+      "name": "蛟龙·翻江",
+      "role": "attack",
+      "wav": "audio/combat/atk-enemy-dragon.wav"
+    },
+    "atk-enemy-bird": {
+      "name": "飞禽·振翅",
+      "role": "attack",
+      "wav": "audio/combat/atk-enemy-bird.wav"
+    },
+    "atk-enemy-tree": {
+      "name": "树精·缠枝",
+      "role": "attack",
+      "wav": "audio/combat/atk-enemy-tree.wav"
+    },
+    "atk-enemy-insect": {
+      "name": "虫妖·毒蜇",
+      "role": "attack",
+      "wav": "audio/combat/atk-enemy-insect.wav"
+    },
+    "atk-enemy-snake": {
+      "name": "蛇妖·吐信",
+      "role": "attack",
+      "wav": "audio/combat/atk-enemy-snake.wav"
+    },
+    "atk-enemy-undead": {
+      "name": "亡魂·骨啸",
+      "role": "attack",
+      "wav": "audio/combat/atk-enemy-undead.wav"
+    },
+    "atk-enemy-celestial": {
+      "name": "天将·光惩",
+      "role": "attack",
+      "wav": "audio/combat/atk-enemy-celestial.wav"
+    },
+    "atk-enemy-spirit": {
+      "name": "精怪·幽袭",
+      "role": "attack",
+      "wav": "audio/combat/atk-enemy-spirit.wav"
+    },
+    "sig-jingubang-fa": {
+      "name": "如意金箍棒法",
+      "role": "signature",
+      "wav": "audio/combat/sig-jingubang-fa.wav"
+    },
+    "sig-fenshen-tuxi": {
+      "name": "分身突袭",
+      "role": "signature",
+      "wav": "audio/combat/sig-fenshen-tuxi.wav"
+    },
+    "sig-jiuchi-hengpa": {
+      "name": "九齿钉钯横耙",
+      "role": "signature",
+      "wav": "audio/combat/sig-jiuchi-hengpa.wav"
+    },
+    "sig-daoda-yipa": {
+      "name": "倒打一耙",
+      "role": "signature",
+      "wav": "audio/combat/sig-daoda-yipa.wav"
+    },
+    "sig-xiangyao-pibo": {
+      "name": "降妖宝杖劈波",
+      "role": "signature",
+      "wav": "audio/combat/sig-xiangyao-pibo.wav"
+    },
+    "sig-juanlian-hufa": {
+      "name": "卷帘护法",
+      "role": "signature",
+      "wav": "audio/combat/sig-juanlian-hufa.wav"
+    },
+    "sig-jiasha-huti": {
+      "name": "袈裟护体",
+      "role": "signature",
+      "wav": "audio/combat/sig-jiasha-huti.wav"
+    },
+    "sig-yinzong-chongzhen": {
+      "name": "银鬃冲阵",
+      "role": "signature",
+      "wav": "audio/combat/sig-yinzong-chongzhen.wav"
+    },
+    "sig-hualong-huzhu": {
+      "name": "化龙护主",
+      "role": "signature",
+      "wav": "audio/combat/sig-hualong-huzhu.wav"
+    },
+    "sig-jingang-zhuo": {
+      "name": "金刚琢",
+      "role": "signature",
+      "wav": "audio/combat/sig-jingang-zhuo.wav"
+    },
+    "sig-bajiao-shan": {
+      "name": "芭蕉扇",
+      "role": "signature",
+      "wav": "audio/combat/sig-bajiao-shan.wav"
+    },
+    "sig-zijin-honghulu": {
+      "name": "紫金红葫芦",
+      "role": "signature",
+      "wav": "audio/combat/sig-zijin-honghulu.wav"
+    },
+    "sig-yangzhi-yujingping": {
+      "name": "羊脂玉净瓶",
+      "role": "signature",
+      "wav": "audio/combat/sig-yangzhi-yujingping.wav"
+    },
+    "sig-huangjin-sheng": {
+      "name": "幌金绳",
+      "role": "signature",
+      "wav": "audio/combat/sig-huangjin-sheng.wav"
+    },
+    "sig-zhaoyao-jing": {
+      "name": "照妖镜",
+      "role": "signature",
+      "wav": "audio/combat/sig-zhaoyao-jing.wav"
+    },
+    "sig-zijin-ling": {
+      "name": "紫金铃",
+      "role": "signature",
+      "wav": "audio/combat/sig-zijin-ling.wav"
+    },
+    "sig-renzhong-dai": {
+      "name": "人种袋",
+      "role": "signature",
+      "wav": "audio/combat/sig-renzhong-dai.wav"
+    },
+    "sig-jinnao": {
+      "name": "金铙",
+      "role": "signature",
+      "wav": "audio/combat/sig-jinnao.wav"
+    },
+    "sig-qishier-bian": {
+      "name": "七十二变",
+      "role": "signature",
+      "wav": "audio/combat/sig-qishier-bian.wav"
+    },
+    "sig-shenwai-shenfa": {
+      "name": "身外身法",
+      "role": "signature",
+      "wav": "audio/combat/sig-shenwai-shenfa.wav"
+    },
+    "sig-dingshen-fa": {
+      "name": "定身法",
+      "role": "signature",
+      "wav": "audio/combat/sig-dingshen-fa.wav"
+    },
+    "sig-fatian-xiangdi": {
+      "name": "法天象地",
+      "role": "signature",
+      "wav": "audio/combat/sig-fatian-xiangdi.wav"
+    },
+    "sig-santou-liubi": {
+      "name": "三头六臂",
+      "role": "signature",
+      "wav": "audio/combat/sig-santou-liubi.wav"
+    },
+    "sig-sanshiliu-bian": {
+      "name": "三十六变",
+      "role": "signature",
+      "wav": "audio/combat/sig-sanshiliu-bian.wav"
+    },
+    "sig-jinguzhou": {
+      "name": "紧箍儿咒",
+      "role": "signature",
+      "wav": "audio/combat/sig-jinguzhou.wav"
+    },
+    "sig-jiuming-haomao": {
+      "name": "救命毫毛",
+      "role": "signature",
+      "wav": "audio/combat/sig-jiuming-haomao.wav"
+    },
+    "sig-pantao": {
+      "name": "蟠桃",
+      "role": "signature",
+      "wav": "audio/combat/sig-pantao.wav"
+    },
+    "sig-renshen-guo": {
+      "name": "人参果",
+      "role": "signature",
+      "wav": "audio/combat/sig-renshen-guo.wav"
+    },
+    "sig-enemy-sanmei-shenfeng": {
+      "name": "三昧神风",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-sanmei-shenfeng.wav"
+    },
+    "sig-enemy-sanmei-zhenhuo": {
+      "name": "三昧真火",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-sanmei-zhenhuo.wav"
+    },
+    "sig-enemy-jingang-zhuo": {
+      "name": "金刚琢收兵",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-jingang-zhuo.wav"
+    },
+    "sig-enemy-fenshen-gunfa": {
+      "name": "分身棍法",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-fenshen-gunfa.wav"
+    },
+    "sig-enemy-moqu-hengsao": {
+      "name": "魔躯横扫",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-moqu-hengsao.wav"
+    },
+    "sig-enemy-renzhong-dai": {
+      "name": "人种袋",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-renzhong-dai.wav"
+    },
+    "sig-enemy-zijin-ling": {
+      "name": "紫金铃",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-zijin-ling.wav"
+    },
+    "sig-enemy-tunren": {
+      "name": "吞人",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-tunren.wav"
+    },
+    "sig-enemy-juanbi": {
+      "name": "卷鼻",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-juanbi.wav"
+    },
+    "sig-enemy-shuangchi-xijuan": {
+      "name": "双翅席卷",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-shuangchi-xijuan.wav"
+    },
+    "sig-enemy-jiukou-qinren": {
+      "name": "九口擒人",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-jiukou-qinren.wav"
+    },
+    "combat2-cast": {
+      "name": "聚气起手",
+      "role": "cast",
+      "wav": "audio/combat/combat2-cast.wav"
+    },
+    "combat2-enemy-cast": {
+      "name": "妖法起手",
+      "role": "cast",
+      "wav": "audio/combat/combat2-enemy-cast.wav"
+    },
+    "combat2-whoosh": {
+      "name": "破风挥击",
+      "role": "whoosh",
+      "wav": "audio/combat/combat2-whoosh.wav"
+    },
+    "combat2-hit": {
+      "name": "命中冲击",
+      "role": "hit",
+      "wav": "audio/combat/combat2-hit.wav"
+    },
+    "combat2-hurt-ally": {
+      "name": "我方受创",
+      "role": "hurt",
+      "wav": "audio/combat/combat2-hurt-ally.wav"
+    },
+    "combat2-hurt-enemy": {
+      "name": "敌方受创",
+      "role": "hurt",
+      "wav": "audio/combat/combat2-hurt-enemy.wav"
+    },
+    "combat2-block": {
+      "name": "格挡",
+      "role": "block",
+      "wav": "audio/combat/combat2-block.wav"
+    },
+    "combat2-perfect-block": {
+      "name": "完美格挡",
+      "role": "perfect-block",
+      "wav": "audio/combat/combat2-perfect-block.wav"
+    },
+    "combat2-dodge": {
+      "name": "闪避",
+      "role": "dodge",
+      "wav": "audio/combat/combat2-dodge.wav"
+    },
+    "combat2-shield": {
+      "name": "护盾",
+      "role": "shield",
+      "wav": "audio/combat/combat2-shield.wav"
+    },
+    "combat2-heal": {
+      "name": "回春治疗",
+      "role": "heal",
+      "wav": "audio/combat/combat2-heal.wav"
+    },
+    "combat2-revive": {
+      "name": "回魂复起",
+      "role": "revive",
+      "wav": "audio/combat/combat2-revive.wav"
+    },
+    "combat2-burn": {
+      "name": "灼烧",
+      "role": "dot",
+      "wav": "audio/combat/combat2-burn.wav"
+    },
+    "combat2-stun": {
+      "name": "眩晕",
+      "role": "status",
+      "wav": "audio/combat/combat2-stun.wav"
+    },
+    "combat2-seal": {
+      "name": "封印",
+      "role": "status",
+      "wav": "audio/combat/combat2-seal.wav"
+    },
+    "combat2-buff": {
+      "name": "增益",
+      "role": "buff",
+      "wav": "audio/combat/combat2-buff.wav"
+    },
+    "combat2-debuff": {
+      "name": "减益",
+      "role": "debuff",
+      "wav": "audio/combat/combat2-debuff.wav"
+    },
+    "combat2-guard": {
+      "name": "守护",
+      "role": "guard",
+      "wav": "audio/combat/combat2-guard.wav"
+    },
+    "combat2-defend": {
+      "name": "防御",
+      "role": "defend",
+      "wav": "audio/combat/combat2-defend.wav"
+    },
+    "combat2-counter": {
+      "name": "反击",
+      "role": "counter",
+      "wav": "audio/combat/combat2-counter.wav"
+    },
+    "combat2-miss": {
+      "name": "落空",
+      "role": "miss",
+      "wav": "audio/combat/combat2-miss.wav"
+    },
+    "combat2-death-enemy": {
+      "name": "敌方溃散",
+      "role": "death",
+      "wav": "audio/combat/combat2-death-enemy.wav"
+    },
+    "combat2-death-ally": {
+      "name": "我方倒下",
+      "role": "death",
+      "wav": "audio/combat/combat2-death-ally.wav"
+    },
+    "combat2-captured": {
+      "name": "被擒",
+      "role": "captured",
+      "wav": "audio/combat/combat2-captured.wav"
+    },
+    "combat2-boss-ult": {
+      "name": "妖王绝技",
+      "role": "boss",
+      "wav": "audio/combat/combat2-boss-ult.wav"
+    },
+    "boss-honghai-er-enter": {
+      "name": "红孩儿·入场",
+      "role": "boss",
+      "wav": "audio/combat/boss-honghai-er-enter.wav"
+    },
+    "boss-huangmei-enter": {
+      "name": "黄眉怪·入场",
+      "role": "boss",
+      "wav": "audio/combat/boss-huangmei-enter.wav"
+    },
+    "boss-saitaisui-enter": {
+      "name": "赛太岁·入场",
+      "role": "boss",
+      "wav": "audio/combat/boss-saitaisui-enter.wav"
+    },
+    "boss-jiuling-enter": {
+      "name": "九灵元圣·入场",
+      "role": "boss",
+      "wav": "audio/combat/boss-jiuling-enter.wav"
+    }
+  },
+  "combatLicense": {
+    "status": "原创（程序化合成）",
+    "source": "scripts/generate-combat-sfx.mjs",
+    "note": "无外部采样/无第三方版权素材"
   }
 }

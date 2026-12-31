@@ -44,21 +44,40 @@ import { battleBackgroundKeysForNan } from '../domain/rpg/sceneMap';
 import { createBattlePool, type BattleQuestionPool } from '../domain/rpg/questionPools';
 import { tagForActionKind } from '../domain/rpg/actionTags';
 import {
-  createAnimator,
-  drainQueue,
-  enqueueActionStep,
-  enqueueEventSteps,
+  beginPerformance,
+  completePerformance,
+  createCombatAnimator,
+  planBossEntrance,
+  planEndSequence,
+  planPerformance,
+  planPhaseEvents,
+  resolvePerformanceProfile,
+  type AnimConfig,
   type AnimatorState,
-  type PlannedStep,
+  type CombatPresentationConfig,
+  type EnemyPresentationConfig,
+  type PerformanceInput,
+  type PerformancePlan,
+  type PlanUnit,
+  type PlannedBeat,
 } from '../domain/rpg/animator';
-import type { AnimConfig } from '../domain/rpg/animator';
+import type { FxPreset, ReactionKind, ThemeDef } from '../domain/rpg/presentationTypes';
 import animsConfig from '../../config/anims.json';
+import combatPresentationConfig from '../../config/combat_presentation.json';
+import enemyPresentationConfig from '../../config/enemy_presentation.json';
 import { applyCombatVictory, type SaveDataV3 } from '../domain/rpg/progress';
 import { assetLookup, portraitUrlsForNames, resolveAssetUrl } from '../services/assetMap';
 import { loadAssetsWithFallback } from '../services/assetLoader';
 import { TEX } from '../ui/art';
 import { createButton, drawPanel, showToast, type ButtonHandle } from '../ui/components';
 import { audio } from '../services/audio';
+import {
+  loadFxSettings,
+  readRuntimePerformanceEnvironment,
+  resolveEffectivePerformancePrefs,
+  saveFxSettings,
+} from '../services/fxSettings';
+import { ensureCombatFxTextures, spawnCombatFx } from '../ui/combatFx';
 import { spaced, wrapTextByWidth } from '../ui/text';
 import { COLORS, CSS, FONTS } from '../ui/theme';
 
@@ -72,21 +91,43 @@ const ACTIONS: { kind: ActionKind; label: string }[] = [
   { kind: 'flee', label: '逃跑' },
 ];
 const SYSTEM_KINDS: ActionKind[] = ['skill', 'artifact', 'divine', 'item'];
-const BOSS_SFX: Record<string, string> = {
-  黄风怪: 'boss-huangfeng',
-  白骨精: 'boss-baigu',
-  青牛精: 'boss-qingniu',
-  六耳猕猴: 'boss-liuer',
-  牛魔王: 'boss-niumo',
-  青狮精: 'boss-qingshi',
-  白象精: 'boss-baixiang',
-  大鹏金翅雕: 'boss-dapeng',
-};
 const ANIMS = animsConfig as unknown as AnimConfig;
+const PRESENTATION = combatPresentationConfig as unknown as CombatPresentationConfig;
+const ENEMY_PRESENTATION = enemyPresentationConfig as unknown as EnemyPresentationConfig;
+const FX_CATALOG: Record<string, FxPreset> = { ...ANIMS.fx, ...PRESENTATION.fx };
+function parseColorValue(color: string | undefined, fallback: number): number {
+  if (!color) return fallback;
+  const normalized = color.trim().replace(/^#/, '').replace(/^0x/i, '');
+  const value = Number.parseInt(normalized, 16);
+  return Number.isFinite(value) ? value : fallback;
+}
+
+function aliveIdsOf(units: Record<string, PlanUnit>, team: 'party' | 'enemy'): string[] {
+  return Object.values(units)
+    .filter((u) => u.team === team && u.alive !== false)
+    .map((u) => u.id);
+}
+
+
+const POPUP_COLORS: Record<string, string> = {
+  damage: '#ffb199',
+  crit: '#ffd24a',
+  heal: '#8ff2c8',
+  block: '#9fe7f5',
+  perfect: '#d8fff4',
+  dodge: '#bfe8ff',
+  shield: '#8fc7ff',
+  revive: '#ffe08a',
+  status: '#ffe2a0',
+  miss: '#c9d3dd',
+  info: '#cfe3f2',
+};
 
 interface UnitView {
   unit: UnitStats;
   container: Phaser.GameObjects.Container;
+  /** 名字牌/血条/选中环叠加层（depth 340）：始终高于打斗特效，保证特效不遮挡血条与名字。 */
+  ui: Phaser.GameObjects.Container;
   /** 抠图立绘（透明底，素材缺失时为 null → 显示名字牌剪影） */
   art: Phaser.GameObjects.Image | null;
   /** 素材缺失时的名字牌剪影 */
@@ -97,8 +138,57 @@ interface UnitView {
   hpText: Phaser.GameObjects.Text;
   frame: Phaser.GameObjects.Graphics;
   idleTween?: Phaser.Tweens.Tween;
+  idleSwayTween?: Phaser.Tweens.Tween;
+  /** 立绘基础缩放（动作缩放以它为基准） */
+  baseScale: number;
+  /** 该角色进行中的动作 tween，便于同一角色只保留一个主动作 */
+  motionTweens: Phaser.Tweens.Tween[];
   baseX: number;
   baseY: number;
+}
+
+interface DebugPresentationPlan {
+  id: string;
+  kind: PerformancePlan['kind'];
+  action: string;
+  actorId: string | null;
+  targetIds: string[];
+  entryId: string | null;
+  entryName: string | null;
+  element: string;
+  combo: number;
+  tier: number | null;
+  tierLabel: string | null;
+  hitFrame: number;
+  duration: number;
+  mode: 'full' | 'reduced' | 'fast';
+  reduced: boolean;
+  lowEnd: boolean;
+  fast: boolean;
+  fallback: boolean;
+  actorMotion: string | null;
+  burstFx: string | null;
+  signatureSfx: string | null;
+  sfx: string[];
+  hitSfx: string[];
+  reactions: { at: number; targetId: string; kind: string; amount?: number }[];
+  beats: {
+    at: number;
+    channel: string;
+    actorId?: string;
+    targetId?: string;
+    motion?: string;
+    phase?: string;
+    fx?: string;
+    sfx?: string;
+    camera?: string;
+    text?: string;
+    tone?: string;
+    reaction?: string;
+    amount?: number;
+    color?: string;
+  }[];
+  bossName: string | null;
 }
 
 interface QuestionUi {
@@ -153,6 +243,23 @@ export class CombatScene extends Phaser.Scene {
   } | null = null;
   private animator!: AnimatorState;
   private playedEventCount = 0;
+  private reducedMotion = false;
+  private lowEnd = false;
+  private levelTheme = 'ink';
+  private enemyArchetype = 'demon';
+  private enemyAttackVariant = 0;
+  private enemyScale = 1;
+  private isBossLevel = false;
+  private motionButton!: ButtonHandle;
+  private presentationBusy = false;
+  private lastPlanDebug: DebugPresentationPlan | null = null;
+  private failedFxWarned = new Set<string>();
+  private sfxLog: string[] = [];
+  private hitMarkers: { at: number; action: string; planId: string; sfx: string[] }[] = [];
+  private finishing = false;
+  private ambientEvent?: Phaser.Time.TimerEvent;
+  private loadedFxAssets = new Set<string>();
+  private ambientRand = 20270101;
 
   constructor() {
     super('CombatScene');
@@ -174,6 +281,20 @@ export class CombatScene extends Phaser.Scene {
     this.ticker = undefined;
     this.tickerTween = undefined;
     this.playedEventCount = 0;
+    this.presentationBusy = false;
+    this.lastPlanDebug = null;
+    this.failedFxWarned = new Set<string>();
+    this.sfxLog = [];
+    this.hitMarkers = [];
+    this.finishing = false;
+    this.ambientEvent = undefined;
+    this.loadedFxAssets = new Set<string>();
+    this.ambientRand = 20270101;
+    this.levelTheme = 'ink';
+    this.enemyArchetype = 'demon';
+    this.enemyAttackVariant = 0;
+    this.enemyScale = 1;
+    this.isBossLevel = false;
   }
 
   create(): void {
@@ -195,7 +316,20 @@ export class CombatScene extends Phaser.Scene {
     }
     this.levelName = level.name;
     this.pool = createBattlePool(bank, nan, difficulty as Difficulty);
-    this.animator = createAnimator(false);
+    // 关卡 → 种族模板 / 场景主题（config/enemy_presentation.json，81 关全覆盖）
+    const presentation = ENEMY_PRESENTATION.levels[String(nan)];
+    this.levelTheme = presentation?.theme && ANIMS.themes[presentation.theme] ? presentation.theme : 'ink';
+    this.enemyArchetype = presentation?.archetype && ANIMS.actors.enemyArchetypes[presentation.archetype] ? presentation.archetype : 'demon';
+    this.enemyAttackVariant = presentation?.attackVariant ?? 0;
+    this.enemyScale = presentation?.scale ?? 1;
+    const prefs = resolveEffectivePerformancePrefs(
+      loadFxSettings(),
+      readRuntimePerformanceEnvironment(),
+      ANIMS.degrade.lowEnd.thresholds,
+    );
+    this.reducedMotion = prefs.reducedMotion;
+    this.lowEnd = prefs.lowEnd;
+    this.animator = createCombatAnimator({ fastCombat: this.fastCombat, reducedMotion: this.reducedMotion, lowEnd: this.lowEnd });
     const enemyLevel = Math.max(1, teamLevelFromExp(this.save.exp));
     const prepared = prepareParty(partyUnitsForNan(nan, enemyLevel));
     const enemies = buildEnemyUnits(nan, enemyLevel, difficulty as Difficulty);
@@ -212,29 +346,27 @@ export class CombatScene extends Phaser.Scene {
     this.state.enemySkills = enemies.skills;
     this.bossName = enemies.bossName;
     this.bossMechanic = enemies.mechanic;
+    this.isBossLevel = enemies.isBoss;
     audio.playBgm(enemies.isBoss ? 'boss' : 'battle');
-    if (enemies.isBoss) {
-      const key = BOSS_SFX[enemies.bossName ?? ''];
-      if (key) {
-        audio.playSfx(`${key}-enter`);
-        this.time.delayedCall(750, () => audio.playSfx(`${key}-roar`));
-      } else {
-        audio.playSfx('enemy-boss-enter');
-        this.time.delayedCall(750, () => audio.playSfx('enemy-boss-roar'));
-      }
-    }
 
+    ensureCombatFxTextures(this);
+    void this.loadFxAssets();
     this.buildBackdrop(nan);
     this.buildHud(nan, difficulty as Difficulty);
     this.buildRoster();
     this.buildActionMenu();
     this.updateRoster();
+    this.updateDebug();
 
     this.input.keyboard?.on('keydown', this.handleKeyDown, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.input.keyboard?.off('keydown', this.handleKeyDown, this);
+      this.ambientEvent?.remove(false);
+      this.ambientEvent = undefined;
     });
-    this.updateDebug();
+    // Boss 入场演出（专属标题/特效/入场与咆哮音效；快速战斗跳过、减弱动效短接）。
+    // 延后到下一帧：Phaser 在 create() 执行期间场景尚未切到 ACTIVE，playPerformance 的 isActive 守卫会跳过。
+    this.time.delayedCall(0, () => this.playBossEntrance());
   }
 
   private buildBackdrop(nan: number): void {
@@ -276,31 +408,46 @@ export class CombatScene extends Phaser.Scene {
     this.buildAtmosphere(candidates.length > 0);
   }
 
-  /** 氛围层：漂移雾带 + 上浮金尘 + 上下暗角（保证 HUD / 题干可读）。 */
+  /** 氛围层：按关卡主题（8 主题）驱动雾带/尘光/环境像素特效 + 上下暗角（保证 HUD / 题干可读）。 */
   private buildAtmosphere(hasScene: boolean): void {
+    const theme: ThemeDef = ANIMS.themes[this.levelTheme] ?? ANIMS.themes.ink ?? {
+      label: '墨色妖雾',
+      mistTint: '0xbfd8ec',
+      moteTint: '0xffe2a0',
+    };
+    const mistTint = parseColorValue(theme.mistTint, 0xbfd8ec);
+    const moteTint = parseColorValue(theme.moteTint, 0xffe2a0);
+    const profile = this.animator ? resolvePerformanceProfile(this.animator, ANIMS) : null;
+    const ambientOn = !this.reducedMotion && (profile?.ambient ?? true);
+    const ambientFactor = profile?.ambientFactor ?? 1;
     const mist1 = this.add
       .image(GAME_WIDTH / 2, 350, TEX.mist)
       .setDepth(-80)
       .setAlpha(hasScene ? 0.10 : 0.16)
-      .setTint(0xbfd8ec)
+      .setTint(mistTint)
       .setBlendMode(Phaser.BlendModes.SCREEN);
     mist1.setDisplaySize(GAME_WIDTH * 1.35, 250);
-    this.tweens.add({ targets: mist1, x: GAME_WIDTH / 2 + 72, duration: 16000, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    if (ambientOn) {
+      this.tweens.add({ targets: mist1, x: GAME_WIDTH / 2 + 72, duration: 16000, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    }
     const mist2 = this.add
       .image(GAME_WIDTH / 2 - 40, 500, TEX.mist)
       .setDepth(-78)
       .setAlpha(hasScene ? 0.08 : 0.13)
-      .setTint(0x9fb9d0)
+      .setTint(mistTint)
       .setBlendMode(Phaser.BlendModes.SCREEN);
     mist2.setDisplaySize(GAME_WIDTH * 1.55, 280);
-    this.tweens.add({ targets: mist2, x: GAME_WIDTH / 2 - 110, duration: 21000, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    // 金尘光点（16 颗）
+    if (ambientOn) {
+      this.tweens.add({ targets: mist2, x: GAME_WIDTH / 2 - 110, duration: 21000, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    }
+    // 主题尘光/余烬/水光（低端机按 ambientFactor 减少；减弱动效/静态模板不循环）
     let seed = 20261230;
     const rnd = (): number => {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
       return seed / 0x1_0000_0000;
     };
-    for (let i = 0; i < 16; i += 1) {
+    const moteCount = ambientOn ? Math.max(2, Math.round(16 * ambientFactor)) : 6;
+    for (let i = 0; i < moteCount; i += 1) {
       const x = 40 + rnd() * (GAME_WIDTH - 80);
       const y = 190 + rnd() * 430;
       const baseAlpha = 0.10 + rnd() * 0.22;
@@ -308,21 +455,45 @@ export class CombatScene extends Phaser.Scene {
       const mote = this.add
         .image(x, y, TEX.glow)
         .setDepth(-70)
-        .setTint(i % 5 === 0 ? 0xffb37a : 0xffe2a0)
+        .setTint(i % 5 === 0 ? parseColorValue(theme.mistTint, 0xffb37a) : moteTint)
         .setAlpha(baseAlpha)
         .setScale(scale)
         .setBlendMode(Phaser.BlendModes.ADD);
-      this.tweens.add({
-        targets: mote,
-        y: y - 40 - rnd() * 90,
-        x: x + (rnd() - 0.5) * 60,
-        alpha: baseAlpha * 0.2,
-        duration: 3200 + rnd() * 3600,
-        delay: rnd() * 2400,
-        yoyo: true,
-        repeat: -1,
-        ease: 'Sine.easeInOut',
-      });
+      if (ambientOn) {
+        this.tweens.add({
+          targets: mote,
+          y: y - 40 - rnd() * 90,
+          x: x + (rnd() - 0.5) * 60,
+          alpha: baseAlpha * 0.2,
+          duration: 3200 + rnd() * 3600,
+          delay: rnd() * 2400,
+          yoyo: true,
+          repeat: -1,
+          ease: 'Sine.easeInOut',
+        });
+      }
+    }
+    // 主题环境像素层：余烬/水光/风线/落叶/云絮等（低端机/减弱动效自动降频或关闭）
+    if (theme.ambientFx && ANIMS.fx[theme.ambientFx] && ambientOn) {
+      const ambientPreset = ANIMS.fx[theme.ambientFx]!;
+      const spawnAmbient = (): void => {
+        if (!this.sys.isActive() || this.reducedMotion || this.fastCombat || this.resultUi) return;
+        this.ambientRand = (Math.imul(this.ambientRand, 1664525) + 1013904223) >>> 0;
+        const r1 = this.ambientRand / 0x1_0000_0000;
+        this.ambientRand = (Math.imul(this.ambientRand, 1664525) + 1013904223) >>> 0;
+        const r2 = this.ambientRand / 0x1_0000_0000;
+        const x = 120 + r1 * (GAME_WIDTH - 240);
+        const y = 180 + r2 * 360;
+        spawnCombatFx(this, ambientPreset, x, y, {
+          safeArea: ANIMS.safeArea,
+          lowEnd: this.lowEnd,
+          maxParticles: Math.max(2, Math.round((ambientPreset.count ?? 4) * ambientFactor)),
+          depth: 80,
+        });
+      };
+      const interval = Math.max(900, Math.round((theme.ambientCount ? 3600 / Math.max(1, theme.ambientCount) : 900) / Math.max(0.35, ambientFactor)));
+      this.ambientEvent = this.time.addEvent({ delay: interval, loop: true, callback: spawnAmbient });
+      spawnAmbient();
     }
     // 上下暗角
     this.add.rectangle(GAME_WIDTH / 2, 54, GAME_WIDTH, 108, 0x040d16, 0.5).setDepth(-60);
@@ -355,13 +526,25 @@ export class CombatScene extends Phaser.Scene {
 
     this.qiBar = this.add.graphics();
     this.roundText = this.add.text(1140, 34, '', { fontFamily: FONTS.body, fontSize: '20px', fontStyle: 'bold', color: '#ffe2a0' }).setOrigin(0.5);
-    this.comboText = this.add.text(1000, 64, '', { fontFamily: FONTS.body, fontSize: '16px', color: '#ffd98a' }).setOrigin(0.5);
+    this.comboText = this.add.text(980, 34, '', { fontFamily: FONTS.body, fontSize: '16px', color: '#ffd98a' }).setOrigin(0.5);
+    this.motionButton = createButton(this, {
+      x: 1016, y: 74, width: 112, height: 36, label: this.reducedMotion ? '减弱动效 · 开' : '减弱动效', variant: 'ghost', fontSize: 15, plain: true,
+      onClick: () => {
+        this.reducedMotion = !this.reducedMotion;
+        saveFxSettings({ reducedMotion: this.reducedMotion });
+        if (this.animator) this.animator.reducedMotion = this.reducedMotion;
+        this.motionButton.setLabel(this.reducedMotion ? '减弱动效 · 开' : '减弱动效');
+        this.applyPresentationToggles();
+        this.updateDebug();
+      },
+    });
     this.fastButton = createButton(this, {
       x: 1196, y: 74, width: 112, height: 36, label: '快速战斗', variant: 'ghost', fontSize: 15, plain: true,
       onClick: () => {
         this.fastCombat = !this.fastCombat;
         if (this.animator) this.animator.fastCombat = this.fastCombat;
         this.fastButton.setLabel(this.fastCombat ? '快速战斗 · 开' : '快速战斗');
+        this.applyPresentationToggles();
         this.updateDebug();
       },
     });
@@ -372,6 +555,20 @@ export class CombatScene extends Phaser.Scene {
       .setDepth(60);
     this.setTicker('西行问道 · 问心破劫 —— 每次行动以 1 题判定：答对命中（连对伤害递增），答错落空遭反击');
     this.updateHud();
+  }
+
+  /** 切换「减弱动效 / 快速战斗」时同步暂停/恢复待机与环境层（不改当前已开始的演出）。 */
+  private applyPresentationToggles(): void {
+    if (this.ambientEvent) this.ambientEvent.paused = this.reducedMotion || this.fastCombat;
+    for (const view of this.unitViews.values()) {
+      if (this.reducedMotion || this.fastCombat) {
+        view.idleTween?.pause();
+        view.idleSwayTween?.pause();
+      } else if (view.unit.hp > 0) {
+        view.idleTween?.resume();
+        view.idleSwayTween?.resume();
+      }
+    }
   }
 
   /** 设置滚动字幕并重新起滚。 */
@@ -400,23 +597,26 @@ export class CombatScene extends Phaser.Scene {
       void this.loadUnitPortrait(unit, view, index);
     });
     const enemies = this.state.enemies;
+    const enemyArtHeight = 148 * Math.max(0.86, Math.min(1.2, this.enemyScale || 1));
     enemies.forEach((unit, index) => {
       const x = 960 - ((enemies.length - 1) * 156) / 2 + index * 156;
-      const view = this.createUnitView(unit, x, 442, 148);
+      const view = this.createUnitView(unit, x, 442, enemyArtHeight);
       this.unitViews.set(unit.id, view);
       void this.loadUnitPortrait(unit, view, index + party.length);
     });
-    // 入场动效：我方自左滑入、敌方自右滑入（快速战斗跳过）
+    // 入场动效：我方自左滑入、敌方自右滑入（快速战斗跳过；减弱动效仅淡入）
     if (!this.fastCombat) {
       for (const view of this.unitViews.values()) {
         const isEnemy = view.unit.isEnemy;
         const baseX = view.baseX;
-        view.container.setX(baseX + (isEnemy ? 110 : -110)).setAlpha(0);
+        const startX = this.reducedMotion ? baseX : baseX + (isEnemy ? 110 : -110);
+        view.container.setX(startX).setAlpha(0);
+        view.ui.setX(startX).setAlpha(0);
         this.tweens.add({
-          targets: view.container,
+          targets: [view.container, view.ui],
           x: baseX,
           alpha: 1,
-          duration: 420,
+          duration: this.reducedMotion ? 160 : 420,
           delay: isEnemy ? 220 : 70,
           ease: 'Cubic.easeOut',
         });
@@ -427,6 +627,9 @@ export class CombatScene extends Phaser.Scene {
   /** 抠图立绘直接悬浮站位（无卡牌框）：地面影子 + 立绘 + 名字/血条；素材缺失回退名字牌剪影。 */
   private createUnitView(unit: UnitStats, x: number, y: number, artHeight: number): UnitView {
     const container = this.add.container(x, y);
+    // 名字牌/血条放在更高深度的叠加层：打斗特效（depth 300–360 中的 300 段）不会遮住血条与名字；
+    // 角色本体位移/缩放/倾斜时，名牌与血条保持在站位上方不跟着穿帮。
+    const ui = this.add.container(x, y).setDepth(340);
     const frame = this.add.graphics();
     const shadow = this.add.ellipse(0, 2, artHeight * 0.62, artHeight * 0.15, 0x02070d, 0.4);
     const fallback = this.add.container(0, -artHeight * 0.5);
@@ -451,8 +654,24 @@ export class CombatScene extends Phaser.Scene {
     const plate = this.add.graphics();
     plate.fillStyle(0x06121f, 0.46);
     plate.fillRoundedRect(-52, 8, 104, 60, 10);
-    container.add([frame, shadow, fallback, plate, name, hpBar, hpText, coreMark]);
-    const view: UnitView = { unit, container, art: null, fallback, artBaseY: 2, artHeight, hpBar, hpText, frame, baseX: x, baseY: y };
+    container.add([shadow, fallback]);
+    ui.add([frame, plate, name, hpBar, hpText, coreMark]);
+    const view: UnitView = {
+      unit,
+      container,
+      ui,
+      art: null,
+      fallback,
+      artBaseY: 2,
+      artHeight,
+      hpBar,
+      hpText,
+      frame,
+      baseScale: 1,
+      motionTweens: [],
+      baseX: x,
+      baseY: y,
+    };
     return view;
   }
 
@@ -472,8 +691,9 @@ export class CombatScene extends Phaser.Scene {
     const h = view.artHeight;
     const scale = Math.min(h / (image.height || 1), (h * 0.98) / (image.width || 1), 1.2);
     image.setScale(scale);
+    view.baseScale = scale;
     image.setAlpha(0);
-    view.container.addAt(image, 2); // 影子(1)之上、名字(3)之下
+    view.container.add(image); // 影子/剪影之上
     // 剪影占位在立绘就绪后隐藏
     view.fallback.setVisible(false);
     view.art = image;
@@ -481,27 +701,32 @@ export class CombatScene extends Phaser.Scene {
     this.startIdle(view, index);
   }
 
-  /** 待机动效：我方呼吸起伏、敌方悬浮轻晃（快速战斗跳过）。 */
+  /** 待机动效：按角色/种族配置的呼吸、悬浮与摇摆（快速战斗/减弱动效跳过）。 */
   private startIdle(view: UnitView, index: number): void {
-    if (!view.art || this.fastCombat || !this.sys.isActive()) return;
+    if (!view.art || this.fastCombat || this.reducedMotion || !this.sys.isActive()) return;
     const art = view.art;
-    const amp = view.unit.isEnemy ? 6 : 4;
-    const duration = 1600 + (index % 3) * 220;
+    const partyDef = !view.unit.isEnemy ? ANIMS.actors.party[view.unit.id] : undefined;
+    const archDef = view.unit.isEnemy ? ANIMS.actors.enemyArchetypes[this.enemyArchetype] : undefined;
+    const idle = partyDef?.idle ?? archDef?.idle ?? { bob: view.unit.isEnemy ? 6 : 4, period: 1700, sway: view.unit.isEnemy ? 1.8 : 0 };
+    const duration = idle.period || 1700;
     view.idleTween?.remove();
+    view.idleSwayTween?.remove();
     view.idleTween = this.tweens.add({
       targets: art,
-      y: view.artBaseY - amp,
+      y: view.artBaseY - (idle.bob ?? 4),
       duration,
-      delay: index * 140,
+      delay: idle.delay ?? index * 140,
       yoyo: true,
       repeat: -1,
       ease: 'Sine.easeInOut',
     });
-    if (view.unit.isEnemy) {
-      this.tweens.add({
+    const sway = idle.sway ?? (view.unit.isEnemy ? 1.8 : 0);
+    if (sway > 0) {
+      view.idleSwayTween = this.tweens.add({
         targets: art,
-        angle: index % 2 === 0 ? 1.8 : -1.8,
+        angle: index % 2 === 0 ? sway : -sway,
         duration: duration * 1.5,
+        delay: idle.delay ?? index * 140,
         yoyo: true,
         repeat: -1,
         ease: 'Sine.easeInOut',
@@ -566,9 +791,11 @@ export class CombatScene extends Phaser.Scene {
         if (down) {
           view.art.setTint(0x6a6a6a);
           view.idleTween?.pause();
+          view.idleSwayTween?.pause();
         } else {
           view.art.clearTint();
           view.idleTween?.resume();
+          view.idleSwayTween?.resume();
         }
       }
     }
@@ -594,7 +821,7 @@ export class CombatScene extends Phaser.Scene {
   // ---------------------------------------------------------------------------
 
   private chooseAction(kind: ActionKind): void {
-    if (this.transitioning || this.state.phase !== 'party' || this.state.result) return;
+    if (this.transitioning || this.state.phase !== 'party' || this.state.result || this.presentationBusy) return;
     if (this.questionUi || this.menuUi) return;
     if (kind === 'flee') {
       this.requestFlee();
@@ -916,54 +1143,153 @@ export class CombatScene extends Phaser.Scene {
 
   private answerQuestion(correct: boolean, skipped = false): void {
     const ui = this.questionUi;
-    if (!ui || this.transitioning) return;
+    if (!ui || this.transitioning || this.presentationBusy || this.finishing) return;
+    const eventsStart = this.playedEventCount;
+    const shieldedIds = this.collectShieldedIds();
+    const defendingIds = [...this.state.defendingIds];
+    const intent = ui.kind === 'action' && ui.pending && 'intent' in ui.pending ? ui.pending.intent : null;
+    const defense = ui.kind === 'defense' && ui.pending && 'defense' in ui.pending ? ui.pending.defense : null;
+    const actorId = intent?.actorId ?? defense?.enemyId ?? '';
+    const targetId = intent ? intent.targetId : defense?.targetId ?? null;
+    const entryId = intent?.entryId ?? null;
+    const actionKind = intent?.kind;
+    const entryName = actionKind ? this.entryNameFor(actionKind, entryId) : '';
     this.closeQuestion();
+    this.pendingStep = null;
 
-    if (ui.kind === 'action' && ui.pending && 'intent' in ui.pending) {
-      const intent = ui.pending.intent;
-      const actor = this.state.party.find((u) => u.id === intent.actorId);
+    if (intent) {
       this.pool.markAnswered(ui.questionId, correct);
       this.state = resolvePartyAction(this.state, intent, correct);
-      if (intent.kind !== 'flee') enqueueActionStep(this.animator, intent.kind, actor?.id ?? intent.actorId, ANIMS);
-      this.playActionEffects(ui, correct, actor);
-      this.afterAction(ui.kind, correct);
-    } else if (ui.kind === 'defense' && ui.pending && 'defense' in ui.pending) {
-      const pending = ui.pending.defense;
+    } else if (defense) {
       this.pool.markAnswered(ui.questionId, correct && !skipped);
-      this.state = applyEnemyStep(this.state, pending, { correct, skipped });
-      this.playDefenseEffects(pending.targetId, correct, skipped);
-      this.afterAction(ui.kind, correct, skipped);
+      this.state = applyEnemyStep(this.state, defense, { correct, skipped });
+    } else {
+      return;
     }
-  }
-
-  private afterAction(kind: 'action' | 'defense', correct: boolean, skipped = false): void {
-    void kind;
-    void correct;
-    void skipped;
-    const newEvents = this.state.events.slice(this.playedEventCount);
-    enqueueEventSteps(this.animator, newEvents, ANIMS);
+    const newEvents = this.state.events.slice(eventsStart);
     this.playedEventCount = this.state.events.length;
-    this.playPlannedSteps(drainQueue(this.animator));
+    const units = this.buildUnits();
+    const input: PerformanceInput = intent
+      ? {
+          kind: 'party-action',
+          actionKind,
+          actorId,
+          targetId,
+          entryId,
+          entryName,
+          correct,
+          skipped,
+          combo: this.state.combo,
+          events: newEvents,
+          units,
+          shieldedIds,
+          defendingIds,
+          eligibleTargetIds: aliveIdsOf(units, 'enemy'),
+        }
+      : {
+          kind: defense?.skill ? 'enemy-skill' : 'enemy-action',
+          actorId,
+          targetId,
+          enemyId: defense?.enemyId ?? actorId,
+          enemySkillName: defense?.skill?.name ?? null,
+          correct,
+          skipped,
+          combo: this.state.combo,
+          events: newEvents,
+          units,
+          shieldedIds,
+          defendingIds,
+          eligibleTargetIds: aliveIdsOf(units, 'party'),
+        };
     const latest = this.state.events[this.state.events.length - 1];
     if (latest?.text) this.setTicker(latest.text);
+    this.animator.fastCombat = this.fastCombat;
+    this.animator.reducedMotion = this.reducedMotion;
+    this.animator.lowEnd = this.lowEnd;
+    const plan = planPerformance(this.animator, input, ANIMS, PRESENTATION);
+    this.playPerformance(plan, () => this.afterPerformance());
+  }
+
+  /** 当前存活单位 → 时间轴单位快照（含种族/变体/Boss 标记）。 */
+  private buildUnits(): Record<string, PlanUnit> {
+    const units: Record<string, PlanUnit> = {};
+    for (const unit of this.state.party) {
+      units[unit.id] = {
+        id: unit.id,
+        team: 'party',
+        alive: unit.hp > 0,
+        isCore: unit.isCore,
+      };
+    }
+    for (const unit of this.state.enemies) {
+      units[unit.id] = {
+        id: unit.id,
+        team: 'enemy',
+        alive: unit.hp > 0,
+        archetype: this.enemyArchetype,
+        attackVariant: this.enemyAttackVariant,
+        isBoss: this.isBossLevel,
+      };
+    }
+    return units;
+  }
+
+  private collectShieldedIds(): string[] {
+    return [...this.state.party, ...this.state.enemies]
+      .filter((u) => u.statuses.some((s) => s.kind === 'shield'))
+      .map((u) => u.id);
+  }
+
+  private entryNameFor(kind: ActionKind, entryId: string | null): string {
+    if (!entryId) return '';
+    if (kind === 'skill') return getSkillEntries().find((s) => s.id === entryId)?.name ?? '';
+    if (kind === 'artifact') return getTreasureEntries().find((t) => t.id === entryId)?.name ?? '';
+    if (kind === 'divine') return getDivineArtEntries().find((d) => d.id === entryId)?.name ?? '';
+    if (kind === 'item') return getEquipmentEntries().find((e) => e.id === entryId)?.name ?? '';
+    return '';
+  }
+
+  /** 一次演出结束后的流程推进：结算/敌方回合/回到我方行动。 */
+  private afterPerformance(): void {
+    if (!this.sys.isActive()) return;
     this.updateRoster();
-    this.paintActiveActor();
     this.updateHud();
+    this.paintActiveActor();
     if (this.state.result) {
       this.finishBattle();
       return;
     }
     if (this.state.phase === 'enemy') {
       this.runNextEnemyStep();
+      return;
     }
     this.updateDebug();
   }
 
   private runNextEnemyStep(): void {
-    if (this.state.phase !== 'enemy' || this.state.result) return;
+    if (this.state.phase !== 'enemy' || this.state.result || this.presentationBusy) return;
     const pending = beginEnemyStep(this.state);
     if (!pending) {
+      const newEvents = this.state.events.slice(this.playedEventCount);
+      this.playedEventCount = this.state.events.length;
+      if (this.state.result) {
+        this.updateRoster();
+        this.finishBattle();
+        return;
+      }
+      const phasePlan = planPhaseEvents(this.animator, { events: newEvents, units: this.buildUnits() }, ANIMS, PRESENTATION);
+      if (phasePlan && (phasePlan.beats.length > 0 || phasePlan.fast)) {
+        this.playPerformance(phasePlan, () => {
+          this.updateRoster();
+          this.updateHud();
+          this.paintActiveActor();
+          if (this.state.result) this.finishBattle();
+          else this.updateDebug();
+        });
+        return;
+      }
       this.updateRoster();
+      this.updateHud();
       this.paintActiveActor();
       this.updateDebug();
       return;
@@ -979,167 +1305,423 @@ export class CombatScene extends Phaser.Scene {
   // M4 演出执行（tween/粒子程序化兜底；快速战斗跳过）
   // ---------------------------------------------------------------------------
 
-  private playPlannedSteps(steps: PlannedStep[]): void {
-    if (this.fastCombat || steps.length === 0) return;
-    let offset = 0;
-    for (const step of steps) {
-      this.time.delayedCall(offset, () => this.playStep(step));
-      offset += Math.min(step.spec.duration, 260) + 60;
+  // ---------------------------------------------------------------------------
+  // 打斗表现执行（时间轴 beat → 动作/特效/音效/飘字/镜头/同步；issue #1）
+  // ---------------------------------------------------------------------------
+
+  /** 异步加载 config/asset_map.json 中 fx 映射的独立特效素材（缺省/失败走程序化像素特效）。 */
+  private async loadFxAssets(): Promise<void> {
+    const keys = assetLookup.fxKeys();
+    for (const key of keys) {
+      const path = assetLookup.fxPath(key);
+      if (!path) continue;
+      const textureKey = `fx-asset-${key}`;
+      const loaded = await loadAssetsWithFallback(this, [{ key: textureKey, path: resolveAssetUrl(path) }]);
+      if (this.sys.isActive() && loaded.has(textureKey)) this.loadedFxAssets.add(key);
     }
   }
 
-  private playStep(step: PlannedStep): void {
-    if (!this.sys.isActive() || this.fastCombat) return;
-    if (step.spec.sfx) audio.playSfx(step.spec.sfx);
-    const unit = (step.targetId ? this.unitViews.get(step.targetId) : undefined) ?? (step.actorId ? this.unitViews.get(step.actorId) : undefined);
-    if (!unit) {
-      if (step.text) this.popupText(640, 380, step.text, '#ffd76b');
+  /** Boss 入场演出（专属标题 / 特效 / 入场与咆哮音效；快速战斗跳过、减弱动效短接、低端机关闭镜头）。 */
+  private playBossEntrance(): void {
+    if (!this.bossName || !this.isBossLevel) {
+      this.updateDebug();
       return;
     }
-    const container = unit.container;
-    const base = { x: container.x, y: container.y, scale: container.scaleX, alpha: container.alpha };
-    const spec = step.spec;
-    switch (spec.motion) {
-      case 'lunge': {
-        const dir = unit.unit.isEnemy ? -1 : 1;
-        this.tweens.add({ targets: container, x: base.x + (spec.distance ?? 64) * dir, duration: spec.duration, yoyo: spec.yoyo ?? true, ease: 'Sine.easeOut' });
-        break;
-      }
-      case 'shake': {
-        this.tweens.add({
-          targets: container,
-          x: base.x + (spec.amplitude ?? 6),
-          duration: Math.min(70, spec.duration / 3),
-          yoyo: true,
-          repeat: 2,
-          onComplete: () => container.setPosition(base.x, base.y),
-        });
-        if (spec.flash) this.flashUnit(unit.unit.id, Number.parseInt(spec.flash, 16));
-        break;
-      }
-      case 'transform': {
-        this.tweens.add({ targets: container, scale: base.scale * (spec.scale ?? 1.18), duration: spec.duration, yoyo: spec.yoyo ?? true, ease: 'Back.easeOut' });
-        break;
-      }
-      case 'rise': {
-        this.tweens.add({ targets: container, y: base.y - (spec.distance ?? 22), duration: spec.duration, yoyo: spec.yoyo ?? true, ease: 'Sine.easeOut' });
-        break;
-      }
-      case 'guard': {
-        this.tweens.add({ targets: container, scale: base.scale * (spec.scale ?? 1.06), duration: spec.duration, yoyo: spec.yoyo ?? true });
-        break;
-      }
-      case 'fade': {
-        this.tweens.add({ targets: container, alpha: spec.alpha ?? 0.18, duration: spec.duration, yoyo: true });
-        break;
-      }
-      case 'spark': {
-        this.spawnSpark(container.x, container.y - 64, spec);
-        break;
-      }
-      default: {
-        if (step.text) this.popupText(640, 380, step.text, '#ffd76b');
-      }
+    const actorId = this.state.enemies[0]?.id;
+    if (!actorId) {
+      this.updateDebug();
+      return;
     }
+    this.animator.fastCombat = this.fastCombat;
+    this.animator.reducedMotion = this.reducedMotion;
+    this.animator.lowEnd = this.lowEnd;
+    const plan = planBossEntrance(this.animator, this.bossName, actorId, this.buildUnits(), ANIMS, PRESENTATION);
+    if (!plan) {
+      this.updateDebug();
+      return;
+    }
+    this.playPerformance(plan, () => {
+      this.updateRoster();
+      this.paintActiveActor();
+      this.updateDebug();
+    });
   }
 
-  /** 程序化粒子兜底：金色光点向外迸散。 */
-  private spawnSpark(x: number, y: number, spec: PlannedStep['spec']): void {
-    const count = Math.max(4, Math.min(24, spec.count ?? 14));
-    const color = spec.color ? Number.parseInt(spec.color, 16) : 0xffd76b;
-    for (let i = 0; i < count; i += 1) {
-      const angle = (Math.PI * 2 * i) / count;
-      const dot = this.add.circle(x, y, 4, color, 0.95).setDepth(500);
-      this.tweens.add({
-        targets: dot,
-        x: x + Math.cos(angle) * 70,
-        y: y + Math.sin(angle) * 70,
-        alpha: 0,
-        scale: 0.3,
-        duration: spec.duration,
-        ease: 'Cubic.easeOut',
-        onComplete: () => dot.destroy(),
+  /** 记录最近一次演出计划与音效/命中帧日志（供调试快照与 E2E 断言）。 */
+  private recordPlanDebug(plan: PerformancePlan): void {
+    const debugPlan: DebugPresentationPlan = {
+      id: plan.id,
+      kind: plan.kind,
+      action: plan.action,
+      actorId: plan.actorId,
+      targetIds: [...plan.targetIds],
+      entryId: plan.entryId,
+      entryName: plan.entryName,
+      element: plan.element,
+      combo: plan.combo,
+      tier: plan.tier,
+      tierLabel: plan.tierLabel,
+      hitFrame: plan.hitFrame,
+      duration: plan.duration,
+      mode: plan.mode,
+      reduced: plan.reduced,
+      lowEnd: plan.lowEnd,
+      fast: plan.fast,
+      fallback: plan.fallback,
+      actorMotion: plan.actorMotion,
+      burstFx: plan.burstFx,
+      signatureSfx: plan.signatureSfx,
+      sfx: [...plan.sfx],
+      hitSfx: [...plan.hitSfx],
+      reactions: plan.reactions.map((r) => ({ ...r })),
+      beats: plan.beats.map((b) => ({
+        at: b.at,
+        channel: b.channel,
+        ...(b.actorId ? { actorId: b.actorId } : {}),
+        ...(b.targetId ? { targetId: b.targetId } : {}),
+        ...(b.motion ? { motion: b.motion } : {}),
+        ...(b.phase ? { phase: b.phase } : {}),
+        ...(b.fx ? { fx: b.fx } : {}),
+        ...(b.sfx ? { sfx: b.sfx } : {}),
+        ...(b.camera ? { camera: b.camera } : {}),
+        ...(b.text ? { text: b.text } : {}),
+        ...(b.tone ? { tone: b.tone } : {}),
+        ...(b.reaction ? { reaction: b.reaction } : {}),
+        ...(b.amount !== undefined ? { amount: b.amount } : {}),
+        ...(b.color ? { color: b.color } : {}),
+      })),
+      bossName: plan.bossName,
+    };
+    this.lastPlanDebug = debugPlan;
+    this.sfxLog.push(...plan.sfx);
+    if (this.sfxLog.length > 80) this.sfxLog = this.sfxLog.slice(-80);
+    this.hitMarkers.push({
+      at: Math.round(this.time.now + plan.hitFrame),
+      action: plan.action,
+      planId: plan.id,
+      sfx: [...plan.hitSfx],
+    });
+    if (this.hitMarkers.length > 24) this.hitMarkers = this.hitMarkers.slice(-24);
+  }
+
+  private playSfxTracked(id: string, source: string): void {
+    void source;
+    audio.playSfx(id);
+  }
+
+  /**
+   * 执行时间轴计划：
+   * - 快速战斗/无 beat：立即播放保留的关键音效并结束；
+   * - 常规/减弱/低端：按 beat.at 定时执行，命中帧触发受击/飘字/血条同步，收势结束后回调；
+   * - 同一时刻只允许一个主动作（beginPerformance 互斥，避免叠播穿帮）。
+   */
+  private playPerformance(plan: PerformancePlan | null, onDone: () => void): void {
+    if (!plan || !this.sys.isActive()) {
+      onDone();
+      return;
+    }
+    if (!beginPerformance(this.animator, plan)) {
+      // 场景层已用 presentationBusy 串行化；若仍冲突则短暂延后，避免叠播。
+      this.time.delayedCall(60, () => this.playPerformance(plan, onDone));
+      return;
+    }
+    this.presentationBusy = true;
+    this.recordPlanDebug(plan);
+    this.updateDebug();
+    if (plan.beats.length === 0 || plan.fast || plan.duration <= 0) {
+      for (const id of plan.sfx) this.playSfxTracked(id, 'fast');
+      this.updateRoster();
+      this.updateHud();
+      completePerformance(this.animator, plan.id);
+      this.presentationBusy = false;
+      onDone();
+      return;
+    }
+    for (const beat of plan.beats) {
+      this.time.delayedCall(Math.max(0, beat.at), () => {
+        if (this.sys.isActive()) this.executeBeat(beat, plan);
       });
     }
+    this.time.delayedCall(Math.max(1, plan.duration), () => {
+      if (!this.sys.isActive()) return;
+      completePerformance(this.animator, plan.id);
+      this.presentationBusy = false;
+      this.updateDebug();
+      onDone();
+    });
   }
 
-  // ---------------------------------------------------------------------------
-  // 演出（判定先行；快速战斗跳过动画）
-  // ---------------------------------------------------------------------------
+  private executeBeat(beat: PlannedBeat, plan: PerformancePlan): void {
+    switch (beat.channel) {
+      case 'label':
+        if (beat.actorId) this.showActionLabel(beat.actorId, beat.text ?? '');
+        break;
+      case 'motion':
+        if (beat.actorId && beat.motion && beat.phase) {
+          this.playMotionBeat(beat.actorId, beat.motion, beat.phase, beat.duration ?? 160);
+        }
+        break;
+      case 'sfx':
+        if (beat.sfx) this.playSfxTracked(beat.sfx, plan.kind);
+        break;
+      case 'fx':
+        if (beat.fx) this.executeFxBeat(beat, plan);
+        break;
+      case 'camera':
+        if (beat.camera) this.shakeCamera(beat.camera);
+        break;
+      case 'flash':
+        if (beat.targetId) this.flashUnit(beat.targetId, parseColorValue(beat.color, 0xffffff), beat.reaction);
+        break;
+      case 'popup':
+        this.showBeatPopup(beat);
+        break;
+      case 'sync':
+        this.updateRoster();
+        this.updateHud();
+        this.updateDebug();
+        break;
+    }
+  }
 
-  private popupText(x: number, y: number, text: string, color: string): void {
+  private executeFxBeat(beat: PlannedBeat, plan: PerformancePlan): void {
+    const preset = beat.fx ? FX_CATALOG[beat.fx] : undefined;
+    if (!preset) {
+      if (beat.fx) this.warnFxOnce(`fx:${beat.fx}`);
+      return;
+    }
+    const anchorId = beat.targetId ?? beat.actorId ?? plan.actorId ?? undefined;
+    const view = anchorId ? this.unitViews.get(anchorId) : undefined;
+    let x = view ? view.baseX : GAME_WIDTH / 2;
+    let y = view ? view.baseY - view.artHeight * 0.48 : 380;
+    const facing: 1 | -1 = view?.unit.isEnemy ? -1 : 1;
+    if (preset.direction === 'forward' || preset.direction === 'back') {
+      x += (preset.direction === 'forward' ? 1 : -1) * facing * Math.min(90, (preset.radius ?? 70) * 0.7);
+    } else if (preset.direction === 'up') {
+      y -= Math.min(80, (preset.radius ?? 60) * 0.6);
+    } else if (preset.direction === 'down') {
+      y += Math.min(60, (preset.radius ?? 60) * 0.4);
+    }
+    const profile = resolvePerformanceProfile(this.animator, ANIMS);
+    let assetKey: string | undefined;
+    if (preset.asset && this.loadedFxAssets.has(preset.asset)) assetKey = `fx-asset-${preset.asset}`;
+    spawnCombatFx(this, preset, x, y, {
+      safeArea: ANIMS.safeArea,
+      facing,
+      lowEnd: profile.lowEnd,
+      maxParticles: profile.maxParticles,
+      intensity: beat.intensity ?? 1,
+      assetKey,
+      depth: 300,
+    });
+  }
+
+  private shakeCamera(name: string): void {
+    if (this.reducedMotion || this.lowEnd) return;
+    const preset = ANIMS.camera.presets[name] ?? ANIMS.camera.presets.hit;
+    if (!preset) return;
+    const intensity = Math.min(ANIMS.camera.maxIntensity, Math.max(0, preset.intensity));
+    const duration = Math.max(20, Math.min(260, preset.duration));
+    try {
+      this.cameras.main.shake(duration, intensity);
+    } catch {
+      // 忽略镜头反馈异常，不影响战斗流程。
+    }
+  }
+
+  /** 按 motion preset 的 windup/strike/recover 关键帧驱动角色容器位移与立绘倾斜/缩放/透明度。 */
+  private playMotionBeat(actorId: string, motionId: string, phase: 'windup' | 'strike' | 'recover', duration: number): void {
+    if (this.fastCombat || this.reducedMotion) return;
+    const view = this.unitViews.get(actorId);
+    if (!view) return;
+    const preset = ANIMS.motions[motionId];
+    if (!preset) {
+      this.warnFxOnce(`motion:${motionId}`);
+      return;
+    }
+    for (const tween of view.motionTweens) {
+      try {
+        tween.stop();
+      } catch {
+        // 已结束
+      }
+    }
+    view.motionTweens = [];
+    const dir = view.unit.isEnemy ? -1 : 1;
+    const key = preset[phase];
+    const ease = this.safeEase(key.ease);
+    const body = (view.art ?? view.fallback) as unknown as {
+      angle: number;
+      scaleX: number;
+      scaleY: number;
+      alpha: number;
+    };
+    const baseScale = view.art ? view.baseScale : 1;
+    const targetAlpha = key.alpha ?? 1;
+    const targetX = view.baseX + (key.advance ?? 0) * dir;
+    const targetY = view.baseY + (key.lift ?? 0);
+    const targetAngle = (key.lean ?? 0) * dir;
+    const targetScale = baseScale * (key.scale ?? 1);
+    const dur = Math.max(20, Math.round(duration || key.duration));
+    if (phase === 'windup' || phase === 'strike') {
+      view.idleTween?.pause();
+      view.idleSwayTween?.pause();
+    }
+    const tweens: Phaser.Tweens.Tween[] = [];
+    tweens.push(
+      this.tweens.add({
+        targets: view.container,
+        x: targetX,
+        y: targetY,
+        duration: dur,
+        ease,
+      }),
+    );
+    tweens.push(
+      this.tweens.add({
+        targets: body,
+        angle: targetAngle,
+        scaleX: targetScale,
+        scaleY: targetScale,
+        alpha: targetAlpha,
+        duration: dur,
+        ease,
+        onComplete: () => {
+          if (phase === 'recover') {
+            view.container.setPosition(view.baseX, view.baseY);
+            body.angle = 0;
+            body.scaleX = baseScale;
+            body.scaleY = baseScale;
+            body.alpha = 1;
+            if (view.unit.hp > 0) {
+              view.idleTween?.resume();
+              view.idleSwayTween?.resume();
+            }
+          }
+        },
+      }),
+    );
+    view.motionTweens = tweens;
+  }
+
+  private safeEase(ease: string | undefined): string {
+    const name = ease || 'Sine.easeOut';
+    return /^[A-Za-z][A-Za-z0-9]*\.ease(In|Out|InOut)$/.test(name) || name === 'Linear' ? name : 'Sine.easeOut';
+  }
+
+  private warnFxOnce(key: string): void {
+    if (this.failedFxWarned.has(key)) return;
+    this.failedFxWarned.add(key);
+    console.warn(`[西行问道] 未定义表现项，已跳过：${key}`);
+  }
+
+  /** 受击闪白/闪色（减弱动效下作为主要反馈），不改变角色基础位置。 */
+  private flashUnit(id: string, color: number, reaction?: ReactionKind): void {
     if (this.fastCombat) return;
+    const view = this.unitViews.get(id);
+    if (!view) return;
+    const body = view.art;
+    if (body) {
+      body.setTint(color);
+      this.tweens.add({
+        targets: body,
+        alpha: 0.72,
+        duration: 65,
+        yoyo: true,
+        onComplete: () => {
+          body.clearTint();
+          body.setAlpha(1);
+          const unit = this.state.party.find((u) => u.id === id) ?? this.state.enemies.find((u) => u.id === id);
+          if (unit && unit.hp <= 0) body.setTint(0x6a6a6a);
+        },
+      });
+    } else {
+      const fb = view.fallback;
+      this.tweens.add({
+        targets: fb,
+        alpha: 0.45,
+        duration: 65,
+        yoyo: true,
+        onComplete: () => fb.setAlpha(1),
+      });
+    }
+    if (reaction === 'ko-enemy' || reaction === 'ko-party' || reaction === 'captured') {
+      this.tweens.add({ targets: view.container, alpha: 0.28, duration: 220, ease: 'Sine.easeOut' });
+    }
+  }
+
+  /** 飘字（伤害/暴击/格挡/闪避/护盾/治疗/复活/状态），clamp 在画框安全区内、depth 低于题目 UI。 */
+  private showBeatPopup(beat: PlannedBeat): void {
+    if (this.fastCombat) return;
+    const view = beat.targetId ? this.unitViews.get(beat.targetId) : undefined;
+    let x = view ? view.baseX : GAME_WIDTH / 2;
+    let y = view ? view.baseY - view.artHeight - 18 : 360;
+    x = Math.max(130, Math.min(GAME_WIDTH - 130, x));
+    y = Math.max(ANIMS.safeArea.y + 22, Math.min(ANIMS.safeArea.y + ANIMS.safeArea.height - 34, y));
+    const tone = beat.tone ?? 'damage';
+    const color = POPUP_COLORS[tone] ?? '#ffe2a0';
+    const large = tone === 'crit' || tone === 'perfect' || tone === 'revive';
+    const size = large ? 30 : tone === 'status' || tone === 'info' ? 20 : 24;
+    const text = beat.text ?? '';
+    if (!text) return;
     const label = this.add
-      .text(x, y, text, { fontFamily: FONTS.title, fontSize: '24px', fontStyle: 'bold', color })
+      .text(x, y, text, {
+        fontFamily: FONTS.title,
+        fontSize: `${size}px`,
+        fontStyle: 'bold',
+        color,
+        stroke: '#1a0f08',
+        strokeThickness: tone === 'crit' ? 5 : 4,
+      })
       .setOrigin(0.5)
-      .setDepth(500);
+      .setDepth(360);
     this.tweens.add({
       targets: label,
-      y: y - 46,
+      y: y - (tone === 'crit' ? 62 : 44),
       alpha: 0,
-      duration: 700,
+      duration: tone === 'status' || tone === 'info' ? 620 : 760,
       ease: 'Cubic.easeOut',
       onComplete: () => label.destroy(),
     });
   }
 
-  private playActionEffects(ui: QuestionUi, correct: boolean, actor?: UnitStats): void {
-    void ui;
-    if (correct) {
-      this.popupText(640, 380, '命中！', '#8c1f2c');
-      audio.playWeaponSfx(actor?.id ?? '', true);
-      if (this.state.combo >= 2) audio.playSfx('combat-combo');
-      if (this.state.combo >= 4) audio.playSfx('combat-crit');
-      const target = this.state.enemies.find((u) => u.hp > 0);
-      if (target && !this.fastCombat) this.flashUnit(target.id, 0xffffff);
-    } else {
-      this.popupText(640, 380, '落空 · 遭反击', '#c4473b');
-      audio.playWeaponSfx(actor?.id ?? '', false);
-      audio.playSfx('enemy-counter');
-      if (actor && !this.fastCombat) this.flashUnit(actor.id, 0xff6a5e);
-    }
-  }
-
-  private playDefenseEffects(targetId: string, correct: boolean, skipped: boolean): void {
-    if (skipped) {
-      this.popupText(640, 380, '放弃防守 · 全额受击', '#c4473b');
-      audio.playSfx('enemy-defense-fail');
-      audio.playSfx('enemy-hit');
-      this.flashUnit(targetId, 0xff6a5e);
-      return;
-    }
-    if (correct) {
-      this.popupText(640, 380, '格挡成功', '#2f8a68');
-      audio.playSfx('combat-block');
-      audio.playSfx('enemy-defense-ok');
-      this.flashUnit(targetId, 0x8ff2c8);
-    } else {
-      this.popupText(640, 380, '防守失败', '#c4473b');
-      audio.playSfx('enemy-defense-fail');
-      audio.playSfx('enemy-hit');
-      this.flashUnit(targetId, 0xff6a5e);
-    }
-  }
-
-  private flashUnit(id: string, color: number): void {
-    if (this.fastCombat) return;
-    const view = this.unitViews.get(id);
-    if (!view) return;
-    this.tweens.add({ targets: view.container, x: view.container.x + 6, duration: 50, yoyo: true, repeat: 2, ease: 'Quad.easeIn' });
-    view.container.list.forEach((child) => {
-      if (child instanceof Phaser.GameObjects.Image) {
-        child.setTint(color);
-        this.tweens.add({ targets: child, alpha: 0.75, duration: 70, yoyo: true, onComplete: () => child.clearTint() });
-      }
+  /** 招式/段位/防御标签（小字浮于角色头顶，不遮挡 UI；减弱动效保留）。 */
+  private showActionLabel(actorId: string, text: string): void {
+    if (this.fastCombat || !text) return;
+    const view = this.unitViews.get(actorId);
+    const x = Math.max(150, Math.min(GAME_WIDTH - 150, view ? view.baseX : GAME_WIDTH / 2));
+    const y = Math.max(ANIMS.safeArea.y + 26, view ? view.baseY - view.artHeight - 52 : 300);
+    const long = text.length > 9;
+    const label = this.add
+      .text(x, y, text, {
+        fontFamily: FONTS.title,
+        fontSize: long ? '23px' : '21px',
+        fontStyle: 'bold',
+        color: '#ffe7ae',
+        stroke: '#1a0f08',
+        strokeThickness: 4,
+        backgroundColor: 'rgba(6, 18, 31, 0.72)',
+        padding: { left: 10, right: 10, top: 4, bottom: 5 },
+      })
+      .setOrigin(0.5)
+      .setDepth(350);
+    this.tweens.add({
+      targets: label,
+      y: y - 26,
+      alpha: 0,
+      duration: 820,
+      ease: 'Cubic.easeOut',
+      onComplete: () => label.destroy(),
     });
   }
 
-  private finishBattle(): void {
+  private finishBattle(fled = false): void {
+    if (this.finishing) return;
+    this.finishing = true;
+    this.ambientEvent?.remove(false);
+    this.ambientEvent = undefined;
     const outcome = this.state.result === 'victory' ? 'victory' : 'defeat';
     audio.playBgm(outcome === 'victory' ? 'victory' : 'defeat', { restart: true });
-    audio.playSfx(outcome === 'victory' ? 'sys-victory' : 'sys-fail');
-    const tang = this.state.party.find((u) => u.isCore);
-    if (outcome === 'defeat' && tang && tang.hp <= 0) audio.playSfx('enemy-tang-alert');
     if (outcome === 'victory') {
       const evaluation = computeEvaluation(this.state);
       this.state.stars = evaluation.stars;
@@ -1160,7 +1742,22 @@ export class CombatScene extends Phaser.Scene {
         }
       }
     }
-    this.showResult(outcome);
+    // 结算前收束演出：胜利亮相 / 失败倒地与唐僧被擒；结束或快速模式由时间轴决定时长。
+    this.animator.fastCombat = this.fastCombat;
+    this.animator.reducedMotion = this.reducedMotion;
+    this.animator.lowEnd = this.lowEnd;
+    const endPlan = planEndSequence(
+      this.animator,
+      { outcome: fled ? 'fled' : outcome, units: this.buildUnits() },
+      ANIMS,
+      PRESENTATION,
+    );
+    this.playPerformance(endPlan, () => {
+      this.updateRoster();
+      this.updateHud();
+      this.showResult(outcome);
+      this.updateDebug();
+    });
   }
 
   private showResult(outcome: 'victory' | 'defeat'): void {
@@ -1267,7 +1864,7 @@ export class CombatScene extends Phaser.Scene {
   }
 
   private requestFlee(): void {
-    if (this.transitioning || this.state.result) return;
+    if (this.transitioning || this.state.result || this.presentationBusy || this.finishing) return;
     if (this.fleeing) {
       this.fleeing = false;
       this.state = resolvePartyAction(this.state, {
@@ -1275,7 +1872,8 @@ export class CombatScene extends Phaser.Scene {
         actorId: this.state.party[this.state.activePartyIndex]?.id ?? '',
         targetId: null,
       }, false);
-      this.finishBattle();
+      this.playedEventCount = this.state.events.length;
+      this.finishBattle(true);
       return;
     }
     this.fleeing = true;
@@ -1287,7 +1885,7 @@ export class CombatScene extends Phaser.Scene {
   // ---------------------------------------------------------------------------
 
   private handleKeyDown(event: KeyboardEvent): void {
-    if (this.transitioning || event.repeat) return;
+    if (this.transitioning || event.repeat || this.presentationBusy) return;
     if (this.resultUi) {
       if (event.key === 'Enter') {
         event.preventDefault();
@@ -1414,7 +2012,8 @@ export class CombatScene extends Phaser.Scene {
           this.state.phase === 'party' &&
           !this.questionUi &&
           !this.resultUi &&
-          !this.menuUi,
+          !this.menuUi &&
+          !this.presentationBusy,
         rect: { x: 103 + index * 176, y: 668, width: 158, height: 52 },
       })),
       menu: this.menuUi
@@ -1429,10 +2028,17 @@ export class CombatScene extends Phaser.Scene {
       stars: this.state.stars,
       fastCombat: this.fastCombat,
       skipButton: this.questionUi?.skip ? { ...this.questionUi.skip.rect, enabled: true } : null,
+      reducedMotion: this.reducedMotion,
+      lowEnd: this.lowEnd,
+      presentationBusy: this.presentationBusy,
+      lastPlan: this.lastPlanDebug,
+      sfxLog: [...this.sfxLog],
+      hitMarkers: this.hitMarkers.map((m) => ({ ...m, sfx: [...m.sfx] })),
     };
     const buttons: Record<string, DebugButton> = {};
     buttons.back = { ...this.backButton.rect, enabled: true };
     buttons['fast-toggle'] = { ...this.fastButton.rect, enabled: true };
+    buttons['motion-toggle'] = { ...this.motionButton.rect, enabled: true };
     ACTIONS.forEach((action, index) => {
       buttons[`action-${action.kind}`] = {
         x: 103 + index * 176, y: 668, width: 158, height: 52,
@@ -1442,7 +2048,8 @@ export class CombatScene extends Phaser.Scene {
           this.state.phase === 'party' &&
           !this.questionUi &&
           !this.resultUi &&
-          !this.menuUi,
+          !this.menuUi &&
+          !this.presentationBusy,
       };
     });
     if (this.menuUi) {
