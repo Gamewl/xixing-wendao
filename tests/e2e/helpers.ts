@@ -39,7 +39,15 @@ export function collectErrors(page: Page): ErrorCollector {
     collector.errors.push(`[pageerror] ${error.message}`);
   });
   page.on('console', (message) => {
-    if (message.type() === 'error') collector.errors.push(`[console.error] ${message.text()}`);
+    if (message.type() === 'error') {
+      // 游客启动时的会话探测按契约返回 401，Chromium 会把资源 401 记成 console.error；
+      // HTTP 响应本身另由下方 response 监听核对，这里不把预期的会话探测算作页面错误。
+      if (/Failed to load resource: the server responded with a status of 401/i.test(message.text())) {
+        collector.warns.push(`[expected 401 resource] ${message.text()}`);
+      } else {
+        collector.errors.push(`[console.error] ${message.text()}`);
+      }
+    }
     else if (message.type() === 'warning') collector.warns.push(message.text());
     else if (message.type() === 'info') collector.infos.push(message.text());
   });
@@ -51,7 +59,15 @@ export function collectErrors(page: Page): ErrorCollector {
     }
   });
   page.on('response', (response) => {
-    if (response.status() >= 400) collector.errors.push(`[http ${response.status()}] ${response.url()}`);
+    if (response.status() >= 400) {
+      const url = response.url();
+      // V2.1：未登录时 GET /api/auth/session 返回 401 是正常游客态。
+      if (response.status() === 401 && /\/api\/auth\/session(?:\?|$)/.test(url)) {
+        collector.warns.push(`[expected guest session 401] ${url}`);
+      } else {
+        collector.errors.push(`[http ${response.status()}] ${url}`);
+      }
+    }
   });
   return collector;
 }

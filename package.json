@@ -1,8 +1,8 @@
 {
   "name": "xixing-wendao",
   "private": true,
-  "version": "2.0.0",
-  "description": "西行问道 · 八十一难知识闯关游戏（第二阶段 · 全图与修行）",
+  "version": "2.1.0",
+  "description": "西行问道 · 八十一难横屏回合制知识闯关 RPG（V2.1 账号与西行榜）",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -16,9 +16,14 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "serve": "node server/index.mjs",
     "serve:device": "node scripts/serve-device.mjs",
     "test:device": "npm run build && node scripts/serve-device.mjs",
+    "account:admin": "node scripts/account-admin.mjs",
     "sync:art": "node scripts/sync-character-art.mjs"
+  },
+  "engines": {
+    "node": ">=24"
   },
   "dependencies": {
     "phaser": "3.90.0"

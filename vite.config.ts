@@ -9,6 +9,8 @@ fs.mkdirSync(localTemp, { recursive: true });
 process.env.TEMP = localTemp;
 process.env.TMP = localTemp;
 process.env.TMPDIR = localTemp;
+// 账号与排行榜 API 与游戏同源：开发服务器把 /api 代理到账号服务（默认本机 8080）。
+const apiOrigin = process.env.XIXING_API_ORIGIN ?? 'http://127.0.0.1:8080';
 
 export default defineConfig({
   base: './',
@@ -18,6 +20,12 @@ export default defineConfig({
   server: {
     host: '127.0.0.1',
     port: 5173,
+    proxy: {
+      '/api': {
+        target: apiOrigin,
+        changeOrigin: false,
+      },
+    },
     watch: {
       // 测试产物/截图/临时目录不参与 HMR，避免 Windows 下 EBUSY 抖动。
       ignored: [
@@ -35,7 +43,7 @@ export default defineConfig({
     chunkSizeWarningLimit: 2000,
   },
   test: {
-    include: ['tests/unit/**/*.test.ts'],
+    include: ['tests/unit/**/*.test.ts', 'tests/api/**/*.test.mjs', 'tests/api/**/*.test.ts'],
     environment: 'node',
   },
 });

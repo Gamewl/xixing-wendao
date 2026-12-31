@@ -19,6 +19,7 @@ import { assetLookup, resolveAssetUrl } from '../services/assetMap';
 import { loadAssetsWithFallback } from '../services/assetLoader';
 import { audio } from '../services/audio';
 import type { AudioTrack } from '../services/audio';
+import { openAccountDialog } from '../ui/accountDialog';
 import { TEX } from '../ui/art';
 import {
   createButton,
@@ -47,6 +48,13 @@ export class MainMenuScene extends Phaser.Scene {
   private continueButton?: ButtonHandle;
   private trainingButton?: ButtonHandle;
   private codexButton?: ButtonHandle;
+  private rankingButton?: ButtonHandle;
+  private accountButton?: ButtonHandle;
+  private accountBadge?: Phaser.GameObjects.Container;
+  private accountBadgeGraphics?: Phaser.GameObjects.Graphics;
+  private accountBadgeText?: Phaser.GameObjects.Text;
+  private accountUnsub: (() => void) | null = null;
+  private authChanged = false;
   private audioPanel: { root: Phaser.GameObjects.Container; toggles: Partial<Record<AudioTrack, ButtonHandle>> } | null = null;
   private audioToggle?: ButtonHandle;
   private litCount = 0;
@@ -64,6 +72,14 @@ export class MainMenuScene extends Phaser.Scene {
     this.continueButton = undefined;
     this.trainingButton = undefined;
     this.codexButton = undefined;
+    this.rankingButton = undefined;
+    this.accountButton = undefined;
+    this.accountBadge = undefined;
+    this.accountBadgeGraphics = undefined;
+    this.accountBadgeText = undefined;
+    this.accountUnsub?.();
+    this.accountUnsub = null;
+    this.authChanged = false;
     this.audioPanel = null;
     this.audioToggle = undefined;
     this.litCount = 0;
@@ -87,6 +103,7 @@ export class MainMenuScene extends Phaser.Scene {
     createScreenFrame(this, { alpha: 0.38 });
     this.buildHeader();
     this.buildActions(litCount, hasProgress, recommendedNan);
+    this.buildAccountEntry();
     this.buildAudioPanel();
     addMotes(this, { count: 16, seed: 112, tint: 0xffd77a, minY: 200, maxY: 640, alpha: 0.3 });
 
@@ -95,6 +112,149 @@ export class MainMenuScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown', this.handleKey, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.input.keyboard?.off('keydown', this.handleKey, this);
+      this.accountUnsub?.();
+      this.accountUnsub = null;
+    });
+  }
+
+  /** 左上账号入口：游客为登录/注册，登录后显示昵称与同步状态；点击打开账号弹层。 */
+  private buildAccountEntry(): void {
+    this.accountButton = createButton(this, {
+      x: 160,
+      y: 44,
+      width: 256,
+      height: 38,
+      label: this.accountChipLabel(),
+      variant: 'ghost',
+      fontSize: 14,
+      plain: true,
+      onClick: () => this.openAccountPanel(),
+    });
+    // 登录后按钮左侧叠加「印章头像 + 同步状态点」（游客不显示，保持按钮文字居中）。
+    const badgeGraphics = this.add.graphics();
+    const badgeText = this.add
+      .text(-99, -1, '', {
+        fontFamily: FONTS.title,
+        fontSize: '16px',
+        fontStyle: 'bold',
+        color: '#fff4d6',
+      })
+      .setOrigin(0.5);
+    const badge = this.add.container(0, 0, [badgeGraphics, badgeText]).setVisible(false);
+    this.accountButton.container.addAt(badge, 1);
+    this.accountBadge = badge;
+    this.accountBadgeGraphics = badgeGraphics;
+    this.accountBadgeText = badgeText;
+    this.updateAccountBadge();
+    this.accountUnsub = runtime.account?.subscribe(() => this.updateAccountChip()) ?? null;
+  }
+
+  private updateAccountBadge(): void {
+    const state = runtime.account?.state;
+    const badge = this.accountBadge;
+    const graphics = this.accountBadgeGraphics;
+    const text = this.accountBadgeText;
+    if (!badge || !graphics || !text) return;
+    if (!state || state.phase === 'guest' || state.phase === 'checking' || !state.user) {
+      badge.setVisible(false);
+      return;
+    }
+    const palette = [0x9b2c36, 0x1f5f66, 0x7a5320, 0x304c7a];
+    let hash = 0;
+    for (const char of state.user.id) hash = (hash * 31 + (char.codePointAt(0) ?? 0)) >>> 0;
+    const fill = palette[hash % palette.length] ?? palette[0]!;
+    const first = Array.from(state.user.nickname.trim())[0] ?? '行';
+    text.setText(first);
+    graphics.clear();
+    graphics.fillStyle(fill, 1);
+    graphics.fillCircle(-99, 0, 12.5);
+    graphics.lineStyle(1.4, 0xf5e2b3, 0.85);
+    graphics.strokeCircle(-99, 0, 12.5);
+    // 同步状态点：绿=已同步，金=同步中/待同步，红=离线/失败/登录过期。
+    const dotColor =
+      state.phase === 'expired' || state.sync === 'auth-expired'
+        ? 0xe25b50
+        : state.sync === 'synced'
+          ? 0x58c795
+          : state.sync === 'offline' || state.sync === 'error'
+            ? 0xe25b50
+            : 0xf2c14e;
+    graphics.fillStyle(0x06121f, 1);
+    graphics.fillCircle(-88, 9, 4.6);
+    graphics.fillStyle(dotColor, 1);
+    graphics.fillCircle(-88, 9, 3.3);
+    badge.setVisible(true);
+  }
+
+  private syncLabel(): string {
+    const state = runtime.account?.state;
+    if (!state) return '账号服务不可用';
+    if (state.phase === 'checking') return '账号连接中…';
+    if (state.phase === 'guest') return state.serviceAvailable ? '未登录 · 登录 / 注册' : '账号离线 · 游客';
+    if (state.phase === 'expired' || state.sync === 'auth-expired') return '登录已过期';
+    switch (state.sync) {
+      case 'synced':
+        return '已同步';
+      case 'syncing':
+        return '同步中';
+      case 'pending':
+        return '待同步';
+      case 'offline':
+        return '离线';
+      case 'error':
+        return '同步失败';
+      default:
+        return '已登录';
+    }
+  }
+
+  private accountChipLabel(): string {
+    const state = runtime.account?.state;
+    if (!state || state.phase === 'checking') return '账号连接中…';
+    if (state.phase === 'guest') {
+      return state.serviceAvailable ? '未登录 · 登录 / 注册' : '账号离线 · 游客';
+    }
+    const rawName = state.user?.nickname?.trim() || '行者';
+    const name = rawName.length > 5 ? `${rawName.slice(0, 5)}…` : rawName;
+    return `${name} · ${this.syncLabel()}`;
+  }
+
+  private updateAccountChip(): void {
+    if (!this.accountButton) return;
+    this.accountButton.setLabel(this.accountChipLabel());
+    this.updateAccountBadge();
+    this.updateDebugMenu();
+  }
+
+  private hasOpenAccountDialog(): boolean {
+    const dialog = document.getElementById('account-dialog');
+    return dialog instanceof HTMLDialogElement && dialog.open;
+  }
+
+  private setGameInputEnabled(enabled: boolean): void {
+    this.input.enabled = enabled;
+    if (this.input.keyboard) this.input.keyboard.enabled = enabled;
+  }
+
+  private openAccountPanel(): void {
+    if (this.transitioning) return;
+    audio.playSfx('ui-click');
+    this.authChanged = false;
+    this.setGameInputEnabled(false);
+    openAccountDialog({
+      onOpen: () => this.setGameInputEnabled(false),
+      onAuthChange: () => {
+        this.authChanged = true;
+      },
+      onClose: () => {
+        this.setGameInputEnabled(true);
+        if (this.authChanged) {
+          this.authChanged = false;
+          this.scene.restart();
+        } else {
+          this.updateAccountChip();
+        }
+      },
     });
   }
 
@@ -169,6 +329,8 @@ export class MainMenuScene extends Phaser.Scene {
     if (this.continueButton) buttons.continue = { ...this.continueButton.rect, enabled: true };
     if (this.trainingButton) buttons.training = { ...this.trainingButton.rect, enabled: true };
     if (this.codexButton) buttons.codex = { ...this.codexButton.rect, enabled: true };
+    if (this.rankingButton) buttons.ranking = { ...this.rankingButton.rect, enabled: true };
+    if (this.accountButton) buttons.account = { ...this.accountButton.rect, enabled: true };
     if (this.audioToggle) buttons['audio-toggle'] = { ...this.audioToggle.rect, label: '音', enabled: true };
     if (this.audioPanel) {
       for (const [track, btn] of Object.entries(this.audioPanel.toggles)) {
@@ -195,6 +357,7 @@ export class MainMenuScene extends Phaser.Scene {
       combat: null,
       training: null,
       codex: null,
+      ranking: null,
       error: null,
     });
   }
@@ -317,9 +480,9 @@ export class MainMenuScene extends Phaser.Scene {
 
     // 修行 / 图鉴双入口（两小按钮并排）
     this.trainingButton = createButton(this, {
-      x: 516,
+      x: 408,
       y: 560,
-      width: 240,
+      width: 204,
       height: 54,
       label: '修 行',
       variant: 'ghost',
@@ -327,14 +490,24 @@ export class MainMenuScene extends Phaser.Scene {
       onClick: () => this.gotoScene('TrainingScene'),
     });
     this.codexButton = createButton(this, {
-      x: 764,
+      x: 640,
       y: 560,
-      width: 240,
+      width: 204,
       height: 54,
       label: '图 鉴',
       variant: 'ghost',
       fontSize: 21,
       onClick: () => this.gotoScene('CodexScene'),
+    });
+    this.rankingButton = createButton(this, {
+      x: 872,
+      y: 560,
+      width: 204,
+      height: 54,
+      label: '西行榜',
+      variant: 'ghost',
+      fontSize: 21,
+      onClick: () => this.gotoScene('RankingScene'),
     });
 
     // 信息行
@@ -364,6 +537,7 @@ export class MainMenuScene extends Phaser.Scene {
 
   private handleKey(event: KeyboardEvent): void {
     if (this.transitioning || event.repeat) return;
+    if (this.hasOpenAccountDialog()) return;
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       this.startJourney();
@@ -373,6 +547,9 @@ export class MainMenuScene extends Phaser.Scene {
     } else if (event.key === '2') {
       event.preventDefault();
       this.gotoScene('CodexScene');
+    } else if (event.key === '3') {
+      event.preventDefault();
+      this.gotoScene('RankingScene');
     }
   }
 
@@ -380,7 +557,7 @@ export class MainMenuScene extends Phaser.Scene {
     this.gotoScene('WorldMapScene');
   }
 
-  private gotoScene(scene: 'WorldMapScene' | 'TrainingScene' | 'CodexScene'): void {
+  private gotoScene(scene: 'WorldMapScene' | 'TrainingScene' | 'CodexScene' | 'RankingScene'): void {
     if (this.transitioning) return;
     this.transitioning = true;
     this.scene.start(scene, {});

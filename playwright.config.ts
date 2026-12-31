@@ -1,5 +1,12 @@
 import { defineConfig } from '@playwright/test';
 
+// V2.1：E2E 使用独立前端端口、独立账号 API 端口与全新临时 SQLite，
+// 不复用手工开发服务，也不接触 8080 的正式数据。
+const E2E_API_PORT = 4195;
+const E2E_WEB_PORT = 4196;
+const E2E_API_ORIGIN = `http://127.0.0.1:${E2E_API_PORT}`;
+const E2E_DB = `.tmp-e2e/playwright-${Date.now()}.sqlite`;
+
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: false,
@@ -11,8 +18,7 @@ export default defineConfig({
   },
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
-    // 4173 被 lead 的 vite preview（旧构建产物）占用；E2E 改用 4174 自起 dev 服务（predev 重新发布题库，源码实时）。
-    baseURL: 'http://127.0.0.1:4174',
+    baseURL: `http://127.0.0.1:${E2E_WEB_PORT}`,
     // 横屏 1280×720（v0.3.0 设计分辨率）；竖屏旋转提示用例会在测试内临时切换视口。
     viewport: { width: 1280, height: 720 },
     // 使用完整 Chromium（新 headless），不依赖单独下载的 headless shell；本地已安装浏览器时无需再下载。
@@ -21,10 +27,19 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
-  webServer: {
-    command: 'npm run dev -- --port 4174 --strictPort',
-    url: 'http://127.0.0.1:4174',
-    reuseExistingServer: true,
-    timeout: 120_000,
-  },
+  webServer: [
+    {
+      command: `node server/index.mjs --port ${E2E_API_PORT} --host 127.0.0.1 --db ${E2E_DB}`,
+      url: `${E2E_API_ORIGIN}/health`,
+      reuseExistingServer: false,
+      timeout: 120_000,
+    },
+    {
+      command: `npm run dev -- --port ${E2E_WEB_PORT} --strictPort`,
+      url: `http://127.0.0.1:${E2E_WEB_PORT}`,
+      reuseExistingServer: false,
+      timeout: 120_000,
+      env: { XIXING_API_ORIGIN: E2E_API_ORIGIN },
+    },
+  ],
 });

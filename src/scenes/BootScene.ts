@@ -4,6 +4,7 @@ import { patchDebug, resetDebugScene } from '../app/debug';
 import { runtime } from '../app/runtime';
 import { DIFFICULTY_ORDER, GAME_HEIGHT, GAME_TITLE, GAME_WIDTH } from '../config/gameConfig';
 import { loadQuestionBank } from '../data/questionBank';
+import { AccountService } from '../services/account';
 import { SaveStore } from '../services/saveStore';
 import { validateGameConfigs } from '../services/configValidation';
 import { createAllArt, TEX } from '../ui/art';
@@ -86,6 +87,9 @@ export class BootScene extends Phaser.Scene {
       const bank = await loadQuestionBank();
       runtime.bank = bank;
       runtime.saveStore = new SaveStore();
+      // 账号服务与题库/存档解耦：会话恢复失败绝不影响启动，Boot 先行创建并等待（最长约 2.5s）。
+      runtime.account = new AccountService({ saveStore: runtime.saveStore });
+      const accountReady = runtime.account.initialize().catch(() => undefined);
       runtime.bootedAt = Date.now();
 
       const byDiff = DIFFICULTY_ORDER.map(
@@ -107,7 +111,8 @@ export class BootScene extends Phaser.Scene {
 
       patchDebug({ scene: 'BootScene', title: GAME_TITLE });
       const elapsed = performance.now() - this.loadingStartedAt;
-      await delay(this, Math.max(180, BOOT_MIN_MS - elapsed));
+      // 账号会话恢复与最小启动等待并行；无论账号结果如何，都会在进入 MainMenu/Combat 前完成。
+      await Promise.all([delay(this, Math.max(180, BOOT_MIN_MS - elapsed)), accountReady]);
       if (!this.sys.isActive()) return;
       // 开发/自动化直达入口：?scene=combat&nan=8&diff=基础
       const params = new URLSearchParams(window.location.search);

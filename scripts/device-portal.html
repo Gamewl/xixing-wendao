@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#06121f" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title>真机测试台 · 西行问道 V2.0</title>
+    <title>真机测试台 · 西行问道 V2.1</title>
     <style>
       :root {
         color-scheme: dark;
@@ -820,6 +820,7 @@
     </style>
   </head>
 <body>
+<div style="margin:0;padding:10px 16px;background:#123047;border-bottom:2px solid #58c795;color:#e8f6ef;font-size:14px;line-height:1.6"><strong>V2.1.0 变更（2026-12-31，优先于下方旧描述）：</strong>① 用户系统与西行榜已启用：服务器账号 + 云存档（本服务器 SQLite，非第三方云）+ 总榜/单关榜；游客仍可离线游玩，登录后可选并入本机游客进度；验收清单新增 15–18（账号、游客并入、跨真实设备、西行榜），共 18 项（15 E2E + 3 MANUAL）。② 正式服务 <code>npm run serve</code> 与真机测试服务 <code>npm run serve:device</code> 共用同一套 <code>/api</code> 与默认数据库 <code>server-data/xixing.sqlite</code>（与浏览器存档 key 分开；两者不建议同时写同一默认库），需要 <strong>Node.js ≥ 24</strong>；旧版仅静态的 8080 进程没有 <code>/api</code>，请重启。③ 普通 HTTP 仅适用于可信局域网；公网/不可信网络必须经 HTTPS 反向代理并设置 <code>XIXING_COOKIE_SECURE=1</code>；无自助找回密码，遗忘密码由管理员 <code>npm run account:admin -- reset-password &lt;用户名&gt;</code> 重置。④ 账号与排行真机项 15–18 当前全部「未测」；E2E 仅覆盖桌面浏览器场景，不能替代真机与两台真实设备的验证，详见 docs/15、docs/17；其下 V2.0 变更块保留为历史注记。</div>
 <div style="margin:0;padding:10px 16px;background:#3a2a0a;border-bottom:2px solid #d4a017;color:#ffe9b0;font-size:14px;line-height:1.6"><strong>V2.0 变更（2026-12-30 夜，优先于下方旧描述）：</strong>① 四体系与 Boss 机制已全部启用（修行页「已审核」、战斗子菜单可选，按气/次数过滤；旧「待核不可选」描述作废）；② 敌方修正：第 1 难心魔、第 3 难刘洪、第 7 难老虎、第 61 难白象精、第 62 难大鹏金翅雕；③ 收服关不含被收服者（第 1–8 难仅唐僧，9–11 难 +悟空，12–15 难 +白龙马，16 难 +八戒，17 难起 5 人）；④ 节奏比例制：全对 3 回合击杀（Boss ×1.5），答对题不再出现、答错可重复；⑤ 胜利结算新增「开始下一关挑战」；⑥ 版本号 V2.0（/health 2.0.0）。</div>
 
     <div class="wrap">
@@ -828,7 +829,7 @@
           <div class="seal" aria-hidden="true">测</div>
           <div>
             <h1>西行问道 · 真机测试台</h1>
-            <p>XIXING WENDAO · DEVICE TEST ENVIRONMENT · v0.3.0</p>
+            <p>XIXING WENDAO · DEVICE TEST ENVIRONMENT · V2.1.0</p>
           </div>
         </div>
         <span class="env-pill">测试服务运行中 · 仅限本机测试</span>
@@ -836,18 +837,18 @@
 
       <section class="hero" aria-labelledby="hero-title">
         <div class="hero-main">
-          <p class="eyebrow">TEST FLIGHT · v0.3.0 · 横屏回合制 RPG</p>
+          <p class="eyebrow">TEST FLIGHT · V2.1.0 · 横屏回合制 RPG</p>
           <h2 id="hero-title">横屏回合制真机测试，从这里开始</h2>
           <p>
-            当前服务托管的是 v0.3.0 横屏回合制生产构建（1280×720，FIT 适配）。请让手机与电脑连接同一 Wi-Fi，然后扫码或输入下方地址。
+            当前服务托管的是 V2.1.0 横屏回合制生产构建（1280×720，FIT 适配；含用户系统与西行榜）。请让手机与电脑连接同一 Wi-Fi，然后扫码或输入下方地址。
             本页只在测试服务器上提供，不属于游戏正式构建。
           </p>
           <p class="hint">
-            <strong>v0.3.0 新内容</strong>：<span style="color:#ffe2a0">1280×720 横屏</span>（竖屏自动提示旋转）·
-            81 难回合制战斗（每行动 1 题判定：答对命中、连对 ×1.25/1.5/2.0、答错落空遭反击；敌方回合防守判定：答对减伤 60%、连对 ≥3 完美格挡、可跳过）·
-            四体系（技能 / 装备 / 法宝 / 神通，V2.0 起全部启用）· 9 首 BGM + 38 帧音效精灵 + 8 名 Boss 专属登场 / 咆哮 ·
-            音频三轨开关（主菜单右下「音」）· <span style="color:#ffe2a0">存档 v3</span>（同 key，旧 v1/v2 读取时自动迁移）。<br />
-            存档 key 仍为 <code>xixing_wendao_save_v1</code>，<span style="color:#ffe2a0">schemaVersion 3</span>；音频设置独立 key <code>xixing_wendao_audio_settings_v1</code>。
+            <strong>V2.1.0 新内容</strong>：<span style="color:#ffe2a0">用户系统</span>（服务器账号 + 云存档；游客可选、进度并入、跨设备续玩）·
+            <span style="color:#ffe2a0">西行榜</span>（总榜 / 单关榜，可关闭上榜）· 主菜单左上账号入口与底部「西行榜」· 验收清单扩至 18 项。<br />
+            v0.3.0 基线：<span style="color:#ffe2a0">1280×720 横屏</span>（竖屏自动提示旋转）· 81 难回合制战斗（每行动 1 题判定：答对命中、连对 ×1.25/1.5/2.0、答错落空遭反击；敌方回合防守判定：答对减伤 60%、连对 ≥3 完美格挡、可跳过）·
+            四体系（技能 / 装备 / 法宝 / 神通，V2.0 起全部启用）· 9 首 BGM + 38 帧音效精灵 + 8 名 Boss 专属登场 / 咆哮 · 音频三轨开关（主菜单右下「音」）· <span style="color:#ffe2a0">存档 v3</span>（同 key，旧 v1/v2 读取时自动迁移）。<br />
+            存档 key 仍为 <code>xixing_wendao_save_v1</code>，<span style="color:#ffe2a0">schemaVersion 3</span>；账号数据在服务器 <code>server-data/xixing.sqlite</code>，与 localStorage 存档分开；音频设置独立 key <code>xixing_wendao_audio_settings_v1</code>。
           </p>
           <div class="btn-row">
             <a class="btn btn-primary" href="/">进入游戏 →</a>
@@ -1021,16 +1022,16 @@ finaleSeen: true · updatedAt: 2026-12-30T14:00:00.000Z</pre></details>
       <section class="panel" aria-labelledby="check-title">
         <div class="panel-head">
           <div>
-            <p class="eyebrow">DEVICE CHECKLIST · 14 ITEMS · 12 E2E + 2 MANUAL</p>
-            <h2 id="check-title">真机验收清单（14 项）</h2>
+            <p class="eyebrow">DEVICE CHECKLIST · 18 ITEMS · 15 E2E + 3 MANUAL</p>
+            <h2 id="check-title">真机验收清单（18 项）</h2>
           </div>
           <button class="btn btn-ghost btn-sm" id="clearChecks" type="button">清空勾选</button>
         </div>
         <p class="note" style="margin-top: 0">
           勾选状态仅保存在本测试台（独立 key <code>xixing_device_checklist_v1</code>），不会影响游戏存档与音频设置。每项标题已标覆盖来源：
-          <span class="coverage e2e">【E2E】</span>＝由 <code>tests/e2e</code>（10 组 a–j 已落盘，交付前全绿核验）覆盖；
-          <span class="coverage manual">【manual】</span>＝只能真机人工确认（音频听感与首次手势）；部分项另有单测 / 静态核查，已写在项内。
-          <strong>E2E 通过不等于真机通过；未测项必须如实记为「未测」</strong>，不能以自动化、桌面 Chromium 或模拟器结果替代真机结论。步骤与预期详见 <code>docs/15_横屏回合制真机测试指南.md</code>。
+          <span class="coverage e2e">【E2E】</span>＝由 <code>tests/e2e</code> 覆盖（当前 21 条：原 13 条 + 账号 u1–u5、排行 r1–r3；V2.1 账号/排行 E2E 见 <code>account.spec.ts</code>、<code>ranking.spec.ts</code>）；
+          <span class="coverage manual">【manual】</span>＝只能真机人工确认（音频听感、首次手势与第 17 项跨真实设备）；部分项另有单测 / 静态核查，已写在项内。
+          <strong>E2E 通过不等于真机通过；未测项必须如实记为「未测」</strong>，不能以自动化、桌面 Chromium 或模拟器结果替代真机结论。步骤与预期详见 <code>docs/15_横屏回合制真机测试指南.md</code>，V2.1 账号/排行口径见 <code>docs/17_用户与排名系统说明.md</code>。
         </p>
         <ul class="checklist" id="checklist">
           <li data-coverage="e2e"><label><input type="checkbox" data-check="landscape" /><span><strong><span class="coverage e2e">【E2E】</span>1280×720 横屏全屏与首屏</strong>：横屏（手机横置；建议浏览器全屏 / 隐藏地址栏）打开游戏：画布按 1280×720 设计分辨率等比适配视口（FIT），无横向滚动条、无白屏 / 错位 / 缺字；首屏为「西行问道」主菜单，含「开始西行」、「继续西行」（有进度时；81 难全通后为「重游第 81 难 · 圆满归真」）、「修 行」「图 鉴」、右下「音」按钮，底部显示行者等级 / 称号 / 已点亮与版本号；无进度档不出现「继续西行」。自动化：E2E「竖屏旋转提示显隐（720×1280 ↔ 1280×720）」「Boot→主菜单快照」覆盖 1280×720 渲染与主菜单快照；真机仍需确认全屏铺满、刘海 / 圆角 / 底部横条安全区与浏览器地址栏遮挡。</span></label></li>
@@ -1047,6 +1048,10 @@ finaleSeen: true · updatedAt: 2026-12-30T14:00:00.000Z</pre></details>
           <li data-coverage="manual"><label><input type="checkbox" data-check="audio-bgm" /><span><strong><span class="coverage manual">【manual】</span>BGM 九首切换与 SFX 精灵</strong>：真机外放 / 耳机确认 9 首 BGM 按场景切换与循环（见 docs/15「九首 BGM 对照表」）：主菜单「长夜灵山」→ 舆图「西行路上」→ 简报「劫难将至」→ 普通战斗「问心破劫」→ Boss 战「妖王临世」→ 胜利「此难已渡」/ 失败「星数未满」→ 修行与图鉴「藏经静室」→ 终章「圆满归真」；切换有交叉淡入淡出，循环自然。战斗与 UI 音效来自 38 帧音频精灵（如 ui-click / ui-confirm、ui-node-lit / ui-unlock、combat-staff / rake / wand / crozier、combat-combo / combat-crit、enemy-counter、enemy-defense-ok / fail、enemy-hit、combat-block、sys-victory / sys-fail、sys-finale-bell 等）与 8 名 Boss 专属 16 条独立音效。自动化边界：<code>tests/unit/audioManifest.test.ts</code>（automated）只验证清单结构、9 首 BGM / 38 帧 / 16 条 Boss 音效落盘与授权标注；<strong>实际听感、切换时机、循环与音量只能真机人工验收</strong>。授权状态「待复核」（AI 生成，上线前须签核）；VO 暂无素材。</span></label></li>
           <li data-coverage="e2e"><label><input type="checkbox" data-check="audio-settings" /><span><strong><span class="coverage e2e">【E2E】</span>音频三轨开关与持久化</strong>：主菜单右下「音」→「音 频 设 置」面板：三个独立开关「背景音乐：开 / 关」「音效：开 / 关」「语音（暂无素材）：开 / 关」与「关闭」；点按切换立即生效（BGM 关→当前 BGM 停止；开→重新起播；SFX 关→点击 / 战斗音效静音；语音暂无素材，仅验证开关状态与持久化）；状态写入 <code>localStorage</code> key <code>xixing_wendao_audio_settings_v1</code>（字段 <code>bgmEnabled / sfxEnabled / voiceEnabled / bgmVolume / sfxVolume / voiceVolume</code>，默认 true/true/true 与 0.8 / 0.9 / 1.0）；刷新页面或重开标签后开关状态保留；本页「当前音频设置」可对照；「清空存档」不清音频设置。自动化：E2E「主菜单音频三轨开关面板」；真机需确认点按生效、真实静音 / 恢复与刷新后保留。</span></label></li>
           <li data-coverage="manual"><label><input type="checkbox" data-check="audio-gesture" /><span><strong><span class="coverage manual">【manual】</span>真机声音首次手势解锁</strong>：手机浏览器（iOS Safari / Android Chrome / 微信内置浏览器等）首次打开页面：未发生触摸 / 按键前 WebAudio 可能受自动播放限制；首次点按任意按钮（如「开始西行」或「音」）后音频上下文解锁，主菜单 BGM「长夜灵山」应开始播放，之后 BGM / SFX 正常；若首屏加载后 BGM 立即响（部分浏览器策略允许）也算通过；切后台再回前台应能继续出声；若始终无声，请记录浏览器、系统静音 / 静音开关并反馈，同时查看 console 是否有音频 404 / 解码 warn。自动化边界：代码路径已接入（<code>installAudioGestureUnlock()</code> 监听 pointerdown / keydown → <code>resumeOnGesture()</code> 恢复上下文并补播待播 BGM，<code>main.ts</code> 启动时调用），<strong>无法自动化验证“是否真的出声”</strong>，仅真机人工确认；缺素材 / 解码失败按设计静默降级（console.warn 一次），不阻塞游戏。</span></label></li>
+          <li data-coverage="e2e"><label><input type="checkbox" data-check="account-auth" /><span><strong><span class="coverage e2e">【E2E】</span>账号注册 / 登录 / 资料页 / 退出</strong>：主菜单左上账号入口打开账号弹层（原生 <code>&lt;dialog&gt;</code>；登录/注册/资料/并入确认/退出确认/注销确认；≤760 宽、内部滚动、适配 740×360 横屏）。注册（用户名 2–20 位文字/数字/下划线，昵称 1–12 字，密码 8–128 位）→ 自动登录并显示印章头像 + 昵称 + 同步状态；资料页可改昵称、切换上榜、改密（当前设备保持登录、其他会话失效）、退出登录（未同步时二次确认，强制退出保留账号缓存）；游客/离线/服务不可用/错误凭据均有真实提示，游客仍可继续。自动化：u1/u3/u4/u5（E2E 覆盖注册/登录/资料/改昵称/上榜开关/改密/退出/错误凭据与服务不可用）；真机补充：横屏软键盘弹出/收起不遮输入框、中文输入法（昵称/用户名/密码）、密码显示切换、自动填充与回车提交、安全区与弹层内滚动。</span></label></li>
+          <li data-coverage="e2e"><label><input type="checkbox" data-check="account-guest-import" /><span><strong><span class="coverage e2e">【E2E】</span>游客进度并入账号与游客档保留</strong>：本机游客档有进度时，登录/注册后弹「并入游客进度？」；同意 → 通过同一 <code>PUT /api/save</code> 与账号存档合并（<code>cleared</code> 并集、<code>bestEval</code> 取高、<code>exp</code>/灵石/经文取大、<code>finaleSeen</code> 取或），账号档案与榜单生效，<strong>游客档仍保留</strong>；拒绝 → 按账号在本机记住，之后可在资料页手动导入；退出再登录可再次合并；全程不删游客 key。自动化：u1（注册 → 并入 → 退出 → 再登录拒绝/记住）；真机补充：并入确认弹层点按、合并后进度与榜单显示、拒绝后资料页手动导入、弱网/断网提示与重试。</span></label></li>
+          <li data-coverage="manual"><label><input type="checkbox" data-check="account-cross-device" /><span><strong><span class="coverage manual">【manual】</span>同一账号跨真实设备续玩 / 合并</strong>：两台手机/浏览器连接同一 Wi-Fi，均访问 <code>http://&lt;电脑IP&gt;:8080/</code>（<strong>不要混用 <code>127.0.0.1</code> 与局域网 IP</strong>：origin 不同，localStorage 与 Cookie 不互通）；设备 A 登录 → 通关 → 等待同步为「已同步」；设备 B 登录同一账号 → 应取回设备 A 进度（若本机已有该账号缓存 / 待同步进度，先按合并规则合并；游客档如有进度会弹并入确认，不会自动合并）；设备 A 再刷新/重登仍为合并后的服务器进度。自动化边界：E2E u2/r2 仅用同一浏览器的两个独立 context 模拟，<strong>不能替代两台真实设备</strong>；公网/不可信网络须按 docs/17 走 HTTPS。</span></label></li>
+          <li data-coverage="e2e"><label><input type="checkbox" data-check="ranking-board" /><span><strong><span class="coverage e2e">【E2E】</span>西行榜总榜 / 单关榜、选关盘、关闭上榜</strong>：主菜单「西行榜」进入：总榜按荣誉 → 总星数 → 有效通关难度数排序（三项相同并列），显示名次 / 行者称号 / 荣誉 / 星数 / 通关难度 / 等级，每页 10 行可翻页；单关榜可切「基础 / 困难 / 地狱」、上一难 / 下一难与 9×9 选关盘（1–81），按星数降序 → 服务器达成时间升序，显示星数与达成时间；自己的名次条（<code>me</code>，跨页仍显示）；游客可看榜但不能上榜；空榜 / 加载 / 错误重试 / 未上榜 / 登录过期 / 待同步有真实提示；资料页关闭上榜后总榜与单关榜均消失，重新开启恢复；不展示用户名 / id / 存档内容。自动化：r1/r2/r3；真机补充：触屏翻页 / 选关盘点按、小字体与对比度可读性、刘海 / 安全区、真实双设备榜单刷新与关闭上榜即时性、断网 / 503 重试。</span></label></li>
         </ul>
       </section>
 
@@ -1068,6 +1073,8 @@ finaleSeen: true · updatedAt: 2026-12-30T14:00:00.000Z</pre></details>
             <li><strong>素材与题库</strong>：题库 81 关 / 2916 题（基础 729 / 困难 972 / 地狱 1215；每关题池 9 / 12 / 15）；像素立绘 / 场景 / 图标按需加载，缺失回退程序化占位或文字（可能 console.warn，不阻塞）；四体系 / 敌方 / 机制均带原著出处，审核待办；图鉴 / 简报章节横幅缺失时回退文字题签。</li>
             <li><strong>本阶段不做与未测</strong>：正式取经动画 / 逐帧战斗动画 / 云存档 / 多档案 / 付费 / 体力 / 商城不做；<strong>真机音频听感、首次手势出声、竖屏提示真机表现、不同机型 / 浏览器兼容（iOS Safari / Android Chrome / 微信内置浏览器）、低端机帧率、触屏拖拽、真实网络加载、刘海 / 安全区、切后台 / 锁屏 / 断网重连均尚未实测</strong>，须按 docs/15 记录，不能以自动化或桌面结果替代；自动化通过 ≠ 真机通过。</li>
             <li><strong>测试工具</strong>：测试台、预设与二维码只在测试服务器；<code>dist/</code> 正式构建不含 <code>/test</code> 与预设；二维码随服务器启动按当前 IP 重新生成；<strong>portal 在服务启动时读取，修改 portal 后须重启测试服务</strong>。</li>
+            <li><strong>V2.1 账号与西行榜</strong>：服务器账号 + 云存档（本服务器 SQLite，非第三方云）+ 西行榜（总榜 / 单关榜）；游客仍可离线游玩；主菜单左上账号入口、底部「西行榜」。<strong>测试台预设 / 清档 / 当前浏览器存档只针对游客 key <code>xixing_wendao_save_v1</code></strong>；登录后活动存档在账号缓存 <code>:user:&lt;id&gt;</code>，本页不会展示或覆盖账号档——做账号/榜单真机项请按 docs/15 §5 的 15–18，先退出登录或另开游客上下文。删除浏览器 localStorage 不影响服务器账号；旧条目中「云存档不做」的表述作废。无自助找回密码，遗忘由管理员 <code>npm run account:admin -- reset-password &lt;用户名&gt;</code> 重置；公网 / 不可信网络必须 HTTPS + <code>XIXING_COOKIE_SECURE=1</code>。</li>
+            <li><strong>V2.1 未测项</strong>：账号弹层横屏软键盘 / 输入法 / 密码显示切换、两台真实设备同账号续玩与合并、真机触屏西行榜 / 9×9 选关盘与小字体可读性、HTTPS 反向代理与部署签核均未测；自动化通过 ≠ 真机通过。</li>
           </ul>
         </section>
 
@@ -1093,8 +1100,8 @@ finaleSeen: true · updatedAt: 2026-12-30T14:00:00.000Z</pre></details>
       </div>
 
       <footer class="footer">
-        <p>西行问道 · v0.3.0 横屏回合制 · 真机测试台（仅测试环境） · 存档 key：<code>xixing_wendao_save_v1</code> · schemaVersion 3 · 音频设置 key：<code>xixing_wendao_audio_settings_v1</code></p>
-        <p>返回 <a href="/">游戏</a> · 查看 <a href="/health">服务健康检查</a> · 真机指南 <code>docs/15_横屏回合制真机测试指南.md</code> · 实现说明 <code>docs/14_横屏回合制实现说明.md</code></p>
+        <p>西行问道 · V2.1.0 横屏回合制 · 真机测试台（仅测试环境） · 存档 key：<code>xixing_wendao_save_v1</code> · schemaVersion 3 · 账号数据：<code>server-data/xixing.sqlite</code> · 音频设置 key：<code>xixing_wendao_audio_settings_v1</code></p>
+        <p>返回 <a href="/">游戏</a> · 查看 <a href="/health">服务健康检查</a> · 真机指南 <code>docs/15_横屏回合制真机测试指南.md</code> · 实现说明 <code>docs/14_横屏回合制实现说明.md</code> · 用户与排名 <code>docs/17_用户与排名系统说明.md</code></p>
       </footer>
     </div>
 
@@ -1687,7 +1694,7 @@ finaleSeen: true · updatedAt: 2026-12-30T14:00:00.000Z</pre></details>
 
         // 只读辅助：自动化 / 排查可取预设 JSON、查看推导摘要与音频设置（不提供写接口）。
         window.__XIXING_DEVICE_PORTAL__ = Object.freeze({
-          version: '0.3.0',
+          version: '2.1.0',
           saveKey: SAVE_KEY,
           audioKey: AUDIO_KEY,
           checklistKey: CHECK_KEY,

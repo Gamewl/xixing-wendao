@@ -20,11 +20,54 @@ export type DebugSceneName =
   | 'BootScene'
   | 'BootError'
   | 'MainMenuScene'
+  | 'RankingScene'
   | 'WorldMapScene'
   | 'BattleScene'
   | 'TrainingScene'
   | 'CodexScene'
   | 'CombatScene';
+
+/** 账号与同步调试状态（不含任何密码/令牌）。 */
+export interface DebugAccount {
+  phase: 'checking' | 'guest' | 'authenticated' | 'expired';
+  userId: string | null;
+  username: string | null;
+  nickname: string | null;
+  rankingVisible: boolean | null;
+  sync: 'guest' | 'synced' | 'syncing' | 'pending' | 'offline' | 'error' | 'auth-expired';
+  serviceAvailable: boolean;
+  error: string | null;
+  lastSyncedAt: string | null;
+}
+
+export interface DebugRankingRow {
+  rank: number;
+  nickname: string;
+  isSelf: boolean;
+  title?: string;
+  honor?: number;
+  totalStars?: number;
+  clearedCombos?: number;
+  litLevels?: number;
+  playerLevel?: number;
+  stars?: number;
+  achievedAt?: string;
+}
+
+export interface DebugRanking {
+  tab: 'overall' | 'level';
+  status: 'loading' | 'ready' | 'error';
+  error: string | null;
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+  rows: DebugRankingRow[];
+  me: DebugRankingRow | null;
+  nan: number;
+  difficulty: Difficulty;
+  pickerOpen: boolean;
+}
 
 export interface DebugMenu {
   litCount: number;
@@ -359,6 +402,8 @@ export interface DebugSnapshot {
   training: DebugTraining | null;
   codex: DebugCodex | null;
   combat: DebugCombat | null;
+  ranking: DebugRanking | null;
+  account: DebugAccount | null;
   error: string | null;
   bank: {
     loaded: boolean;
@@ -387,6 +432,8 @@ interface InternalState {
   training: DebugTraining | null;
   codex: DebugCodex | null;
   combat: DebugCombat | null;
+  ranking: DebugRanking | null;
+  account: DebugAccount | null;
   error: string | null;
 }
 
@@ -402,6 +449,8 @@ const emptyState = (): InternalState => ({
   training: null,
   codex: null,
   combat: null,
+  ranking: null,
+  account: null,
   error: null,
 });
 
@@ -409,7 +458,8 @@ let state: InternalState = emptyState();
 
 /** 每个场景 create() 时调用，清掉上一场景的调试信息。 */
 export function resetDebugScene(scene: DebugSceneName, title: string | null = null): void {
-  state = { ...emptyState(), scene, title };
+  // 账号/同步状态跨场景保留（由账号服务主动 patch，不随场景切换丢失）。
+  state = { ...emptyState(), scene, title, account: state.account };
 }
 
 export function patchDebug(patch: Partial<InternalState>): void {
@@ -440,6 +490,8 @@ export function getDebugSnapshot(): DebugSnapshot {
     training: state.training,
     codex: state.codex,
     combat: state.combat,
+    ranking: state.ranking,
+    account: state.account,
     error: state.error,
     bank: {
       loaded: bank !== null,

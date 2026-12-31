@@ -1,9 +1,11 @@
 import Phaser from 'phaser';
 import './style.css';
+import './ui/accountDialog.css';
 import { GAME_HEIGHT, GAME_WIDTH } from './config/gameConfig';
 import { BootScene } from './scenes/BootScene';
 import { CodexScene } from './scenes/CodexScene';
 import { MainMenuScene } from './scenes/MainMenuScene';
+import { RankingScene } from './scenes/RankingScene';
 import { TrainingScene } from './scenes/TrainingScene';
 import { WorldMapScene } from './scenes/WorldMapScene';
 import { CombatScene } from './scenes/CombatScene';
@@ -39,7 +41,15 @@ async function bootGame(): Promise<void> {
     },
     disableContextMenu: true,
     banner: false,
-    scene: [BootScene, MainMenuScene, WorldMapScene, CombatScene, TrainingScene, CodexScene],
+    scene: [
+      BootScene,
+      MainMenuScene,
+      RankingScene,
+      WorldMapScene,
+      CombatScene,
+      TrainingScene,
+      CodexScene,
+    ],
   };
 
   const game = new Phaser.Game(config);

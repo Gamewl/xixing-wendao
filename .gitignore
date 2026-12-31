@@ -16,6 +16,9 @@ playwright-report/
 .tmp-build/
 *.tsbuildinfo
 
+# V2.1 账号与排行榜：服务端 SQLite 数据（含密码哈希/会话，绝不入库）
+server-data/
+
 # V2.0 仓库瘦身：源素材母带/草稿不入库（运行期素材在 assets/ 与 音乐/ 成品目录）
 .tmp-*
 **/母带/
