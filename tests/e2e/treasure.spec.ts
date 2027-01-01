@@ -1104,6 +1104,9 @@ test.describe('V2.4 宝物战斗与掉落', () => {
     expect(snap.combat!.treasureStats).toEqual({ atkPct: 0, defPct: 0, hpPct: 0 });
     const artifactAction = snap.combat!.actions.find((a) => a.kind === 'artifact')!;
     expect(artifactAction).toMatchObject({ label: '宝物', enabled: false });
+    // V2.4.1：未携带宝物时按钮/行动仍带 icon（artifact），只是禁用 + hint。
+    expect(artifactAction.icon).toBe('artifact');
+    expect(snap.buttons['action-artifact']!.icon).toBe('artifact');
     expect(artifactAction.hint).toContain('未携带宝物');
     expect(artifactAction.hint).toContain('西游法宝录');
     expect(snap.buttons['action-artifact']!.enabled).toBe(false);

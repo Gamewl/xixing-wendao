@@ -830,3 +830,68 @@ describe('V2.4 宝物：executeSystemAction 携带执行与领域兜底', () => 
     expect(s.combo).toBe(1);
   });
 });
+
+describe('V2.4.1 附加效果表现归因：fromExtraEffect 仅标记 extraEffects 的伤害事件', () => {
+  it('火尖枪：主伤害事件无 fromExtraEffect（字段不出现）；附加灼烧只加状态、不新增 damage 事件', () => {
+    const s = battle({ party: [statsForLevel(wukong, 1)], enemies: [enemy('e1', '妖', 600, 18, 5)] });
+    s.treasureLoadout = ['huojian-qiang'];
+    resolvePartyAction(s, { kind: 'artifact', actorId: 'wukong', targetId: 'e1', entryId: 'huojian-qiang' }, true);
+    const damages = s.events.filter((e) => e.type === 'damage');
+    expect(damages).toHaveLength(1);
+    expect(damages[0]!.fromExtraEffect).toBeUndefined();
+    expect('fromExtraEffect' in damages[0]!).toBe(false);
+    expect(damages[0]).toMatchObject({ targetId: 'e1', element: 'fire', amount: 280 });
+    // 灼烧为 status 类附加效果：不新增 damage 事件（敌方回合 tickStatuses 时才结算）。
+    expect(s.enemies[0]!.statuses.find((x) => x.kind === 'burn')).toEqual({ kind: 'burn', turnsLeft: 2, magnitude: 12 });
+    expect(s.enemies[0]!.hp).toBe(320);
+  });
+
+  it('阴阳二气瓶：主效果控制不产伤害；附加火伤事件 fromExtraEffect===true、element=fire、amount 不变', () => {
+    const s = battle({ enemies: [enemy('e1', '妖', 600, 18, 5)] });
+    s.treasureLoadout = ['yinyang-erqi-ping'];
+    resolvePartyAction(s, { kind: 'artifact', actorId: 'wukong', targetId: 'e1', entryId: 'yinyang-erqi-ping' }, true);
+    const damages = s.events.filter((e) => e.type === 'damage');
+    // 双人队每题比例 1/6：ceil(600 × 1/6 × 1.2) = 120（与 V2.4 既有数值一致）。
+    expect(damages).toHaveLength(1);
+    expect(damages[0]).toMatchObject({ targetId: 'e1', amount: 120, element: 'fire', fromExtraEffect: true });
+    expect(damages.some((e) => e.fromExtraEffect !== true)).toBe(false);
+    // 规则结果不变：气血 600−120=480、眩晕 2 回合照常生效。
+    expect(s.enemies[0]!.hp).toBe(480);
+    expect(s.enemies[0]!.statuses).toEqual([{ kind: 'stun', turnsLeft: 2, magnitude: 0.3 }]);
+    expect(s.events.some((e) => e.type === 'ko')).toBe(false);
+  });
+
+  it('蟠龙拐杖：主伤害无 fromExtraEffect；附加护法为状态、不产生额外 damage 事件', () => {
+    const s = battle({ party: [statsForLevel(wukong, 1)], enemies: [enemy('e1', '妖', 600, 18, 5)] });
+    s.treasureLoadout = ['panlong-guaizhang'];
+    resolvePartyAction(s, { kind: 'artifact', actorId: 'wukong', targetId: 'e1', entryId: 'panlong-guaizhang' }, true);
+    const damages = s.events.filter((e) => e.type === 'damage');
+    expect(damages).toHaveLength(1);
+    expect(damages[0]!.fromExtraEffect).toBeUndefined();
+    expect(damages[0]).toMatchObject({ targetId: 'e1', amount: 260 });
+    expect(s.party[0]!.statuses).toEqual([{ kind: 'guard', turnsLeft: 2, magnitude: 0 }]);
+    expect(s.party[0]!.hp).toBe(s.party[0]!.maxHp);
+  });
+
+  it('既有调用方不传 meta：普攻/技能/宝物的主效果伤害事件均保持原样（不带 fromExtraEffect 字段）', () => {
+    const attack = battle();
+    resolvePartyAction(attack, { kind: 'attack', actorId: 'wukong', targetId: 'e1' }, true);
+    const attackDamage = attack.events.find((e) => e.type === 'damage')!;
+    expect(attackDamage.fromExtraEffect).toBeUndefined();
+    expect('fromExtraEffect' in attackDamage).toBe(false);
+
+    const skill = battle();
+    skill.qi = 60;
+    resolvePartyAction(skill, { kind: 'skill', actorId: 'wukong', targetId: 'e1', entryId: 'jingubang-fa' }, true);
+    const skillDamage = skill.events.find((e) => e.type === 'damage')!;
+    expect(skillDamage.fromExtraEffect).toBeUndefined();
+    expect(skillDamage.amount).toBeGreaterThan(0);
+
+    const plainTreasure = battle();
+    plainTreasure.treasureLoadout = ['zijin-honghulu'];
+    resolvePartyAction(plainTreasure, { kind: 'artifact', actorId: 'wukong', targetId: 'e1', entryId: 'zijin-honghulu' }, true);
+    // 紫金红葫芦无 extraEffects：控制效果不产伤害事件。
+    expect(plainTreasure.events.some((e) => e.type === 'damage')).toBe(false);
+    expect(plainTreasure.enemies[0]!.statuses).toEqual([{ kind: 'stun', turnsLeft: 1, magnitude: 0.3 }]);
+  });
+});

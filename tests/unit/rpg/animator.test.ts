@@ -4,6 +4,7 @@ import combatPresentationConfig from '../../../config/combat_presentation.json';
 import skillsRpgConfig from '../../../config/skills_rpg.json';
 import divineArtsConfig from '../../../config/divine_arts.json';
 import equipmentConfig from '../../../config/equipment.json';
+import treasuresConfig from '../../../config/treasures.json';
 import {
   beginPerformance,
   completePerformance,
@@ -19,10 +20,23 @@ import {
   type PerformanceInput,
   type PlanUnit,
 } from '../../../src/domain/rpg/animator';
-import type { CombatEvent } from '../../../src/domain/rpg/combat';
+import {
+  createCombat,
+  emptyMods,
+  resolvePartyAction,
+  type CombatEvent,
+  type UnitStats,
+} from '../../../src/domain/rpg/combat';
+import { buildExtraEffectCues } from '../../../src/domain/rpg/effectCues';
+// 注册四体系执行器：让 resolvePartyAction 走真实宝物/技能执行路径（与运行时一致）。
+import '../../../src/domain/rpg/systems';
+import type { SystemEffectSpec } from '../../../src/config/gameConfig';
 
 const ANIMS = animsConfig as unknown as AnimConfig;
 const PRES = combatPresentationConfig as unknown as CombatPresentationConfig;
+const TREASURE_CATALOG = (treasuresConfig as unknown as {
+  treasures: { id: string; name: string; extraEffects?: SystemEffectSpec[] }[];
+}).treasures;
 
 function baseUnits(archetype = 'demon'): Record<string, PlanUnit> {
   return {
@@ -867,5 +881,447 @@ describe('打斗表现时间轴（issue #1，纯逻辑）', () => {
     expect(sealed).toBeTruthy();
     expect(sealed!.reactions.some((r) => r.kind === 'seal' && r.targetId === 'sun-wukong')).toBe(true);
     expect(sealed!.reactions.some((r) => r.targetId === 'e1' || r.targetId === 'e2')).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// V2.4.1 附加效果演出（effectCues → 时间轴；真实 PRES 映射 + 真实领域事件）
+// ---------------------------------------------------------------------------
+
+function extraCuesFor(entryId: string) {
+  return buildExtraEffectCues(TREASURE_CATALOG.find((t) => t.id === entryId)?.extraEffects);
+}
+
+interface ExtraDomain {
+  events: CombatEvent[];
+  units: Record<string, PlanUnit>;
+  actorId: string;
+  targetId: string;
+}
+
+/** 用真实领域引擎跑一次宝物行动，拿到真实事件顺序（含 fromExtraEffect 归因）与单位存活快照。 */
+function extraDomain(
+  entryId: string,
+  options: { correct?: boolean; enemyMaxHp?: number; enemyHp?: number } = {},
+): ExtraDomain {
+  const actorId = 'sun-wukong';
+  const targetId = 'e1';
+  const actor: UnitStats = {
+    id: actorId,
+    name: '孙悟空',
+    portraitKey: '孙悟空',
+    level: 1,
+    maxHp: 160,
+    hp: 160,
+    atk: 40,
+    def: 20,
+    hit: 100,
+    isCore: false,
+    isEnemy: false,
+    statuses: [],
+    mods: emptyMods(),
+  };
+  const enemyMaxHp = options.enemyMaxHp ?? 600;
+  const enemyHp = options.enemyHp ?? enemyMaxHp;
+  const enemyUnit: UnitStats = {
+    id: 'e1',
+    name: '妖',
+    portraitKey: '妖',
+    level: 1,
+    maxHp: enemyMaxHp,
+    hp: enemyHp,
+    atk: 20,
+    def: 5,
+    hit: 90,
+    isCore: false,
+    isEnemy: true,
+    statuses: [],
+    mods: emptyMods(),
+  };
+  const state = createCombat({
+    nan: 30,
+    difficulty: '基础',
+    party: [actor],
+    enemies: [enemyUnit],
+    rng: () => 0.5,
+  });
+  state.treasureLoadout = [entryId];
+  resolvePartyAction(state, { kind: 'artifact', actorId, targetId, entryId }, options.correct ?? true);
+  const units: Record<string, PlanUnit> = {};
+  for (const unit of [...state.party, ...state.enemies]) {
+    units[unit.id] = { id: unit.id, team: unit.isEnemy ? 'enemy' : 'party', alive: unit.hp > 0 };
+  }
+  return { events: state.events, units, actorId, targetId };
+}
+
+function artifactInput(entryId: string, domain: ExtraDomain, overrides: Partial<PerformanceInput> = {}): PerformanceInput {
+  const def = TREASURE_CATALOG.find((t) => t.id === entryId);
+  return partyInput({
+    actorId: domain.actorId,
+    actionKind: 'artifact',
+    targetId: domain.targetId,
+    entryId,
+    entryName: def?.name ?? entryId,
+    correct: true,
+    combo: 1,
+    events: domain.events,
+    units: domain.units,
+    eligibleTargetIds: ['e1'],
+    extraEffects: extraCuesFor(entryId),
+    ...overrides,
+  });
+}
+
+describe('V2.4.1 附加效果演出：effectCues → 时间轴（真实 PRES 映射 + 实际事件）', () => {
+  it('火尖枪：burn cue 标签在 hitFrame+64、目标 e1、payload 完整；灼烧反应飘字增强为「灼烧 12/回合」', () => {
+    const domain = extraDomain('huojian-qiang');
+    expect(domain.events.filter((e) => e.type === 'damage')).toHaveLength(1);
+    const plan = planPerformance(createCombatAnimator(), artifactInput('huojian-qiang', domain), ANIMS, PRES);
+
+    const cueBeats = plan.beats.filter((b) => b.channel === 'label' && b.source === 'extra');
+    expect(cueBeats).toHaveLength(1);
+    const cue = cueBeats[0]!;
+    expect(cue).toMatchObject({
+      at: plan.hitFrame + 64,
+      actorId: 'sun-wukong',
+      targetId: 'e1',
+      text: '附加效果 · 灼烧',
+      extra: {
+        label: '灼烧',
+        detail: '每回合 12 点伤害 · 持续 2 回合',
+        icon: 'burn',
+        tone: 'fire',
+        kind: 'status',
+        status: 'burn',
+        targetIds: ['e1'],
+      },
+    });
+    expect(cue.extra!.detail).toContain('每回合 12 点伤害');
+    expect(cue.extra!.detail).toContain('持续 2 回合');
+    // 主命中仍在 hitFrame；burn 反应仍在（目标/时刻不变），仅 popup 文本被增强。
+    const hitReactions = plan.reactions.filter((r) => r.kind === 'hit');
+    expect(hitReactions).toHaveLength(1);
+    expect(hitReactions[0]).toMatchObject({ at: plan.hitFrame, targetId: 'e1' });
+    const burnReactions = plan.reactions.filter((r) => r.kind === 'burn');
+    expect(burnReactions).toHaveLength(1);
+    expect(burnReactions[0]).toMatchObject({ targetId: 'e1', at: plan.hitFrame + 80 });
+    const burnPopups = plan.beats.filter((b) => b.channel === 'popup' && b.reaction === 'burn');
+    expect(burnPopups).toHaveLength(1);
+    expect(burnPopups[0]).toMatchObject({ targetId: 'e1', text: '灼烧 12/回合', at: burnReactions[0]!.at });
+    expect(plan.beats.some((b) => b.channel === 'fx' && b.fx === 'fx-burn-flames' && b.at === burnReactions[0]!.at)).toBe(true);
+    expect(plan.duration).toBeGreaterThan(plan.hitFrame);
+  });
+
+  it('蟠龙拐杖：guard cue 目标=行动者、detail 含「替队友挡下攻击」；护法反应 target=self 且飘字「护法 2 回合」', () => {
+    const domain = extraDomain('panlong-guaizhang');
+    const plan = planPerformance(createCombatAnimator(), artifactInput('panlong-guaizhang', domain), ANIMS, PRES);
+    const cue = plan.beats.find((b) => b.channel === 'label' && b.source === 'extra')!;
+    expect(cue).toBeTruthy();
+    expect(cue).toMatchObject({
+      at: plan.hitFrame + 64,
+      actorId: 'sun-wukong',
+      targetId: 'sun-wukong',
+      text: '附加效果 · 护法',
+      extra: {
+        label: '护法',
+        detail: '替队友挡下攻击 · 持续 2 回合',
+        icon: 'guard',
+        tone: 'guard',
+        kind: 'status',
+        status: 'guard',
+        targetIds: ['sun-wukong'],
+      },
+    });
+    expect(cue.extra!.detail).toContain('替队友挡下攻击');
+    const guardReactions = plan.reactions.filter((r) => r.kind === 'guard');
+    expect(guardReactions).toHaveLength(1);
+    expect(guardReactions[0]).toMatchObject({ targetId: 'sun-wukong', at: plan.hitFrame + 80 });
+    const guardPopups = plan.beats.filter((b) => b.channel === 'popup' && b.reaction === 'guard');
+    expect(guardPopups).toHaveLength(1);
+    expect(guardPopups[0]).toMatchObject({ targetId: 'sun-wukong', text: '护法 2 回合', at: guardReactions[0]!.at });
+    // 护法反应自身的特效/目标仍是自身（未被附加 cue 的 target 解析改到敌方）。
+    expect(plan.beats.some((b) => b.channel === 'fx' && b.fx === 'fx-guard-aura' && b.targetId === 'sun-wukong')).toBe(true);
+  });
+
+  it('阴阳二气瓶：附加火伤独立演出（hitFrame+220），cue 火伤 / 火焰 FX / 灼烧音 / 「附加火伤 -N」/ hpOps 投影 / duration 延长', () => {
+    const domain = extraDomain('yinyang-erqi-ping');
+    const extraEvent = domain.events.find((e) => e.type === 'damage' && e.fromExtraEffect)!;
+    expect(extraEvent).toMatchObject({ targetId: 'e1', element: 'fire', fromExtraEffect: true });
+    const amount = extraEvent.amount!;
+    expect(amount).toBe(240); // 单队 1/3 比例 × 1.2 × 600 = 240（数值与 V2.4 一致）
+    const snapshot = {
+      units: { 'sun-wukong': { hp: 160, maxHp: 160 }, e1: { hp: 600, maxHp: 600 } },
+      qi: 0,
+      maxQi: 100,
+      combo: 1,
+      round: 1,
+    };
+    const plan = planPerformance(
+      createCombatAnimator(),
+      artifactInput('yinyang-erqi-ping', domain, { snapshot }),
+      ANIMS,
+      PRES,
+    );
+    const at = plan.hitFrame + 220;
+    expect(at).toBeGreaterThan(plan.hitFrame + 150);
+
+    // 附加伤害不占主命中：hitFrame 无 hit 反应；唯一 hit 反应在 at。
+    const hitReactions = plan.reactions.filter((r) => r.kind === 'hit');
+    expect(hitReactions).toHaveLength(1);
+    expect(hitReactions[0]).toMatchObject({ at, targetId: 'e1', amount });
+    // 主效果眩晕反应仍在 +80，未被附加伤害替换。
+    expect(plan.reactions.some((r) => r.kind === 'stun' && r.targetId === 'e1' && r.at === plan.hitFrame + 80)).toBe(true);
+
+    // cue label 在 at-20：附加效果 · 火伤（kind damage / icon fire / tone fire / 无 status）。
+    const cue = plan.beats.find((b) => b.channel === 'label' && b.source === 'extra')!;
+    expect(cue).toBeTruthy();
+    expect(cue).toMatchObject({
+      at: at - 20,
+      actorId: 'sun-wukong',
+      targetId: 'e1',
+      text: '附加效果 · 火伤',
+      extra: {
+        label: '火伤',
+        detail: '120% 火属性伤害',
+        icon: 'fire',
+        tone: 'fire',
+        kind: 'damage',
+        targetIds: ['e1'],
+      },
+    });
+    expect(cue.extra!.status).toBeUndefined();
+
+    // 主题 FX/SFX（source=extra）+ addReaction 的受击/命中音（source=reaction）。
+    expect(plan.beats.some((b) => b.channel === 'fx' && b.fx === 'fx-burn-flames' && b.at === at && b.source === 'extra')).toBe(true);
+    expect(plan.beats.some((b) => b.channel === 'sfx' && b.sfx === 'combat2-burn' && b.at === at && b.source === 'extra')).toBe(true);
+    expect(plan.sfx).toContain('combat2-burn');
+    expect(plan.sfx).toContain('combat2-hit');
+    expect(plan.sfx).toContain('combat2-hurt-enemy');
+
+    // 飘字「附加火伤 -240」在 at（hit 反应；tone=damage）。
+    const popups = plan.beats.filter((b) => b.channel === 'popup' && b.reaction === 'hit');
+    expect(popups).toHaveLength(1);
+    expect(popups[0]).toMatchObject({ at, targetId: 'e1', text: `附加火伤 -${amount}`, amount, tone: 'damage' });
+
+    // hpOps 投影：hitFrame / +80 仍为 600；at 时扣至 600-amount。
+    const syncs = plan.beats.filter((b) => b.channel === 'sync' && b.view);
+    expect(syncs.find((b) => b.at === plan.hitFrame)!.view!.hp.e1).toBe(600);
+    expect(syncs.find((b) => b.at === plan.hitFrame + 80)!.view!.hp.e1).toBe(600);
+    const syncExtra = syncs.find((b) => b.at === at);
+    expect(syncExtra, '附加伤害时刻应有 sync 投影').toBeTruthy();
+    expect(syncExtra!.view!.hp.e1).toBe(600 - amount);
+
+    // duration 覆盖附加伤害与其收势。
+    expect(plan.duration).toBeGreaterThan(at);
+  });
+
+  it('阴阳二气瓶击杀：KO 排在附加伤害之后（at+220 → KO at+300），duration 覆盖 KO', () => {
+    const domain = extraDomain('yinyang-erqi-ping', { enemyMaxHp: 100, enemyHp: 40 });
+    const extraEvent = domain.events.find((e) => e.type === 'damage' && e.fromExtraEffect)!;
+    expect(extraEvent.amount).toBe(40);
+    expect(domain.events.some((e) => e.type === 'ko' && e.targetId === 'e1')).toBe(true);
+    const plan = planPerformance(createCombatAnimator(), artifactInput('yinyang-erqi-ping', domain), ANIMS, PRES);
+    const hit = plan.reactions.find((r) => r.kind === 'hit' && r.targetId === 'e1')!;
+    const ko = plan.reactions.find((r) => r.kind === 'ko-enemy' && r.targetId === 'e1')!;
+    expect(hit.at).toBe(plan.hitFrame + 220);
+    expect(ko).toBeTruthy();
+    expect(ko.at).toBeGreaterThan(hit.at);
+    expect(ko.at).toBeGreaterThanOrEqual(hit.at + 80);
+    expect(plan.duration).toBeGreaterThan(ko.at);
+    expect(plan.beats.some((b) => b.channel === 'label' && b.source === 'extra' && b.text === '附加效果 · 火伤')).toBe(true);
+  });
+
+  it('非伤害 cue 顺序：跳过 damage cue，多个非伤害 cue 按 hitFrame+64+idx*90 递增；target 按 statusTargets/target 解析', () => {
+    const domain = extraDomain('huojian-qiang');
+    const burn = extraCuesFor('huojian-qiang')[0]!;
+    const guard = extraCuesFor('panlong-guaizhang')[0]!;
+    const fireDamage = extraCuesFor('yinyang-erqi-ping')[0]!;
+    const plan = planPerformance(
+      createCombatAnimator(),
+      artifactInput('huojian-qiang', domain, { extraEffects: [burn, fireDamage, guard] }),
+      ANIMS,
+      PRES,
+    );
+    const cueBeats = plan.beats.filter((b) => b.channel === 'label' && b.source === 'extra');
+    expect(cueBeats.map((b) => b.text)).toEqual(['附加效果 · 灼烧', '附加效果 · 护法']);
+    expect(cueBeats.map((b) => b.at)).toEqual([plan.hitFrame + 64, plan.hitFrame + 154]);
+    expect(cueBeats[0]).toMatchObject({ targetId: 'e1', extra: { label: '灼烧', targetIds: ['e1'] } });
+    // 火尖枪 entry 无 guard 的 statusTargets → 回退 cue.target='self' → 目标为行动者。
+    expect(cueBeats[1]).toMatchObject({ targetId: 'sun-wukong', extra: { label: '护法', targetIds: ['sun-wukong'] } });
+  });
+
+  it('失败答题：无 cue label、无附加反应/飘字（合成 fromExtraEffect 事件在失败时同样被抑制）', () => {
+    const domain = extraDomain('huojian-qiang', { correct: false });
+    // 失败：敌方目标不受伤害（仅我方被反击，属既有规则）；无 fromExtraEffect 事件。
+    expect(domain.events.some((e) => e.type === 'damage' && e.targetId === 'e1')).toBe(false);
+    expect(domain.events.some((e) => e.type === 'damage' && e.fromExtraEffect)).toBe(false);
+    const plan = planPerformance(
+      createCombatAnimator(),
+      artifactInput('huojian-qiang', domain, { correct: false, combo: 0 }),
+      ANIMS,
+      PRES,
+    );
+    expect(plan.beats.some((b) => b.source === 'extra')).toBe(false);
+    expect(plan.beats.some((b) => b.channel === 'label' && (b.text ?? '').includes('附加效果'))).toBe(false);
+    expect(plan.beats.some((b) => b.channel === 'popup' && b.text === '灼烧 12/回合')).toBe(false);
+    expect(plan.reactions.some((r) => r.kind === 'burn')).toBe(false);
+
+    const synthetic = planPerformance(
+      createCombatAnimator(),
+      partyInput({
+        actorId: 'sun-wukong',
+        actionKind: 'artifact',
+        entryId: 'yinyang-erqi-ping',
+        entryName: '阴阳二气瓶',
+        correct: false,
+        combo: 0,
+        events: [{ type: 'damage', targetId: 'e1', amount: 120, element: 'fire', fromExtraEffect: true }],
+        extraEffects: extraCuesFor('yinyang-erqi-ping'),
+      }),
+      ANIMS,
+      PRES,
+    );
+    expect(synthetic.beats.some((b) => b.source === 'extra')).toBe(false);
+    expect(synthetic.reactions.some((r) => r.kind === 'hit')).toBe(false);
+    expect(synthetic.beats.some((b) => b.channel === 'popup' && (b.text ?? '').includes('附加火伤'))).toBe(false);
+  });
+
+  it('reduced：附加 cue label 归 0 且保留 extra payload；灼烧/附加火伤 popup 保留；通道仍在允许集合、无 fx', () => {
+    const firePlan = planPerformance(
+      createCombatAnimator({ reducedMotion: true }),
+      artifactInput('huojian-qiang', extraDomain('huojian-qiang')),
+      ANIMS,
+      PRES,
+    );
+    expect(firePlan.mode).toBe('reduced');
+    expect(firePlan.beats.every((b) => ['label', 'sfx', 'flash', 'popup', 'sync'].includes(b.channel))).toBe(true);
+    const fireCue = firePlan.beats.find((b) => b.channel === 'label' && b.source === 'extra')!;
+    expect(fireCue).toBeTruthy();
+    expect(fireCue.at).toBe(0);
+    expect(fireCue.extra).toMatchObject({
+      label: '灼烧',
+      detail: '每回合 12 点伤害 · 持续 2 回合',
+      icon: 'burn',
+      tone: 'fire',
+      kind: 'status',
+      status: 'burn',
+      targetIds: ['e1'],
+    });
+    const burnPopup = firePlan.beats.find((b) => b.channel === 'popup' && b.reaction === 'burn')!;
+    expect(burnPopup).toMatchObject({ text: '灼烧 12/回合' });
+
+    const yinDomain = extraDomain('yinyang-erqi-ping');
+    const extraAmount = yinDomain.events.find((e) => e.type === 'damage' && e.fromExtraEffect)!.amount!;
+    const yinPlan = planPerformance(
+      createCombatAnimator({ reducedMotion: true }),
+      artifactInput('yinyang-erqi-ping', yinDomain),
+      ANIMS,
+      PRES,
+    );
+    expect(yinPlan.beats.some((b) => b.channel === 'fx')).toBe(false);
+    expect(
+      yinPlan.beats.some((b) => b.channel === 'label' && b.source === 'extra' && b.text === '附加效果 · 火伤' && b.at === 0),
+    ).toBe(true);
+    expect(
+      yinPlan.beats.some((b) => b.channel === 'popup' && b.reaction === 'hit' && b.text === `附加火伤 -${extraAmount}`),
+    ).toBe(true);
+  });
+
+  it('fast：beats 清空、仅保留 keepSfx；无附加 cue 演出', () => {
+    const firePlan = planPerformance(
+      createCombatAnimator({ fastCombat: true }),
+      artifactInput('huojian-qiang', extraDomain('huojian-qiang')),
+      ANIMS,
+      PRES,
+    );
+    expect(firePlan.fast).toBe(true);
+    expect(firePlan.beats).toHaveLength(0);
+    expect(firePlan.duration).toBe(0);
+    expect(firePlan.sfx.every((id) => ANIMS.fastCombat.keepSfx.includes(id))).toBe(true);
+
+    const yinPlan = planPerformance(
+      createCombatAnimator({ fastCombat: true }),
+      artifactInput('yinyang-erqi-ping', extraDomain('yinyang-erqi-ping')),
+      ANIMS,
+      PRES,
+    );
+    expect(yinPlan.fast).toBe(true);
+    expect(yinPlan.beats).toHaveLength(0);
+    expect(yinPlan.sfx.every((id) => ANIMS.fastCombat.keepSfx.includes(id))).toBe(true);
+  });
+
+  it('无附加效果条目（紫金红葫芦）：传/不传 cues 计划完全一致，无 source=extra beat、不改默认眩晕飘字', () => {
+    const domain = extraDomain('zijin-honghulu');
+    expect(extraCuesFor('zijin-honghulu')).toEqual([]);
+    const withCues = planPerformance(createCombatAnimator(), artifactInput('zijin-honghulu', domain), ANIMS, PRES);
+    const withoutCues = planPerformance(
+      createCombatAnimator(),
+      partyInput({
+        actorId: 'sun-wukong',
+        actionKind: 'artifact',
+        targetId: 'e1',
+        entryId: 'zijin-honghulu',
+        entryName: '紫金红葫芦',
+        correct: true,
+        combo: 1,
+        events: domain.events,
+        units: domain.units,
+        eligibleTargetIds: ['e1'],
+      }),
+      ANIMS,
+      PRES,
+    );
+    expect(withCues.duration).toBe(withoutCues.duration);
+    expect(withCues.hitFrame).toBe(withoutCues.hitFrame);
+    expect(withCues.reactions).toEqual(withoutCues.reactions);
+    expect(withCues.beats).toEqual(withoutCues.beats);
+    expect(withCues.sfx).toEqual(withoutCues.sfx);
+    expect(withCues.beats.some((b) => b.source === 'extra' || b.extra !== undefined)).toBe(false);
+    expect(withCues.reactions.some((r) => r.kind === 'stun' && r.targetId === 'e1')).toBe(true);
+    // 无附加 cue 的条目：眩晕飘字不被「附加效果」口径改写（保持原默认文案，不是「定身 2 回合」）。
+    const stunPopup = withCues.beats.find((b) => b.channel === 'popup' && b.reaction === 'stun');
+    expect(stunPopup?.text).toBeTruthy();
+    expect(stunPopup?.text).not.toBe('定身 2 回合');
+  });
+
+  it('主效果状态飘字增强：传 statusPopups 时打上回合数（定身 1 回合 / 护盾 1 回合），缺省保持旧默认', () => {
+    const domain = extraDomain('zijin-honghulu');
+    const plain = planPerformance(createCombatAnimator(), artifactInput('zijin-honghulu', domain), ANIMS, PRES);
+    const enriched = planPerformance(
+      createCombatAnimator(),
+      artifactInput('zijin-honghulu', domain, { statusPopups: { stun: '定身 1 回合' } }),
+      ANIMS,
+      PRES,
+    );
+    const plainStun = plain.beats.find((b) => b.channel === 'popup' && b.reaction === 'stun');
+    const enrichedStun = enriched.beats.find((b) => b.channel === 'popup' && b.reaction === 'stun');
+    expect(plainStun?.text).toBeTruthy();
+    expect(plainStun?.text).not.toBe('定身 1 回合');
+    expect(enrichedStun).toMatchObject({ text: '定身 1 回合', reaction: 'stun', targetId: 'e1' });
+    // 反应 kind/目标/时刻与不传时完全一致（只改飘字文本）。
+    expect(enriched.reactions).toEqual(plain.reactions);
+
+    // 全队护盾（袈裟护体）：5 名队员飘字统一为「护盾 1 回合」（不改目标/时刻）。
+    const skillInput = (extra: Partial<PerformanceInput> = {}): PerformanceInput =>
+      partyInput({
+        actorId: 'tang-sanzang',
+        actionKind: 'skill',
+        entryId: 'jiasha-huti',
+        entryName: '袈裟护体',
+        events: [{ type: 'action-start', actorId: 'tang-sanzang', actionKind: 'skill', entryId: 'jiasha-huti', text: '' }],
+        ...extra,
+      });
+    const shieldPlain = planPerformance(createCombatAnimator(), skillInput(), ANIMS, PRES);
+    const shieldEnriched = planPerformance(
+      createCombatAnimator(),
+      skillInput({ statusPopups: { shield: '护盾 1 回合' } }),
+      ANIMS,
+      PRES,
+    );
+    const enrichedShieldPopups = shieldEnriched.beats.filter((b) => b.channel === 'popup' && b.reaction === 'shield');
+    expect(enrichedShieldPopups.length).toBeGreaterThanOrEqual(4);
+    expect(enrichedShieldPopups.every((b) => b.text === '护盾 1 回合')).toBe(true);
+    expect(shieldPlain.beats.filter((b) => b.channel === 'popup' && b.reaction === 'shield').every((b) => b.text !== '护盾 1 回合')).toBe(true);
+    expect(shieldEnriched.reactions).toEqual(shieldPlain.reactions);
   });
 });

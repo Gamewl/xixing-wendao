@@ -26,6 +26,13 @@ function measureContext(): CanvasRenderingContext2D {
   return ctx;
 }
 
+/** 测量单行文本像素宽度（与 wrapTextByWidth 同一 Canvas 口径；V2.4.1 图标/效果胶囊布局用）。 */
+export function measureTextWidth(text: string, style: Pick<WrapStyle, 'fontSize' | 'fontFamily' | 'fontStyle'>): number {
+  const ctx = measureContext();
+  ctx.font = toFontCss({ fontSize: style.fontSize, fontFamily: style.fontFamily, fontStyle: style.fontStyle });
+  return ctx.measureText(text).width;
+}
+
 /**
  * 按像素宽度换行，适配中文（逐字断行），并尽量遵守标点避头尾。
  * Phaser 的自动换行对连续中文不友好，因此问答/解析文本统一通过此工具排版。

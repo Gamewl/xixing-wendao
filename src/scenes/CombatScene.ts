@@ -4,7 +4,9 @@ import {
   resetDebugScene,
   type DebugButton,
   type DebugCombat,
+  type DebugCombatExtraCue,
   type DebugCombatOption,
+  type DebugCombatPopup,
   type DebugCombatQuestion,
   type DebugCombatUnit,
   type DebugTreasureDrop,
@@ -78,6 +80,11 @@ import { assetLookup, portraitUrlsForNames, resolveAssetUrl } from '../services/
 import { loadAssetsWithFallback } from '../services/assetLoader';
 import { TEX } from '../ui/art';
 import { createButton, drawCornerBrackets, drawDiamond, drawPanel, showToast, type ButtonHandle } from '../ui/components';
+import { entryEffectChips, type EntryEffectChip } from '../ui/combatEffectChips';
+import { createActionIcon, createEntryBadge, createStatusChip, createStatusGlyph } from '../ui/entryIcons';
+import { rarityTone, statusIconMeta, type EntryIconSpec } from '../ui/entryIconMeta';
+import { loadTreasureSpritesheets, treasureTextureKey } from '../ui/treasureCodex';
+import { buildExtraEffectCues, type ExtraEffectCueInput } from '../domain/rpg/effectCues';
 import { audio } from '../services/audio';
 import {
   loadFxSettings,
@@ -91,7 +98,8 @@ import {
   resetCombatFxRuntimeStats,
   spawnCombatFx,
 } from '../ui/combatFx';
-import { spaced, wrapTextByWidth } from '../ui/text';
+import { measureTextWidth, spaced, wrapTextByWidth } from '../ui/text';
+import { choosePopupY, popupRectAt, type PopupRect } from '../ui/popupLayout';
 import { COLORS, CSS, FONTS } from '../ui/theme';
 import {
   QUESTION_ENEMY_ART_SCALE,
@@ -174,6 +182,13 @@ const POPUP_COLORS: Record<string, string> = {
   info: '#cfe3f2',
 };
 
+/** V2.4.1：状态类反应飘字需要加状态小图标（与持久状态徽章一致的图标字）。 */
+const STATUS_POPUP_ICON_KEYS = new Set([
+  'burn', 'stun', 'guard', 'shield', 'counter', 'attackDown', 'attackUp', 'defenseUp', 'dodge', 'sealed',
+]);
+/** 条目主效果/附加效果的结构（只取 effectCues 需要的字段）。 */
+type EffectSpecLike = NonNullable<Parameters<typeof buildExtraEffectCues>[0]>[number];
+
 interface UnitView {
   unit: UnitStats;
   container: Phaser.GameObjects.Container;
@@ -188,6 +203,8 @@ interface UnitView {
   hpBar: Phaser.GameObjects.Graphics;
   hpText: Phaser.GameObjects.Text;
   frame: Phaser.GameObjects.Graphics;
+  /** V2.4.1：持久状态徽章行（图标字 + 剩余回合；位于血条下方） */
+  statusRow: Phaser.GameObjects.Container;
   idleTween?: Phaser.Tweens.Tween;
   idleSwayTween?: Phaser.Tweens.Tween;
   /** 立绘基础缩放（动作缩放以它为基准） */
@@ -243,6 +260,8 @@ interface DebugPresentationPlan {
     passiveEntryId?: string;
     passiveMode?: string;
     view?: { hp: Record<string, number>; qi?: number; combo?: number; round?: number };
+    /** V2.4.1：附加效果提示载荷（source='extra' 的 label beat） */
+    extra?: { label: string; detail: string; icon: string; tone: string; kind: string; status?: string; targetIds: string[] };
   }[];
   passiveCues: { entryId: string; holderId: string; mode: string; label: string; at: number; reason?: string; element?: string }[];
   bossName: string | null;
@@ -258,6 +277,8 @@ interface QuestionUi {
   tag: string;
   /** 头部上下文，如「孙悟空 · 宝物 · 紫金红葫芦」「防守 · 红孩儿来袭」 */
   header: string;
+  /** V2.4.1：头部条目图标（技能/宝物/神通/道具；攻击/防守为 null） */
+  headerIcon: { kind: 'skill' | 'artifact' | 'divine' | 'item'; id: string; name?: string } | null;
   /** 作答后立即锁定（连点/键盘重复只结算一次） */
   locked: boolean;
   pending: { intent: { kind: ActionKind; actorId: string; targetId: string | null; entryId?: string }; correct?: undefined } | { defense: Parameters<typeof applyEnemyStep>[1] } | null;
@@ -326,6 +347,13 @@ export class CombatScene extends Phaser.Scene {
       usesLeft?: number;
       maxUses?: number;
       slot?: number;
+      /** V2.4.1：条目图标/效果标签（调试与渲染共用） */
+      iconKind?: 'artifact' | 'skill' | 'divine' | 'item';
+      iconGlyph?: string;
+      iconUsesArt?: boolean;
+      iconTone?: string;
+      rarity?: string;
+      effectChips?: { key: 'main' | 'extra'; text: string; tone: string }[];
     }[];
     closeRect: Rect;
   } | null = null;
@@ -341,6 +369,17 @@ export class CombatScene extends Phaser.Scene {
   private motionButton!: ButtonHandle;
   private presentationBusy = false;
   private lastPlanDebug: DebugPresentationPlan | null = null;
+  /** V2.4.1：本场已加载的宝物图标（序列帧）id；用于徽章真图/回退 */
+  private treasureArtLoaded = new Set<string>();
+  /** V2.4.1：当前屏幕上的「附加效果」提示卡（可能多条；带自动销毁计时） */
+  private extraCueCards: { container: Phaser.GameObjects.Container; timer: Phaser.Time.TimerEvent | null }[] = [];
+  private extraCueDebug: DebugCombatExtraCue | null = null;
+  private extraCuesShown = 0;
+  private extraCueSeq = 0;
+  /** V2.4.1：每个单位上一次的状态徽章签名（避免重复重建/tween 抖动） */
+  private statusBadgeSignatures = new Map<string, string>();
+  /** V2.4.1：当前存活飘字（用于避让与 debug.popups；含初始矩形、文案与销毁时刻） */
+  private activePopups: (DebugCombatPopup & PopupRect)[] = [];
   private failedFxWarned = new Set<string>();
   private sfxLog: string[] = [];
   private hitMarkers: { at: number; action: string; planId: string; sfx: string[] }[] = [];
@@ -420,6 +459,13 @@ export class CombatScene extends Phaser.Scene {
     this.playedEventCount = 0;
     this.presentationBusy = false;
     this.lastPlanDebug = null;
+    this.treasureArtLoaded = new Set<string>();
+    this.extraCueCards = [];
+    this.extraCueDebug = null;
+    this.extraCuesShown = 0;
+    this.extraCueSeq = 0;
+    this.statusBadgeSignatures = new Map<string, string>();
+    this.activePopups = [];
     this.failedFxWarned = new Set<string>();
     this.sfxLog = [];
     this.hitMarkers = [];
@@ -533,6 +579,7 @@ export class CombatScene extends Phaser.Scene {
     this.buildHud(nan, difficulty as Difficulty);
     this.buildRoster();
     this.buildActionMenu();
+    this.preloadTreasureIcons();
     this.updateRoster();
     this.updateDebug();
 
@@ -551,6 +598,10 @@ export class CombatScene extends Phaser.Scene {
       this.backdropToken += 1;
       this.finishRosterEntrance();
       this.releaseArtIdleWaiters();
+      this.clearExtraCueCards();
+      this.extraCueDebug = null;
+      this.statusBadgeSignatures.clear();
+      this.activePopups = [];
       this.pendingArtLoads = 0;
       this.pendingTicker = null;
       this.lastSyncView = null;
@@ -936,12 +987,14 @@ export class CombatScene extends Phaser.Scene {
     const coreMark = this.add
       .text(-46, -artHeight - 8, unit.isCore ? '核' : '', { fontFamily: FONTS.kai, fontSize: '16px', fontStyle: 'bold', color: '#ff9d8a' })
       .setOrigin(0.5);
+    // V2.4.1：状态徽章行（位于血条/气血数字下方；随单位收拢一起移动）。
+    const statusRow = this.add.container(0, 78);
     // 名牌底板：小圆角深色片（只垫在名字/血条下，不包围人物）
     const plate = this.add.graphics();
     plate.fillStyle(0x06121f, 0.46);
     plate.fillRoundedRect(-52, 8, 104, 60, 10);
     container.add([shadow, fallback]);
-    ui.add([frame, plate, name, hpBar, hpText, coreMark]);
+    ui.add([frame, plate, name, hpBar, hpText, coreMark, statusRow]);
     const view: UnitView = {
       unit,
       container,
@@ -953,6 +1006,7 @@ export class CombatScene extends Phaser.Scene {
       hpBar,
       hpText,
       frame,
+      statusRow,
       baseScale: 1,
       motionTweens: [],
       baseX: x,
@@ -1025,6 +1079,48 @@ export class CombatScene extends Phaser.Scene {
     }
   }
 
+  /** V2.4.1：条目图标规格（宝物带稀有度色调；技能/神通/道具走印章字映射）。 */
+  private entryIconSpec(
+    kind: 'skill' | 'artifact' | 'divine' | 'item' | ActionKind,
+    id: string | null | undefined,
+    name?: string,
+  ): EntryIconSpec {
+    if (kind === 'artifact' && id) {
+      const treasure = getTreasureEntries().find((t) => t.id === id);
+      const rarity = treasure?.rarity;
+      return { kind: 'artifact', id, name: treasure?.name ?? name, rarity, tone: rarityTone(rarity) };
+    }
+    const normalized = kind === 'skill' || kind === 'divine' || kind === 'item' ? kind : 'skill';
+    return { kind: normalized, id: id ?? undefined, name };
+  }
+
+  /**
+   * V2.4.1：预加载本场携带宝物的序列帧（图标徽章优先用真实宝物首帧）。
+   * 缺失/加载失败只回退为印章字徽章，不影响战斗；加载完成后若宝物菜单正开着则重建以换上真图。
+   */
+  private preloadTreasureIcons(): void {
+    const ids = [0, 1, 2]
+      .map((index) => this.battleTreasureSlots[index] ?? null)
+      .filter((id): id is string => Boolean(id));
+    if (ids.length === 0) return;
+    for (const id of ids) if (this.textures.exists(treasureTextureKey(id))) this.treasureArtLoaded.add(id);
+    const missing = ids.filter((id) => !this.treasureArtLoaded.has(id));
+    if (missing.length === 0) return;
+    void loadTreasureSpritesheets(this, missing)
+      .then((loaded) => {
+        if (!this.sys.isActive()) return;
+        for (const id of loaded) this.treasureArtLoaded.add(id);
+        if (loaded.size > 0 && this.menuUi?.kind === 'artifact') {
+          this.closeSystemMenu();
+          this.openSystemMenu('artifact');
+          this.updateDebug();
+        }
+      })
+      .catch(() => {
+        // 图标只是增强；加载失败回退印章徽章。
+      });
+  }
+
   private buildActionMenu(): void {
     this.actionButtons = [];
     ACTIONS.forEach((action, index) => {
@@ -1036,6 +1132,7 @@ export class CombatScene extends Phaser.Scene {
         label: action.label,
         variant: 'ghost',
         fontSize: 21,
+        icon: action.kind,
         onClick: () => this.chooseAction(action.kind),
         enabled: this.baseActionEnabled(action.kind),
       });
@@ -1135,7 +1232,50 @@ export class CombatScene extends Phaser.Scene {
           }
         }
       }
+      // V2.4.1：状态徽章（图标字 + 剩余回合）——演出进行中保持旧徽章，演出结束后统一刷新（避免提前剧透）。
+      if (!this.presentationBusy) this.updateStatusBadges(view, unit);
     }
+  }
+
+  /**
+   * V2.4.1：持久状态徽章（图标字 + 剩余回合）。
+   * - 位于血条/气血数字下方，随单位收拢一起移动；最多显示 5 个（当前配置实际 ≤3）。
+   * - 演出进行中不刷新（updateRoster 仅在 !presentationBusy 时调用），避免在附加效果演出前提前剧透；
+   *   演出结束后的 updateRoster 统一重建，新附加状态以轻微弹入强调（减弱动效/快速战斗即时）。
+   */
+  private updateStatusBadges(view: UnitView, unit: UnitStats): void {
+    const statuses = unit.hp > 0 ? unit.statuses.filter((s) => s.turnsLeft > 0).slice(0, 5) : [];
+    const sig = statuses.map((s) => `${s.kind}:${s.turnsLeft}`).join('|');
+    if (this.statusBadgeSignatures.get(unit.id) === sig) return;
+    const prevSig = this.statusBadgeSignatures.get(unit.id) ?? '';
+    const prevKinds = new Set(prevSig.split('|').filter(Boolean).map((part) => part.split(':')[0]!));
+    this.statusBadgeSignatures.set(unit.id, sig);
+    view.statusRow.removeAll(true);
+    if (statuses.length === 0) return;
+    const chips: { chip: Phaser.GameObjects.Container; width: number; kind: string }[] = [];
+    for (const status of statuses) {
+      const isNew = !prevKinds.has(status.kind);
+      const chip = createStatusChip(this, status.kind, status.turnsLeft, { height: 20, emphasize: isNew });
+      const bounds = chip.getBounds();
+      const w = Number.isFinite(bounds.width) && bounds.width > 0 ? bounds.width : 34;
+      const h = Number.isFinite(bounds.height) && bounds.height > 0 ? bounds.height : 20;
+      chip.setSize(w, h);
+      chips.push({ chip, width: w, kind: status.kind });
+    }
+    const gap = 4;
+    const total = chips.reduce((sum, c) => sum + c.width, 0) + gap * (chips.length - 1);
+    let cursor = -total / 2;
+    for (const { chip, width, kind } of chips) {
+      chip.setPosition(cursor + width / 2, 0);
+      view.statusRow.add(chip);
+      cursor += width + gap;
+      const isNew = !prevKinds.has(kind);
+      if (isNew && !this.reducedMotion && !this.fastCombat && (prevSig !== '' || this.lastPlanDebug !== null)) {
+        chip.setScale(1.32);
+        this.tweens.add({ targets: chip, scale: 1, duration: 230, ease: 'Back.easeOut' });
+      }
+    }
+    view.statusRow.setY(78);
   }
 
   private paintActiveActor(): void {
@@ -1205,6 +1345,33 @@ export class CombatScene extends Phaser.Scene {
     return false;
   }
 
+  /** V2.4.1：效果胶囊配色（主效果鎏金 / 附加效果按 tone 区分：火、护法、控制、增益、治疗等）。 */
+  private effectChipColors(tone: string, enabled: boolean): { bg: number; border: number; text: string } {
+    if (!enabled) return { bg: 0x0e1a26, border: 0x3c4f63, text: '#7f93a5' };
+    switch (tone) {
+      case 'fire':
+        return { bg: 0x3a1a0e, border: 0xff8a3d, text: '#ffd2ad' };
+      case 'guard':
+        return { bg: 0x0f2e2a, border: 0x55b99f, text: '#b8f2e2' };
+      case 'damage':
+        return { bg: 0x3a1418, border: 0xff7a6a, text: '#ffc4b8' };
+      case 'buff':
+        return { bg: 0x14304a, border: 0x6fb7ff, text: '#c6e4ff' };
+      case 'control':
+        return { bg: 0x2a2550, border: 0xb79cff, text: '#e0d4ff' };
+      case 'heal':
+        return { bg: 0x123a2a, border: 0x7fe08f, text: '#c8f5d0' };
+      case 'water':
+        return { bg: 0x122c44, border: 0x6fc5ff, text: '#c9e9ff' };
+      case 'wind':
+        return { bg: 0x12352c, border: 0x8fe3b0, text: '#cff5df' };
+      case 'gold':
+        return { bg: 0x3a2c12, border: 0xd4a017, text: '#ffe7ae' };
+      default:
+        return { bg: 0x1a3248, border: 0x8fb7d4, text: '#dcebf5' };
+    }
+  }
+
   private openSystemMenu(kind: 'skill' | 'artifact' | 'divine' | 'item'): void {
     if (this.menuUi || this.questionUi || this.state.phase !== 'party' || this.state.result) return;
     const actor = this.state.party[this.state.activePartyIndex];
@@ -1215,7 +1382,7 @@ export class CombatScene extends Phaser.Scene {
     }
     // 未携带宝物：不打开宝物子菜单（按钮置灰；键盘触发已在 chooseAction 中提示）。
     if (kind === 'artifact' && this.state.treasureLoadout.length === 0) return;
-    const rows: {
+    interface MenuRow {
       id: string;
       label: string;
       enabled: boolean;
@@ -1225,17 +1392,37 @@ export class CombatScene extends Phaser.Scene {
       usesLeft?: number;
       maxUses?: number;
       slot?: number;
-    }[] = [];
+      iconSpec: EntryIconSpec;
+      iconSize: number;
+      titleRight: string;
+      titleRightTone: 'normal' | 'warn';
+      stars?: string;
+      starsColor?: string;
+      legacy?: boolean;
+      chips: EntryEffectChip[];
+      desc: string;
+      descColor: string;
+      rarity?: string;
+    }
+    const rows: MenuRow[] = [];
     if (kind === 'skill') {
       const approvedIds = new Set(activeSkillsFor(actor.id).map((s) => s.id));
       for (const skill of getSkillEntries().filter((s) => s.holder === actor.id)) {
         const approved = approvedIds.has(skill.id);
+        const afford = this.state.qi >= skill.cost;
         rows.push({
           id: skill.id,
           label: skill.name,
-          enabled: approved && this.state.qi >= skill.cost,
+          enabled: approved && afford,
           pending: !approved,
-          sub: approved ? (this.state.qi >= skill.cost ? `气 ${skill.cost} · ${skill.description}` : `气不足（需 ${skill.cost}）`) : '待核（候选区 · 内容审核中）',
+          sub: approved ? (afford ? `气 ${skill.cost} · ${skill.description}` : `气不足（需 ${skill.cost}）`) : '待核（候选区 · 内容审核中）',
+          iconSpec: this.entryIconSpec('skill', skill.id, skill.name),
+          iconSize: 36,
+          titleRight: approved ? (afford ? `气 ${skill.cost}` : `气不足 · 需 ${skill.cost}`) : '待核',
+          titleRightTone: approved && afford ? 'normal' : 'warn',
+          chips: entryEffectChips(skill),
+          desc: approved ? skill.description : '候选区 · 内容审核中',
+          descColor: approved && afford ? CSS.mist : '#5f7487',
         });
       }
     } else if (kind === 'artifact') {
@@ -1250,6 +1437,7 @@ export class CombatScene extends Phaser.Scene {
         if (!treasure) continue;
         const maxUses = treasure.usesPerBattle;
         const usesLeft = Math.max(0, maxUses - (this.state.artifactUses[treasure.id] ?? 0));
+        const rarityMeta = TREASURE_RARITY_META[treasure.rarity];
         const slotIndex = this.battleTreasureSlots.indexOf(id);
         rows.push({
           id: treasure.id,
@@ -1260,6 +1448,17 @@ export class CombatScene extends Phaser.Scene {
           usesLeft,
           maxUses,
           slot: slotIndex >= 0 ? slotIndex : order,
+          iconSpec: this.entryIconSpec('artifact', treasure.id, treasure.name),
+          iconSize: 44,
+          titleRight: usesLeft > 0 ? `次数 ${usesLeft}/${maxUses}` : '次数已尽',
+          titleRightTone: usesLeft > 0 ? 'normal' : 'warn',
+          stars: '★'.repeat(rarityMeta?.stars ?? 1),
+          starsColor: rarityMeta?.color ?? CSS.goldBright,
+          legacy: treasure.legacy === true,
+          chips: entryEffectChips(treasure),
+          desc: treasure.description,
+          descColor: usesLeft > 0 ? CSS.mist : '#5f7487',
+          rarity: treasure.rarity,
         });
       }
     } else if (kind === 'divine') {
@@ -1267,32 +1466,57 @@ export class CombatScene extends Phaser.Scene {
       for (const art of getDivineArtEntries().filter((d) => d.holder === actor.id && d.mode === 'active')) {
         const approved = approvedIds.has(art.id);
         const cost = art.cost ?? 0;
-        const usesLeft = (art.usesPerBattle ?? 0) - (this.state.artifactUses[art.id] ?? 0);
+        const maxUses = art.usesPerBattle ?? 0;
+        const usesLeft = maxUses - (this.state.artifactUses[art.id] ?? 0);
+        const afford = this.state.qi >= cost;
+        const ready = approved && usesLeft > 0 && afford;
         rows.push({
           id: art.id,
           label: art.name,
-          enabled: approved && usesLeft > 0 && this.state.qi >= cost,
+          enabled: ready,
           pending: !approved,
           sub: approved
             ? usesLeft <= 0
               ? '次数已尽'
-              : this.state.qi < cost
+              : !afford
                 ? `气不足（需 ${cost}）`
-                : `气 ${cost} · 次数 ${usesLeft}/${art.usesPerBattle}`
+                : `气 ${cost} · 次数 ${usesLeft}/${maxUses}`
             : '待核（候选区 · 内容审核中）',
+          iconSpec: this.entryIconSpec('divine', art.id, art.name),
+          iconSize: 36,
+          titleRight: !approved
+            ? '待核'
+            : usesLeft <= 0
+              ? '次数已尽'
+              : afford
+                ? `气 ${cost} · 次数 ${usesLeft}/${maxUses}`
+                : `气不足 · 需 ${cost}`,
+          titleRightTone: ready ? 'normal' : 'warn',
+          chips: entryEffectChips(art),
+          desc: approved ? (art.description ?? '') : '候选区 · 内容审核中',
+          descColor: ready ? CSS.mist : '#5f7487',
         });
       }
     } else {
       const approvedIds = new Set(activeItemsFor(actor.id).map((e) => e.id));
       for (const item of getEquipmentEntries().filter((e) => e.type === 'item' && (e.holder === actor.id || e.holder === 'party'))) {
         const approved = approvedIds.has(item.id);
-        const usesLeft = (item.usesPerBattle ?? 0) - (this.state.itemUses[item.id] ?? 0);
+        const maxUses = item.usesPerBattle ?? 0;
+        const usesLeft = maxUses - (this.state.itemUses[item.id] ?? 0);
+        const ready = approved && usesLeft > 0;
         rows.push({
           id: item.id,
           label: item.name,
-          enabled: approved && usesLeft > 0,
+          enabled: ready,
           pending: !approved,
-          sub: approved ? (usesLeft > 0 ? `次数 ${usesLeft}/${item.usesPerBattle} · ${item.description}` : '次数已尽') : '待核（候选区 · 内容审核中）',
+          sub: approved ? (usesLeft > 0 ? `次数 ${usesLeft}/${maxUses} · ${item.description}` : '次数已尽') : '待核（候选区 · 内容审核中）',
+          iconSpec: this.entryIconSpec('item', item.id, item.name),
+          iconSize: 36,
+          titleRight: !approved ? '待核' : usesLeft > 0 ? `次数 ${usesLeft}/${maxUses}` : '次数已尽',
+          titleRightTone: ready ? 'normal' : 'warn',
+          chips: entryEffectChips(item),
+          desc: approved ? (item.description ?? '') : '候选区 · 内容审核中',
+          descColor: ready ? CSS.mist : '#5f7487',
         });
       }
     }
@@ -1300,27 +1524,46 @@ export class CombatScene extends Phaser.Scene {
 
     const titleMap: Record<string, string> = { skill: '技能', artifact: '宝物', divine: '神通', item: '道具' };
     const title = titleMap[kind] ?? '';
-    const isArtifact = kind === 'artifact';
-    const panelWidth = isArtifact ? 680 : 600;
+    const panelWidth = 680;
     const panelLeft = 640 - panelWidth / 2;
-    const rowWidth = isArtifact ? 620 : 540;
+    const rowWidth = 620;
     const rowGap = 8;
-    const subWidth = isArtifact ? panelWidth - 100 : 500;
-    const preparedRows = rows.slice(0, isArtifact ? 3 : 10).map((row) => {
-      const subLines = wrapTextByWidth(row.sub, subWidth, { fontFamily: FONTS.body, fontSize: 12 });
-      // 宝物行给足高度：名称 1 行 + 完整效果说明（1–3 行，绝不截断）；其他体系保持原 46px 单行样式。
-      const rowHeight = isArtifact ? 44 + subLines.length * 16 : 46;
-      return { ...row, subLines, rowHeight };
+    const rowLeft = 640 - rowWidth / 2;
+    const textX = rowLeft + 72;
+    const textWidth = rowWidth - 72 - 16;
+    const chipFont = { fontFamily: FONTS.body, fontSize: 11, fontStyle: 'bold' };
+    const preparedRows = rows.map((row) => {
+      const descLines = row.desc ? wrapTextByWidth(row.desc, textWidth, { fontFamily: FONTS.body, fontSize: 12 }) : [];
+      const chipWidths = row.chips.map((chip) => measureTextWidth(chip.text, chipFont) + 16);
+      // 效果胶囊折行（主效果 + 附加效果；超宽自动换行，不截断文案）
+      const chipLines: { chip: EntryEffectChip; x: number; width: number }[][] = [];
+      let current: { chip: EntryEffectChip; x: number; width: number }[] = [];
+      let cursorX = 0;
+      row.chips.forEach((chip, index) => {
+        const width = chipWidths[index]!;
+        if (current.length > 0 && cursorX + width > textWidth) {
+          chipLines.push(current);
+          current = [];
+          cursorX = 0;
+        }
+        current.push({ chip, x: cursorX, width });
+        cursorX += width + 8;
+      });
+      if (current.length > 0) chipLines.push(current);
+      const chipsHeight = chipLines.length > 0 ? chipLines.length * 20 + (chipLines.length - 1) * 4 : 0;
+      const descTop = 32 + (chipsHeight > 0 ? chipsHeight + 6 : 0);
+      const descHeight = descLines.length * 16;
+      const rowHeight = Math.max(56, descTop + descHeight + 8, row.iconSize + 16);
+      return { ...row, descLines, chipLines, descTop, rowHeight };
     });
-    let panelH: number;
-    if (isArtifact) {
-      const rowsHeight =
-        preparedRows.reduce((sum, row) => sum + row.rowHeight, 0) + Math.max(0, preparedRows.length - 1) * rowGap;
-      panelH = 96 + rowsHeight + 70;
-    } else {
-      const rowCount = Math.min(10, rows.length);
-      panelH = 120 + Math.max(1, rowCount) * 56 + (rows.length === 0 ? 60 : 0);
-    }
+    // 面板保持在 720 安全区内：条目过多时按可用高度截取（当前配置最多 5 条，不会触发）。
+    const rowBlockHeight = (count: number): number =>
+      preparedRows.slice(0, count).reduce((sum, row) => sum + row.rowHeight, 0) + Math.max(0, count - 1) * rowGap;
+    let fitCount = Math.min(preparedRows.length, 10);
+    while (fitCount > 1 && 96 + rowBlockHeight(fitCount) + 70 > GAME_HEIGHT - 48) fitCount -= 1;
+    const fittedRows = preparedRows.slice(0, fitCount);
+    const rowsHeight = rowBlockHeight(fitCount);
+    const panelH = 96 + (fittedRows.length > 0 ? rowsHeight : 48) + 70;
     const panelTop = Math.round((GAME_HEIGHT - panelH) / 2);
     const root = this.add.container(0, 0).setDepth(420).setAlpha(0);
     const scrim = this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x040b13, 0.7).setInteractive();
@@ -1333,24 +1576,19 @@ export class CombatScene extends Phaser.Scene {
       innerBorder: true, innerBorderAlpha: 0.3, innerInset: 8, corners: true, cornerLength: 14,
     });
     root.add(g);
-    root.add(
-      this.add
-        .text(640, panelTop + 46, spaced(`${title} · ${actor.name}`, ' '), {
-          fontFamily: FONTS.title, fontSize: '26px', fontStyle: 'bold', color: CSS.goldPale,
-        })
-        .setOrigin(0.5),
-    );
-    const menuRows: {
-      id: string;
-      label: string;
-      enabled: boolean;
-      rect: Rect;
-      sub?: string;
-      usesLeft?: number;
-      maxUses?: number;
-      slot?: number;
-    }[] = [];
-    if (rows.length === 0) {
+    const titleLabel = spaced(`${title} · ${actor.name}`, ' ');
+    const titleObj = this.add
+      .text(640, panelTop + 46, titleLabel, {
+        fontFamily: FONTS.title, fontSize: '26px', fontStyle: 'bold', color: CSS.goldPale,
+      })
+      .setOrigin(0.5);
+    root.add(titleObj);
+    // 菜单标题左侧类别小图标（技能/宝物/神通/道具），与行动按钮图标同一套矢量图形。
+    const categoryIcon = createActionIcon(this, kind, 24, CSS.goldPale);
+    categoryIcon.setPosition(640 - titleObj.width / 2 - 22, panelTop + 46);
+    root.add(categoryIcon);
+    const menuRows: NonNullable<CombatScene['menuUi']>['rows'] = [];
+    if (fittedRows.length === 0) {
       root.add(
         this.add
           .text(640, panelTop + 120, '该体系暂无条目（待内容审核入库）', {
@@ -1360,48 +1598,92 @@ export class CombatScene extends Phaser.Scene {
       );
     } else {
       let cursor = panelTop + 96;
-      preparedRows.forEach((row, index) => {
-        const rowHeight = row.rowHeight;
-        const y = isArtifact ? cursor + rowHeight / 2 : panelTop + 92 + index * 56;
-        cursor += rowHeight + rowGap;
-        const rowLeft = 640 - rowWidth / 2;
-        const rowTop = y - rowHeight / 2;
-        const rect = { x: 640, y, width: rowWidth, height: rowHeight };
+      for (const row of fittedRows) {
+        const rowTop = cursor;
+        cursor += row.rowHeight + rowGap;
+        const rect = { x: 640, y: rowTop + row.rowHeight / 2, width: rowWidth, height: row.rowHeight };
         const rg = this.add.graphics();
         rg.fillStyle(row.enabled ? 0x1a3248 : 0x0e1d2c, 1);
-        rg.fillRoundedRect(rowLeft, rowTop, rowWidth, rowHeight, 10);
+        rg.fillRoundedRect(rowLeft, rowTop, rowWidth, row.rowHeight, 10);
         rg.lineStyle(1.4, row.enabled ? 0xd4a017 : 0x3c4f63, row.enabled ? 0.9 : 0.5);
-        rg.strokeRoundedRect(rowLeft, rowTop, rowWidth, rowHeight, 10);
+        rg.strokeRoundedRect(rowLeft, rowTop, rowWidth, row.rowHeight, 10);
         root.add(rg);
-        const labelY = isArtifact ? rowTop + 20 : y - 10;
+        // V2.4.1：条目图标（宝物真图徽章 / 技能·神通·道具印章字）；置灰条目整体降透明。
+        const badge = createEntryBadge(this, row.iconSpec, row.iconSize, { dim: !row.enabled });
+        badge.container.setPosition(rowLeft + 12 + row.iconSize / 2, rowTop + 10 + row.iconSize / 2);
+        root.add(badge.container);
         const labelText = row.label + (row.pending ? ' · 待核' : '');
+        const titleColor = row.enabled ? CSS.paperWarm : '#8fa3b3';
         root.add(
           this.add
-            .text(rowLeft + 20, labelY, labelText, {
-              fontFamily: FONTS.title, fontSize: '19px', fontStyle: 'bold',
-              color: row.enabled ? CSS.paperWarm : '#8fa3b3',
+            .text(textX, rowTop + 18, labelText, {
+              fontFamily: FONTS.title, fontSize: '19px', fontStyle: 'bold', color: titleColor,
             })
             .setOrigin(0, 0.5),
         );
-        if (isArtifact) {
-          root.add(
-            this.add
-              .text(rowLeft + 20, rowTop + 36, row.subLines.join('\n'), {
-                fontFamily: FONTS.body, fontSize: '12px', color: row.enabled ? CSS.mist : '#5f7487',
-                lineSpacing: 3,
-              })
-              .setOrigin(0, 0),
-          );
-        } else {
-          root.add(
-            this.add
-              .text(rowLeft + 22, y + 11, row.subLines.join(' '), {
-                fontFamily: FONTS.body, fontSize: '12px', color: row.enabled ? CSS.mist : '#5f7487',
-              })
-              .setOrigin(0, 0.5),
-          );
+        // 名称后的星级 / 旧版标签
+        let suffixX = textX + measureTextWidth(labelText, { fontFamily: FONTS.title, fontSize: 19, fontStyle: 'bold' }) + 8;
+        if (row.stars) {
+          const starsText = this.add
+            .text(suffixX, rowTop + 19, row.stars, {
+              fontFamily: FONTS.body, fontSize: '13px', color: row.starsColor ?? CSS.goldBright,
+            })
+            .setOrigin(0, 0.5);
+          root.add(starsText);
+          suffixX += starsText.width + 8;
         }
-        const zone = this.add.zone(640, y, rowWidth, rowHeight).setInteractive({ useHandCursor: row.enabled });
+        if (row.legacy) {
+          const legacyText = this.add
+            .text(suffixX, rowTop + 19, '旧版珍藏', {
+              fontFamily: FONTS.body, fontSize: '11px', color: '#ffd76b',
+              backgroundColor: 'rgba(212,160,23,0.16)', padding: { left: 5, right: 5, top: 2, bottom: 2 },
+            })
+            .setOrigin(0, 0.5);
+          root.add(legacyText);
+          suffixX += legacyText.width + 8;
+        }
+        // 右侧资源/状态（气、次数、不足/待核/次数已尽）
+        root.add(
+          this.add
+            .text(rowLeft + rowWidth - 14, rowTop + 19, row.titleRight, {
+              fontFamily: FONTS.body, fontSize: '12px', fontStyle: 'bold',
+              color: row.titleRightTone === 'warn' ? '#ffb3a8' : (row.enabled ? CSS.goldPale : '#8fa3b3'),
+            })
+            .setOrigin(1, 0.5),
+        );
+        // 效果胶囊：主效果 + 附加效果（附加效果单独高亮，不再只埋在长描述里）
+        let chipTop = rowTop + 32;
+        for (const line of row.chipLines) {
+          for (const item of line) {
+            const colors = this.effectChipColors(item.chip.tone, row.enabled);
+            const cg = this.add.graphics();
+            cg.fillStyle(colors.bg, 0.95);
+            cg.fillRoundedRect(textX + item.x, chipTop, item.width, 20, 5);
+            cg.lineStyle(1, colors.border, 0.9);
+            cg.strokeRoundedRect(textX + item.x, chipTop, item.width, 20, 5);
+            root.add(cg);
+            root.add(
+              this.add
+                .text(textX + item.x + 8, chipTop + 10, item.chip.text, {
+                  fontFamily: FONTS.body, fontSize: '11px', fontStyle: 'bold', color: colors.text,
+                })
+                .setOrigin(0, 0.5),
+            );
+          }
+          chipTop += 24;
+        }
+        if (row.descLines.length > 0) {
+          const descText = this.add
+            .text(textX, rowTop + row.descTop, row.descLines.join('\n'), {
+              fontFamily: FONTS.body, fontSize: '12px', color: row.descColor, align: 'left', lineSpacing: 0,
+            })
+            .setOrigin(0, 0);
+          // 行距校准到 16px（Phaser 自然行高≈15px；避免旧版 rowHeight 按 16 预留却实际 18px 的溢出）。
+          const naturalPitch = descText.height / row.descLines.length;
+          descText.setLineSpacing(Math.max(0, 16 - naturalPitch));
+          root.add(descText);
+        }
+        const zone = this.add.zone(640, rowTop + row.rowHeight / 2, rowWidth, row.rowHeight).setInteractive({ useHandCursor: row.enabled });
         root.add(zone);
         if (row.enabled) {
           zone.on('pointerup', () => this.chooseSystemEntry(kind, actor.id, row.id));
@@ -1415,12 +1697,26 @@ export class CombatScene extends Phaser.Scene {
           ...(row.usesLeft !== undefined ? { usesLeft: row.usesLeft } : {}),
           ...(row.maxUses !== undefined ? { maxUses: row.maxUses } : {}),
           ...(row.slot !== undefined ? { slot: row.slot } : {}),
+          iconKind: kind,
+          iconGlyph: badge.glyph,
+          iconUsesArt: badge.usesArt,
+          iconTone: badge.tone,
+          ...(row.rarity ? { rarity: row.rarity } : {}),
+          effectChips: row.chips.map((chip) => ({ key: chip.key, text: chip.text, tone: chip.tone })),
         });
-      });
+      }
     }
     const closeButton = createButton(this, {
-      x: 640, y: isArtifact ? panelTop + panelH - 36 : panelTop + panelH - 40, width: 160, height: 40, label: '返回', variant: 'ghost', fontSize: 18, plain: true,
-      parent: root, onClick: () => this.closeSystemMenu(),
+      x: 640,
+      y: panelTop + panelH - 36,
+      width: 160,
+      height: 40,
+      label: '返回',
+      variant: 'ghost',
+      fontSize: 18,
+      plain: true,
+      parent: root,
+      onClick: () => this.closeSystemMenu(),
     });
     this.menuUi = { root, kind, title, rows: menuRows, closeRect: { ...closeButton.rect } };
     this.tweens.add({ targets: root, alpha: 1, duration: 140, ease: 'Sine.easeOut' });
@@ -1681,11 +1977,29 @@ export class CombatScene extends Phaser.Scene {
     if (this.questionUi || !this.sys.isActive()) return;
     const kind = pending && 'intent' in pending ? 'action' : 'defense';
     const info = this.headerInfoFor(pending);
+    // V2.4.1：技能/宝物/神通/道具题卷头部显示条目小图标（宝物用真图徽章、技能等用印章字）。
+    const intent = pending && 'intent' in pending ? pending.intent : null;
+    const entryKind = intent && (intent.kind === 'skill' || intent.kind === 'artifact' || intent.kind === 'divine' || intent.kind === 'item')
+      ? intent.kind
+      : null;
+    const headerIcon = entryKind && intent?.entryId
+      ? {
+          kind: entryKind,
+          id: intent.entryId,
+          name: this.entryNameFor(entryKind, intent.entryId) || undefined,
+        }
+      : null;
     // 固定单一题卷：不跟随角色移动；打开时收起底部行动菜单/字幕/旧提示，单位向两侧收拢。
     this.hideUiForQuestion();
+    // 渲染用头部图标规格：宝物带稀有度色调；技能/神通/道具走印章字映射色（与菜单/招式名一致）。
+    const headerIconSpec = headerIcon ? this.entryIconSpec(headerIcon.kind, headerIcon.id, headerIcon.name) : null;
+    const headerIconRender = headerIcon && headerIconSpec
+      ? { kind: headerIcon.kind, id: headerIcon.id, name: headerIcon.name, rarity: headerIconSpec.rarity }
+      : undefined;
     const panel = createQuestionPanel(this, {
       kind,
       header: info.header,
+      headerIcon: headerIconRender,
       seal: info.seal,
       stem: question.stem,
       options: question.options,
@@ -1713,6 +2027,7 @@ export class CombatScene extends Phaser.Scene {
       stem: question.stem,
       tag: question.tag,
       header: info.header,
+      headerIcon,
       locked: false,
       pending,
     };
@@ -1787,6 +2102,10 @@ export class CombatScene extends Phaser.Scene {
     const entryId = intent?.entryId ?? null;
     const actionKind = intent?.kind;
     const entryName = actionKind ? this.entryNameFor(actionKind, entryId) : '';
+    // V2.4.1：附加效果（额外状态/额外伤害）清单——驱动时间轴「附加效果」提示与独立演出。
+    const extraEffects = actionKind ? this.extraCuesForEntry(actionKind, entryId) : [];
+    // V2.4.1：主效果状态飘字增强（如 定身 2 回合 / 护盾 1 回合 / 攻击提升 1 回合）；额外效果 cue 优先。
+    const statusPopups = actionKind ? this.mainStatusPopupsForEntry(actionKind, entryId) : {};
     // 不在此处刷新调试：先完成规则结算，再由 playPerformance 以新状态 + presentationBusy=true 刷新，
     // 旧 E2E 的 waitQuestionResolved / waitNextReady 才不会在结算前误判为「已处理完」。
     this.closeQuestion(false);
@@ -1814,6 +2133,8 @@ export class CombatScene extends Phaser.Scene {
           targetId,
           entryId,
           entryName,
+          extraEffects,
+          statusPopups,
           correct,
           skipped,
           combo: this.state.combo,
@@ -1845,7 +2166,9 @@ export class CombatScene extends Phaser.Scene {
         };
     const latest = this.state.events[this.state.events.length - 1];
     // 事件文本推迟到演出结束再滚动，避免开局就把终态/胜负写进字幕。
-    this.pendingTicker = latest?.text ?? null;
+    // V2.4.1：答对且带附加效果时，在滚动字幕末尾补「· 附加：灼烧」等，演出结束后仍可见。
+    const extraSuffix = correct && extraEffects.length > 0 ? ` · 附加：${extraEffects.map((cue) => cue.label).join('、')}` : '';
+    this.pendingTicker = latest?.text ? `${latest.text}${extraSuffix}` : null;
     this.animator.fastCombat = this.fastCombat;
     this.animator.reducedMotion = this.reducedMotion;
     this.animator.lowEnd = this.lowEnd;
@@ -1953,6 +2276,45 @@ export class CombatScene extends Phaser.Scene {
     if (kind === 'divine') return getDivineArtEntries().find((d) => d.id === entryId)?.name ?? '';
     if (kind === 'item') return getEquipmentEntries().find((e) => e.id === entryId)?.name ?? '';
     return '';
+  }
+
+  /**
+   * V2.4.1：取该条目（宝物/神通等）的附加效果展示清单。
+   * 仅来自配置 extraEffects（不改变规则）；宝物未携带/伪造时不返回任何 cue。
+   */
+  private extraCuesForEntry(kind: ActionKind, entryId: string | null): ExtraEffectCueInput[] {
+    if (!entryId) return [];
+    let entry: { extraEffects?: Parameters<typeof buildExtraEffectCues>[0] } | undefined;
+    if (kind === 'skill') entry = getSkillEntries().find((s) => s.id === entryId) as typeof entry;
+    else if (kind === 'artifact') {
+      if (!this.state.treasureLoadout.includes(entryId)) return [];
+      entry = getTreasureEntries().find((t) => t.id === entryId) as typeof entry;
+    } else if (kind === 'divine') entry = getDivineArtEntries().find((d) => d.id === entryId) as typeof entry;
+    else if (kind === 'item') entry = getEquipmentEntries().find((e) => e.id === entryId) as typeof entry;
+    return buildExtraEffectCues(entry?.extraEffects);
+  }
+
+  /**
+   * V2.4.1：主效果状态反应的飘字增强映射（status kind → 「定身 2 回合」「护盾 1 回合」等）。
+   * 用与附加效果相同的 effectCues 映射，保证「主效果 / 附加效果」飘字口径一致；
+   * 无状态主效果（纯伤害/治疗等）返回空对象；未携带宝物/未知条目不产生映射。
+   */
+  private mainStatusPopupsForEntry(kind: ActionKind, entryId: string | null): Record<string, string> {
+    if (!entryId) return {};
+    let entry: { effect?: EffectSpecLike; active?: EffectSpecLike } | undefined;
+    if (kind === 'skill') entry = getSkillEntries().find((s) => s.id === entryId) as typeof entry;
+    else if (kind === 'artifact') {
+      if (!this.state.treasureLoadout.includes(entryId)) return {};
+      entry = getTreasureEntries().find((t) => t.id === entryId) as typeof entry;
+    } else if (kind === 'divine') entry = getDivineArtEntries().find((d) => d.id === entryId) as typeof entry;
+    else if (kind === 'item') entry = getEquipmentEntries().find((e) => e.id === entryId) as typeof entry;
+    const mainEffect = entry?.effect ?? entry?.active;
+    if (!mainEffect) return {};
+    const popups: Record<string, string> = {};
+    for (const cue of buildExtraEffectCues([mainEffect])) {
+      if (cue.status && cue.popupText) popups[cue.status] = cue.popupText;
+    }
+    return popups;
   }
 
   /** 一次演出结束后的流程推进：结算/敌方回合/回到我方行动。 */
@@ -2343,6 +2705,19 @@ export class CombatScene extends Phaser.Scene {
         ...(b.duration !== undefined ? { duration: b.duration } : {}),
         ...(b.color ? { color: b.color } : {}),
         ...(b.source ? { source: b.source } : {}),
+        ...(b.extra
+          ? {
+              extra: {
+                label: b.extra.label,
+                detail: b.extra.detail,
+                icon: b.extra.icon,
+                tone: b.extra.tone,
+                kind: b.extra.kind,
+                ...(b.extra.status ? { status: b.extra.status } : {}),
+                targetIds: [...b.extra.targetIds],
+              },
+            }
+          : {}),
         ...(b.passiveEntryId ? { passiveEntryId: b.passiveEntryId } : {}),
         ...(b.passiveMode ? { passiveMode: b.passiveMode } : {}),
         ...(b.view ? { view: { hp: { ...b.view.hp }, ...(b.view.qi !== undefined ? { qi: b.view.qi } : {}), ...(b.view.combo !== undefined ? { combo: b.view.combo } : {}), ...(b.view.round !== undefined ? { round: b.view.round } : {}) } } : {}),
@@ -2455,9 +2830,12 @@ export class CombatScene extends Phaser.Scene {
   private executeBeat(beat: PlannedBeat, plan: PerformancePlan): void {
     switch (beat.channel) {
       case 'label':
-        if (beat.actorId) {
+        if (beat.source === 'extra') {
+          // V2.4.1：附加效果醒目提示（图标 + 名称 + 数值/回合），单独于招式名与飘字。
+          this.showExtraEffectCallout(beat, plan);
+        } else if (beat.actorId) {
           if (beat.source === 'passive') this.showPassiveCue(beat);
-          else this.showActionLabel(beat.actorId, beat.text ?? '');
+          else this.showActionLabel(beat.actorId, beat.text ?? '', this.entryLabelBadge(beat, plan));
         }
         break;
       case 'motion':
@@ -2774,22 +3152,132 @@ export class CombatScene extends Phaser.Scene {
     }
   }
 
-  /** 飘字（伤害/暴击/格挡/闪避/护盾/治疗/复活/状态），clamp 在画框安全区内、depth 低于题目 UI。 */
+  /** 清理已过期的飘字登记（按 until；场景销毁/结算时整体清空）。 */
+  private pruneActivePopups(): void {
+    const now = this.time.now;
+    this.activePopups = this.activePopups.filter((popup) => popup.until > now);
+  }
+
+  /**
+   * V2.4.1：为一枚新飘字选位——以 baseY 为初始锚点，按 activePopups 做纵向避让
+   * （先向下错层、再向上；间距 38px），并保证收在 24px 画框安全区内。
+   * 返回最终中心 y 与登记记录；记录用于后续飘字避让与 debug.popups 断言。
+   */
+  private placePopup(
+    text: string,
+    tone: string,
+    reaction: string | null,
+    targetId: string | null,
+    x: number,
+    baseY: number,
+    width: number,
+    height: number,
+    duration: number,
+  ): { y: number; record: DebugCombatPopup & PopupRect } {
+    this.pruneActivePopups();
+    const safeTop = ANIMS.safeArea.y;
+    const safeBottom = ANIMS.safeArea.y + ANIMS.safeArea.height;
+    const minY = Math.min(safeTop + height / 2 + 4, safeBottom);
+    const maxY = Math.max(safeBottom - height / 2 - 4, minY);
+    const y = choosePopupY(baseY, x, width, height, this.activePopups, { minY, maxY }, 4);
+    const rect = popupRectAt(x, y, width, height);
+    const now = this.time.now;
+    const record: DebugCombatPopup & PopupRect = {
+      ...rect,
+      text,
+      tone,
+      reaction,
+      targetId,
+      x,
+      y,
+      width,
+      height,
+      at: now,
+      until: now + duration + 60,
+    };
+    this.activePopups.push(record);
+    return { y, record };
+  }
+
+  /**
+   * 飘字（伤害/暴击/格挡/闪避/护盾/治疗/复活/状态），收在画框安全区内、depth 低于题目 UI。
+   * V2.4.1：状态/附加伤害飘字为「图标 + 文案」药丸，宽度变大；多目标/多状态时由 placePopup 错层避让，
+   * 避免全队护盾（袈裟护体）或同目标双状态（法天象地/阴阳二气瓶）叠成一团。
+   */
   private showBeatPopup(beat: PlannedBeat): void {
     if (this.fastCombat) return;
     const view = beat.targetId ? this.unitViews.get(beat.targetId) : undefined;
-    let x = view ? view.baseX : GAME_WIDTH / 2;
-    let y = view ? view.baseY - view.artHeight - 18 : 360;
-    x = Math.max(130, Math.min(GAME_WIDTH - 130, x));
-    y = Math.max(ANIMS.safeArea.y + 22, Math.min(ANIMS.safeArea.y + ANIMS.safeArea.height - 34, y));
+    let baseX = view ? view.baseX : GAME_WIDTH / 2;
+    // V2.4.1：飘字起点比旧版略低（+10 而非 -18），为头顶的招式名/被动提示与「附加效果」提示卡留出空间；
+    // 配合较小的上浮幅度（24px），避免药丸在生命周期后段飘进招式名/提示卡区域。
+    let baseY = view ? view.baseY - view.artHeight + 10 : 360;
+    baseY = Math.max(ANIMS.safeArea.y + 22, Math.min(ANIMS.safeArea.y + ANIMS.safeArea.height - 34, baseY));
     const tone = beat.tone ?? 'damage';
     const color = POPUP_COLORS[tone] ?? '#ffe2a0';
     const large = tone === 'crit' || tone === 'perfect' || tone === 'revive';
     const size = large ? 30 : tone === 'status' || tone === 'info' ? 20 : 24;
     const text = beat.text ?? '';
     if (!text) return;
+    const duration = tone === 'status' || tone === 'info' ? 620 : 760;
+    // V2.4.1：状态类飘字前缀状态小图标（灼烧/定身/护法/护盾/反击/攻防变化/闪避/封印），与持久徽章呼应；
+    // 「附加火伤 -N」等附加伤害飘字同样用图标药丸承载，避免叠在亮色特效上读不清。
+    const extraDamagePopup = /^附加/.test(text);
+    const statusKey = beat.reaction && STATUS_POPUP_ICON_KEYS.has(beat.reaction)
+      ? beat.reaction
+      : extraDamagePopup
+        ? 'fire'
+        : null;
+    const rise = statusKey ? (extraDamagePopup ? 20 : 24) : tone === 'crit' ? 38 : 24;
+    // 状态/附加伤害药丸信息量更大（图标+名称+回合/数值）：停留更久（前 ~420ms 全亮再淡出），便于阅读。
+    const visibleMs = statusKey ? 900 : duration;
+    if (!statusKey) {
+      baseX = Math.max(130, Math.min(GAME_WIDTH - 130, baseX));
+      const label = this.add
+        .text(baseX, baseY, text, {
+          fontFamily: FONTS.title,
+          fontSize: `${size}px`,
+          fontStyle: 'bold',
+          color,
+          stroke: '#1a0f08',
+          strokeThickness: tone === 'crit' ? 5 : 4,
+        })
+        .setOrigin(0.5)
+        .setDepth(360);
+      // 普通伤害/信息飘字也参与避让并登记（窄飘字先占位，后续状态药丸会让开）。
+      const place = this.placePopup(
+        text,
+        tone,
+        beat.reaction ?? null,
+        beat.targetId ?? null,
+        baseX,
+        baseY,
+        Math.max(44, label.width + 10),
+        large ? 44 : 34,
+        visibleMs,
+      );
+      label.setY(place.y);
+      const record = place.record;
+      this.tweens.add({
+        targets: label,
+        y: place.y - rise,
+        alpha: 0,
+        duration,
+        ease: 'Cubic.easeOut',
+        onComplete: () => {
+          record.until = 0;
+          label.destroy();
+        },
+      });
+      // 飘字生成后立即刷新调试快照，保证 combat.popups 在演出中途也可读（sync beat 先于 popup 执行）。
+      this.updateDebug();
+      return;
+    }
+    const iconSize = 22;
+    const gap = 5;
+    const padX = 7;
+    const container = this.add.container(baseX, baseY).setDepth(360);
     const label = this.add
-      .text(x, y, text, {
+      .text(0, 0, text, {
         fontFamily: FONTS.title,
         fontSize: `${size}px`,
         fontStyle: 'bold',
@@ -2797,25 +3285,88 @@ export class CombatScene extends Phaser.Scene {
         stroke: '#1a0f08',
         strokeThickness: tone === 'crit' ? 5 : 4,
       })
-      .setOrigin(0.5)
-      .setDepth(360);
+      .setOrigin(0, 0.5);
+    const totalW = padX * 2 + iconSize + gap + label.width;
+    const half = totalW / 2;
+    const cx = Math.max(24 + half, Math.min(GAME_WIDTH - 24 - half, baseX));
+    container.setX(cx);
+    const bg = this.add.graphics();
+    bg.fillStyle(0x06121f, extraDamagePopup ? 0.86 : 0.74);
+    bg.fillRoundedRect(-half, -16, totalW, 32, 8);
+    bg.lineStyle(1, extraDamagePopup ? 0xff8a3d : 0xd4a017, extraDamagePopup ? 0.7 : 0.36);
+    bg.strokeRoundedRect(-half, -16, totalW, 32, 8);
+    const glyph = createStatusGlyph(this, statusKey, iconSize);
+    glyph.setPosition(-half + padX + iconSize / 2, 0);
+    label.setPosition(-half + padX + iconSize + gap, 0);
+    container.add([bg, glyph, label]);
+    const place = this.placePopup(text, tone, beat.reaction ?? null, beat.targetId ?? null, cx, baseY, totalW, 32, visibleMs);
+    container.setY(place.y);
+    const record = place.record;
+    this.tweens.add({ targets: container, y: place.y - rise, duration: visibleMs, ease: 'Cubic.easeOut' });
     this.tweens.add({
-      targets: label,
-      y: y - (tone === 'crit' ? 62 : 44),
+      targets: container,
       alpha: 0,
-      duration: tone === 'status' || tone === 'info' ? 620 : 760,
-      ease: 'Cubic.easeOut',
-      onComplete: () => label.destroy(),
+      delay: 420,
+      duration: Math.max(120, visibleMs - 420),
+      ease: 'Quad.easeIn',
+      onComplete: () => {
+        record.until = 0;
+        container.destroy(true);
+      },
     });
+    this.updateDebug();
   }
 
-  /** 招式/段位/防御标签（小字浮于角色头顶，不遮挡 UI；减弱动效保留）。 */
-  private showActionLabel(actorId: string, text: string): void {
+  /** 招式/段位/防御标签（小字浮于角色头顶，不遮挡 UI；减弱动效保留）。V2.4.1：四体系条目名带图标徽章。 */
+  private showActionLabel(actorId: string, text: string, badge?: EntryIconSpec): void {
     if (this.fastCombat || !text) return;
     const view = this.unitViews.get(actorId);
     const x = Math.max(150, Math.min(GAME_WIDTH - 150, view ? view.baseX : GAME_WIDTH / 2));
     const y = Math.max(ANIMS.safeArea.y + 26, view ? view.baseY - view.artHeight - 52 : 300);
     const long = text.length > 9;
+    if (badge) {
+      const fontSize = long ? 23 : 21;
+      const iconSize = 24;
+      const gap = 7;
+      const padX = 10;
+      const padY = 5;
+      const textObj = this.add
+        .text(0, 0, text, {
+          fontFamily: FONTS.title,
+          fontSize: `${fontSize}px`,
+          fontStyle: 'bold',
+          color: '#ffe7ae',
+          stroke: '#1a0f08',
+          strokeThickness: 4,
+        })
+        .setOrigin(0, 0.5);
+      const w = padX * 2 + iconSize + gap + textObj.width;
+      const h = Math.max(34, textObj.height + padY * 2);
+      const half = w / 2;
+      const container = this.add
+        .container(Math.max(24 + half, Math.min(GAME_WIDTH - 24 - half, x)), y)
+        .setDepth(350);
+      const bg = this.add.graphics();
+      bg.fillStyle(0x06121f, 0.84);
+      bg.fillRoundedRect(-half, -h / 2, w, h, 9);
+      bg.lineStyle(1, 0xd4a017, 0.5);
+      bg.strokeRoundedRect(-half, -h / 2, w, h, 9);
+      const badgeHandle = createEntryBadge(this, badge, iconSize, { dim: false });
+      badgeHandle.container.setPosition(-half + padX + iconSize / 2, 0);
+      textObj.setPosition(-half + padX + iconSize + gap, 0);
+      container.add([bg, badgeHandle.container, textObj]);
+      // 图标招式名多停留一会儿（先上浮，再延迟淡出），让「哪个宝物/技能 + 图标」看得清。
+      this.tweens.add({ targets: container, y: y - 26, duration: 900, ease: 'Cubic.easeOut' });
+      this.tweens.add({
+        targets: container,
+        alpha: 0,
+        delay: 320,
+        duration: 600,
+        ease: 'Quad.easeIn',
+        onComplete: () => container.destroy(true),
+      });
+      return;
+    }
     const label = this.add
       .text(x, y, text, {
         fontFamily: FONTS.title,
@@ -2837,6 +3388,190 @@ export class CombatScene extends Phaser.Scene {
       ease: 'Cubic.easeOut',
       onComplete: () => label.destroy(),
     });
+  }
+
+  /** V2.4.1：招式名为四体系条目名时返回图标规格（行动菜单 / 题卷头 / 招式标签三处一致）。 */
+  private entryLabelBadge(beat: PlannedBeat, plan: PerformancePlan): EntryIconSpec | undefined {
+    if (plan.kind !== 'party-action' || beat.at !== 0) return undefined;
+    const kind = plan.action;
+    if (kind !== 'skill' && kind !== 'artifact' && kind !== 'divine' && kind !== 'item') return undefined;
+    if (!plan.entryId || !plan.entryName) return undefined;
+    if ((beat.text ?? '') !== plan.entryName) return undefined;
+    return this.entryIconSpec(kind, plan.entryId, plan.entryName);
+  }
+
+  /** V2.4.1：附加效果提示的色调（火焰橙 / 护法青玉 / 控制紫 / 增益蓝 / 伤害朱 / 治疗绿）。 */
+  private cueToneHex(tone: string): { color: number; css: string } {
+    switch (tone) {
+      case 'fire':
+        return { color: 0xff8a3d, css: '#ffb27a' };
+      case 'guard':
+        return { color: 0x55b99f, css: '#8fe8d2' };
+      case 'damage':
+        return { color: 0xff7a6a, css: '#ffb0a6' };
+      case 'buff':
+        return { color: 0x6fb7ff, css: '#a8d6ff' };
+      case 'control':
+        return { color: 0xb79cff, css: '#d5c4ff' };
+      case 'heal':
+        return { color: 0x7fe08f, css: '#b2f0bd' };
+      case 'water':
+        return { color: 0x6fc5ff, css: '#a8ddff' };
+      case 'wind':
+        return { color: 0x8fe3b0, css: '#b8f0cd' };
+      case 'gold':
+        return { color: 0xd4a017, css: '#ffe7ae' };
+      default:
+        return { color: 0xd4a017, css: '#ffe7ae' };
+    }
+  }
+
+  private pruneExtraCueCards(): void {
+    this.extraCueCards = this.extraCueCards.filter((card) => Boolean(card.container.scene));
+  }
+
+  /** 清理屏幕上的附加效果提示卡（场景关闭 / 结算 / 初始化时调用，避免遗留定时器与对象）。 */
+  private clearExtraCueCards(): void {
+    for (const card of this.extraCueCards) {
+      card.timer?.remove(false);
+      try {
+        card.container.destroy(true);
+      } catch {
+        // 已销毁
+      }
+    }
+    this.extraCueCards = [];
+  }
+
+  /**
+   * V2.4.1：附加效果提示卡——[状态图标] 附加效果 · 灼烧 / 每回合 12 点伤害 · 持续 2 回合。
+   * - 贴近作用目标上方（我方/敌方均可），不遮挡题卷（题卷已收）；多条时向上错层；
+   * - 常规模式轻弹入 + 停留 ~1.75s + 淡出；减弱动效静态停留（无位移/淡出 tween）；快速战斗不演；
+   * - 调试：combat.extraCue（visible/label/detail/targetIds/…）与 lastPlan.beats(source='extra')。
+   */
+  private showExtraEffectCallout(beat: PlannedBeat, plan: PerformancePlan): void {
+    if (this.fastCombat) return;
+    const cue = beat.extra;
+    if (!cue) return;
+    this.pruneExtraCueCards();
+    const anchorId = beat.targetId ?? beat.actorId ?? plan.actorId ?? undefined;
+    const view = anchorId ? this.unitViews.get(anchorId) : undefined;
+    const tone = this.cueToneHex(cue.tone);
+    const iconSize = 30;
+    const padX = 12;
+    const gap = 10;
+    const titleFontSize = 13;
+    const labelFontSize = 19;
+    const detailFontSize = 14;
+    const title = '附加效果';
+    const labelW = measureTextWidth(cue.label, { fontFamily: FONTS.title, fontSize: labelFontSize, fontStyle: 'bold' });
+    const titleW = measureTextWidth(title, { fontFamily: FONTS.body, fontSize: titleFontSize, fontStyle: 'bold' });
+    const detailW = measureTextWidth(cue.detail, { fontFamily: FONTS.body, fontSize: detailFontSize });
+    const headerW = titleW + 8 + labelW;
+    const cardW = Math.min(460, Math.max(230, Math.ceil(padX * 2 + iconSize + gap + Math.max(headerW, detailW))));
+    const cardH = 70;
+    let x = view ? view.baseX : GAME_WIDTH / 2;
+    x = Math.max(24 + cardW / 2, Math.min(GAME_WIDTH - 24 - cardW / 2, x));
+    const stack = this.extraCueCards.length;
+    const baseY = view ? view.baseY - view.artHeight - 98 : 220;
+    const y = Math.max(ANIMS.safeArea.y + cardH / 2 + 10, Math.min(600, baseY - stack * 78));
+    const container = this.add.container(x, y).setDepth(380);
+    const bg = this.add.graphics();
+    bg.fillStyle(0x02070d, 0.38);
+    bg.fillRoundedRect(-cardW / 2, -cardH / 2 + 4, cardW, cardH, 12);
+    bg.fillStyle(0x081620, 0.96);
+    bg.fillRoundedRect(-cardW / 2, -cardH / 2, cardW, cardH, 12);
+    bg.lineStyle(1.8, tone.color, 0.95);
+    bg.strokeRoundedRect(-cardW / 2, -cardH / 2, cardW, cardH, 12);
+    bg.lineStyle(1, tone.color, 0.3);
+    bg.strokeRoundedRect(-cardW / 2 + 4, -cardH / 2 + 4, cardW - 8, cardH - 8, 9);
+    bg.fillStyle(tone.color, 0.95);
+    bg.fillRoundedRect(-cardW / 2 + 1, -cardH / 2 + 12, 3, cardH - 24, 2);
+    container.add(bg);
+    const glyph = createStatusGlyph(this, cue.icon, iconSize);
+    glyph.setPosition(-cardW / 2 + padX + iconSize / 2, 0);
+    container.add(glyph);
+    const textX = -cardW / 2 + padX + iconSize + gap;
+    const titleObj = this.add
+      .text(textX, -cardH / 2 + 24, title, {
+        fontFamily: FONTS.body, fontSize: `${titleFontSize}px`, fontStyle: 'bold', color: '#ffe7ae',
+      })
+      .setOrigin(0, 0.5);
+    const labelObj = this.add
+      .text(textX + titleW + 8, -cardH / 2 + 23, cue.label, {
+        fontFamily: FONTS.title, fontSize: `${labelFontSize}px`, fontStyle: 'bold', color: tone.css,
+      })
+      .setOrigin(0, 0.5);
+    const detailObj = this.add
+      .text(textX, -cardH / 2 + 50, cue.detail, {
+        fontFamily: FONTS.body, fontSize: `${detailFontSize}px`, color: '#e4eef8',
+      })
+      .setOrigin(0, 0.5);
+    container.add([titleObj, labelObj, detailObj]);
+    const holdMs = this.reducedMotion ? 1500 : 1750;
+    const card: { container: Phaser.GameObjects.Container; timer: Phaser.Time.TimerEvent | null } = { container, timer: null };
+    this.extraCueCards.push(card);
+    this.extraCuesShown += 1;
+    this.extraCueSeq += 1;
+    const seq = this.extraCueSeq;
+    this.extraCueDebug = {
+      visible: true,
+      label: cue.label,
+      detail: cue.detail,
+      icon: cue.icon,
+      tone: cue.tone,
+      kind: cue.kind,
+      status: cue.status ?? null,
+      targetIds: [...cue.targetIds],
+      shownAt: this.time.now,
+      holdUntil: this.time.now + holdMs,
+      sequence: seq,
+    };
+    this.updateDebug();
+    const finish = (): void => {
+      card.timer = null;
+      this.extraCueCards = this.extraCueCards.filter((item) => item !== card);
+      if (!container.scene) {
+        if (this.extraCueDebug?.sequence === seq) {
+          this.extraCueDebug = { ...this.extraCueDebug, visible: false };
+          this.updateDebug();
+        }
+        return;
+      }
+      if (this.reducedMotion) {
+        container.destroy(true);
+        if (this.extraCueDebug?.sequence === seq) {
+          this.extraCueDebug = { ...this.extraCueDebug, visible: false };
+          this.updateDebug();
+        }
+        return;
+      }
+      this.tweens.add({
+        targets: container,
+        y: container.y - 14,
+        alpha: 0,
+        duration: 240,
+        ease: 'Sine.easeIn',
+        onComplete: () => {
+          try {
+            container.destroy(true);
+          } catch {
+            // 已销毁
+          }
+          if (this.extraCueDebug?.sequence === seq) {
+            this.extraCueDebug = { ...this.extraCueDebug, visible: false };
+            this.updateDebug();
+          }
+        },
+      });
+    };
+    if (this.reducedMotion) {
+      container.setAlpha(1);
+    } else {
+      container.setAlpha(0).setY(y + 10);
+      this.tweens.add({ targets: container, y, alpha: 1, duration: 170, ease: 'Sine.easeOut' });
+    }
+    card.timer = this.time.delayedCall(holdMs, finish);
   }
 
   /** 被动 trigger 提示（独立青蓝条，按 slot 向上错层，避免与行动标签/多条被动提示重叠）。 */
@@ -2882,6 +3617,10 @@ export class CombatScene extends Phaser.Scene {
   private finishBattle(fled = false): void {
     if (this.finishing) return;
     this.finishing = true;
+    this.clearExtraCueCards();
+    this.extraCueDebug = null;
+    this.statusBadgeSignatures.clear();
+    this.activePopups = [];
     this.resultTreasure = null;
     this.clearAfterimages();
     this.ambientEvent?.remove(false);
@@ -3473,16 +4212,25 @@ export class CombatScene extends Phaser.Scene {
       if (!view) return {};
       return { x: view.container.x, y: view.container.y, alpha: view.container.alpha };
     };
+    const statusChipsOf = (u: UnitStats): { kind: string; label: string; glyph: string; turns: number; color: string }[] =>
+      u.statuses
+        .filter((s) => s.turnsLeft > 0)
+        .map((s) => {
+          const meta = statusIconMeta(s.kind);
+          return { kind: s.kind, label: meta.label, glyph: meta.glyph, turns: s.turnsLeft, color: meta.css };
+        });
     const party: DebugCombatUnit[] = this.state.party.map((u) => ({
       id: u.id, name: u.name, level: u.level, atk: u.atk, def: u.def, hp: u.hp, maxHp: u.maxHp,
       isCore: u.isCore, isEnemy: false, defending: this.state.defendingIds.has(u.id),
       statuses: u.statuses.map((s) => s.kind),
+      statusChips: statusChipsOf(u),
       ...displayTransform(u.id),
     }));
     const enemies: DebugCombatUnit[] = this.state.enemies.map((u) => ({
       id: u.id, name: u.name, level: u.level, atk: u.atk, def: u.def, hp: u.hp, maxHp: u.maxHp,
       isCore: false, isEnemy: true, defending: false,
       statuses: u.statuses.map((s) => s.kind),
+      statusChips: statusChipsOf(u),
       ...displayTransform(u.id),
     }));
     let question: DebugCombatQuestion | null = null;
@@ -3506,6 +4254,7 @@ export class CombatScene extends Phaser.Scene {
         scrollable: info.scrollable,
         feedback: info.feedback,
         textFit: info.textFit,
+        headerIcon: this.questionUi.headerIcon,
       };
     }
     const noTreasure = this.state.treasureLoadout.length === 0;
@@ -3537,6 +4286,7 @@ export class CombatScene extends Phaser.Scene {
           !this.menuUi &&
           !this.presentationBusy,
         rect: { x: 103 + index * 176, y: 668, width: 158, height: 52 },
+        icon: action.kind,
         ...(action.kind === 'artifact' && noTreasure ? { hint: NO_TREASURE_HINT } : {}),
       })),
       menu: this.menuUi
@@ -3605,6 +4355,27 @@ export class CombatScene extends Phaser.Scene {
       treasureStats: { ...this.state.treasureStats },
       artifactUses: { ...this.state.artifactUses },
       resultTreasure: this.resultTreasure ? { ...this.resultTreasure } : null,
+      extraCue: this.extraCueDebug
+        ? { ...this.extraCueDebug, targetIds: [...this.extraCueDebug.targetIds] }
+        : null,
+      extraCuesShown: this.extraCuesShown,
+      popups: (() => {
+        const now = this.time.now;
+        return this.activePopups
+          .filter((popup) => popup.until > now)
+          .map((popup) => ({
+            text: popup.text,
+            tone: popup.tone,
+            reaction: popup.reaction,
+            targetId: popup.targetId,
+            x: Math.round(popup.x * 100) / 100,
+            y: Math.round(popup.y * 100) / 100,
+            width: popup.width,
+            height: popup.height,
+            at: popup.at,
+            until: popup.until,
+          }));
+      })(),
     };
     const buttons: Record<string, DebugButton> = {};
     buttons.back = { ...this.backButton.rect, enabled: true };
@@ -3614,6 +4385,7 @@ export class CombatScene extends Phaser.Scene {
       buttons[`action-${action.kind}`] = {
         x: 103 + index * 176, y: 668, width: 158, height: 52,
         label: action.label,
+        icon: action.kind,
         enabled:
           this.baseActionEnabled(action.kind) &&
           this.state.phase === 'party' &&

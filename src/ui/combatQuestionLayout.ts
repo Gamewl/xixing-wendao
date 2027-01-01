@@ -329,12 +329,29 @@ export interface QuestionPanelOptionInput {
   isCorrect?: boolean;
 }
 
+/** V2.4.1：题卷头部条目图标（技能/宝物/神通/道具；攻击/防守/逃跑不显示）。 */
+export interface QuestionHeaderIconInput {
+  kind: 'skill' | 'artifact' | 'divine' | 'item';
+  id: string;
+  name?: string;
+  rarity?: string;
+}
+
+export interface QuestionHeaderIconLayout extends QuestionHeaderIconInput {
+  /** 图标徽章中心（设计坐标） */
+  x: number;
+  y: number;
+  size: number;
+}
+
 export interface QuestionPanelLayoutInput {
   kind: QuestionKind;
   /** 头部上下文（buildQuestionHeader().header） */
   header: string;
   /** 印章单字；缺省按 kind 取「攻」/「守」 */
   seal?: string;
+  /** 头部条目图标；有则头部文本右侧让位并整体位于题卷内 */
+  headerIcon?: QuestionHeaderIconInput;
   stem: string;
   options: readonly QuestionPanelOptionInput[];
   skipLabel?: string;
@@ -414,7 +431,7 @@ export interface QuestionPanelLayout {
   title: { text: string; x: number; y: number; width: number; fontSize: number };
   /** 右上角朱砂小印（「西行」）位置 */
   stamp: { x: number; y: number; size: number };
-  header: QuestionTextLayout & { accent: number; accentCss: string; accentBar: Rect };
+  header: QuestionTextLayout & { accent: number; accentCss: string; accentBar: Rect; icon: QuestionHeaderIconLayout | null };
   dividerY: number;
   stem: QuestionTextLayout;
   stemPlate: Rect;
@@ -583,8 +600,13 @@ export function computeQuestionPanelLayout(input: QuestionPanelLayoutInput): Que
   // ---- 头部上下文 ----
   const accentBarWidth = 4;
   const accentGap = 8;
-  const headerX = contentX + accentBarWidth + accentGap;
-  const headerWidth = contentWidth - accentBarWidth - accentGap;
+  // V2.4.1：有条目图标时，头部左侧让出图标徽章位置（图标在「角色 · 宝物 · 名称」之前）。
+  const headerIconInput = input.kind === 'action' ? input.headerIcon : undefined;
+  const headerIconSize = 28;
+  const headerIconGap = 8;
+  const headerIconX = contentX + accentBarWidth + accentGap + headerIconSize / 2;
+  const headerX = headerIconInput ? headerIconX + headerIconSize / 2 + headerIconGap : contentX + accentBarWidth + accentGap;
+  const headerWidth = contentX + contentWidth - headerX;
   let headerFont: number = QUESTION_FONT_SIZES.header;
   let headerLines = wrapQuestionText(input.header, headerWidth, headerFont, 'title', measure, 'bold');
   if (headerLines.length > 2) {
@@ -594,6 +616,14 @@ export function computeQuestionPanelLayout(input: QuestionPanelLayoutInput): Que
   const headerLineHeight = Math.round(headerFont * 1.45);
   const headerY = panelTop + 52;
   const headerHeight = headerLines.length * headerLineHeight;
+  const headerIcon: QuestionHeaderIconLayout | null = headerIconInput
+    ? {
+        ...headerIconInput,
+        x: headerIconX,
+        y: headerY + headerLineHeight / 2,
+        size: headerIconSize,
+      }
+    : null;
   const header: QuestionPanelLayout['header'] = {
     text: input.header,
     lines: headerLines,
@@ -606,6 +636,7 @@ export function computeQuestionPanelLayout(input: QuestionPanelLayoutInput): Que
     align: 'left',
     accent: 0xffd76b,
     accentCss: '#ffd76b',
+    icon: headerIcon,
     accentBar: {
       x: contentX + accentBarWidth / 2,
       y: headerY + Math.min(headerLineHeight, 24) / 2,

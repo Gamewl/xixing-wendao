@@ -444,8 +444,10 @@ export function executeSystemAction(
   }
 
   const combo = state.combo;
-  for (const effect of effectsOf(entry)) {
-    applyEffect(state, actor, target, effect, { combo, skillCombo: group === 'skill' });
+  // 带索引遍历：index 0 为主效果，index > 0 为 extraEffects 附加效果（仅表现层归因，规则数值/事件数量不变）。
+  const effects = effectsOf(entry);
+  for (let index = 0; index < effects.length; index += 1) {
+    applyEffect(state, actor, target, effects[index]!, { combo, skillCombo: group === 'skill', extra: index > 0 });
   }
   push(state, { type: 'status', actorId: actor.id, text: `${actor.name} 施展「${entry.name}」` });
   return true;
@@ -454,6 +456,8 @@ export function executeSystemAction(
 interface EffectContext {
   combo: number;
   skillCombo: boolean;
+  /** 仅表现层归因（V2.4.1）：true=该效果来自 extraEffects（index > 0），伤害事件带 fromExtraEffect。 */
+  extra?: boolean;
 }
 
 function applyEffect(
@@ -474,7 +478,15 @@ function applyEffect(
           if (enemy.hp <= 0) break;
           const passiveTriggers: PassiveTriggerRef[] = [];
           const raw = rhythmicDamage(state, actor, enemy, (effect.power ?? 1) * skillBonus, 1, passiveTriggers);
-          damageUnit(state, enemy, raw, actor, effect.element, passiveTriggers);
+          damageUnit(
+            state,
+            enemy,
+            raw,
+            actor,
+            effect.element,
+            passiveTriggers,
+            ctx.extra ? { fromExtraEffect: true } : undefined,
+          );
         }
       }
       break;

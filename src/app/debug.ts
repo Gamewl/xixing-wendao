@@ -17,6 +17,8 @@ export interface Rect {
 export interface DebugButton extends Rect {
   label: string;
   enabled?: boolean;
+  /** V2.4.1：左侧小图标（行动菜单：attack/skill/artifact/divine/item/defend/flee） */
+  icon?: string;
 }
 
 export type DebugSceneName =
@@ -398,6 +400,8 @@ export interface DebugCombatUnit {
   isEnemy: boolean;
   defending: boolean;
   statuses: string[];
+  /** V2.4.1：状态徽章（图标字 + 剩余回合；与画面上的持久徽章一致） */
+  statusChips?: { kind: string; label: string; glyph: string; turns: number; color: string }[];
   /** 当前容器显示变换（验证入场/动作落位/透明度） */
   x?: number;
   y?: number;
@@ -463,6 +467,8 @@ export interface DebugCombatQuestion {
   feedback: 'none' | 'correct' | 'wrong' | 'skipped';
   /** V2.4：Phaser 实测文本贴合（Q0349 6 行 B 选项越卡回归断言用；overflow=false 表示全项 ok） */
   textFit: DebugCombatQuestionTextFit;
+  /** V2.4.1：头部条目图标（技能/宝物/神通/道具；攻击/防守为 null） */
+  headerIcon?: { kind: 'skill' | 'artifact' | 'divine' | 'item'; id: string; name?: string } | null;
 }
 
 export interface DebugCombatAction {
@@ -470,6 +476,8 @@ export interface DebugCombatAction {
   label: string;
   enabled: boolean;
   rect: Rect;
+  /** V2.4.1：行动按钮左侧小图标键（与按钮一致） */
+  icon?: string;
   /** 置灰原因/提示（如未携带宝物） */
   hint?: string;
 }
@@ -483,6 +491,13 @@ export interface DebugCombatMenuEntry {
   usesLeft?: number;
   maxUses?: number;
   slot?: number;
+  /** V2.4.1：条目图标与效果标签（E2E 断言用） */
+  iconKind?: 'artifact' | 'skill' | 'divine' | 'item';
+  iconGlyph?: string;
+  iconUsesArt?: boolean;
+  iconTone?: string;
+  rarity?: string;
+  effectChips?: { key: 'main' | 'extra'; text: string; tone: string }[];
 }
 
 export interface DebugCombatPlanBeat {
@@ -506,6 +521,8 @@ export interface DebugCombatPlanBeat {
   passiveMode?: string;
   /** V2.3 定稿：sync beat 的投影视图（该时刻应显示的气血/气/连对/回合） */
   view?: { hp: Record<string, number>; qi?: number; combo?: number; round?: number };
+  /** V2.4.1：附加效果提示 beat 的载荷（source='extra'） */
+  extra?: { label: string; detail: string; icon: string; tone: string; kind: string; status?: string; targetIds: string[] };
 }
 
 export interface DebugCombatPlan {
@@ -599,6 +616,42 @@ export interface DebugCombat {
   artifactUses: Record<string, number>;
   /** V2.4：本场胜利掉落的新宝物（无掉落/失败为 null） */
   resultTreasure: DebugTreasureDrop | null;
+  /** V2.4.1：最近一次「附加效果」提示（callout）运行态（无则 null） */
+  extraCue: DebugCombatExtraCue | null;
+  /** V2.4.1：本场累计展示过的附加效果提示次数 */
+  extraCuesShown: number;
+  /** V2.4.1：当前存活飘字（图标药丸/文字）的初始矩形与文案——用于断言多目标/多状态不重叠、在安全区 */
+  popups: DebugCombatPopup[];
+}
+
+/** V2.4.1：单枚飘字（坐标/宽高为生成时的初始包围盒；飘字只向上浮动，相对间距保持不变）。 */
+export interface DebugCombatPopup {
+  text: string;
+  tone: string;
+  reaction: string | null;
+  targetId: string | null;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** 生成时刻（ms，从场景时间轴起算）与预计销毁时刻 */
+  at: number;
+  until: number;
+}
+
+/** V2.4.1：附加效果提示（渲染实测：可见时长为 held 期间；E2E 可断言 label/detail/targetIds）。 */
+export interface DebugCombatExtraCue {
+  visible: boolean;
+  label: string;
+  detail: string;
+  icon: string;
+  tone: string;
+  kind: string;
+  status: string | null;
+  targetIds: string[];
+  shownAt: number;
+  holdUntil: number;
+  sequence: number;
 }
 
 export interface DebugSnapshot {

@@ -151,6 +151,11 @@ export interface CombatEvent {
    * 只在对应被动确实生效的事件上出现；没有归因时保持 undefined。
    */
   passiveTriggers?: PassiveTriggerRef[];
+  /**
+   * 仅表现层归因（V2.4.1）：该伤害事件来自条目附加效果（extraEffects 的第 2 项起）。
+   * 不参与规则/数值/事件数量；时间轴据此把「附加伤害」与主效果/主命中分开演出。
+   */
+  fromExtraEffect?: boolean;
 }
 
 export interface CombatState {
@@ -461,6 +466,11 @@ export function damageUnit(
    * 元素减免/免疫的归因由本函数从 state.passiveSources 读取。
    */
   extraPassiveTriggers?: readonly PassiveTriggerRef[],
+  /**
+   * 仅表现层归因（V2.4.1）：附加效果造成的伤害传 `{ fromExtraEffect: true }`，事件带同名标记；
+   * 既有调用方不传，事件保持原样（无该字段）。
+   */
+  meta?: { fromExtraEffect?: boolean },
 ): void {
   if (target.hp <= 0) return;
   let raw = rawAmount;
@@ -518,6 +528,7 @@ export function damageUnit(
     shielded: shield !== undefined,
     text: `${target.name} 受到 ${amount} 点伤害`,
     ...(passiveTriggers.length > 0 ? { passiveTriggers } : {}),
+    ...(meta?.fromExtraEffect ? { fromExtraEffect: true } : {}),
   });
   if (target.hp === 0) push(state, { type: 'ko', targetId: target.id, text: `${target.name} 被击败` });
 }

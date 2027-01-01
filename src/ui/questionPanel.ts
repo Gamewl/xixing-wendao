@@ -15,6 +15,7 @@ import {
   textBlockFits,
   type QuestionKind,
   type QuestionMeasure,
+  type QuestionHeaderIconInput,
   type QuestionOptionLayout,
   type QuestionPanelLayout,
   type QuestionPanelOptionInput,
@@ -27,6 +28,8 @@ import {
   drawPanel,
   type ButtonHandle,
 } from './components';
+import { createEntryBadge } from './entryIcons';
+import { rarityTone, type EntryIconSpec } from './entryIconMeta';
 import { CSS, FONTS } from './theme';
 
 export * from './combatQuestionLayout';
@@ -47,6 +50,8 @@ export interface QuestionPanelOptions {
   kind: QuestionKind;
   /** 头部上下文（buildQuestionHeader().header） */
   header: string;
+  /** V2.4.1：头部条目图标（技能/宝物/神通/道具；显示于头部文案左侧） */
+  headerIcon?: QuestionHeaderIconInput;
   seal?: string;
   stem: string;
   options: readonly QuestionPanelOptionInput[];
@@ -272,6 +277,7 @@ export function createQuestionPanel(scene: Phaser.Scene, config: QuestionPanelOp
     kind: config.kind,
     header: config.header,
     seal: config.seal,
+    headerIcon: config.headerIcon,
     stem: config.stem,
     options: config.options,
     skipLabel: config.skipLabel,
@@ -351,6 +357,23 @@ export function createQuestionPanel(scene: Phaser.Scene, config: QuestionPanelOp
 
   // 头部上下文（判定角色/来敌，完整换行不截断）
   // 行距校准：lineSpacing=0 创建 → naturalPitch = 实测高度 / 行数 → 补足到布局 targetLineHeight。
+  if (layout.header.icon) {
+    const iconLayout = layout.header.icon;
+    const badge = createEntryBadge(
+      scene,
+      {
+        kind: iconLayout.kind,
+        id: iconLayout.id,
+        name: iconLayout.name,
+        rarity: iconLayout.rarity as EntryIconSpec['rarity'],
+        // 仅宝物带稀有度色调；技能/神通/道具不覆盖映射表色调（与菜单/招式名三处一致）。
+        ...(iconLayout.rarity ? { tone: rarityTone(iconLayout.rarity) } : {}),
+      },
+      iconLayout.size,
+    );
+    badge.container.setPosition(iconLayout.x, iconLayout.y);
+    root.add(badge.container);
+  }
   {
     headerText = scene.add
       .text(layout.header.x, layout.header.y - layout.header.lineHeight / 2, layout.header.lines.join('\n'), {

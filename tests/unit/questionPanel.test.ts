@@ -607,3 +607,77 @@ describe('题卷字号口径', () => {
     expect(makeLayout({ stem: '题'.repeat(150) }).stem.fontSize).toBe(18);
   });
 });
+
+// ---------------------------------------------------------------------------
+// V2.4.1：题卷头部条目图标（图标在「角色 · 宝物 · 名称」左侧，文本右移让位）
+// ---------------------------------------------------------------------------
+describe('V2.4.1 题卷头部条目图标', () => {
+  it('带图标：图标位于头部左侧、文案右移且完整不截断，题卷/题干/选项几何不变', () => {
+    const header = '唐僧 · 宝物 · 火尖枪';
+    const plain = makeLayout({ header, seal: '宝' });
+    const withIcon = makeLayout({
+      header,
+      seal: '宝',
+      headerIcon: { kind: 'artifact', id: 'huojian-qiang', name: '火尖枪', rarity: 'fine' },
+    });
+    expect(plain.header.icon).toBeNull();
+    const icon = withIcon.header.icon!;
+    expect(icon).toMatchObject({ kind: 'artifact', id: 'huojian-qiang', name: '火尖枪', rarity: 'fine', size: 28 });
+    // 宝物头部图标带稀有度（供 questionPanel 用稀有度色调渲染，不再一律金色）。
+    expect(icon.rarity).toBe('fine');
+    // 图标在题卷内、位于头部文字左侧且不压字。
+    expect(icon.x - icon.size / 2).toBeGreaterThanOrEqual(withIcon.panelLeft + 24);
+    expect(icon.x + icon.size / 2).toBeLessThanOrEqual(withIcon.header.x);
+    expect(withIcon.header.x).toBeGreaterThan(plain.header.x);
+    expect(withIcon.header.width).toBeLessThan(plain.header.width);
+    // 文案完整换行（无截断）；头部仍收在题卷右侧内。
+    expect(withIcon.header.lines.join('')).toBe(header);
+    expect(withIcon.header.lines.length).toBeLessThanOrEqual(2);
+    expect(withIcon.header.x + withIcon.header.width).toBeLessThanOrEqual(
+      withIcon.panelLeft + withIcon.panelWidth - 24 + 0.01,
+    );
+    // 图标垂直位于头部第一行中心；题卷固定几何、分隔线、题干与选项布局均不受图标影响。
+    expect(icon.y).toBe(withIcon.header.y);
+    expect(withIcon.panel).toEqual(plain.panel);
+    expect(withIcon.dividerY).toBe(plain.dividerY);
+    expect(withIcon.stem).toEqual(plain.stem);
+    expect(withIcon.options.map((o) => o.rect)).toEqual(plain.options.map((o) => o.rect));
+    expect(icon.y - icon.size / 2).toBeGreaterThanOrEqual(withIcon.panelTop + 24);
+    expect(withIcon.header.y + withIcon.header.height).toBeLessThan(withIcon.stemPlate.y - withIcon.stemPlate.height / 2);
+  });
+
+  it('长条目名 + 图标：头部自动换行仍完整、在题卷内，不挤占题干/选项', () => {
+    const header = '孙悟空 · 神通 · 法天象地（测试长条目名称）';
+    const withIcon = makeLayout({
+      header,
+      seal: '通',
+      headerIcon: { kind: 'divine', id: 'fatian-xiangdi', name: '法天象地' },
+    });
+    expect(withIcon.header.icon).toMatchObject({ kind: 'divine', id: 'fatian-xiangdi', size: 28 });
+    expect(withIcon.header.lines.join('')).toBe(header);
+    expect(withIcon.header.lines.length).toBeGreaterThanOrEqual(1);
+    expect(withIcon.header.lines.length).toBeLessThanOrEqual(2);
+    expect(withIcon.header.x + withIcon.header.width).toBeLessThanOrEqual(
+      withIcon.panelLeft + withIcon.panelWidth - 24 + 0.01,
+    );
+    // 题卷仍为固定 600×550，且头部/题干/选项不与图标重叠（题干在头部下方）。
+    expect(withIcon.panel).toMatchObject({ x: 640, y: 405, width: 600, height: 550 });
+    expect(withIcon.stemPlate.y - withIcon.stemPlate.height / 2).toBeGreaterThan(withIcon.dividerY);
+    expect(withIcon.options.every((o) => o.rect.x - o.rect.width / 2 >= withIcon.panelLeft + 16)).toBe(true);
+  });
+
+  it('攻击/防守题不显示条目图标（即使调用方误传）；无图标时头部 x/width 与旧版一致', () => {
+    const attack = makeLayout({ header: '孙悟空 · 攻击 · 红孩儿' });
+    expect(attack.header.icon).toBeNull();
+    expect(attack.header.x).toBe(attack.panelLeft + 36);
+    expect(attack.header.width).toBe(attack.panelWidth - 60);
+    const defense = makeLayout({
+      kind: 'defense',
+      header: '防守 · 黑熊精来袭',
+      seal: '守',
+      headerIcon: { kind: 'artifact', id: 'huojian-qiang', name: '火尖枪' },
+    });
+    expect(defense.header.icon).toBeNull();
+    expect(defense.header.lines.join('')).toBe('防守 · 黑熊精来袭');
+  });
+});
