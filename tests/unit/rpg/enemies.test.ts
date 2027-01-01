@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { buildEnemyUnits, enemyCountForNan, getEnemyConfig } from '../../../src/domain/rpg/enemies';
+import { buildEnemyUnits, enemyCountForNan, enemyLineupForNan, getEnemyConfig } from '../../../src/domain/rpg/enemies';
 import { validateEnemies } from '../../../src/services/configValidation';
+import { assetLookup } from '../../../src/services/assetMap';
+import { partyForNan } from '../../../src/domain/rpg/team';
 import enemiesConfig from '../../../config/enemies.json';
 import type { EnemyLevelDef } from '../../../src/config/gameConfig';
 import { addStatus, applyEnemyStep, beginEnemyStep, createCombat, emptyMods, resolvePartyAction, statsForLevel, type CombatState, type UnitStats } from '../../../src/domain/rpg/combat';
@@ -47,22 +49,24 @@ describe('81 难敌方配置与生成', () => {
     expect(() => validateEnemies(missing as never)).toThrow(/覆盖 1–81/);
   });
 
-  it('数量单源口径：简报与战斗一致（1–16 单敌 / 3 的倍数三敌 / 其余双敌）', () => {
+  it('数量单源口径：简报与战斗一致（取本关不重复阵容 foes 长度）', () => {
     expect(enemyCountForNan(1)).toBe(1);
     expect(enemyCountForNan(16)).toBe(1);
     expect(enemyCountForNan(18)).toBe(3);
-    expect(enemyCountForNan(20)).toBe(2);
-    expect(enemyCountForNan(81)).toBe(3);
+    expect(enemyCountForNan(20)).toBe(1);
+    expect(enemyCountForNan(33)).toBe(3);
+    expect(enemyCountForNan(60)).toBe(3);
+    expect(enemyCountForNan(81)).toBe(1);
     expect(getEnemyConfig(20)?.foe).toBe('白骨精');
   });
 
-  it('Boss 关（第 20 难白骨精）：isBoss/机制/双敌（该关未配敌方技能）', () => {
+  it('Boss 关（第 20 难白骨精）：isBoss/机制/单敌不复制（该关未配敌方技能）', () => {
     const result = buildEnemyUnits(20, 1, '基础');
     expect(result.isBoss).toBe(true);
     expect(result.bossName).toBe('白骨精');
     expect(result.mechanic?.name).toBe('三变解尸');
-    expect(result.units).toHaveLength(2);
-    expect(result.units.every((u) => u.name.startsWith('白骨精'))).toBe(true);
+    expect(result.units).toHaveLength(1);
+    expect(result.units.map((u) => u.name)).toEqual(['白骨精']);
     expect(Object.keys(result.skills)).toHaveLength(0);
   });
 
@@ -70,6 +74,8 @@ describe('81 难敌方配置与生成', () => {
     const lion = buildEnemyUnits(60, 1, '基础');
     expect(lion.isBoss).toBe(true);
     expect(lion.bossName).toBe('青狮精');
+    expect(lion.units.map((u) => u.name)).toEqual(['青狮精', '白象精', '大鹏金翅雕']);
+    expect(Object.keys(lion.skills)).toEqual(['enemy-60-0']);
     expect(Object.values(lion.skills)[0]?.[0]?.name).toBe('吞人');
     // 候选副本不注入
     const base60 = enemiesConfig.levels['60'] as EnemyLevelDef;
@@ -106,7 +112,8 @@ describe('81 难敌方配置与生成', () => {
       },
     };
     const result = buildEnemyUnits(20, 1, '地狱', approved);
-    expect(Object.values(result.skills)).toHaveLength(2);
+    expect(Object.values(result.skills)).toHaveLength(1);
+    expect(result.skills['enemy-20-0']?.[0]?.name).toBe('三变解尸');
     const base = enemiesConfig.levels['20'].base;
     expect(result.units[0]!.maxHp).toBe(Math.ceil(base.hp * 2));
     expect(result.units[0]!.atk).toBe(Math.ceil(base.atk * 2));
@@ -117,6 +124,80 @@ describe('81 难敌方配置与生成', () => {
     expect(result.isBoss).toBe(false);
     expect(result.units).toHaveLength(3); // 99 % 3 === 0 → 3
     expect(result.units[0]!.name).toBe('劫主1');
+  });
+
+  it('81 关全量阵容审计：foes 与 count/foe 一致、同名不重复、立绘互不相同且不与当前我方重名', () => {
+    const levels = enemiesConfig.levels as unknown as Record<string, EnemyLevelDef>;
+    for (let nan = 1; nan <= 81; nan += 1) {
+      const entry = levels[String(nan)]!;
+      expect(Array.isArray(entry.foes), `第 ${nan} 难缺少 foes`).toBe(true);
+      expect(entry.foes[0], `第 ${nan} 难 foes 首项应为主敌`).toBe(entry.foe);
+      expect(entry.foes.length, `第 ${nan} 难 foes 数量应等于 count`).toBe(entry.count);
+      expect(new Set(entry.foes).size, `第 ${nan} 难存在同名敌人：${entry.foes.join('/')}`).toBe(entry.foes.length);
+      const partyNames = partyForNan(nan).map((member) => member.name);
+      for (const name of entry.foes) {
+        expect(partyNames, `第 ${nan} 难敌方与当前队伍重名：${name}`).not.toContain(name);
+        expect(assetLookup.characterPath(name), `第 ${nan} 难敌方 ${name} 缺立绘`).toBeTruthy();
+      }
+      const canonical = entry.foes.map((name) => assetLookup.resolveCharacterAlias(name));
+      expect(new Set(canonical).size, `第 ${nan} 难多个敌人共用同一角色立绘：${entry.foes.join('/')}`).toBe(entry.foes.length);
+      const built = buildEnemyUnits(nan, 1, '基础');
+      expect(built.units.map((unit) => unit.name), `第 ${nan} 难实际出场阵容`).toEqual(entry.foes);
+      expect(new Set(built.units.map((unit) => unit.id)).size).toBe(built.units.length);
+    }
+  });
+
+  it('多敌关卡使用本关不同角色（示例）且不再复制同名', () => {
+    const expectLineup = (nan: number, names: string[]): void => {
+      expect(enemyLineupForNan(nan)).toEqual(names);
+      const built = buildEnemyUnits(nan, 1, '基础');
+      expect(built.units.map((unit) => unit.name)).toEqual(names);
+      expect(built.units.map((unit) => unit.portraitKey)).toEqual(names);
+    };
+    expectLineup(17, ['黎山老母', '观音菩萨']);
+    expectLineup(18, ['镇元大仙', '清风', '明月']);
+    expectLineup(20, ['白骨精']);
+    expectLineup(33, ['虎力大仙', '鹿力大仙', '羊力大仙']);
+    expectLineup(35, ['车迟国王']);
+    expectLineup(60, ['青狮精', '白象精', '大鹏金翅雕']);
+    expectLineup(66, ['金鼻白毛老鼠精']);
+    expectLineup(79, ['阿傩尊者', '迦叶尊者']);
+    // 同一角色每关只出现一次：旧式“黎山老母1/黎山老母2”“镇元大仙1/2/3”不再存在
+    for (const nan of [17, 18, 20, 21, 30, 33, 45, 51, 60, 63, 75, 81]) {
+      const names = buildEnemyUnits(nan, 1, '基础').units.map((unit) => unit.name);
+      expect(names.some((name) => /\d$/.test(name)), `第 ${nan} 难出现编号副本：${names.join('/')}`).toBe(false);
+    }
+  });
+
+  it('Boss/主敌技能只挂给阵容首位，不致同行其他角色冒用招牌技能', () => {
+    const lion = buildEnemyUnits(60, 1, '基础');
+    expect(lion.skills['enemy-60-0']?.[0]?.name).toBe('吞人');
+    expect(lion.skills['enemy-60-1']).toBeUndefined();
+    expect(lion.skills['enemy-60-2']).toBeUndefined();
+    const bull = buildEnemyUnits(30, 1, '基础');
+    expect(bull.units.map((u) => u.name)).toEqual(['红孩儿']);
+    expect(Object.keys(bull.skills)).toEqual(['enemy-30-0']);
+    expect(bull.skills['enemy-30-0']?.[0]?.name).toBe('三昧真火');
+  });
+
+  it('配置校验拦截重复敌人 / 数量不一致 / 首项不等于主敌', () => {
+    const base = enemiesConfig.levels['18'] as EnemyLevelDef;
+    const withLevel = (patch: Partial<EnemyLevelDef>) => ({
+      version: 1,
+      levels: { ...enemiesConfig.levels, '18': { ...base, ...patch } },
+    });
+    expect(() => validateEnemies(withLevel({ foes: ['镇元大仙', '镇元大仙', '明月'] }) as never)).toThrow(/重复敌人/);
+    expect(() => validateEnemies(withLevel({ count: 2 }) as never)).toThrow(/数量/);
+    expect(() => validateEnemies(withLevel({ foes: ['清风', '镇元大仙', '明月'] }) as never)).toThrow(/首项/);
+  });
+
+  it('旧配置缺失 foes 时回退为单个主敌，绝不按 count 复制同名', () => {
+    const base = enemiesConfig.levels['18'] as EnemyLevelDef;
+    const legacy = { levels: { '18': { ...base, count: 3, foes: undefined } } } as unknown as { levels: Record<string, EnemyLevelDef> };
+    expect(enemyLineupForNan(18, legacy)).toEqual(['镇元大仙']);
+    expect(enemyCountForNan(18, legacy)).toBe(1);
+    const built = buildEnemyUnits(18, 1, '基础', legacy);
+    expect(built.units.map((u) => u.name)).toEqual(['镇元大仙']);
   });
 });
 

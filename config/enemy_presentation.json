@@ -245,7 +245,7 @@
       "theme": "gold",
       "attackVariant": 0,
       "scale": 0.98,
-      "note": "唐僧·车迟国斗法"
+      "note": "车迟国王·车迟国斗法"
     },
     "36": {
       "archetype": "dragon",
@@ -458,11 +458,11 @@
       "note": "金鼻白毛老鼠精·无底洞"
     },
     "66": {
-      "archetype": "human",
+      "archetype": "beast",
       "theme": "ink",
       "attackVariant": 0,
       "scale": 1,
-      "note": "唐僧·镇海寺"
+      "note": "金鼻白毛老鼠精·镇海寺"
     },
     "67": {
       "archetype": "beast",

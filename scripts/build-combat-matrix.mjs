@@ -592,6 +592,12 @@ function main() {
     if (!isStr(lv.foe)) fail(`enemies.levels.${k}.foe 缺失`);
     if (!isStr(lv.kind)) fail(`enemies.levels.${k}.kind 缺失`);
     if (!isInt(lv.count) || lv.count < 1) fail(`enemies.levels.${k}.count 应为正整数`);
+    if (!Array.isArray(lv.foes) || lv.foes.length < 1 || lv.foes.length > 4) fail(`enemies.levels.${k}.foes 应为 1–4 个角色名`);
+    else {
+      if (lv.foes.length !== lv.count) fail(`enemies.levels.${k}.foes 数量（${lv.foes.length}）应等于 count（${lv.count}）`);
+      if (lv.foes[0] !== lv.foe) fail(`enemies.levels.${k}.foes 首项应等于主敌 foe「${lv.foe}」`);
+      if (new Set(lv.foes).size !== lv.foes.length) fail(`enemies.levels.${k}.foes 存在重复敌人（同一角色每关只能出现一次）：${lv.foes.join(' / ')}`);
+    }
     if (lv.skills !== undefined && !Array.isArray(lv.skills)) fail(`enemies.levels.${k}.skills 应为数组`);
   }
   const bossSourceLevels = expectedLevelKeys.map((k) => ({ key: k, lv: enemyLevels[k] })).filter((x) => isRecord(x.lv) && x.lv.kind === 'boss');
@@ -1405,7 +1411,7 @@ function main() {
     if (isRecord(lv.mechanic) && isStr(lv.mechanic.name)) remarkParts.push(`机制：${lv.mechanic.name}`);
     levelRows.push([
       `${key}${lv.kind === 'boss' ? ' ★' : ''}`,
-      lv.foe,
+      Array.isArray(lv.foes) && lv.foes.length ? lv.foes.join(' / ') : lv.foe,
       lv.kind,
       raw(lv.count),
       `${epLv.archetype}（${arch.label}）`,
@@ -1419,7 +1425,7 @@ function main() {
     ]);
   }
   push(table(['难号', '敌人', 'kind', '数量', '种族模板', '场景主题', 'attackVariant / scale', '普通攻击（motion / fx / sfx / 命中帧）', '受击（motion / fx / sfx）', '应对（格挡 / 闪避）', '阵亡（motion / fx / sfx）', '备注'], levelRows), '');
-  push('> 说明：`attackVariant` 取 `anims.actors.enemyArchetypes[archetype].attacks[variant]`；受击/格挡/闪避/阵亡取对应种族模板的 `hurt/guard/dodge/death`。敌方各族 `attacks` 均有 2 个变体（v0/v1），81 关全部有有效映射。', '');
+  push('> 说明：`attackVariant` 取 `anims.actors.enemyArchetypes[archetype].attacks[variant]`；受击/格挡/闪避/阵亡取对应种族模板的 `hurt/guard/dodge/death`。敌方各族 `attacks` 均有 2 个变体（v0/v1），81 关全部有有效映射。`敌人` 列为该关实际出场的 `enemies.json.levels.<难>.foes` 阵容（首项为主敌 `foe`，`数量=阵容长度`）；同一角色在单关内只出现一次，多敌关卡由本关其他角色组成，若本关没有足够的其他角色则只保留实际存在的角色（不复制同名敌人）。', '');
 
   // §4 四体系 41 条
   push('## 4. 四体系 41 条技能 / 法宝 / 神通 / 装备表现矩阵', '', '### 4.1 分组统计', '');

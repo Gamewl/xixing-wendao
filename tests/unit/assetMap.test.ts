@@ -63,11 +63,14 @@ describe('素材映射与兜底', () => {
 
   it('V2.0：战斗敌方 / 简报人物 / 队伍角色全部有立绘（零缺口）', () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const enemies = JSON.parse(fs.readFileSync(path.join(root, 'config/enemies.json'), 'utf8')) as { levels: Record<string, { foe: string }> };
+    const enemies = JSON.parse(fs.readFileSync(path.join(root, 'config/enemies.json'), 'utf8')) as { levels: Record<string, { foe: string; foes?: string[] }> };
     const lc = JSON.parse(fs.readFileSync(path.join(root, 'config/level_characters.json'), 'utf8')) as { levels: Record<string, { cast: string[]; foe: string | null }> };
     const party = JSON.parse(fs.readFileSync(path.join(root, 'config/party.json'), 'utf8')) as { characters: { name: string; portraitKey: string }[] };
     const missing: string[] = [];
-    for (const [nan, entry] of Object.entries(enemies.levels)) if (!lookup.characterPath(entry.foe)) missing.push(`敌方${nan}:${entry.foe}`);
+    for (const [nan, entry] of Object.entries(enemies.levels)) {
+      const lineup = entry.foes && entry.foes.length > 0 ? entry.foes : [entry.foe];
+      for (const name of lineup) if (!lookup.characterPath(name)) missing.push(`敌方${nan}:${name}`);
+    }
     for (const [nan, entry] of Object.entries(lc.levels)) {
       for (const name of entry.cast) if (!lookup.characterPath(name)) missing.push(`简报${nan}:${name}`);
       if (entry.foe && !lookup.characterPath(entry.foe)) missing.push(`简报${nan}:${entry.foe}`);

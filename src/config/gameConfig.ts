@@ -368,6 +368,8 @@ export interface EnemyLevelDef {
   foe: string;
   kind: 'demon' | 'boss' | 'celestial' | 'human' | 'beast' | 'dragon' | 'spirit';
   count: number;
+  /** 本关实际出场的敌方阵容（首项为主敌 foe；同一关卡内角色名不可重复，长度须等于 count） */
+  foes: string[];
   base: { hp: number; atk: number; def: number; hit: number };
   element: 'fire' | 'water' | 'wind' | null;
   weakness: string | null;

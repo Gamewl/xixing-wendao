@@ -229,4 +229,31 @@ test.describe('V2.3 定稿 · 打斗表现收口（E2E）', () => {
     expect(after.combat!.lastSyncView).toBeNull();
     expectNoErrors(collector);
   });
+
+  test('f5 · 敌方阵容去重：同名怪物只出现一次，多敌关卡使用本关不同角色', async ({ page }, testInfo) => {
+    await forceFullPerformanceEnv(page);
+    const collector = collectErrors(page);
+    const cases: { nan: number; names: string[]; shot?: string }[] = [
+      { nan: 17, names: ['黎山老母', '观音菩萨'] },
+      { nan: 18, names: ['镇元大仙', '清风', '明月'], shot: '28-enemy-lineup-zhenyuan' },
+      { nan: 20, names: ['白骨精'] },
+      { nan: 33, names: ['虎力大仙', '鹿力大仙', '羊力大仙'] },
+      { nan: 60, names: ['青狮精', '白象精', '大鹏金翅雕'] },
+      { nan: 66, names: ['金鼻白毛老鼠精'] },
+    ];
+    for (const item of cases) {
+      const snap = await gotoCombat(page, item.nan, '基础');
+      const names = snap.combat!.enemies.map((enemy) => enemy.name);
+      expect(names, `第 ${item.nan} 难敌方阵容`).toEqual(item.names);
+      expect(new Set(names).size, `第 ${item.nan} 难出现同名敌人：${names.join('/')}`).toBe(names.length);
+      expect(names.some((name) => /\d$/.test(name)), `第 ${item.nan} 难出现编号副本：${names.join('/')}`).toBe(false);
+      if (item.shot) {
+        await waitForPresentationIdle(page);
+        await page.waitForFunction(() => window.__XIXING__?.getSnapshot().combat?.rosterEntrance.done === true, null, { timeout: 5000 });
+        await page.waitForTimeout(500);
+        await saveScreenshot(page, testInfo, item.shot);
+      }
+    }
+    expectNoErrors(collector);
+  });
 });

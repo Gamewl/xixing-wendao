@@ -399,13 +399,13 @@ test.describe('西行问道 v0.3.0 · 横屏回合制 E2E', () => {
     expectNoErrors(collector);
   });
 
-  test('i · Boss 关（nan=20 白骨精）：双敌、机制展示不阻塞、全对可打完', async ({
+  test('i · Boss 关（nan=20 白骨精）：单敌不复制、机制展示不阻塞、全对可打完', async ({
     page,
   }, testInfo) => {
     const collector = collectErrors(page);
     let snap = await gotoCombat(page, 20, '基础');
-    expect(snap.combat?.enemies).toHaveLength(2);
-    expect(snap.combat!.enemies.every((enemy) => enemy.name.includes('白骨精'))).toBe(true);
+    expect(snap.combat?.enemies).toHaveLength(1);
+    expect(snap.combat!.enemies.map((enemy) => enemy.name)).toEqual(['白骨精']);
     expect(snap.combat!.party.length).toBeGreaterThanOrEqual(4);
     expect(snap.combat?.result).toBeNull();
     await saveScreenshot(page, testInfo, '14-boss-baigujing');

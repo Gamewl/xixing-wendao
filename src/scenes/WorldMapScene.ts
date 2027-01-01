@@ -34,7 +34,7 @@ import { assetLookup, portraitUrlsForNames, resolveAssetUrl } from '../services/
 import { loadAssetsWithFallback } from '../services/assetLoader';
 import { getLevelCast, getLevelExtraCast } from '../services/levelCast';
 import { audio } from '../services/audio';
-import { enemyCountForNan, getEnemyConfig } from '../domain/rpg/enemies';
+import { enemyLineupForNan, getEnemyConfig } from '../domain/rpg/enemies';
 import { TEX } from '../ui/art';
 import {
   createButton,
@@ -1541,10 +1541,6 @@ export class WorldMapScene extends Phaser.Scene {
   }
 
   /** 敌方数量展示（与 CombatScene 共用 enemies 配置口径，仅展示不参与逻辑）。 */
-  private foeCount(nan: number): number {
-    return enemyCountForNan(nan);
-  }
-
   private openBrief(nan: number, fromModal: boolean): void {
     if (this.briefUi || this.transitioning) return;
     audio.playBgm('brief');
@@ -1675,11 +1671,14 @@ export class WorldMapScene extends Phaser.Scene {
         })
         .setOrigin(0, 0.5),
     );
-    // 敌方以 enemies.json 为准（战斗同一口径：第 1 难心魔、第 7 难老虎、第 61/62 难白象精/大鹏等）
-    const foeName = getEnemyConfig(nan)?.foe ?? cast.foe ?? cast.cast[0] ?? '劫主';
+    // 敌方以 enemies.json 的 foes 阵容为准（战斗同一口径；同一角色每关只出现一次）
+    const lineup = enemyLineupForNan(nan);
+    const foeName = lineup.length > 0
+      ? lineup.join(' / ')
+      : (getEnemyConfig(nan)?.foe ?? cast.foe ?? cast.cast[0] ?? '劫主');
     root.add(
       this.add
-        .text(x0, 452, `本关遭遇 · ${foeName} ×${this.foeCount(nan)}`, {
+        .text(x0, 452, `本关遭遇 · ${foeName}`, {
           fontFamily: FONTS.title,
           fontSize: '18px',
           fontStyle: 'bold',

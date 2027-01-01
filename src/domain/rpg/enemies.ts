@@ -6,9 +6,11 @@ import type { EnemySkillSpec, UnitStats } from './combat';
 
 /**
  * 81 难敌方生成（v0.3.0 M3）：
- * - 读取 config/enemies.json（foe/数量/基础属性/元素/弱点/Boss 机制/出处）；
+ * - 读取 config/enemies.json（主敌 foe / 不重复阵容 foes / 数量 / 基础属性 / 元素 / 弱点 / Boss 机制 / 出处）；
+ * - 同一关卡内每个角色只出现一次：多敌关卡使用 foes 中的不同角色（如镇元大仙 + 清风 + 明月），绝不按数量复制主敌；
  * - 属性按队伍等级与难度缩放（配置为基础值 Lv.1）；
- * - Boss 技能仅在 audit=approved 后注入战斗（候选区仅展示，机制不生效）；
+ * - Boss 技能仅在 audit=approved 后注入战斗（候选区仅展示，机制不生效），且只挂给主敌（foes[0]），
+ *   其他同名/同行敌人不会冒用主敌技能；
  * - 配置缺失时回退旧的程序化配平，保证永不白屏。
  */
 
@@ -27,10 +29,24 @@ export function getEnemyConfig(
   return config.levels[String(nan)];
 }
 
-/** 敌方数量（单源口径：简报与战斗共用，避免两处漂移）。 */
+/** 本关实际出场的敌方阵容（去重后的角色名列表；简报与战斗同一口径）。 */
+export function enemyLineupForNan(
+  nan: number,
+  config: { levels: Record<string, EnemyLevelDef> } = ENEMIES_CONFIG,
+): string[] {
+  const entry = getEnemyConfig(nan, config);
+  if (!entry) return [];
+  const lineup = Array.isArray(entry.foes)
+    ? entry.foes.filter((name): name is string => typeof name === 'string' && name.trim().length > 0).map((name) => name.trim())
+    : [];
+  if (lineup.length > 0) return [...new Set(lineup)];
+  return entry.foe ? [entry.foe] : [];
+}
+
+/** 敌方数量（单源口径：简报与战斗共用，取本关阵容长度，避免复制同名敌人）。 */
 export function enemyCountForNan(nan: number, config: { levels: Record<string, EnemyLevelDef> } = ENEMIES_CONFIG): number {
   const entry = getEnemyConfig(nan, config);
-  if (entry && Number.isInteger(entry.count)) return entry.count;
+  if (entry) return Math.max(1, enemyLineupForNan(nan, config).length);
   return nan <= 16 ? 1 : nan % 3 === 0 ? 3 : 2;
 }
 
@@ -77,15 +93,19 @@ export function buildEnemyUnits(
   }
 
   const isBoss = entry.kind === 'boss';
+  // 阵容以 foes 为准；缺失时退回单个主敌，绝不按 count 复制同名角色。
+  const lineup = enemyLineupForNan(nan, config);
+  const names = lineup.length > 0 ? lineup : [entry.foe];
   const units: UnitStats[] = [];
-  for (let i = 0; i < entry.count; i += 1) {
+  for (let i = 0; i < names.length; i += 1) {
+    const name = names[i]!;
     const hp = scaleForLevel(entry.base.hp, level, 0.12);
     const atk = scaleForLevel(entry.base.atk, level, 0.1);
     const def = scaleForLevel(entry.base.def, level, 0.08);
     units.push({
       id: `enemy-${nan}-${i}`,
-      name: entry.count > 1 ? `${entry.foe}${i + 1}` : entry.foe,
-      portraitKey: entry.foe,
+      name,
+      portraitKey: name,
       level,
       maxHp: Math.ceil(hp * mult),
       hp: Math.ceil(hp * mult),
@@ -98,21 +118,21 @@ export function buildEnemyUnits(
       mods: emptyMods(),
     });
   }
-  // Boss 技能仅审核后生效（候选区只展示机制说明）。
+  // Boss/主敌技能仅审核后生效（候选区只展示机制说明），且只注入主敌（阵容首位），
+  // 同行其他角色不使用主敌的招牌技能。
   const skills: Record<string, EnemySkillSpec[]> = {};
   if (entry.source.audit === 'approved') {
     const approved = entry.skills.filter((s) => s.source.audit === 'approved');
-    if (approved.length > 0) {
-      for (const unit of units) {
-        skills[unit.id] = approved.map((s) => ({
-          name: s.name,
-          power: s.power,
-          element: s.element ?? undefined,
-          status: (s.status as EnemySkillSpec['status']) ?? undefined,
-          magnitude: s.magnitude,
-          turns: s.turns,
-        }));
-      }
+    const primary = units[0];
+    if (approved.length > 0 && primary) {
+      skills[primary.id] = approved.map((s) => ({
+        name: s.name,
+        power: s.power,
+        element: s.element ?? undefined,
+        status: (s.status as EnemySkillSpec['status']) ?? undefined,
+        magnitude: s.magnitude,
+        turns: s.turns,
+      }));
     }
   }
   return {

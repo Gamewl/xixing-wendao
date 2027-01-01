@@ -44,6 +44,7 @@ npm run test:device    # 构建 + 启动真机测试服务器（8080，含测试
 ## 打斗表现体系（V2.2.0，issue #1）
 
 - **动作体系**：我方 5 人（唐僧 / 孙悟空 / 白龙马 / 猪八戒 / 沙僧）各有独立的待机、普攻（连对 1 直击 → 2 横扫 → 3 旋转重击 → 4 高连击重击）、防御、施法、受击、格挡、闪避、胜利、倒地/被擒、复活动作与武器区分（锡杖 / 金箍棒 / 龙形冲阵 / 九齿钉钯 / 降妖宝杖）；敌方 11 个种族模板（人形妖王 / 兽形 / 龙与鼍 / 鸟形 / 树精 / 虫 / 蛇 / 亡魂 / 神佛 / 心魔 / 凡人）各有普攻变体、施法、受击、应对、闪避、消散；Boss 关有专属入场标题、特效、入场/咆哮音效与招牌技能。
+- **关卡敌方阵容**：81 关在 `config/enemies.json` 的 `levels.<难>.foes` 明列实际出场角色（首项为主敌 `foe`，`count = foes.length`）；**同一关内角色名与立绘均不重复**，Boss/主敌技能只挂主敌。多敌关卡使用本关/本回目其他角色（如 18 镇元大仙 + 清风 + 明月、33 虎力/鹿力/羊力、60 青狮/白象/大鹏），本关没有足够其他角色时只保留实际角色（如 20 白骨精、30 红孩儿为单敌）；35/66 难不再以我方唐僧为敌方（改为车迟国王/金鼻白毛老鼠精）。舆图简报显示实际阵容。
 - **技能与 Boss 映射**：`config/combat_presentation.json` 对四体系 41 条（active 28 + passive 13）、11 个敌方技能、12 个 Boss 入场逐条配置 windup → burst（命中帧）→ recover、专属 burst 特效、独立签名音与附加状态反应；**每个 active 条目的 `burst.sfx`（`sig-*`）与 `burst.fx` 唯一**，不共用通用占位。
 - **受击与状态反应**：普通命中、暴击、格挡/减伤、完美格挡、闪避、护盾吸收、治疗、复活/免死、灼烧、定身、封禁、增益/减益、护法、反击、敌方消散、我方倒地、唐僧被擒等 29 种 `ReactionKind` 全部映射，其中 28 种有独立/别名动作（`react-heal`/`react-burn` 等；`miss` 保留攻击者挥空收招例外）；受击链为「动作 → 闪白/受击动效 → 特效/飘字 → 血条/气条同步 → 后续状态」；护盾优先于直接打身体；带盾且防守正确时主反应为 `partial-block` 并叠护盾副层（合并飘字，不叠动作/sync/flash）；敌方消散与失败演出无血腥。
 - **命中帧与时间轴**：`src/domain/rpg/animator.ts` 纯逻辑状态机把行动/事件规划为按 `at` 排序的 beat 时间轴（label/motion/sfx/fx/camera/sync/flash/popup），命中帧统一触发招式特效、招式/命中音、目标反应、飘字与血条/气条同步；同一时刻只允许一个主动作。定稿采用 **A2 预结算 + 时间轴投影**：每个 `sync` 带该时刻的投影视图（`PlannedBeat.view`），反击/灼烧/免死先归零后复活按各自时刻显示，字幕延后、阶段事件即使已置 result 仍先播；规则本身仍在点击时结算（非 A1b 状态级同帧）。
@@ -109,9 +110,9 @@ npm run test:device    # 构建 + 启动真机测试服务器（8080，含测试
 | --- | --- |
 | `npm run generate:questions` | 校验精编源题库并发布运行题库 |
 | `npm run typecheck` | TypeScript 严格检查 |
-| `npm test` | Vitest：**36 文件 / 478 项**（含 API 9 文件 / 128 项；V2.3 定稿新增 `animatorFinalization` 9、`passiveTriggers` 10、`audioSfxPreload` 17、`combatFx` 44 与 `systems` 增补 2） |
+| `npm test` | Vitest：**36 文件 / 483 项**（含 API 9 文件 / 128 项；V2.3 定稿新增 `animatorFinalization` 9、`passiveTriggers` 10、`audioSfxPreload` 17、`combatFx` 44、`systems` 增补 2 与 `enemies` 阵容去重/校验 5） |
 | `npm run build` | 生产构建（prebuild 自动发布题库） |
-| `npm run test:e2e`（`npx playwright test`） | Playwright E2E：**33 条**（原 21 条 + 打斗表现 p1–p8 + 定稿 f1–f4：残影/被动提示、延迟 WAV 音效时序、减弱动效、命中帧投影；约 5 分钟）；自起独立 API 4195 + Web 4196 与 `.tmp-e2e` 临时 SQLite，不接触正式数据 |
+| `npm run test:e2e`（`npx playwright test`） | Playwright E2E：**34 条**（原 21 条 + 打斗表现 p1–p8 + 定稿 f1–f5：残影/被动提示、延迟 WAV 音效时序、减弱动效、命中帧投影、敌方阵容去重；约 5.2 分钟）；自起独立 API 4195 + Web 4196 与 `.tmp-e2e` 临时 SQLite，不接触正式数据 |
 | `npm run matrix:combat` | 从配置确定性生成《打斗表现矩阵》`docs/18_打斗表现矩阵.md`（`-- --check` 仅校验不写文件） |
 | `npm run sync:art` | 一键同步角色/背景（`sync-character-art.mjs`）后串联特效图同步（`sync-fx-art.mjs`）；角色/背景规范见 docs/16 |
 | `npm run sync:fx` | 仅同步 170 张特效图 → `assets/fx/`，回写 preset.asset 与 `asset_map.fx`；`node scripts/sync-fx-art.mjs --check` 只校验 |

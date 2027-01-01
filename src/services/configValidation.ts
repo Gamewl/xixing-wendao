@@ -599,6 +599,20 @@ export function validateEnemies(config: { version: number; levels: Record<string
       fail(`enemies.${nan}.kind 非法`);
     }
     if (!isPositiveInt(entry.count) || entry.count > 4) fail(`enemies.${nan}.count 必须为 1–4`);
+    if (!Array.isArray(entry.foes) || entry.foes.length === 0) fail(`enemies.${nan}.foes 缺失`);
+    else {
+      if (entry.foes.length !== entry.count) {
+        fail(`enemies.${nan}.foes 数量（${entry.foes.length}）必须等于 count（${entry.count}）`);
+      }
+      if (entry.foes[0] !== entry.foe) fail(`enemies.${nan}.foes 首项必须等于主敌 foe「${entry.foe}」`);
+      const seen = new Set<string>();
+      for (const [index, name] of entry.foes.entries()) {
+        if (typeof name !== 'string' || !name.trim()) fail(`enemies.${nan}.foes[${index}] 非法`);
+        const key = name.trim();
+        if (seen.has(key)) fail(`enemies.${nan}.foes 出现重复敌人：${key}`);
+        seen.add(key);
+      }
+    }
     for (const key of ['hp', 'atk', 'def', 'hit'] as const) {
       if (typeof entry.base?.[key] !== 'number' || entry.base[key] <= 0) fail(`enemies.${nan}.base.${key} 非法`);
     }
