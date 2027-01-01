@@ -72,6 +72,35 @@ body::before {
   outline-offset: -1px;
 }
 
+/* 手机全屏（Fullscreen API）与主屏幕独立窗口：画布铺满，去掉圆角、描边与外发光。 */
+html:fullscreen {
+  background: #050d17;
+}
+
+html:-webkit-full-screen {
+  background: #050d17;
+}
+
+html:fullscreen #game canvas {
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+}
+
+html:-webkit-full-screen #game canvas {
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+}
+
+@media (display-mode: fullscreen), (display-mode: standalone) {
+  #game canvas {
+    border-radius: 0;
+    outline: none;
+    box-shadow: none;
+  }
+}
+
 /* 竖屏旋转提示：横屏 1280×720 游戏在竖屏下仍可运行，仅提示旋转设备。
    pointer-events: none 保证不拦截 #game 画布的任何触控。 */
 #rotate-hint {
