@@ -10,7 +10,7 @@
 >
 > 状态图例：✅ 已完成·已验收（用户/真机确认）｜ 🟡 已完成·自动化全绿·待用户验收 ｜ ⚠️ 已启用/使用中但待内容审核 ｜ ⏳ 待办/未测 ｜ ❓ 待用户定夺。
 >
-> 文档版本：v6（V2.3.0 打斗表现体系验收发布）｜ 最近更新：2027-01-01
+> 文档版本：v7（V2.3.0 验收后 · 打斗特效图需求清单）｜ 最近更新：2027-01-01
 
 ---
 
@@ -32,12 +32,13 @@
 | 题库 | 精编源 `data/questions_curated.json` 2916 题（81 关 × 36；题池 基础 9 / 困难 12 / 地狱 15）；运行库 `data/questions_expanded.json` 由 `npm run generate:questions` 确定性发布；旧 1458 题只读保留；哈希见 docs/14 §九 |
 | 音频 | 9 首 BGM + 38 帧音效精灵 + 16 条 Boss 专属音效 + **V2.2 99 条原创战斗音效 `combatSfx`**（`assets/audio/combat/*.wav`；`assets/audio/` 共 152 文件）；三轨开关 UI 在主菜单「音」；VO 无素材；既有 AI 音频**授权「待复核」**，新战斗音效 `combatLicense` 标注程序化原创 |
 | 打斗表现（V2.2/V2.3） | **issue #1 打斗表现体系（PR #2）**：我方 5 人 60 个独立 motion + 11 种族 77 个敌方模板 motion；连对 1–4 段位递进；41 条四体系（active 28 / passive 13）+ 11 敌方技能 + 12 Boss 入场逐条「动作/特效/音效/命中帧」；29 种受击/状态反应；8 场景主题环境层；99 条原创战斗音效；`docs/18` 设计 + 矩阵。**V2.3.0 验收：有条件通过**（见 docs/19）：修复主动防御特效锚点、跳过/答错区分、定身/封禁自动让位、待机叠播与重复 popup；遗留独立帧素材/被动 trigger/预结算口径/真机等 |
+| 特效图需求（V2.3.0 后续） | **docs/20《打斗特效图需求清单（豆包出图版）》定稿**：223 个 fx preset 中 **170 张**非 sigil 静态关键帧待出图（**P0 51 / P1 27 / P2 60 / P3 32**；165 纯图形 + 5 张无字底图），**53 个 sigil 仍由代码绘制**；逐项给出 ID、触发、构图、主辅色、混合方式、提示词模板与验收自检。**尚未出图、`asset_map.fx` 仍为空、未接入**；详见 §6 D-20270101-03 与 docs/20 |
 | 四体系 | 技能 9 / 装备·道具 13 / 法宝 9 / 神通 10 = 41 条（全部 `approved` 生效，出处回目已填） |
 | 敌方 | 81 关配置 + 12 个 Boss 专属机制（`config/enemies.json`，全部 `approved`） |
 | 队伍 | 唐僧（全程，第 1 难起）/ 孙悟空（第 8 难收服 → 第 9 难起在队）/ 白龙马（第 9 难收服 → 第 10 难起在队）/ 猪八戒（第 12 难收服 → 第 13 难起在队）/ 沙僧（第 16 难收服 → 第 17 难起在队）；等级 1–50 |
-| 测试台/文档 | `docs/14` 实现说明（含 §十一 V2.2）、`docs/15` 真机指南（18 项，V2.3 变更块）、`docs/16` 素材同步与缺失清单、`docs/17` 用户与排名系统说明、`docs/18` 打斗表现体系设计 + 矩阵、**`docs/19` issue #1 / PR #2 验收报告**、`docs/11` 重设计方案、`docs/12` 题库说明、`README.md` |
+| 测试台/文档 | `docs/14` 实现说明（含 §十一 V2.2）、`docs/15` 真机指南（18 项，V2.3 变更块）、`docs/16` 素材同步与缺失清单、`docs/17` 用户与排名系统说明、`docs/18` 打斗表现体系设计 + 矩阵、**`docs/19` issue #1 / PR #2 验收报告**、**`docs/20` 打斗特效图需求清单（豆包出图版）+ 配套 JSON**、`docs/11` 重设计方案、`docs/12` 题库说明、`README.md` |
 
-**一句话结论**：V2.3.0 已完成 issue #1 / PR #2 的验收与合并：在保留 V2.2.0 打斗表现体系的基础上，修复主动防御特效锚点、跳过/答错防守区分、定身/封禁自动让位、待机叠播、防御失败重复 popup 等验收缺陷；自动化门禁为 typecheck 0 / 394 单测 / 29 E2E / build / 矩阵校验全绿，战斗规则/数值/题库/存档及 V2.1 账号/排行/V2.0 功能不回归。**验收结论为有条件通过**：独立动作帧/特效帧未交付、13 条被动 trigger 未接线、命中帧预结算架构差异、敌方 all-enemies/hits 源配置与单目标引擎差异、真机听感/观感/低端机未测等仍在 §4 与 docs/19 明列，不计为已实现。
+**一句话结论**：V2.3.0 已完成 issue #1 / PR #2 的验收与合并：在保留 V2.2.0 打斗表现体系的基础上，修复主动防御特效锚点、跳过/答错防守区分、定身/封禁自动让位、待机叠播、防御失败重复 popup 等验收缺陷；自动化门禁为 typecheck 0 / 394 单测 / 29 E2E / build / 矩阵校验全绿，战斗规则/数值/题库/存档及 V2.1 账号/排行/V2.0 功能不回归。**验收结论为有条件通过**：独立动作帧/特效帧未交付、13 条被动 trigger 未接线、命中帧预结算架构差异、敌方 all-enemies/hits 源配置与单目标引擎差异、真机听感/观感/低端机未测等仍在 §4 与 docs/19 明列，不计为已实现。**2027-01-01 补充**：外部特效图需求已定稿（docs/20，170 张，P0 51 张优先），待豆包出图后验收并接入；尚未交付，不改变上述有条件通过与未闭合状态。
 
 ---
 
@@ -113,7 +114,8 @@
 | **命中帧逻辑同帧架构** | ⚠️ 已知差异 | 规则在点击时预结算，场景层在命中帧/反应时刻 sync 血条；反击/灼烧/免死/复活等延迟事件可能提前显示最终状态；不符合 issue “逻辑与表现同帧”字面要求，见 docs/19 §5.3 |
 | **敌方 all-enemies/hits 规则差异** | ⚠️ 既有规则限制 | 5 条 `all-enemies`、3 条 `hits>1` 为源配置语义，当前引擎仍单体单段；表现矩阵按源配置登记并已加口径说明，非本 PR 引入、issue 非目标禁止改规则，见 docs/19 §5.4 |
 | **带盾防守/残影/背景动效/音效懒加载等** | ⚠️ 已知限制 | 带盾时防守正误同以 shield 为主反应；afterimages 未实装、lowEnd.durationScale 未生效；战斗内切减弱不暂停既有背景 tween；Boss 入场与入场 tween 可能叠播；combatSfx 首播懒加载；combatFx 无独立单测；见 docs/19 §5.5 |
-| 独立动作帧 / 外部特效图素材 | ⏳ 未交付 | 当前用立绘关键帧 tween（60 我方 + 77 敌方模板 motion）+ 程序化像素特效（43 shapes）实现；`asset_map.fx` 已预留覆盖入口但为空；V2.3 验收按已知偏离记录，需美术/音频后续交付并做缺素材回归（docs/19 §5.1） |
+| **外部特效图（170 张）** | ⏳ 需求已定稿，待出图/接入 | [docs/20 打斗特效图需求清单](docs/20_打斗特效图需求清单.md)：223 个 preset 中 170 个非 sigil 待出图（P0 51 / P1 27 / P2 60 / P3 32；165 纯图形 + 5 无字底图），53 个 sigil 仍代码绘制；`asset_map.fx` 当前为 `{}`，**尚未出图、未接入**；缺图时继续回退程序化。交付后接入还需补素材 `facing` 镜像与 5 个符环叠字，再做真素材回归 |
+| **独立动作帧** | ⏳ 未交付（不在本批需求） | 当前为立绘关键帧 tween（60 我方 + 77 敌方模板 motion）；docs/20 明确不包含动作帧/序列帧，需另批素材或由用户确认程序化动效为最终风格（docs/19 §5.1） |
 | 竖屏提示 / 多机型兼容 / 触控拖拽舆图 | ⏳ 未测 | docs/15 清单相关 manual 项；自动化不可替代 |
 | 账号/排行真机（输入法、软键盘、横屏弹层） | ⏳ 未测 | 自动化只覆盖桌面 Chromium 1280×720；真机中文输入、密码显示切换、740×360 横屏软键盘遮挡需实测（docs/15 第 15 项） |
 | 两台真实设备同账号云存档 | ⏳ 未测 | E2E 用两个浏览器上下文模拟（u2）；真机需两台设备连同一 Wi-Fi、统一用 `http://<电脑IP>:8080/`，避免 127.0.0.1 与局域网 IP 混用（docs/15 第 17 项） |
@@ -183,6 +185,7 @@
 | D-20261231-06 | 12-31 22:41–23:00 | 素材+展示 | **豆包补齐最后的「十八公」**：立绘 130→**131 张**（`asset_map.characters` 131 键）；`npm run sync:art` 校验 **零缺口**（图鉴行文缺 0）；「其他人物」上限 4→5——第 52 难五树精（十八公/孤直公/凌空子/拂云叟/杏仙）在**图鉴详情**与**舆图简报**全部显示；`docs/16` 更新为全齐 | `assets/chars/十八公_像素_419x640.png`、`config/asset_map.json`、`src/services/levelCast.ts`、`CodexScene.ts`、`WorldMapScene.ts`、`tests/unit/assetMap.test.ts`、`docs/16`、`PROGRESS.md` | 单测 178/178、typecheck 0；截图第 52 难图鉴详情/简报（5 位）；E2E 13/13、build | 🟡 待验收（**角色全齐**）；commit 见 git log；tag **v2.0.0** 移至本提交 |
 | D-20270101-01 | 01-01 | 功能+表现+素材 | **V2.2.0 打斗表现体系（issue #1）**：①`animator.ts` v2 时间轴/状态机（命中帧/多段/反击/灼烧/免死/Boss 入场/结束收束/状态机互斥/快速·减弱·低端裁剪）；②`anims.json` v2（137 motions、97 fx、29 reactions、8 themes、连对 4 档、镜头/安全区/降级）；③`combat_presentation.json`（41 四体系 active 28/passive 13 + 11 敌方技能 + 12 Boss 入场；**每个 active 独立签名音 `sig-*` 与专属 burst fx**）；④`enemy_presentation.json`（81 关种族/主题/变体/缩放）；⑤`combatFx.ts` 43 shapes 程序化硬边像素特效 + `asset_map.fx` 覆盖 + 安全区；⑥`fxSettings.ts` 减弱动效/系统偏好/低端机检测；⑦99 条原创战斗 WAV（`generate-combat-sfx.mjs`）+ `audio_manifest.combatSfx` + AudioManager 三级解析；⑧CombatScene 全量接线（动作/受击/状态/飘字/血条同步/镜头/主题环境/Boss 入场/结算收束/调试字段）；⑨《打斗表现矩阵》生成器与 docs/18；⑩单测 392（+32）、E2E 28（+7：连对/技能/Boss/减弱/系统减弱/低端机/快速）、无素材扩展；版本 2.2.0 | `src/domain/rpg/{presentationTypes,animator,combat}.ts`、`src/ui/combatFx.ts`、`src/scenes/CombatScene.ts`、`src/services/{fxSettings,audio,assetMap,configValidation}.ts`、`src/app/debug.ts`、`src/config/gameConfig.ts`、`config/{anims,combat_presentation,enemy_presentation,audio_manifest,asset_map,project.config}.json`、`assets/audio/combat/**`、`scripts/{generate-combat-sfx,build-combat-matrix}.mjs`、`tests/unit/{rpg/animator,rpg/combatPresentation,fxSettings,audioManifest}.test.ts`、`tests/e2e/{combat-presentation,no-assets,helpers}.*`、`docs/{18_*,14,README,PROGRESS}`、`package*.json` | typecheck 0；`npx vitest run` **392/392**（32 文件）；E2E **28/28**（约 4 分钟；含无素材态/低端机/减弱动效）；build 成功；`node scripts/build-combat-matrix.mjs --check` 通过；真机/听感未测（如实标注） | 🟡 已完成·自动化全绿·待用户验收；**V2.2.0**；分支 `feat/issue-1-combat-presentation`；commit 见 git log；tag **v2.2.0**（v2.1.0 / v2.0.0 保留） |
 | D-20270101-02 | 01-01 11:00–11:30 | 验收+修复+发布 | **PR #2 / issue #1 验收 → V2.3.0**：①按 issue #1 全文验收；独立审计+门禁实测；②验收修复 `c105194`：主动防御特效锚点、跳过/答错防守区分（「放弃防守」+miss 提示音）、定身/封禁自动让位（不再虚假出招/给敌方状态）、待机叠播、防御失败重复 popup、Vite 忽略 `.tmp-*`；新增单测 2 项 + E2E p8；③矩阵生成器加注 all-enemies/hits 为源配置口径；④验收报告 docs/19，docs/18/15/14/README 与版本 2.3.0 更新；⑤PR GitHub 合并 `86a88f8`（PR head `c105194`） | `src/domain/rpg/animator.ts`、`src/scenes/CombatScene.ts`、`tests/unit/rpg/animator.test.ts`、`tests/e2e/combat-presentation.spec.ts`、`vite.config.ts`、`scripts/build-combat-matrix.mjs`、`docs/{18_*,19_*,15,14}`、`README.md`、`PROGRESS.md`、`package*.json`、`config/project.config.json` | typecheck 0；`npx vitest run` **394/394**（32 文件）；`npx playwright test` **29/29**（含 p8；另 Boss i 重复 2 次通过）；build 成功；矩阵 `--check` 通过；PR 合并成功 | **有条件通过·已合并发布 V2.3.0**；验收条件/未闭合项见 docs/19 §5（独立帧素材、13 被动 trigger、预结算架构、all-enemies/hits 既有差异、真机）；commit 见 git log；tag **v2.3.0**（v2.2.0/v2.1.0/v2.0.0 保留） |
+| D-20270101-03 | 01-01 | 文档+需求 | **打斗特效图需求清单（豆包出图版）**：①按 223 个 fx preset 的配置与真实引用分类，输出 170 张静态关键帧需求（P0 核心 51 = 主动 28 + 敌方技能 11 + Boss 入场 12；P1 反应 27；P2 常规动作 60；P3 起手 11 + 被动 13 + 环境 8）；②53 个 `sigil` 不出图，5 个带字非 sigil 只出无字底图（封/擒/镇/定/箍，程序叠字）；③统一 512×512 PNG/RGBA 透明底、主体留白、硬边像素、朝右基准（敌方由程序镜像）、主辅色/ADD/SCREEN/NORMAL、零可读文字、单帧；逐项给触发/构图/提示词，附豆包任务段、提示词模板、自检与验收；④生成机器清单 JSON（每项完整 prompt/shape/配色/归属/目标路径）；⑤范围仅外部特效图，不含动作帧、不改代码/不接线、不声称已接入 | `docs/20_打斗特效图需求清单.md`、`docs/20_打斗特效图清单.json`、`docs/19_打斗表现体系验收报告.md`、`README.md`、`PROGRESS.md` | 清单与配置独立校验：170 项/文件 ID 唯一、优先级 P0 51/P1 27/P2 60/P3 32、分组 28/11/12/27/27/33/11/13/8、配色逐项一致；纯文档改动后本轮实测：typecheck **0**；`npx vitest run` **394/394**（32 文件）；`npm run build` 成功；`node scripts/build-combat-matrix.mjs --check` 通过；`npx playwright test` **29/29**（约 4.3 分钟）；无游戏代码/配置变更 | 🟡 **需求已定稿·待豆包出图·未接入**；commit 见 git log；无新 tag（版本仍 V2.3.0） |
 
 **下一条记录模板（复制使用）**：
 
@@ -217,7 +220,7 @@ git log --oneline -1 && git tag    # 当前存档：v2.3.0（历史 v2.2.0 / v2.
 ## 8. 交付物索引
 
 - 进度台账：本文件 `PROGRESS.md`
-- 设计/实现/测试：[docs/11 横屏重设计方案](docs/11_横屏回合制重设计方案.md) · [docs/14 实现说明](docs/14_横屏回合制实现说明.md) · [docs/15 真机测试指南](docs/15_横屏回合制真机测试指南.md) · [docs/16 角色立绘需求清单](docs/16_角色立绘需求清单.md) · [docs/17 用户与排名系统说明](docs/17_用户与排名系统说明.md) · [docs/18 打斗表现体系设计](docs/18_打斗表现体系设计.md) · [docs/18 打斗表现矩阵](docs/18_打斗表现矩阵.md) · [docs/19 打斗表现体系验收报告](docs/19_打斗表现体系验收报告.md) · [docs/12 题库优化说明](docs/12_题库优化说明.md) · [README.md](README.md)
+- 设计/实现/测试：[docs/11 横屏重设计方案](docs/11_横屏回合制重设计方案.md) · [docs/14 实现说明](docs/14_横屏回合制实现说明.md) · [docs/15 真机测试指南](docs/15_横屏回合制真机测试指南.md) · [docs/16 角色立绘需求清单](docs/16_角色立绘需求清单.md) · [docs/17 用户与排名系统说明](docs/17_用户与排名系统说明.md) · [docs/18 打斗表现体系设计](docs/18_打斗表现体系设计.md) · [docs/18 打斗表现矩阵](docs/18_打斗表现矩阵.md) · [docs/19 打斗表现体系验收报告](docs/19_打斗表现体系验收报告.md) · [docs/20 打斗特效图需求清单](docs/20_打斗特效图需求清单.md)（配套 [JSON 清单](docs/20_打斗特效图清单.json)） · [docs/12 题库优化说明](docs/12_题库优化说明.md) · [README.md](README.md)
 - 测试：`tests/unit/rpg/*`、`tests/unit/*`（含 `accountService` / `saveStore` / `fxSettings`）、`tests/api/*`（服务端 128 条）、`tests/e2e/*`（29 条：原 21 + 打斗表现 8）
 - 关键配置：`config/{project.config,combat_rules,anims,combat_presentation,enemy_presentation,enemies,skills_rpg,equipment,treasures,divine_arts,party,audio_manifest,asset_map,level_characters}.json`
 - 账号/排行实现：`server/**`（Node 内置 SQLite 服务）、`src/services/account.ts`、`src/services/saveStore.ts`、`src/ui/accountDialog.{ts,css}`、`src/scenes/RankingScene.ts`、`scripts/account-admin.mjs`
@@ -237,3 +240,4 @@ git log --oneline -1 && git tag    # 当前存档：v2.3.0（历史 v2.2.0 / v2.
 | v4 | 2026-12-31 23:55 | V2.1.0：加入服务器账号 + 云存档 + 西行榜（总榜+单关榜）；更新门禁为 360 单测/API 测试、21 E2E；新增 docs/17、账号/排行真机未测项与 D-20261231-07；版本/标签升 v2.1.0（v2.0.0 保留） |
 | v5 | 2027-01-01 | V2.2.0：完成 issue #1 打斗表现体系（动作/技能特效/受击反应/音效/场景主题/降级/素材回退）；更新门禁为 392 单测、28 E2E、矩阵校验；新增 docs/18 设计+矩阵、真机未测项与 D-20270101-01；版本/标签升 v2.2.0（v2.1.0 / v2.0.0 保留） |
 | v6 | 2027-01-01 | V2.3.0 验收发布：PR #2（issue #1 打斗表现体系）验收合并；验收修复 c105194（主动防御锚点/跳过区分/定身封禁让位/待机叠播/重复 popup/Vite 忽略 tmp）；门禁 394 单测/29 E2E/矩阵/build；新增 docs/19 验收报告与未闭合项；版本/标签升 v2.3.0（历史标签保留） |
+| v7 | 2027-01-01 | V2.3.0 验收后续：定稿 docs/20《打斗特效图需求清单（豆包出图版）》+ 机器 JSON——170 张（P0 51/P1 27/P2 60/P3 32；53 sigil 代码绘制、5 张无字底图），附规格/提示词/验收；更新 docs/19 未闭合项与 README；明确尚未出图/未接入、不含动作帧；版本仍 V2.3.0 |
