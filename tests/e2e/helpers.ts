@@ -210,12 +210,27 @@ async function waitQuestionResolved(page: Page, prevId: string): Promise<void> {
     (id) => {
       const s = window.__XIXING__?.getSnapshot();
       const q = s?.combat?.question;
+      // issue #1：一次判定后的动作/受击/结算收束演出播放完成（presentationBusy=false）后才算处理完，
+      // 避免后续断言在命中帧之前读到旧 UI 状态。
+      if (s?.combat?.presentationBusy) return false;
       return s?.combat?.result !== null || q === null || q?.id !== id;
     },
     prevId,
-    { timeout: 8_000 },
+    { timeout: 12_000 },
   );
   await page.waitForTimeout(160);
+}
+
+/** 等待当前打斗演出（含结束收束）播完。 */
+export async function waitForPresentationIdle(page: Page): Promise<void> {
+  await page.waitForFunction(
+    () => {
+      const c = window.__XIXING__?.getSnapshot().combat;
+      return Boolean(c) && c!.presentationBusy === false;
+    },
+    null,
+    { timeout: 12_000 },
+  );
 }
 
 export interface FightOptions {
@@ -234,7 +249,19 @@ export async function fightToEnd(page: Page, options: FightOptions = {}): Promis
     const snap = await snapshot(page);
     const combat = snap.combat;
     expect(combat, '战斗快照应存在').toBeTruthy();
-    if (combat!.result) return snap;
+    if (combat!.result) {
+      // issue #1：结算面板在胜利/失败/被擒收束演出后出现；等按钮出现再返回，确保存档已写入。
+      await page.waitForFunction(
+        () => {
+          const s = window.__XIXING__?.getSnapshot();
+          return Boolean(s?.combat?.result) && Boolean(s?.buttons['result-primary'] || s?.buttons['result-secondary']);
+        },
+        null,
+        { timeout: 12_000 },
+      );
+      await page.waitForTimeout(120);
+      return snapshot(page);
+    }
     if (combat!.question) {
       if (combat!.question.kind === 'defense' && defense === 'skip' && combat!.skipButton) {
         await skipDefense(page);

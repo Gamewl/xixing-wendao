@@ -368,5 +368,6 @@
     "mini:猪八戒": "map/猪八戒_地图小人_32x32.png",
     "mini:沙僧": "map/沙僧_地图小人_32x32.png"
   },
-  "menuBackground": "scenes/主菜单_竖屏_720x1280.png"
+  "menuBackground": "scenes/主菜单_竖屏_720x1280.png",
+  "fx": {}
 }

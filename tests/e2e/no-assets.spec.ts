@@ -21,6 +21,11 @@ test.describe('无素材两态（M4 验收）', () => {
     await gotoCombat(page, 1, '基础');
     const result = await fightToEnd(page, { correct: true, defense: 'skip' });
     expect(result.combat?.result, '无素材态战斗应仍可胜利').toBe('victory');
+    // issue #1：无素材时动作/特效走程序化像素回退、音效静默降级；演出计划仍应完整且无 fallback。
+    expect(result.combat?.presentationBusy).toBe(false);
+    expect(result.combat?.lastPlan?.kind).toBe('end');
+    expect(result.combat?.lastPlan?.fallback).toBe(false);
+    expect(result.combat?.sfxLog.length).toBeGreaterThan(0);
     const stored = await readStoredSave(page);
     expect(stored?.schemaVersion).toBe(3);
     expect((stored?.cleared as Record<string, string[]> | undefined)?.['1']).toContain('基础');

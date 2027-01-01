@@ -120,6 +120,20 @@ export interface CombatEvent {
   targetId?: string;
   amount?: number;
   text?: string;
+  /**
+   * 打斗表现层元数据（可选，不参与任何规则/数值计算）：
+   * 供时间轴把事件精确映射到动作、特效与音效；既有规则测试不依赖这些字段。
+   */
+  actionKind?: ActionKind;
+  entryId?: string;
+  entryName?: string;
+  skillName?: string;
+  element?: string;
+  cause?: 'basic' | 'skill' | 'artifact' | 'divine' | 'item' | 'counter' | 'burn' | 'enemy-skill' | 'enemy-basic' | 'death-save';
+  shielded?: boolean;
+  revive?: boolean;
+  deathSave?: boolean;
+  infoKind?: 'dodge' | 'guard-intercept' | 'immune' | 'skill-cast' | 'reveal' | 'other';
 }
 
 export interface CombatState {
@@ -339,7 +353,7 @@ function tickStatuses(units: UnitStats[], state: CombatState): void {
       if (status.kind === 'burn' && unit.hp > 0) {
         const amount = Math.max(1, Math.ceil(status.magnitude));
         unit.hp = Math.max(0, unit.hp - amount);
-        push(state, { type: 'damage', targetId: unit.id, amount, text: `${unit.name} 被灼烧` });
+        push(state, { type: 'damage', targetId: unit.id, amount, cause: 'burn', text: `${unit.name} 被灼烧` });
         if (unit.hp === 0) push(state, { type: 'ko', targetId: unit.id, text: `${unit.name} 倒下` });
       }
       // 定身/封禁在轮到该单位行动时消耗（敌方在 beginEnemyStep、我方在 resolvePartyAction）。
@@ -389,7 +403,7 @@ export function damageUnit(
   let raw = rawAmount;
   if (element) {
     if (target.mods.immuneTo.includes(element)) {
-      push(state, { type: 'info', targetId: target.id, text: `${target.name} 免疫${element === 'fire' ? '火' : element === 'water' ? '水' : '风'}系伤害` });
+      push(state, { type: 'info', targetId: target.id, element, infoKind: 'immune', text: `${target.name} 免疫${element === 'fire' ? '火' : element === 'water' ? '水' : '风'}系伤害` });
       return;
     }
     const reduce = target.mods.elementReduce[element] ?? 0;
@@ -402,7 +416,15 @@ export function damageUnit(
   if (target.mods.dmgTakenPct > 0) raw *= 1 - Math.min(1, target.mods.dmgTakenPct);
   const amount = Math.max(1, Math.ceil(raw));
   target.hp = Math.max(0, target.hp - amount);
-  push(state, { type: 'damage', actorId: source?.id, targetId: target.id, amount, text: `${target.name} 受到 ${amount} 点伤害` });
+  push(state, {
+    type: 'damage',
+    actorId: source?.id,
+    targetId: target.id,
+    amount,
+    element,
+    shielded: shield !== undefined,
+    text: `${target.name} 受到 ${amount} 点伤害`,
+  });
   if (target.hp === 0) push(state, { type: 'ko', targetId: target.id, text: `${target.name} 被击败` });
 }
 
@@ -419,7 +441,7 @@ export function healUnit(state: CombatState, target: UnitStats, amount: number):
 export function reviveUnit(state: CombatState, target: UnitStats, healPct: number): void {
   if (target.hp > 0) return;
   target.hp = Math.max(1, Math.ceil(target.maxHp * Math.max(0.01, healPct)));
-  push(state, { type: 'heal', targetId: target.id, amount: target.hp, text: `${target.name} 死而复生！` });
+  push(state, { type: 'heal', targetId: target.id, amount: target.hp, revive: true, text: `${target.name} 死而复生！` });
 }
 
 /** 我方行动判定：答对/答错决定行动结果。 */
@@ -451,7 +473,14 @@ export function resolvePartyAction(
     return state;
   }
   const target = intent.targetId ? unitById(state, intent.targetId) : null;
-  push(state, { type: 'action-start', actorId: actor.id, targetId: target?.id, text: `${actor.name} 使用「${actionLabel(intent.kind)}」` });
+  push(state, {
+    type: 'action-start',
+    actorId: actor.id,
+    targetId: target?.id,
+    actionKind: intent.kind,
+    entryId: intent.entryId,
+    text: `${actor.name} 使用「${actionLabel(intent.kind)}」`,
+  });
 
   if (intent.kind === 'flee') {
     state.phase = 'ended';
@@ -607,7 +636,16 @@ export function beginEnemyStep(state: CombatState): PendingEnemyStep | null {
     push(state, { type: 'defense-offered', actorId: enemy.id, targetId: target.id, text: `${enemy.name} 攻击 ${target.name}！` });
     const skills = state.enemySkills[enemy.id] ?? [];
     const skill = skills.length > 0 ? skills[Math.floor(state.rng() * skills.length)] : undefined;
-    if (skill) push(state, { type: 'status', actorId: enemy.id, text: `${enemy.name} 施展「${skill.name}」！` });
+    if (skill) {
+      push(state, {
+        type: 'status',
+        actorId: enemy.id,
+        skillName: skill.name,
+        element: skill.element,
+        cause: 'enemy-skill',
+        text: `${enemy.name} 施展「${skill.name}」！`,
+      });
+    }
     return { enemyId: enemy.id, targetId: target.id, skill };
   }
 }
@@ -628,7 +666,7 @@ export function applyEnemyStep(
   // 变化规避（七十二变等）：本次攻击落空。
   if (target.statuses.some((s) => s.kind === 'dodge')) {
     removeStatus(target, 'dodge');
-    push(state, { type: 'info', targetId: target.id, text: `${target.name} 变化规避，攻击落空` });
+    push(state, { type: 'info', targetId: target.id, infoKind: 'dodge', text: `${target.name} 变化规避，攻击落空` });
     if (state.enemyQueue.length === 0) endEnemyTurn(state);
     return state;
   }
@@ -637,7 +675,7 @@ export function applyEnemyStep(
     (u) => u.id !== target.id && u.statuses.some((s) => s.kind === 'guard'),
   );
   const hitTarget = guarder ?? target;
-  if (guarder) push(state, { type: 'info', actorId: guarder.id, text: `${guarder.name} 为 ${target.name} 挡下攻击` });
+  if (guarder) push(state, { type: 'info', actorId: guarder.id, infoKind: 'guard-intercept', text: `${guarder.name} 为 ${target.name} 挡下攻击` });
   const raw = enemyHitDamage(state, enemy, hitTarget, pending.skill?.power && pending.skill.power > 0 ? pending.skill.power : 1);
   const wasDefending = isDefending(state, target.id);
   let damage = raw;
@@ -659,7 +697,7 @@ export function applyEnemyStep(
   }
   if (pending.skill?.power === 0) {
     // 纯控制技能（收兵/收人）：不造成直接伤害。
-    push(state, { type: 'status', targetId: hitTarget.id, text: `「${pending.skill.name}」命中 ${hitTarget.name}` });
+    push(state, { type: 'status', targetId: hitTarget.id, skillName: pending.skill.name, element: pending.skill.element, cause: 'enemy-skill', text: `「${pending.skill.name}」命中 ${hitTarget.name}` });
   } else {
     damageUnit(state, hitTarget, damage, enemy, pending.skill?.element);
   }
@@ -742,6 +780,11 @@ function applyDeathSaves(state: CombatState): void {
     if (!entry) continue;
     state.deathSavesUsed.push(entry.entryId);
     reviveUnit(state, unit, entry.healPct);
+    const last = state.events[state.events.length - 1];
+    if (last && last.type === 'heal') {
+      last.deathSave = true;
+      last.cause = 'death-save';
+    }
   }
 }
 

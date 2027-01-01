@@ -4,7 +4,8 @@ import audioManifest from '../../config/audio_manifest.json';
 /**
  * 三轨音频管理器（v0.3.0）：
  * - BGM / SFX / VO 独立开关与音量，设置持久化到本地（与存档分离）；
- * - BGM 交叉淡入淡出循环；SFX 走音频精灵（38 帧）+ Boss 专属独立文件；
+ * - BGM 交叉淡入淡出循环；SFX 走音频精灵（38 帧）+ Boss 专属独立文件 + 战斗音效 combatSfx（独立 wav）；
+ * - playSfx 解析顺序：既有 sfx Boss 独立文件 → combatSfx → sprite.frames；combatSfx 缺失/加载失败静默降级；
  * - 首次用户手势解锁 WebAudio；缺素材/解码失败一律静默降级（console.warn 一次，不阻塞游戏）；
  * - VO 暂无素材：playVoice 静默空实现（第 2 批语音）。
  */
@@ -22,11 +23,53 @@ export interface AudioSettings {
   voiceVolume: number;
 }
 
+/** 战斗音效语义分类（audio_manifest.combatSfx[*].role，与 configValidation 的允许集合一致）。 */
+export type CombatSfxRole =
+  | 'attack'
+  | 'signature'
+  | 'cast'
+  | 'hit'
+  | 'hurt'
+  | 'block'
+  | 'perfect-block'
+  | 'dodge'
+  | 'shield'
+  | 'heal'
+  | 'revive'
+  | 'dot'
+  | 'status'
+  | 'buff'
+  | 'debuff'
+  | 'guard'
+  | 'defend'
+  | 'counter'
+  | 'miss'
+  | 'death'
+  | 'captured'
+  | 'boss'
+  | 'whoosh';
+
+/**
+ * combatSfx 条目：程序化原创战斗音效的独立文件。
+ * 清单当前只提供 wav（22050Hz/单声道/16-bit PCM）；ogg/mp3 为未来压缩候选预留，加载时按 ogg → mp3 → wav 顺序选取设备可播的第一个。
+ */
+export interface CombatSfxEntry {
+  name: string;
+  role: CombatSfxRole;
+  wav: string;
+  ogg?: string;
+  mp3?: string;
+  license?: string;
+}
+
 interface AudioManifest {
   version: number;
   bgm: Record<string, { name: string; ogg: string; mp3: string; loop: boolean; loopStart: number; loopEnd: number }>;
   sprite: { ogg: string; mp3: string; frames: Record<string, { start: number; end: number }> };
   sfx: Record<string, { name: string; ogg: string; mp3: string }>;
+  /** 战斗音效（issue #1）：独立 wav 文件；旧清单可能缺省，按未注册处理并静默降级。 */
+  combatSfx?: Record<string, CombatSfxEntry>;
+  combatLicense?: { status: string; source: string; note: string };
   license: { status: string; source: string; registry: string };
 }
 
@@ -222,32 +265,36 @@ class AudioManager {
   }
 
   // -------------------------------------------------------------------------
-  // SFX（音频精灵 + Boss 独立文件）
+  // SFX（音频精灵 + Boss 独立文件 + 战斗音效 combatSfx）
   // -------------------------------------------------------------------------
 
+  /**
+   * 播放音效。解析顺序（spec §3）：
+   * 1) 既有 `manifest.sfx` Boss 独立文件；
+   * 2) `manifest.combatSfx` 战斗音效独立 wav（可选 ogg/mp3 候选优先）；
+   * 3) `manifest.sprite.frames` 音频精灵帧。
+   * 缺失或加载失败只记录一次 failed，后续静默跳过，不抛错、不阻塞战斗。
+   */
   playSfx(id: string): void {
     if (!this.settings.sfxEnabled || !this.scene) return;
     const manager = this.sound;
     if (!manager) return;
-    // Boss 独立文件优先（不在精灵内）
+    // 1) 既有 Boss 独立文件优先（不在精灵内）
     const bossEntry = this.manifest.sfx[id];
     if (bossEntry) {
-      const key = `sfx-${id}`;
-      if (this.loaded.has(key)) {
-        this.playOneShot(key);
-        return;
-      }
-      if (this.failed.has(key)) return;
-      this.loadAudio(key, [bossEntry.ogg, bossEntry.mp3]).then((ok) => {
-        if (ok) {
-          this.loaded.add(key);
-          this.playOneShot(key);
-        } else {
-          this.failed.add(key);
-        }
-      });
+      this.playStandaloneSfx(`sfx-${id}`, [bossEntry.ogg, bossEntry.mp3]);
       return;
     }
+    // 2) 战斗音效：独立 wav 文件（缓存键与 sfx 命名空间隔离，避免与精灵帧/既有 sfx 冲突）
+    const combatEntry = this.manifest.combatSfx?.[id];
+    if (combatEntry) {
+      const urls = [combatEntry.ogg, combatEntry.mp3, combatEntry.wav].filter(
+        (url): url is string => typeof url === 'string' && url.trim().length > 0,
+      );
+      this.playStandaloneSfx(`combat-sfx-${id}`, urls);
+      return;
+    }
+    // 3) 回退到音频精灵
     const frame = this.manifest.sprite.frames[id];
     if (!frame) {
       console.warn(`[西行问道] 未注册的音效：${id}`);
@@ -266,6 +313,35 @@ class AudioManager {
         this.failed.add(SPRITE_KEY);
       }
     });
+  }
+
+  /**
+   * 独立音频文件的一次性播放：按 key 缓存 loaded/failed；缺失/解码失败静默降级（不抛错），
+   * 同一失败 key 不再重复请求。URL 直接使用 manifest 中的相对路径（与既有 sfx 一致）。
+   */
+  private playStandaloneSfx(key: string, urls: string[]): void {
+    if (this.loaded.has(key)) {
+      this.playOneShot(key);
+      return;
+    }
+    if (this.failed.has(key)) return;
+    if (urls.length === 0) {
+      this.failed.add(key);
+      return;
+    }
+    this.loadAudio(key, urls)
+      .then((ok) => {
+        if (ok) {
+          this.loaded.add(key);
+          this.playOneShot(key);
+        } else {
+          this.failed.add(key);
+        }
+      })
+      .catch(() => {
+        // loadAudio 已内部兜底；此处再兜一层，确保任何异常都不会逃逸到战斗流程。
+        this.failed.add(key);
+      });
   }
 
   private playOneShot(key: string): void {
@@ -318,22 +394,36 @@ class AudioManager {
   private loadAudio(key: string, urls: string[]): Promise<boolean> {
     return new Promise((resolve) => {
       const loader = this.scene?.load;
-      if (!loader || urls.length === 0) {
+      const candidates = urls.filter((url) => typeof url === 'string' && url.trim().length > 0);
+      if (!loader || candidates.length === 0) {
         resolve(false);
         return;
       }
+      let settled = false;
+      const finish = (ok: boolean): void => {
+        if (settled) return;
+        settled = true;
+        resolve(ok);
+      };
       const onError = (file: Phaser.Loader.File): void => {
         if (file.key === key) console.warn(`[西行问道] 音频缺失，静默降级：${file.url}`);
       };
       const onComplete = (): void => {
         loader.off(Phaser.Loader.Events.COMPLETE, onComplete);
         loader.off(Phaser.Loader.Events.FILE_LOAD_ERROR, onError);
-        resolve(this.scene?.cache.audio.exists(key) ?? false);
+        finish(this.scene?.cache.audio.exists(key) ?? false);
       };
-      loader.on(Phaser.Loader.Events.FILE_LOAD_ERROR, onError);
-      loader.once(Phaser.Loader.Events.COMPLETE, onComplete);
-      loader.audio(key, urls);
-      loader.start();
+      try {
+        loader.on(Phaser.Loader.Events.FILE_LOAD_ERROR, onError);
+        loader.once(Phaser.Loader.Events.COMPLETE, onComplete);
+        loader.audio(key, candidates);
+        loader.start();
+      } catch {
+        // 加载器不可用/队列异常：清理监听并静默降级为加载失败，绝不抛错。
+        loader.off(Phaser.Loader.Events.COMPLETE, onComplete);
+        loader.off(Phaser.Loader.Events.FILE_LOAD_ERROR, onError);
+        finish(false);
+      }
     });
   }
 }

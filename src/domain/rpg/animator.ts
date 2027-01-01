@@ -1,137 +1,2318 @@
 import type { ActionKind, CombatEvent } from './combat';
+import {
+  ELEMENT_KINDS,
+  ENEMY_ARCHETYPES,
+  FX_SHAPES,
+  REACTION_KINDS,
+  SCENE_THEMES,
+} from './presentationTypes';
+import type {
+  ActionProfile,
+  AnimConfig,
+  AttackProfile,
+  BossEntranceDef,
+  BurstDef,
+  ComboTier,
+  ComboTierDef,
+  CombatPresentationConfig,
+  ElementKind,
+  EnemyArchetypeDef,
+  EnemyPresentationConfig,
+  EntryPresentationDef,
+  FxPreset,
+  MotionPreset,
+  PartyActorDef,
+  ReactionDef,
+  ReactionKind,
+  SafeArea,
+  TargetMode,
+} from './presentationTypes';
+export type {
+  AnimConfig,
+  CombatPresentationConfig,
+  EnemyPresentationConfig,
+  EntryPresentationDef,
+  FxPreset,
+  ReactionKind,
+  SafeArea,
+} from './presentationTypes';
+import skillsRpgConfig from '../../../config/skills_rpg.json';
+import treasuresConfig from '../../../config/treasures.json';
+import divineArtsConfig from '../../../config/divine_arts.json';
+import equipmentConfig from '../../../config/equipment.json';
+import enemiesConfig from '../../../config/enemies.json';
 
 /**
- * 战斗演出规划（v0.3.0 M4，纯逻辑）：
- * - 输入战斗事件与动画配置，输出演出步骤序列（纯数据，可单测）；
- * - 场景层按步骤播放 tween/粒子，素材缺失或步骤未知时程序化兜底；
- * - 快速战斗开启时只保留关键提示（popup），其余步骤全部跳过。
+ * 打斗表现时间轴/状态机（issue #1 v2，纯逻辑、可单测）：
+ * - 输入战斗事件 + 行动上下文 + 配置，输出按时间排序的演出 beat 序列；
+ * - hitFrame（命中帧）统一触发招式特效/命中音/受击反应/飘字/血条同步；
+ * - 快速战斗跳过全部演出（仅保留关键音效）；减弱动效仅保留闪白/飘字/关键音效；
+ * - 低端机关闭镜头/残影并限制粒子数；未知配置一律降级不抛错。
+ * 场景层（CombatScene）只负责按 beat 播放，不写死动作/音效/特效。
  */
 
-export interface AnimStepDef {
-  kind: 'tween' | 'particles' | 'popup';
-  motion: string;
-  distance?: number;
-  amplitude?: number;
-  duration: number;
-  yoyo?: boolean;
-  flash?: string;
-  count?: number;
-  color?: string;
-  scale?: number;
-  alpha?: number;
-  sfx: string | null;
-}
+export type FailFn = (message: string) => never;
 
-export interface AnimConfig {
-  version: number;
-  actions: Partial<Record<ActionKind | 'defend' | 'flee', string>>;
-  events: Partial<Record<CombatEvent['type'], string>>;
-  steps: Record<string, AnimStepDef>;
-  fastCombat: { skipAllSteps: boolean; keep: string[] };
-}
+export const PARTY_ACTOR_IDS = ['tang-sanzang', 'sun-wukong', 'bailongma', 'zhu-bajie', 'sha-wujing'] as const;
 
-export interface PlannedStep {
-  /** 步骤名（对应 steps 定义） */
-  step: string;
-  targetId?: string;
+export const DEFAULT_SAFE_AREA: SafeArea = { x: 72, y: 132, width: 1136, height: 472 };
+
+const FALLBACK_MOTION: MotionPreset = {
+  windup: { duration: 140 },
+  strike: { advance: 48, duration: 100 },
+  recover: { duration: 180 },
+};
+
+const FALLBACK_FX: FxPreset = {
+  shape: 'impact-star',
+  color: '0xffd76b',
+  count: 6,
+  size: 42,
+  duration: 260,
+  blend: 'ADD',
+};
+
+const BEAT_PRIORITY: Record<BeatChannel, number> = {
+  label: 0,
+  motion: 1,
+  sfx: 2,
+  fx: 3,
+  camera: 4,
+  // 先刷新血条/气条（sync），再闪白/飘字，避免 updateRoster 清掉受击 tint。
+  sync: 5,
+  flash: 6,
+  popup: 7,
+};
+
+export type BeatChannel = 'label' | 'motion' | 'sfx' | 'fx' | 'camera' | 'flash' | 'popup' | 'sync';
+
+export type PopupTone =
+  | 'damage'
+  | 'heal'
+  | 'crit'
+  | 'block'
+  | 'perfect'
+  | 'dodge'
+  | 'shield'
+  | 'revive'
+  | 'status'
+  | 'miss'
+  | 'info';
+
+export interface PlannedBeat {
+  /** 相对动作开始的毫秒偏移 */
+  at: number;
+  channel: BeatChannel;
   actorId?: string;
-  /** 提示文字（popup 步骤） */
+  targetId?: string;
+  motion?: string;
+  phase?: 'windup' | 'strike' | 'recover';
+  /** 特效 preset id（anims.fx 或 combat_presentation.fx） */
+  fx?: string;
+  sfx?: string;
+  /** 镜头 preset id */
+  camera?: string;
+  /** 浮字内容/色调（popup） */
   text?: string;
-  spec: AnimStepDef;
-  eventType: CombatEvent['type'];
+  tone?: PopupTone;
+  /** 该 beat 属于哪类受击/状态反应（便于测试与调试） */
+  reaction?: ReactionKind;
+  amount?: number;
+  intensity?: number;
+  duration?: number;
+  /** 闪白/染色（flash） */
+  color?: string;
+  source?: 'action' | 'reaction' | 'status' | 'end' | 'info';
 }
 
-export function planEventStep(
-  event: CombatEvent,
-  config: AnimConfig,
-): PlannedStep | null {
-  const stepName = config.events[event.type];
-  if (!stepName) return null;
-  const spec = config.steps[stepName];
-  if (!spec) return null;
-  return {
-    step: stepName,
-    targetId: event.targetId,
-    actorId: event.actorId,
-    text: event.text,
-    spec,
-    eventType: event.type,
-  };
+export interface PlanReactionSummary {
+  at: number;
+  targetId: string;
+  kind: ReactionKind;
+  amount?: number;
 }
 
-/** 我方行动起手：按行动类型取对应演出步骤（答对后的命中/伤害事件另行规划）。 */
-export function planActionStep(
-  kind: ActionKind,
-  actorId: string,
-  config: AnimConfig,
-): PlannedStep | null {
-  const stepName = config.actions[kind];
-  if (!stepName) return null;
-  const spec = config.steps[stepName];
-  if (!spec) return null;
-  return { step: stepName, actorId, spec, eventType: 'action-start' };
+export interface PerformancePlan {
+  id: string;
+  kind: 'party-action' | 'enemy-action' | 'enemy-skill' | 'phase-events' | 'boss-entrance' | 'end';
+  action: string;
+  actorId: string | null;
+  targetIds: string[];
+  entryId: string | null;
+  entryName: string | null;
+  element: ElementKind;
+  combo: number;
+  tier: ComboTier | null;
+  tierLabel: string | null;
+  hitFrame: number;
+  duration: number;
+  mode: 'full' | 'reduced' | 'fast';
+  reduced: boolean;
+  lowEnd: boolean;
+  fast: boolean;
+  fallback: boolean;
+  beats: PlannedBeat[];
+  /** 按执行顺序去重后的音效序列 */
+  sfx: string[];
+  /** 命中帧同刻触发的音效（用于测试“命中帧音效分发”） */
+  hitSfx: string[];
+  actorMotion: string | null;
+  burstFx: string | null;
+  signatureSfx: string | null;
+  reactions: PlanReactionSummary[];
+  bossName: string | null;
+}
+
+export interface AnimatorOptions {
+  fastCombat?: boolean;
+  reducedMotion?: boolean;
+  lowEnd?: boolean;
 }
 
 export interface AnimatorState {
-  queue: PlannedStep[];
   fastCombat: boolean;
+  reducedMotion: boolean;
+  lowEnd: boolean;
+  /** 同一时刻只允许一个主动作（状态机互斥） */
+  busy: boolean;
+  activeActorId: string | null;
+  activePlanId: string | null;
+  completed: number;
 }
 
-export function createAnimator(fastCombat = false): AnimatorState {
-  return { queue: [], fastCombat };
+export function createCombatAnimator(options: AnimatorOptions = {}): AnimatorState {
+  return {
+    fastCombat: options.fastCombat ?? false,
+    reducedMotion: options.reducedMotion ?? false,
+    lowEnd: options.lowEnd ?? false,
+    busy: false,
+    activeActorId: null,
+    activePlanId: null,
+    completed: 0,
+  };
 }
 
-/** 将一批战斗事件规划为步骤并入队（快速战斗只保留 popup 提示）。 */
-export function enqueueEventSteps(
-  animator: AnimatorState,
-  events: readonly CombatEvent[],
-  config: AnimConfig,
-): void {
-  for (const event of events) {
-    const planned = planEventStep(event, config);
-    if (!planned) continue;
-    if (animator.fastCombat && !config.fastCombat.keep.includes(planned.step)) continue;
-    animator.queue.push(planned);
+export function updateCombatAnimator(animator: AnimatorState, options: AnimatorOptions): void {
+  if (options.fastCombat !== undefined) animator.fastCombat = options.fastCombat;
+  if (options.reducedMotion !== undefined) animator.reducedMotion = options.reducedMotion;
+  if (options.lowEnd !== undefined) animator.lowEnd = options.lowEnd;
+}
+
+export function beginPerformance(animator: AnimatorState, plan: PerformancePlan): boolean {
+  if (animator.busy) return false;
+  animator.busy = true;
+  animator.activeActorId = plan.actorId;
+  animator.activePlanId = plan.id;
+  return true;
+}
+
+export function completePerformance(animator: AnimatorState, planId?: string): void {
+  if (planId !== undefined && animator.activePlanId !== planId) return;
+  animator.busy = false;
+  animator.activeActorId = null;
+  animator.activePlanId = null;
+  animator.completed += 1;
+}
+
+export interface PerformanceProfile {
+  mode: 'full' | 'reduced' | 'fast';
+  fast: boolean;
+  reduced: boolean;
+  lowEnd: boolean;
+  durationScale: number;
+  minHitFrame: number;
+  maxParticles: number;
+  camera: boolean;
+  afterimages: boolean;
+  ambient: boolean;
+  ambientFactor: number;
+  keepSfx: string[];
+}
+
+export function resolvePerformanceProfile(animator: AnimatorState, config: AnimConfig): PerformanceProfile {
+  const degrade = config.degrade;
+  const keepSfx = [...(config.fastCombat?.keepSfx ?? [])];
+  // 注意：fastCombat.skipAllSteps 描述的是“开启快速战斗时跳过全部步骤”，
+  // 不能在没有开启快速战斗时反向把常规模式判成 fast。
+  if (animator.fastCombat) {
+    return {
+      mode: 'fast',
+      fast: true,
+      reduced: false,
+      lowEnd: animator.lowEnd,
+      durationScale: 0,
+      minHitFrame: 0,
+      maxParticles: 0,
+      camera: false,
+      afterimages: false,
+      ambient: false,
+      ambientFactor: 0,
+      keepSfx,
+    };
   }
+  if (animator.reducedMotion) {
+    const reduced = degrade?.reducedMotion;
+    return {
+      mode: 'reduced',
+      fast: false,
+      reduced: true,
+      lowEnd: animator.lowEnd,
+      durationScale: reduced?.durationScale ?? 0.35,
+      minHitFrame: reduced?.minHitFrame ?? 60,
+      maxParticles: 0,
+      camera: reduced?.camera ?? false,
+      afterimages: false,
+      ambient: reduced?.ambient ?? false,
+      ambientFactor: 0,
+      keepSfx,
+    };
+  }
+  if (animator.lowEnd) {
+    const low = degrade?.lowEnd;
+    return {
+      mode: 'full',
+      fast: false,
+      reduced: false,
+      lowEnd: true,
+      durationScale: 1,
+      minHitFrame: 0,
+      maxParticles: low?.maxParticles ?? 4,
+      camera: low?.camera ?? false,
+      afterimages: low?.afterimages ?? false,
+      ambient: true,
+      ambientFactor: low?.ambientFactor ?? 0.4,
+      keepSfx,
+    };
+  }
+  return {
+    mode: 'full',
+    fast: false,
+    reduced: false,
+    lowEnd: false,
+    durationScale: 1,
+    minHitFrame: 0,
+    maxParticles: Number.POSITIVE_INFINITY,
+    camera: true,
+    afterimages: true,
+    ambient: true,
+    ambientFactor: 1,
+    keepSfx,
+  };
 }
 
-export function enqueueActionStep(
-  animator: AnimatorState,
-  kind: ActionKind,
+export function resolveComboTier(combo: number, config: AnimConfig): ComboTierDef {
+  const tiers = [...(config.comboTiers ?? [])].sort((a, b) => a.minCombo - b.minCombo);
+  let current = tiers[0];
+  for (const tier of tiers) {
+    if (combo >= tier.minCombo) current = tier;
+  }
+  return current ?? { tier: 1, minCombo: 1, label: '直击', intensity: 1 };
+}
+
+// ---------------------------------------------------------------------------
+// 场景输入与内部视图
+// ---------------------------------------------------------------------------
+
+export interface PlanUnit {
+  id: string;
+  team: 'party' | 'enemy';
+  alive?: boolean;
+  isCore?: boolean;
+  isBoss?: boolean;
+  archetype?: string;
+  attackVariant?: number;
+}
+
+export interface PerformanceInput {
+  kind: 'party-action' | 'enemy-action' | 'enemy-skill';
+  actionKind?: ActionKind;
+  actorId: string;
+  targetId?: string | null;
+  enemyId?: string | null;
+  enemySkillName?: string | null;
+  entryId?: string | null;
+  entryName?: string | null;
+  correct: boolean;
+  skipped?: boolean;
+  combo: number;
+  events: readonly CombatEvent[];
+  units: Record<string, PlanUnit>;
+  shieldedIds?: readonly string[];
+  defendingIds?: readonly string[];
+  eligibleTargetIds?: readonly string[];
+}
+
+export interface PhaseEventsInput {
+  events: readonly CombatEvent[];
+  units: Record<string, PlanUnit>;
+}
+
+export interface EndSequenceInput {
+  outcome: 'victory' | 'defeat' | 'fled';
+  units: Record<string, PlanUnit>;
+}
+
+interface ActorView {
+  team: 'party' | 'enemy';
+  attacks: AttackProfile[];
+  defend?: AttackProfile;
+  cast: AttackProfile;
+  hurt: AttackProfile;
+  guard: AttackProfile;
+  dodge: AttackProfile;
+  victory?: AttackProfile;
+  down?: AttackProfile;
+  revive?: AttackProfile;
+  death?: AttackProfile;
+  label: string;
+}
+
+function actorViewFor(unit: PlanUnit | undefined, config: AnimConfig): ActorView | null {
+  if (!unit) return null;
+  if (unit.team === 'party') {
+    const def: PartyActorDef | undefined = config.actors?.party?.[unit.id];
+    if (!def) return null;
+    return {
+      team: 'party',
+      attacks: [def.attacks['1'], def.attacks['2'], def.attacks['3'], def.attacks['4']],
+      defend: def.defend,
+      cast: def.cast,
+      hurt: def.hurt,
+      guard: def.guard,
+      dodge: def.dodge,
+      victory: def.victory,
+      down: def.down,
+      revive: def.revive,
+      death: def.down,
+      label: def.name,
+    };
+  }
+  const archKey = unit.archetype && config.actors?.enemyArchetypes?.[unit.archetype] ? unit.archetype : 'demon';
+  const def: EnemyArchetypeDef | undefined = config.actors?.enemyArchetypes?.[archKey];
+  if (!def) return null;
+  return {
+    team: 'enemy',
+    attacks: def.attacks,
+    cast: def.cast,
+    hurt: def.hurt,
+    guard: def.guard,
+    dodge: def.dodge,
+    death: def.death,
+    down: def.death,
+    revive: def.cast,
+    label: def.label,
+  };
+}
+
+function motionForAlias(view: ActorView | null, alias: string | undefined, config: AnimConfig): string | null {
+  if (!alias) return null;
+  if (view) {
+    const map: Record<string, string | undefined> = {
+      hurt: view.hurt.motion,
+      guard: view.guard.motion,
+      dodge: view.dodge.motion,
+      down: (view.down ?? view.hurt).motion,
+      death: (view.death ?? view.hurt).motion,
+      revive: (view.revive ?? view.cast).motion,
+      cast: view.cast.motion,
+      defend: (view.defend ?? view.guard).motion,
+      victory: (view.victory ?? view.cast).motion,
+      attack: (view.attacks[0] ?? view.cast).motion,
+    };
+    if (map[alias]) return map[alias]!;
+  }
+  if (config.motions?.[alias]) return alias;
+  return null;
+}
+
+interface ActorProfileSource {
+  attacks: AttackProfile[];
+  defend?: AttackProfile;
+  cast: ActionProfile;
+  hurt: AttackProfile;
+  guard: AttackProfile;
+  dodge: AttackProfile;
+  victory?: ActionProfile;
+  down?: ActionProfile;
+  revive?: ActionProfile;
+  death?: AttackProfile;
+}
+
+function viewFromSource(source: ActorProfileSource, config: AnimConfig, label: string): ActorView | null {
+  void config;
+  void label;
+  // ActorView 的字段与来源结构一致（attacks 已为数组）；该辅助仅用于保持类型清晰。
+  return {
+    team: 'party',
+    attacks: source.attacks,
+    defend: source.defend,
+    cast: source.cast as AttackProfile,
+    hurt: source.hurt,
+    guard: source.guard,
+    dodge: source.dodge,
+    victory: source.victory as AttackProfile | undefined,
+    down: source.down as AttackProfile | undefined,
+    revive: source.revive as AttackProfile | undefined,
+    death: (source.death ?? source.down) as AttackProfile | undefined,
+    label,
+  };
+}
+void viewFromSource;
+
+interface FxCatalog {
+  fx: Record<string, FxPreset>;
+  motions: Record<string, MotionPreset>;
+  camera: AnimConfig['camera'];
+  reactions: AnimConfig['reactions'];
+}
+
+function catalogFor(config: AnimConfig, presentation: CombatPresentationConfig): FxCatalog {
+  return {
+    fx: { ...(config.fx ?? {}), ...(presentation.fx ?? {}) },
+    motions: config.motions ?? {},
+    camera: config.camera,
+    reactions: config.reactions ?? {},
+  };
+}
+
+function resolveMotion(catalog: FxCatalog, motionId: string | undefined): { preset: MotionPreset; id: string; fallback: boolean } {
+  if (motionId && catalog.motions[motionId]) {
+    return { preset: catalog.motions[motionId]!, id: motionId, fallback: false };
+  }
+  const first = Object.keys(catalog.motions)[0];
+  if (first) return { preset: catalog.motions[first]!, id: first, fallback: true };
+  return { preset: FALLBACK_MOTION, id: 'fallback', fallback: true };
+}
+
+function resolveFx(catalog: FxCatalog, fxId: string | undefined): { preset: FxPreset; id: string; fallback: boolean } {
+  if (fxId && catalog.fx[fxId]) return { preset: catalog.fx[fxId]!, id: fxId, fallback: false };
+  const fallbackId = Object.keys(catalog.fx).find((id) => id.includes('hit')) ?? Object.keys(catalog.fx)[0];
+  if (fallbackId) return { preset: catalog.fx[fallbackId]!, id: fallbackId, fallback: true };
+  return { preset: FALLBACK_FX, id: 'fallback', fallback: true };
+}
+
+function cameraPreset(catalog: FxCatalog, name: string | undefined, fallbackName = 'hit'): string | null {
+  if (!name) return null;
+  if (catalog.camera?.presets?.[name]) return name;
+  if (catalog.camera?.presets?.[fallbackName]) return fallbackName;
+  return null;
+}
+
+const REACTION_DEFAULT_MOTION: Partial<Record<ReactionKind, string>> = {
+  hit: 'hurt',
+  critical: 'hurt',
+  'partial-block': 'guard',
+  'perfect-block': 'guard',
+  dodge: 'dodge',
+  shield: 'guard',
+  revive: 'revive',
+  stun: 'hurt',
+  seal: 'guard',
+  guard: 'guard',
+  counter: 'guard',
+  'ko-enemy': 'death',
+  'ko-party': 'down',
+  captured: 'down',
+  countered: 'hurt',
+  buff: 'cast',
+  attackUp: 'cast',
+  defenseUp: 'cast',
+  reveal: 'cast',
+  victory: 'victory',
+  defeat: 'down',
+};
+
+const REACTION_POPUP_LABEL: Partial<Record<ReactionKind, string>> = {
+  miss: '落空',
+  'partial-block': '格挡',
+  'perfect-block': '完美格挡',
+  dodge: '闪避',
+  shield: '护盾',
+  heal: '治疗',
+  revive: '复活',
+  burn: '灼烧',
+  stun: '定身',
+  seal: '封禁',
+  attackUp: '攻击提升',
+  attackDown: '攻击下降',
+  defenseUp: '防御提升',
+  guard: '护法',
+  counter: '蓄势反击',
+  'ko-enemy': '消散',
+  'ko-party': '倒地',
+  captured: '师父被擒',
+  immune: '免疫',
+  buff: '增益',
+  debuff: '减益',
+  reveal: '照妖',
+  purify: '净化',
+  fled: '撤退',
+};
+
+const REACTION_TONE: Partial<Record<ReactionKind, PopupTone>> = {
+  hit: 'damage',
+  critical: 'crit',
+  'partial-block': 'block',
+  'perfect-block': 'perfect',
+  dodge: 'dodge',
+  shield: 'shield',
+  heal: 'heal',
+  revive: 'revive',
+  burn: 'damage',
+  stun: 'status',
+  seal: 'status',
+  attackUp: 'status',
+  attackDown: 'status',
+  defenseUp: 'status',
+  guard: 'status',
+  counter: 'status',
+  'ko-enemy': 'status',
+  'ko-party': 'damage',
+  captured: 'status',
+  miss: 'miss',
+  countered: 'damage',
+  immune: 'info',
+  buff: 'status',
+  debuff: 'status',
+  reveal: 'status',
+  purify: 'status',
+  victory: 'status',
+  defeat: 'status',
+  fled: 'miss',
+};
+
+interface ReactionOptions {
+  amount?: number;
+  text?: string;
+  source?: 'action' | 'reaction' | 'status' | 'info';
+  /** 是否自动叠加阵营受击音（默认按反应类型） */
+  hurtSfx?: boolean;
+}
+
+interface Builder {
+  config: AnimConfig;
+  presentation: CombatPresentationConfig;
+  catalog: FxCatalog;
+  profile: PerformanceProfile;
+  input: PerformanceInput;
+  units: Record<string, PlanUnit>;
+  beats: PlannedBeat[];
+  reactions: PlanReactionSummary[];
+  fallback: boolean;
+  /** 最近一次受击/技能结算的时间（用于收势起点） */
+  lastImpactAt: number;
+  /** 其他角色（反击/反应）收势结束时间 */
+  otherRecoverEnd: number;
+  /** 每个反应目标最后一次动作，用于追加统一收势 */
+  reactionMotionLast: Map<string, { at: number; motionId: string; dead: boolean }>;
+  actorTeam: 'party' | 'enemy';
+}
+
+function pushBeat(builder: Builder, beat: PlannedBeat): void {
+  builder.beats.push(beat);
+}
+
+function addSfx(
+  builder: Builder,
+  at: number,
+  sfx: string | null | undefined,
+  opts: { actorId?: string; targetId?: string; source?: PlannedBeat['source']; reaction?: ReactionKind; channel?: BeatChannel } = {},
+): void {
+  if (!sfx) return;
+  pushBeat(builder, {
+    at: Math.max(0, Math.round(at)),
+    channel: opts.channel ?? 'sfx',
+    sfx,
+    actorId: opts.actorId,
+    targetId: opts.targetId,
+    source: opts.source,
+    reaction: opts.reaction,
+  });
+}
+
+function addFx(
+  builder: Builder,
+  at: number,
+  fxId: string | null | undefined,
+  opts: { actorId?: string; targetId?: string; source?: PlannedBeat['source']; reaction?: ReactionKind; intensity?: number } = {},
+): void {
+  if (!fxId) return;
+  const resolved = resolveFx(builder.catalog, fxId);
+  if (resolved.fallback) builder.fallback = true;
+  const def = resolved.preset;
+  const duration = def.duration ?? 320;
+  pushBeat(builder, {
+    at: Math.max(0, Math.round(at)),
+    channel: 'fx',
+    fx: resolved.id,
+    actorId: opts.actorId,
+    targetId: opts.targetId,
+    reaction: opts.reaction,
+    intensity: opts.intensity,
+    duration,
+    source: opts.source,
+  });
+}
+
+function addCamera(
+  builder: Builder,
+  at: number,
+  presetName: string | undefined,
+  opts: { actorId?: string; targetId?: string; source?: PlannedBeat['source'] } = {},
+): void {
+  if (!builder.profile.camera) return;
+  const name = cameraPreset(builder.catalog, presetName);
+  if (!name) return;
+  pushBeat(builder, {
+    at: Math.max(0, Math.round(at)),
+    channel: 'camera',
+    camera: name,
+    actorId: opts.actorId,
+    targetId: opts.targetId,
+    source: opts.source,
+  });
+}
+
+function addFlash(builder: Builder, at: number, targetId: string, color: string | undefined, reaction?: ReactionKind): void {
+  pushBeat(builder, {
+    at: Math.max(0, Math.round(at)),
+    channel: 'flash',
+    targetId,
+    color: color ?? '0xffffff',
+    reaction,
+  });
+}
+
+function addPopup(
+  builder: Builder,
+  at: number,
+  targetId: string | undefined,
+  text: string,
+  tone: PopupTone,
+  opts: { reaction?: ReactionKind; actorId?: string; source?: PlannedBeat['source']; amount?: number } = {},
+): void {
+  if (!text) return;
+  pushBeat(builder, {
+    at: Math.max(0, Math.round(at)),
+    channel: 'popup',
+    targetId,
+    actorId: opts.actorId,
+    text,
+    tone,
+    reaction: opts.reaction,
+    amount: opts.amount,
+    source: opts.source,
+  });
+}
+
+function addSync(builder: Builder, at: number): void {
+  pushBeat(builder, { at: Math.max(0, Math.round(at)), channel: 'sync' });
+}
+
+function addLabel(builder: Builder, at: number, actorId: string | undefined, text: string): void {
+  if (!text) return;
+  pushBeat(builder, { at: Math.max(0, Math.round(at)), channel: 'label', actorId, text, tone: 'info' });
+}
+
+function addMotion(
+  builder: Builder,
+  at: number,
   actorId: string,
-  config: AnimConfig,
+  motionId: string,
+  phase: 'windup' | 'strike' | 'recover',
+  duration: number,
+  reaction?: ReactionKind,
 ): void {
-  if (animator.fastCombat) return;
-  const planned = planActionStep(kind, actorId, config);
-  if (planned) animator.queue.push(planned);
+  pushBeat(builder, {
+    at: Math.max(0, Math.round(at)),
+    channel: 'motion',
+    actorId,
+    motion: motionId,
+    phase,
+    duration,
+    reaction,
+  });
 }
 
-export function drainQueue(animator: AnimatorState): PlannedStep[] {
-  const steps = animator.queue;
-  animator.queue = [];
-  return steps;
-}
-
-/** 校验动画配置：actions/events 引用的步骤必须存在；step 参数合法。 */
-export function validateAnimConfig(config: unknown, fail: (message: string) => never): void {
-  if (!config || typeof config !== 'object') fail('anims 配置缺失');
-  const raw = config as Partial<AnimConfig>;
-  if (!raw.steps || typeof raw.steps !== 'object') fail('anims.steps 缺失');
-  const referenced = new Set<string>([...Object.values(raw.actions ?? {}), ...Object.values(raw.events ?? {})]);
-  for (const name of referenced) {
-    if (!raw.steps[name]) fail(`anims 引用了未定义步骤：${name}`);
+function popupTextForReaction(
+  kind: ReactionKind,
+  amount: number | undefined,
+  reactionDef: ReactionDef | undefined,
+  explicitText: string | undefined,
+): { text: string; tone: PopupTone } | null {
+  if (explicitText) return { text: explicitText, tone: REACTION_TONE[kind] ?? 'status' };
+  const tone = REACTION_TONE[kind] ?? 'status';
+  if (amount !== undefined) {
+    if (kind === 'heal') return { text: `+${amount}`, tone: 'heal' };
+    if (kind === 'revive') return { text: `复活 +${amount}`, tone: 'revive' };
+    if (kind === 'critical') return { text: `暴击 -${amount}`, tone: 'crit' };
+    if (kind === 'partial-block') return { text: `格挡 -${amount}`, tone: 'block' };
+    if (kind === 'shield') return { text: `护盾 -${amount}`, tone: 'shield' };
+    if (kind === 'burn') return { text: `灼烧 -${amount}`, tone: 'damage' };
+    if (kind === 'countered') return { text: `反击 -${amount}`, tone: 'damage' };
+    if (kind === 'hit') return { text: `-${amount}`, tone: 'damage' };
   }
-  for (const [name, step] of Object.entries(raw.steps)) {
-    if (!step || typeof step !== 'object') fail(`anims.steps.${name} 非法`);
-    const s = step as Partial<AnimStepDef>;
-    if (!['tween', 'particles', 'popup'].includes(s.kind ?? '')) fail(`anims.steps.${name}.kind 非法`);
-    if (typeof s.motion !== 'string' || !s.motion) fail(`anims.steps.${name}.motion 非法`);
-    if (typeof s.duration !== 'number' || s.duration <= 0 || s.duration > 3000) {
-      fail(`anims.steps.${name}.duration 必须为 1–3000`);
+  if (reactionDef?.popup === 'damage' && amount === undefined) {
+    // 没有数值的伤害类反应不额外冒字（由调用方传入 text）。
+    const fallback = REACTION_POPUP_LABEL[kind];
+    return fallback ? { text: fallback, tone } : null;
+  }
+  const label = REACTION_POPUP_LABEL[kind];
+  return label ? { text: label, tone } : null;
+}
+
+/**
+ * 将一个受击/状态反应展开为动作、特效、音效、闪白、飘字 beat。
+ * 同一目标的多段反应共享最终收势（在时间轴收尾统一补 recover）。
+ */
+function addReaction(
+  builder: Builder,
+  at: number,
+  targetId: string,
+  kind: ReactionKind,
+  opts: ReactionOptions = {},
+): void {
+  const targetUnit = builder.units[targetId];
+  const targetView = actorViewFor(targetUnit, builder.config);
+  const reactionDef: ReactionDef | undefined = builder.catalog.reactions[kind];
+  const source = opts.source ?? 'reaction';
+  builder.reactions.push({ at: Math.max(0, Math.round(at)), targetId, kind, amount: opts.amount });
+  builder.lastImpactAt = Math.max(builder.lastImpactAt, at);
+
+  // 1) 受击/状态动作
+  const alias = reactionDef?.motion ?? REACTION_DEFAULT_MOTION[kind];
+  const dead = kind === 'ko-enemy' || kind === 'ko-party' || kind === 'captured';
+  const motionId = motionForAlias(targetView, alias, builder.config);
+  if (motionId) {
+    const resolved = resolveMotion(builder.catalog, motionId);
+    if (resolved.fallback) builder.fallback = true;
+    const strike = resolved.preset.strike;
+    addMotion(builder, at, targetId, resolved.id, 'strike', strike.duration, kind);
+    builder.reactionMotionLast.set(targetId, { at, motionId: resolved.id, dead });
+    builder.otherRecoverEnd = Math.max(builder.otherRecoverEnd, at + strike.duration);
+  }
+
+  // 2) 特效
+  addFx(builder, at, reactionDef?.fx, { targetId, source, reaction: kind, intensity: opts.amount ? Math.min(2, 0.8 + opts.amount / 60) : 1 });
+  addFx(builder, at, reactionDef?.fx2, { targetId, source, reaction: kind });
+
+  // 3) 音效（分工：反应音 + 阵营受击音；格挡/护盾/闪避/治疗/复活/阵亡互不复用）
+  const hurtSfx = opts.hurtSfx ?? (kind === 'hit' || kind === 'critical' || kind === 'countered');
+  if (hurtSfx) {
+    const team = targetUnit?.team ?? 'party';
+    addSfx(builder, at, team === 'enemy' ? 'combat2-hurt-enemy' : 'combat2-hurt-ally', { targetId, source, reaction: kind });
+  }
+  addSfx(builder, at, reactionDef?.sfx, { targetId, source, reaction: kind });
+  addSfx(builder, at, reactionDef?.sfx2, { targetId, source, reaction: kind });
+
+  // 4) 镜头
+  if (!dead && reactionDef?.camera) addCamera(builder, at, reactionDef.camera, { targetId, source });
+
+  // 5) 闪白/染色
+  addFlash(builder, at, targetId, reactionDef?.flash, kind);
+
+  // 6) 飘字
+  const popup = popupTextForReaction(kind, opts.amount, reactionDef, opts.text);
+  if (popup) addPopup(builder, at, targetId, popup.text, popup.tone, { reaction: kind, amount: opts.amount, source });
+
+  // 7) 同刻同步血条/气条（场景层读取最新状态）
+  addSync(builder, at);
+}
+
+function teamOf(input: PerformanceInput, id: string): 'party' | 'enemy' {
+  return input.units[id]?.team ?? (input.kind === 'party-action' ? 'party' : 'enemy');
+}
+
+function resolveEntryTargets(
+  builder: Builder,
+  mode: TargetMode | undefined,
+  entry: EntryPresentationDef | null,
+  events: readonly CombatEvent[],
+): string[] {
+  const input = builder.input;
+  const units = builder.units;
+  const actorTeam = builder.actorTeam;
+  const oppTeam: 'party' | 'enemy' = actorTeam === 'party' ? 'enemy' : 'party';
+  const all = Object.values(units);
+  const aliveIds = (team: 'party' | 'enemy'): string[] => all.filter((u) => u.team === team && u.alive !== false).map((u) => u.id);
+  const eventTargets = events
+    .filter((e) => (e.type === 'damage' || e.type === 'heal' || e.type === 'ko') && e.targetId)
+    .map((e) => e.targetId!);
+  const statusTargets = events.filter((e) => e.type === 'status' && e.targetId).map((e) => e.targetId!);
+  switch (mode) {
+    case 'self':
+      return [input.actorId];
+    case 'party':
+      return aliveIds(actorTeam);
+    case 'all-enemies':
+      return aliveIds(oppTeam);
+    case 'enemy': {
+      const candidates = [...new Set([...eventTargets, ...statusTargets])].filter((id) => units[id]?.team === oppTeam);
+      if (candidates.length > 0) return candidates;
+      if (input.targetId && units[input.targetId]?.team === oppTeam) return [input.targetId];
+      const eligible = (input.eligibleTargetIds ?? []).filter((id) => units[id]?.team === oppTeam);
+      if (eligible.length > 0) return [eligible[0]!];
+      const alive = aliveIds(oppTeam);
+      return alive.length > 0 ? [alive[0]!] : [];
+    }
+    case 'lowest': {
+      const healed = [...new Set(eventTargets.filter((id) => units[id]?.team === actorTeam))];
+      if (healed.length > 0) return healed;
+      if (input.targetId && units[input.targetId]?.team === actorTeam) return [input.targetId];
+      return aliveIds(actorTeam).slice(0, 1);
+    }
+    case 'ally': {
+      if (entry?.targetHolder) return [entry.targetHolder];
+      if (input.targetId && units[input.targetId]?.team === actorTeam) return [input.targetId];
+      return [input.actorId];
+    }
+    case 'fallen': {
+      const revived = [...new Set(events.filter((e) => e.type === 'heal' && e.revive && e.targetId).map((e) => e.targetId!))];
+      if (revived.length > 0) return revived;
+      return all.filter((u) => u.team === actorTeam && u.alive === false).map((u) => u.id);
+    }
+    case 'none':
+    default:
+      return [];
+  }
+}
+
+interface Blueprint {
+  action: string;
+  entry: EntryPresentationDef | null;
+  motionId: string;
+  windupOverride?: number;
+  windupSfx?: string | null;
+  windupFx?: string | null;
+  burstFx?: string | null;
+  burstFx2?: string | null;
+  burstSfx?: string | null;
+  burstCamera?: string | null;
+  burstIntensity: number;
+  tier: ComboTierDef | null;
+  element: ElementKind;
+  label?: string | null;
+  fallback: boolean;
+  /** 阵营内受击/技能奖励音（如连对、暴击） */
+  extraHitSfx?: string[];
+}
+
+function buildBlueprint(
+  builder: Builder,
+  events: readonly CombatEvent[],
+): Blueprint {
+  const { input, config, presentation } = builder;
+  const actorUnit: PlanUnit = builder.units[input.actorId] ?? {
+    id: input.actorId,
+    team: builder.actorTeam,
+    alive: true,
+  };
+  const view = actorViewFor(actorUnit, config);
+  if (input.kind === 'party-action') {
+    const actionKind = input.actionKind ?? 'attack';
+    if (actionKind === 'attack') {
+      const tier = resolveComboTier(input.combo, config);
+      const tierIndex = Math.max(0, Math.min(3, tier.tier - 1));
+      const atk = view?.attacks[tierIndex] ?? view?.attacks[0];
+      if (!atk) {
+        return { action: 'attack', entry: null, motionId: 'fallback', burstIntensity: 1, tier, element: 'neutral', fallback: true };
+      }
+      const isCrit = input.combo >= 4 || events.some((e) => e.type === 'critical');
+      return {
+        action: 'attack',
+        entry: null,
+        motionId: atk.motion,
+        windupSfx: atk.windupSfx ?? 'combat2-whoosh',
+        windupFx: null,
+        burstFx: atk.fx,
+        burstFx2: atk.fx2,
+        burstSfx: atk.sfx,
+        burstCamera: atk.camera ?? (isCrit ? 'crit' : 'hit'),
+        burstIntensity: tier.intensity,
+        tier,
+        element: 'neutral',
+        label: input.combo >= 2 ? `连对×${input.combo} · ${tier.label}` : tier.label,
+        fallback: false,
+        extraHitSfx: input.combo >= 2 ? [isCrit ? 'combat-crit' : 'combat-combo'] : [],
+      };
+    }
+    if (actionKind === 'defend') {
+      const defend = view?.defend ?? view?.guard;
+      return {
+        action: 'defend',
+        entry: null,
+        motionId: defend?.motion ?? 'fallback',
+        windupSfx: defend?.sfx ?? 'combat2-defend',
+        windupFx: null,
+        burstFx: defend?.fx,
+        burstFx2: defend?.fx2,
+        burstSfx: null,
+        burstCamera: defend?.camera ?? 'guard',
+        burstIntensity: 1,
+        tier: null,
+        element: 'neutral',
+        label: '防御',
+        fallback: !defend,
+      };
+    }
+    // 四体系主动条目
+    const entry = input.entryId ? presentation.entries[input.entryId] : undefined;
+    if (entry && entry.active && entry.burst) {
+      const cast = view?.cast;
+      return {
+        action: actionKind,
+        entry,
+        motionId: entry.windup?.motion ?? cast?.motion ?? 'fallback',
+        windupOverride: entry.windup?.duration,
+        windupSfx: entry.windup?.sfx ?? cast?.sfx ?? 'combat2-cast',
+        windupFx: entry.windup?.fx ?? cast?.fx ?? null,
+        burstFx: entry.burst.fx,
+        burstFx2: entry.burst.fx2,
+        burstSfx: entry.burst.sfx,
+        burstCamera: entry.burst.camera ?? 'crit',
+        burstIntensity: entry.burst.intensity ?? 1.2,
+        tier: null,
+        element: entry.element,
+        label: entry.name,
+        fallback: false,
+      };
+    }
+    // 未映射 active 条目：降级为通用施法（Boot 校验应拦截真实配置缺项）
+    const cast = view?.cast;
+    return {
+      action: actionKind,
+      entry: entry ?? null,
+      motionId: cast?.motion ?? 'fallback',
+      windupSfx: 'combat2-cast',
+      windupFx: cast?.fx ?? null,
+      burstFx: Object.keys(builder.catalog.fx).find((id) => id.includes('hit')) ?? null,
+      burstFx2: null,
+      burstSfx: 'combat2-hit',
+      burstCamera: 'hit',
+      burstIntensity: 1,
+      tier: null,
+      element: entry?.element ?? 'neutral',
+      label: entry?.name ?? input.entryName ?? null,
+      fallback: true,
+    };
+  }
+
+  // 敌方行动（普通攻击 / 敌方技能）
+  const skillName = input.enemySkillName ?? null;
+  if (input.kind === 'enemy-skill' || skillName) {
+    const entry = skillName ? presentation.enemySkills[skillName] : undefined;
+    if (entry && entry.active && entry.burst) {
+      const cast = view?.cast;
+      return {
+        action: 'enemy-skill',
+        entry,
+        motionId: entry.windup?.motion ?? cast?.motion ?? 'fallback',
+        windupOverride: entry.windup?.duration,
+        windupSfx: entry.windup?.sfx ?? 'combat2-enemy-cast',
+        windupFx: entry.windup?.fx ?? cast?.fx ?? null,
+        burstFx: entry.burst.fx,
+        burstFx2: entry.burst.fx2,
+        burstSfx: entry.burst.sfx,
+        burstCamera: entry.burst.camera ?? 'boss',
+        burstIntensity: entry.burst.intensity ?? 1.5,
+        tier: null,
+        element: entry.element,
+        label: entry.name,
+        fallback: false,
+        extraHitSfx: ['combat2-boss-ult'],
+      };
+    }
+    return {
+      action: 'enemy-skill',
+      entry: entry ?? null,
+      motionId: view?.cast.motion ?? 'fallback',
+      windupSfx: 'combat2-enemy-cast',
+      windupFx: view?.cast.fx ?? null,
+      burstFx: Object.keys(builder.catalog.fx).find((id) => id.includes('hit')) ?? null,
+      burstFx2: null,
+      burstSfx: 'combat2-hit',
+      burstCamera: 'boss',
+      burstIntensity: 1.4,
+      tier: null,
+      element: entry?.element ?? 'neutral',
+      label: entry?.name ?? skillName,
+      fallback: true,
+    };
+  }
+  const variant = Math.max(0, actorUnit.attackVariant ?? 0);
+  const attacks = view?.attacks ?? [];
+  const atk = attacks.length > 0 ? attacks[Math.min(variant, attacks.length - 1)] ?? attacks[0]! : null;
+  if (!atk) {
+    return { action: 'enemy-basic', entry: null, motionId: 'fallback', burstIntensity: 1, tier: null, element: 'neutral', fallback: true };
+  }
+  return {
+    action: 'enemy-basic',
+    entry: null,
+    motionId: atk.motion,
+    windupSfx: atk.windupSfx ?? 'combat2-whoosh',
+    windupFx: null,
+    burstFx: atk.fx,
+    burstFx2: atk.fx2,
+    burstSfx: atk.sfx,
+    burstCamera: atk.camera ?? 'hit',
+    burstIntensity: 1,
+    tier: null,
+    element: 'neutral',
+    label: null,
+    fallback: false,
+  };
+}
+
+/** 添加一次反击动作（答错遭反击 / 倒打一耙）：攻击者动作 + 招式音效 + 受击反应。 */
+function addCounterAttack(
+  builder: Builder,
+  at: number,
+  attackerId: string,
+  targetId: string,
+  amount: number | undefined,
+  text: string,
+  reactionKind: ReactionKind,
+): void {
+  const attackerUnit = builder.units[attackerId];
+  const attackerView = actorViewFor(attackerUnit, builder.config);
+  const isParty = attackerUnit?.team === 'party';
+  const tier = isParty ? resolveComboTier(1, builder.config) : null;
+  const attack = attackerView
+    ? isParty
+      ? attackerView.attacks[0]
+      : attackerView.attacks[Math.min(attackerUnit?.attackVariant ?? 0, attackerView.attacks.length - 1)] ?? attackerView.attacks[0]
+    : undefined;
+  const launchAt = Math.max(0, at - 40);
+  if (attack) {
+    const motion = resolveMotion(builder.catalog, attack.motion);
+    if (motion.fallback) builder.fallback = true;
+    addSfx(builder, launchAt, attack.windupSfx ?? 'combat2-whoosh', { actorId: attackerId, source: 'action' });
+    addMotion(builder, launchAt, attackerId, motion.id, 'strike', motion.preset.strike.duration);
+    addFx(builder, at, attack.fx, { actorId: attackerId, targetId, source: 'action', intensity: 1 });
+    addFx(builder, at, attack.fx2, { actorId: attackerId, targetId, source: 'action' });
+    addSfx(builder, at, attack.sfx, { actorId: attackerId, targetId, source: 'action' });
+    addCamera(builder, at, attack.camera ?? 'hit', { actorId: attackerId, targetId, source: 'action' });
+    const recoverAt = at + motion.preset.strike.duration + 50;
+    addMotion(builder, recoverAt, attackerId, motion.id, 'recover', motion.preset.recover.duration);
+    builder.otherRecoverEnd = Math.max(builder.otherRecoverEnd, recoverAt + motion.preset.recover.duration);
+    if (tier && tier.tier >= 2) addSfx(builder, at, 'combat-combo', { source: 'action' });
+  }
+  addReaction(builder, at + 30, targetId, reactionKind, { amount, text, source: 'reaction' });
+}
+
+function finalizeReactionRecoveries(builder: Builder, hitFrame: number, strikeDur: number): number {
+  let end = hitFrame + strikeDur;
+  for (const [actorId, last] of builder.reactionMotionLast) {
+    if (last.dead) {
+      end = Math.max(end, last.at);
+      continue;
+    }
+    const resolved = resolveMotion(builder.catalog, last.motionId);
+    const recoverAt = last.at + resolved.preset.strike.duration + 40;
+    addMotion(builder, recoverAt, actorId, resolved.id, 'recover', resolved.preset.recover.duration);
+    end = Math.max(end, recoverAt + resolved.preset.recover.duration);
+  }
+  return end;
+}
+
+function applyModeTransform(builder: Builder, plan: PerformancePlan, opts: { windupDur: number; strikeDur: number; recoverDur: number }): void {
+  const profile = builder.profile;
+  const beats = plan.beats;
+  const allSfx = beats
+    .filter((b) => b.channel === 'sfx' && b.sfx)
+    .sort((a, b) => a.at - b.at || BEAT_PRIORITY.sfx - BEAT_PRIORITY.sfx)
+    .map((b) => b.sfx!) as string[];
+  if (profile.fast) {
+    const kept = allSfx.filter((id) => profile.keepSfx.includes(id));
+    plan.beats = [];
+    plan.sfx = dedupeConsecutive(kept);
+    plan.hitSfx = plan.sfx;
+    plan.duration = 0;
+    plan.hitFrame = 0;
+    plan.mode = 'fast';
+    plan.fast = true;
+    plan.reduced = false;
+    return;
+  }
+  if (profile.reduced) {
+    const scale = Math.max(0.1, profile.durationScale);
+    const newHit = Math.max(profile.minHitFrame, Math.round(opts.windupDur * scale));
+    const mapAt = (at: number): number => {
+      if (at <= 0) return 0;
+      if (at < opts.windupDur) return Math.round(at * scale);
+      return newHit + Math.max(0, Math.round((at - opts.windupDur) * scale));
+    };
+    const reducedBeats: PlannedBeat[] = [];
+    for (const beat of beats) {
+      if (beat.channel === 'label') {
+        reducedBeats.push({ ...beat, at: 0 });
+      } else if (beat.channel === 'sfx') {
+        reducedBeats.push({ ...beat, at: mapAt(beat.at) });
+      } else if (beat.channel === 'popup') {
+        reducedBeats.push({ ...beat, at: mapAt(beat.at) });
+      } else if (beat.channel === 'sync') {
+        reducedBeats.push({ ...beat, at: mapAt(beat.at) });
+      } else if (beat.channel === 'flash') {
+        reducedBeats.push({ ...beat, at: mapAt(beat.at) });
+      }
+    }
+    // 保证主受击目标在命中帧有闪白
+    const reactionTargets = new Set(plan.reactions.map((r) => r.targetId));
+    for (const targetId of reactionTargets) {
+      if (!reducedBeats.some((b) => b.channel === 'flash' && b.targetId === targetId)) {
+        reducedBeats.push({ at: newHit, channel: 'flash', targetId, color: '0xffffff' });
+      }
+    }
+    if (plan.actorId && !reducedBeats.some((b) => b.channel === 'flash' && b.targetId === plan.actorId)) {
+      reducedBeats.push({ at: newHit, channel: 'flash', targetId: plan.actorId, color: '0xffffff' });
+    }
+    reducedBeats.sort(compareBeats);
+    plan.beats = dedupeSfxBeats(reducedBeats);
+    plan.hitFrame = newHit;
+    const tail = Math.max(60, Math.round((plan.duration - opts.windupDur) * scale));
+    plan.duration = newHit + tail;
+    plan.sfx = sfxListOf(plan.beats);
+    plan.hitSfx = [...new Set(plan.beats.filter((b) => b.channel === 'sfx' && b.at === newHit && b.sfx).map((b) => b.sfx!))];
+    plan.mode = 'reduced';
+    plan.reduced = true;
+    plan.fast = false;
+    return;
+  }
+  if (profile.lowEnd) {
+    plan.beats = plan.beats.filter((b) => b.channel !== 'camera');
+    plan.beats = dedupeSfxBeats(plan.beats);
+    plan.lowEnd = true;
+  }
+  if (plan.beats.length === 0) {
+    plan.duration = 0;
+    plan.hitFrame = 0;
+  }
+  if (!plan.reduced && !plan.fast) {
+    plan.beats = dedupeSfxBeats(plan.beats.sort(compareBeats));
+    plan.sfx = sfxListOf(plan.beats);
+    plan.hitSfx = [...new Set(plan.beats.filter((b) => b.channel === 'sfx' && b.at === plan.hitFrame && b.sfx).map((b) => b.sfx!))];
+    plan.mode = 'full';
+  }
+}
+
+function compareBeats(a: PlannedBeat, b: PlannedBeat): number {
+  return a.at - b.at || BEAT_PRIORITY[a.channel] - BEAT_PRIORITY[b.channel];
+}
+
+function dedupeSfxBeats(beats: PlannedBeat[]): PlannedBeat[] {
+  const seen = new Set<string>();
+  const out: PlannedBeat[] = [];
+  for (const beat of beats) {
+    if (beat.channel === 'sfx' && beat.sfx) {
+      const key = `${beat.at}|${beat.sfx}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+    }
+    out.push(beat);
+  }
+  return out;
+}
+
+function sfxListOf(beats: readonly PlannedBeat[]): string[] {
+  return dedupeConsecutive(
+    beats
+      .filter((b) => b.channel === 'sfx' && b.sfx)
+      .sort((a, b) => a.at - b.at)
+      .map((b) => b.sfx!),
+  );
+}
+
+function dedupeConsecutive(ids: string[]): string[] {
+  const out: string[] = [];
+  for (const id of ids) {
+    if (out[out.length - 1] !== id) out.push(id);
+  }
+  return out;
+}
+
+/**
+ * 招式/技能主特效的锚点目标：
+ * - 攻击/敌方技能/敌方普攻 → 目标；
+ * - 自我增益/护法/治疗/复活/友方强化 → 施法者或指定友方（避免把队伍增益特效打到敌方身上）；
+ * - 群体敌方技能 → 首个目标（其余目标由受击反应补齐）。
+ */
+function burstAnchorTarget(
+  input: PerformanceInput,
+  entry: EntryPresentationDef | null,
+  action: string,
+  events: readonly CombatEvent[],
+): string | undefined {
+  if (input.kind === 'party-action') {
+    if (action === 'attack') return input.targetId ?? input.actorId;
+    // 防御是自身姿态（护身光环落在施术者身上），不能锚到敌人。
+    if (action === 'defend') return input.actorId;
+    if (!entry) return input.targetId ?? input.actorId;
+    switch (entry.target) {
+      case 'self':
+      case 'party':
+      case 'lowest':
+      case 'fallen':
+      case 'none':
+        return input.actorId;
+      case 'ally':
+        return entry.targetHolder ?? input.actorId;
+      default: {
+        const eventTarget = events.find((e) => (e.type === 'damage' || e.type === 'status') && e.targetId && e.targetId !== input.actorId)?.targetId;
+        return input.targetId ?? eventTarget ?? input.actorId;
+      }
     }
   }
-  const fast = raw.fastCombat;
-  if (!fast || typeof fast.skipAllSteps !== 'boolean' || !Array.isArray(fast.keep)) {
+  if (input.kind === 'enemy-skill' && entry) {
+    if (entry.target === 'self' || entry.target === 'party') return input.actorId;
+    return input.targetId ?? events.find((e) => e.targetId)?.targetId ?? input.actorId;
+  }
+  return input.targetId ?? input.actorId;
+}
+
+function basePlan(
+  animator: AnimatorState,
+  kind: PerformancePlan['kind'],
+  action: string,
+  actorId: string | null,
+  config: AnimConfig,
+): PerformancePlan {
+  void config;
+  return {
+    id: `plan-${animator.completed + 1}-${kind}-${action}-${actorId ?? 'none'}`,
+    kind,
+    action,
+    actorId,
+    targetIds: [],
+    entryId: null,
+    entryName: null,
+    element: 'neutral',
+    combo: 0,
+    tier: null,
+    tierLabel: null,
+    hitFrame: 0,
+    duration: 0,
+    mode: 'full',
+    reduced: false,
+    lowEnd: false,
+    fast: false,
+    fallback: false,
+    beats: [],
+    sfx: [],
+    hitSfx: [],
+    actorMotion: null,
+    burstFx: null,
+    signatureSfx: null,
+    reactions: [],
+    bossName: null,
+  };
+}
+
+/**
+ * 规划一次我方行动 / 敌方行动 / 敌方技能的表现时间轴。
+ */
+export function planPerformance(
+  animator: AnimatorState,
+  input: PerformanceInput,
+  config: AnimConfig,
+  presentation: CombatPresentationConfig,
+): PerformancePlan {
+  const profile = resolvePerformanceProfile(animator, config);
+  const catalog = catalogFor(config, presentation);
+  const actorTeam: 'party' | 'enemy' = input.kind === 'party-action' ? 'party' : 'enemy';
+  const builder: Builder = {
+    config,
+    presentation,
+    catalog,
+    profile,
+    input,
+    units: input.units,
+    beats: [],
+    reactions: [],
+    fallback: false,
+    lastImpactAt: 0,
+    otherRecoverEnd: 0,
+    reactionMotionLast: new Map(),
+    actorTeam,
+  };
+  const events = input.events;
+  const blueprint = buildBlueprint(builder, events);
+  const plan = basePlan(animator, input.kind === 'enemy-skill' || input.enemySkillName ? 'enemy-skill' : input.kind, blueprint.action, input.actorId, config);
+  plan.entryId = input.entryId ?? null;
+  plan.entryName = blueprint.entry?.name ?? input.entryName ?? null;
+  plan.element = blueprint.element;
+  plan.combo = input.combo;
+  plan.tier = blueprint.tier?.tier ?? null;
+  plan.tierLabel = blueprint.tier?.label ?? null;
+  plan.fallback = blueprint.fallback;
+  plan.bossName = null;
+
+  const motion = resolveMotion(catalog, blueprint.motionId);
+  if (motion.fallback) builder.fallback = true;
+  const windupDur = Math.max(1, Math.round(blueprint.windupOverride ?? motion.preset.windup.duration));
+  const strikeDur = Math.max(1, Math.round(motion.preset.strike.duration));
+  const recoverDur = Math.max(1, Math.round(motion.preset.recover.duration));
+  const hitFrame = windupDur;
+  plan.actorMotion = motion.id;
+  plan.burstFx = blueprint.burstFx ?? null;
+  plan.signatureSfx = blueprint.burstSfx ?? null;
+
+  const isPartyAction = input.kind === 'party-action';
+  const actionKind = input.actionKind ?? 'attack';
+  const failed = isPartyAction && !input.correct;
+  const suppressBurst = failed && actionKind !== 'defend';
+  const suppressDefendFx = actionKind === 'defend' && !input.correct;
+  const burstTargetId = burstAnchorTarget(input, blueprint.entry, blueprint.action, events);
+
+  // 起手
+  if (blueprint.label) addLabel(builder, 0, input.actorId, blueprint.label);
+  addMotion(builder, 0, input.actorId, motion.id, 'windup', windupDur);
+  addSfx(builder, 0, blueprint.windupSfx, { actorId: input.actorId, source: 'action' });
+  addFx(builder, 0, blueprint.windupFx, { actorId: input.actorId, source: 'action', intensity: 0.8 });
+
+  // 命中帧：主角色的 strike 动作（失败也保留出手/落空动作）
+  addMotion(builder, hitFrame, input.actorId, motion.id, 'strike', strikeDur);
+  if (isPartyAction && !suppressBurst && !suppressDefendFx) {
+    addFx(builder, hitFrame, blueprint.burstFx, { actorId: input.actorId, targetId: burstTargetId, source: 'action', intensity: blueprint.burstIntensity });
+    addFx(builder, hitFrame, blueprint.burstFx2, { actorId: input.actorId, targetId: burstTargetId, source: 'action', intensity: blueprint.burstIntensity });
+    addSfx(builder, hitFrame, blueprint.burstSfx, { actorId: input.actorId, targetId: burstTargetId, source: 'action' });
+    addCamera(builder, hitFrame, blueprint.burstCamera ?? undefined, { actorId: input.actorId, targetId: burstTargetId, source: 'action' });
+    for (const extra of blueprint.extraHitSfx ?? []) addSfx(builder, hitFrame, extra, { actorId: input.actorId, source: 'action' });
+  }
+  if (!isPartyAction) {
+    // 敌方行动即使被格挡/闪避也先演出攻击；命中帧同步由后续反应 beat 触发。
+    addFx(builder, hitFrame, blueprint.burstFx, { actorId: input.actorId, targetId: burstTargetId, source: 'action', intensity: blueprint.burstIntensity });
+    addFx(builder, hitFrame, blueprint.burstFx2, { actorId: input.actorId, targetId: burstTargetId, source: 'action' });
+    addSfx(builder, hitFrame, blueprint.burstSfx, { actorId: input.actorId, targetId: burstTargetId, source: 'action' });
+    addCamera(builder, hitFrame, blueprint.burstCamera ?? 'hit', { actorId: input.actorId, targetId: burstTargetId, source: 'action' });
+    for (const extra of blueprint.extraHitSfx ?? []) addSfx(builder, hitFrame, extra, { actorId: input.actorId, source: 'action' });
+  }
+  addSync(builder, hitFrame);
+
+  // 防守判定的「跳过」是主动放弃，和答错区分：仍按规则全额受击，
+  // 但额外给目标「放弃防守」标签与 miss 提示音；答错只保留受击反馈。
+  if (!isPartyAction && input.skipped && !input.correct) {
+    addLabel(builder, hitFrame, input.targetId ?? input.actorId, '放弃防守');
+    addSfx(builder, hitFrame, 'combat2-miss', { targetId: input.targetId ?? undefined, source: 'action' });
+  }
+
+  // 事件 → 受击/状态反应
+  const entry = blueprint.entry;
+  const staggerMs = Math.max(30, Math.round(entry?.burst?.staggerMs ?? 90));
+  const eventsList = [...events];
+  const isCritical = eventsList.some((e) => e.type === 'critical') || (actionKind === 'attack' && input.combo >= 4);
+  const revivedTargets = new Set(eventsList.filter((e) => e.type === 'heal' && e.revive && e.targetId).map((e) => e.targetId!));
+  const perfectBlockedTargets = new Set(eventsList.filter((e) => e.type === 'blocked' && e.actorId).map((e) => e.actorId!));
+  const partialBlockedTargets = new Set(eventsList.filter((e) => e.type === 'partial-block' && e.actorId).map((e) => e.actorId!));
+  const counteredEvents = eventsList.filter((e) => e.type === 'countered');
+  const counterTargets = new Map<string, { at: number; amount?: number; text: string; kind: ReactionKind; attackerId: string }>();
+  for (const ev of counteredEvents) {
+    if (!ev.targetId) continue;
+    const attackerId = ev.actorId ?? input.actorId;
+    const attackerTeam = teamOf(input, attackerId);
+    const isPartyCounter = attackerTeam === 'party';
+    const at = isPartyCounter ? hitFrame + 300 : hitFrame + 210;
+    const kind: ReactionKind = isPartyCounter ? 'countered' : 'countered';
+    const text = isPartyCounter ? `倒打一耙 -${ev.amount ?? 0}` : `反击 -${ev.amount ?? 0}`;
+    counterTargets.set(ev.targetId, { at, amount: ev.amount, text, kind, attackerId });
+  }
+  for (const [targetId, counter] of counterTargets) {
+    addCounterAttack(builder, counter.at, counter.attackerId, targetId, counter.amount, counter.text, counter.kind);
+  }
+
+  const lastReactionAt = new Map<string, number>();
+  const markReaction = (targetId: string, at: number): void => {
+    lastReactionAt.set(targetId, Math.max(lastReactionAt.get(targetId) ?? 0, at));
+  };
+
+  // 伤害事件
+  let distinctTargetIdx = 0;
+  const firstTargetIdx = new Map<string, number>();
+  const hitCount = new Map<string, number>();
+  for (const ev of eventsList) {
+    if (ev.type !== 'damage' || !ev.targetId) continue;
+    const targetId = ev.targetId;
+    if (counterTargets.has(targetId)) continue;
+    const targetTeam = teamOf(input, targetId);
+    if (ev.cause === 'burn') continue; // 灼烧在下方延迟处理
+    const isMainHit = targetTeam !== builder.actorTeam;
+    let at = hitFrame;
+    if (isMainHit) {
+      if (!firstTargetIdx.has(targetId)) firstTargetIdx.set(targetId, distinctTargetIdx++);
+      const count = hitCount.get(targetId) ?? 0;
+      at = hitFrame + count * staggerMs + (firstTargetIdx.get(targetId) ?? 0) * 32;
+      hitCount.set(targetId, count + 1);
+    } else {
+      at = hitFrame + 200;
+    }
+    let kind: ReactionKind = 'hit';
+    if (ev.shielded) kind = 'shield';
+    else if (perfectBlockedTargets.has(targetId)) kind = 'perfect-block';
+    else if (partialBlockedTargets.has(targetId)) kind = 'partial-block';
+    else if (!isMainHit) kind = 'countered';
+    else if (isCritical && actionKind === 'attack') kind = 'critical';
+    if (kind === 'critical') addSfx(builder, at, 'combat-crit', { targetId, source: 'reaction' });
+    addReaction(builder, at, targetId, kind, { amount: ev.amount, source: 'reaction', hurtSfx: kind === 'hit' || kind === 'critical' });
+    markReaction(targetId, at);
+  }
+
+  // 完美格挡（无伤害事件）
+  for (const targetId of perfectBlockedTargets) {
+    addReaction(builder, hitFrame, targetId, 'perfect-block', { source: 'reaction' });
+    markReaction(targetId, hitFrame);
+  }
+  // 敌方“应对/防御”：攻击被格挡或完美格挡时，攻击者用自身种族模板的 guard 动作后撤/收招（仅表现，不改判定）。
+  if (!isPartyAction && (perfectBlockedTargets.size > 0 || partialBlockedTargets.size > 0)) {
+    const attackerUnit = builder.units[input.actorId] ?? { id: input.actorId, team: 'enemy' as const };
+    const attackerView = actorViewFor(attackerUnit, config);
+    const guardMotion = motionForAlias(attackerView, 'guard', config);
+    if (guardMotion) {
+      const gm = resolveMotion(catalog, guardMotion);
+      if (gm.fallback) builder.fallback = true;
+      addMotion(builder, hitFrame + 55, input.actorId, gm.id, 'strike', gm.preset.strike.duration, 'guard');
+      builder.lastImpactAt = Math.max(builder.lastImpactAt, hitFrame + 55 + gm.preset.strike.duration);
+    }
+  }
+
+  // 灼烧等持续伤害：延迟到主命中之后
+  let burnIdx = 0;
+  for (const ev of eventsList) {
+    if (ev.type !== 'damage' || ev.cause !== 'burn' || !ev.targetId) continue;
+    const at = input.kind === 'party-action' ? hitFrame + 320 + burnIdx * 140 : hitFrame + 380 + burnIdx * 140;
+    addReaction(builder, at, ev.targetId, 'burn', { amount: ev.amount, source: 'status' });
+    markReaction(ev.targetId, at);
+    burnIdx += 1;
+  }
+
+  // 治疗 / 复活 / 免死
+  let healIdx = 0;
+  for (const ev of eventsList) {
+    if (ev.type !== 'heal' || !ev.targetId) continue;
+    const revive = Boolean(ev.revive || ev.deathSave);
+    const at = revive
+      ? Math.max(hitFrame + (input.kind === 'party-action' ? 160 : 320), (lastReactionAt.get(ev.targetId) ?? hitFrame) + 120)
+      : hitFrame + 86 + healIdx * 46;
+    addReaction(builder, at, ev.targetId, revive ? 'revive' : 'heal', { amount: ev.amount, source: revive ? 'status' : 'action' });
+    markReaction(ev.targetId, at);
+    if (!revive) healIdx += 1;
+  }
+
+  // 阵亡 / 被擒
+  for (const ev of eventsList) {
+    if (ev.type !== 'ko' || !ev.targetId) continue;
+    const targetId = ev.targetId;
+    if (revivedTargets.has(targetId)) continue;
+    const unit = builder.units[targetId];
+    const targetTeam = teamOf(input, targetId);
+    let kind: ReactionKind;
+    if (targetTeam === 'enemy') kind = 'ko-enemy';
+    else if (unit?.isCore) kind = 'captured';
+    else kind = 'ko-party';
+    const at = Math.max(hitFrame + 90, (lastReactionAt.get(targetId) ?? hitFrame) + 80);
+    if (!builder.reactions.some((r) => r.targetId === targetId && (r.kind === 'ko-enemy' || r.kind === 'ko-party' || r.kind === 'captured'))) {
+      addReaction(builder, at, targetId, kind, { amount: undefined, source: 'reaction', hurtSfx: false });
+      markReaction(targetId, at);
+    }
+  }
+
+  // 闪避 / 免疫 / 护法挡伤 / 防御姿态 / 信息
+  for (const ev of eventsList) {
+    if (ev.type === 'info') {
+      if (ev.infoKind === 'dodge' && ev.targetId) {
+        addReaction(builder, hitFrame, ev.targetId, 'dodge', { text: '闪避', source: 'reaction', hurtSfx: false });
+        markReaction(ev.targetId, hitFrame);
+      } else if (ev.infoKind === 'immune' && ev.targetId) {
+        addReaction(builder, hitFrame, ev.targetId, 'immune', { text: ev.text ?? '免疫', source: 'reaction', hurtSfx: false });
+        markReaction(ev.targetId, hitFrame);
+      } else if (ev.infoKind === 'guard-intercept' && ev.actorId) {
+        addPopup(builder, hitFrame, ev.actorId, ev.text ?? '护法挡伤', 'info', { actorId: ev.actorId, source: 'info' });
+      } else if (
+        (ev.actorId || ev.targetId) &&
+        ev.text &&
+        !/第 \d+ 回合/.test(ev.text) &&
+        !(isPartyAction && actionKind === 'defend' && !input.correct && ev.actorId === input.actorId)
+      ) {
+        // 我方主动防御失败由下方统一的「防御失败」popup 负责，避免同刻叠两条文案。
+        addPopup(builder, hitFrame, ev.targetId ?? ev.actorId, ev.text, 'info', { actorId: ev.actorId, source: 'info' });
+      }
+    } else if (ev.type === 'defending' && ev.actorId) {
+      addPopup(builder, hitFrame, ev.actorId, ev.text ?? '防御姿态', 'status', { actorId: ev.actorId, source: 'action' });
+    } else if (ev.type === 'miss') {
+      if (isPartyAction) {
+        const text = ev.text?.includes('落空') ? '落空' : ev.text?.includes('中断') ? '神通被打断' : ev.text ?? '落空';
+        addReaction(builder, hitFrame, input.actorId, 'miss', { text, source: 'action', hurtSfx: false });
+        markReaction(input.actorId, hitFrame);
+        // 敌方“应对”：我方落空/被打断时，目标侧身闪避（使用其种族模板 dodge 动作；仅表现，不改判定）。
+        const evadeId = ev.targetId && builder.units[ev.targetId]?.team === 'enemy'
+          ? ev.targetId
+          : input.targetId && builder.units[input.targetId]?.team === 'enemy'
+            ? input.targetId
+            : null;
+        if (evadeId) {
+          addReaction(builder, hitFrame + 40, evadeId, 'dodge', { text: '闪避', source: 'reaction', hurtSfx: false });
+          markReaction(evadeId, hitFrame + 40);
+        }
+      }
+    } else if (ev.type === 'status') {
+      // 回合开始被定身而跳过行动（属于敌方舞台提示，不是命中伤害）
+      if (ev.targetId && builder.units[ev.targetId]?.team === builder.actorTeam && !ev.skillName) {
+        const at = 20;
+        addReaction(builder, at, ev.targetId, 'stun', { text: ev.text ?? '定身', source: 'status', hurtSfx: false });
+        markReaction(ev.targetId, at);
+      }
+    }
+  }
+
+  // 条目的附加状态（控制/增益/减益/护盾/护法/反击/变化等）
+  const success = input.kind === 'party-action' ? input.correct : true;
+  const blockedOrDodged = perfectBlockedTargets.size > 0 || eventsList.some((e) => e.type === 'info' && e.infoKind === 'dodge');
+  if (entry && entry.statuses && success && !blockedOrDodged && !suppressBurst) {
+    let statusIdx = 0;
+    for (const status of entry.statuses) {
+      // 治疗/复活由 heal 事件驱动（含数值与目标），避免与映射重复叠加。
+      if (status === 'heal' || status === 'revive') continue;
+      const kind = REACTION_KINDS.includes(status as ReactionKind) ? (status as ReactionKind) : null;
+      if (!kind) continue;
+      const mode = entry.statusTargets?.[status] ?? entry.target;
+      const targets = resolveEntryTargets(builder, mode, entry, eventsList);
+      for (const targetId of targets) {
+        const at = hitFrame + 80 + statusIdx * 42;
+        const existing = builder.reactions.some((r) => r.targetId === targetId && r.kind === kind && Math.abs(r.at - at) < 90);
+        if (existing) continue;
+        addReaction(builder, at, targetId, kind, { source: 'status', hurtSfx: false });
+        markReaction(targetId, at);
+      }
+      statusIdx += 1;
+    }
+  }
+
+  // 防守失败 / 技能失败等 popup 兜底（事件已覆盖 miss/defending）
+  if (isPartyAction && actionKind === 'defend' && !input.correct) {
+    const text = eventsList.find((e) => e.type === 'info' && e.actorId === input.actorId)?.text ?? '防御失败';
+    addPopup(builder, hitFrame, input.actorId, text.replace(/^.*?防御失败.*$/, '防御失败'), 'miss', { source: 'action' });
+  }
+
+  // 收势与总时长
+  const reactionRecoverEnd = finalizeReactionRecoveries(builder, hitFrame, strikeDur);
+  let lastAt = builder.lastImpactAt;
+  for (const beat of builder.beats) {
+    if (beat === undefined) continue;
+    lastAt = Math.max(lastAt, beat.at);
+  }
+  const recoveryStart = Math.max(hitFrame + strikeDur + 20, lastAt + 70, builder.otherRecoverEnd - recoverDur * 0.5);
+  addMotion(builder, recoveryStart, input.actorId, motion.id, 'recover', recoverDur);
+  let duration = Math.max(recoveryStart + recoverDur, builder.otherRecoverEnd, reactionRecoverEnd);
+
+  // 汇总
+  plan.duration = Math.round(duration);
+  plan.targetIds = [...new Set([...builder.reactions.map((r) => r.targetId), ...resolveEntryTargets(builder, entry?.target, entry, eventsList)])];
+  plan.reactions = builder.reactions.sort((a, b) => a.at - b.at);
+  plan.fallback = plan.fallback || builder.fallback;
+  plan.beats = dedupeSfxBeats(builder.beats.sort(compareBeats));
+  plan.sfx = sfxListOf(plan.beats);
+  plan.hitSfx = [...new Set(plan.beats.filter((b) => b.channel === 'sfx' && b.at === hitFrame && b.sfx).map((b) => b.sfx!))];
+  plan.hitFrame = hitFrame;
+  applyModeTransform(builder, plan, { windupDur, strikeDur, recoverDur });
+  // 由 buildBlueprint 重新确认 id 中的 action
+  plan.action = blueprint.action;
+  plan.kind = input.kind === 'party-action' ? 'party-action' : input.enemySkillName ? 'enemy-skill' : 'enemy-action';
+  return plan;
+}
+
+/**
+ * 敌方回合结束/回合开始的事件演出（灼烧、免死、定身跳过、倒地等），不属于某次出招。
+ */
+export function planPhaseEvents(
+  animator: AnimatorState,
+  input: PhaseEventsInput,
+  config: AnimConfig,
+  presentation: CombatPresentationConfig,
+): PerformancePlan | null {
+  const profile = resolvePerformanceProfile(animator, config);
+  const catalog = catalogFor(config, presentation);
+  const events = input.events;
+  const plan = basePlan(animator, 'phase-events', 'phase-events', null, config);
+  const builder: Builder = {
+    config,
+    presentation,
+    catalog,
+    profile,
+    input: {
+      kind: 'enemy-action',
+      actorId: '',
+      correct: true,
+      combo: 0,
+      events,
+      units: input.units,
+    },
+    units: input.units,
+    beats: [],
+    reactions: [],
+    fallback: false,
+    lastImpactAt: 0,
+    otherRecoverEnd: 0,
+    reactionMotionLast: new Map(),
+    actorTeam: 'enemy',
+  };
+  const revivedTargets = new Set(events.filter((e) => e.type === 'heal' && e.revive && e.targetId).map((e) => e.targetId!));
+  let idx = 0;
+  for (const ev of events) {
+    if (ev.type === 'damage' && ev.cause === 'burn' && ev.targetId) {
+      addReaction(builder, 90 + idx * 150, ev.targetId, 'burn', { amount: ev.amount, source: 'status' });
+      idx += 1;
+    } else if (ev.type === 'heal' && ev.targetId) {
+      const revive = Boolean(ev.revive || ev.deathSave);
+      addReaction(builder, 90 + idx * 150, ev.targetId, revive ? 'revive' : 'heal', { amount: ev.amount, source: 'status' });
+      idx += 1;
+    } else if (ev.type === 'status' && !ev.skillName && (ev.targetId || ev.actorId)) {
+      // 回合阶段/行动让位时的定身、封禁：事件可能只有 actorId（自身无法行动）。
+      // 定身 → stun 反应；封禁（兵器被收）→ seal 反应，均不造成伤害。
+      const target = ev.targetId ?? ev.actorId!;
+      const isSeal = /兵器被收|封禁/.test(ev.text ?? '');
+      addReaction(builder, 40 + idx * 120, target, isSeal ? 'seal' : 'stun', {
+        text: ev.text ?? (isSeal ? '封禁' : '定身'),
+        source: 'status',
+        hurtSfx: false,
+      });
+      idx += 1;
+    }
+  }
+  for (const ev of events) {
+    if (ev.type !== 'ko' || !ev.targetId || revivedTargets.has(ev.targetId)) continue;
+    const unit = input.units[ev.targetId];
+    const kind: ReactionKind = unit?.team === 'enemy' ? 'ko-enemy' : unit?.isCore ? 'captured' : 'ko-party';
+    addReaction(builder, 220 + idx * 100, ev.targetId, kind, { source: 'reaction', hurtSfx: false });
+    idx += 1;
+  }
+  if (builder.reactions.length === 0) return null;
+  const end = finalizeReactionRecoveries(builder, 90, 120);
+  builder.lastImpactAt = Math.max(builder.lastImpactAt, 90);
+  plan.duration = Math.round(Math.max(end, builder.lastImpactAt + 260));
+  plan.targetIds = [...new Set(builder.reactions.map((r) => r.targetId))];
+  plan.reactions = builder.reactions.sort((a, b) => a.at - b.at);
+  plan.fallback = builder.fallback;
+  plan.beats = dedupeSfxBeats(builder.beats.sort(compareBeats));
+  plan.sfx = sfxListOf(plan.beats);
+  plan.hitFrame = 90;
+  plan.hitSfx = [...new Set(plan.beats.filter((b) => b.channel === 'sfx' && b.at === 90 && b.sfx).map((b) => b.sfx!))];
+  applyModeTransform(builder, plan, { windupDur: 90, strikeDur: 120, recoverDur: 120 });
+  plan.kind = 'phase-events';
+  plan.action = 'phase-events';
+  return plan;
+}
+
+/**
+ * Boss 入场演出（专属标题 + 入场特效/音效 + 咆哮 + 镜头）。
+ */
+export function planBossEntrance(
+  animator: AnimatorState,
+  bossName: string,
+  actorId: string,
+  units: Record<string, PlanUnit>,
+  config: AnimConfig,
+  presentation: CombatPresentationConfig,
+): PerformancePlan | null {
+  const def: BossEntranceDef | undefined = presentation.bosses?.[bossName];
+  if (!def) return null;
+  const profile = resolvePerformanceProfile(animator, config);
+  const catalog = catalogFor(config, presentation);
+  const unit: PlanUnit = units[actorId] ?? { id: actorId, team: 'enemy', isBoss: true, archetype: def.archetype };
+  const view = actorViewFor({ ...unit, team: 'enemy', archetype: def.archetype }, config);
+  const plan = basePlan(animator, 'boss-entrance', 'boss-entrance', actorId, config);
+  plan.bossName = bossName;
+  plan.entryName = def.name;
+  const builder: Builder = {
+    config,
+    presentation,
+    catalog,
+    profile,
+    input: { kind: 'enemy-action', actorId, correct: true, combo: 0, events: [], units },
+    units,
+    beats: [],
+    reactions: [],
+    fallback: false,
+    lastImpactAt: 0,
+    otherRecoverEnd: 0,
+    reactionMotionLast: new Map(),
+    actorTeam: 'enemy',
+  };
+  const motionId = def.motion ?? view?.cast.motion ?? 'fallback';
+  const motion = resolveMotion(catalog, motionId);
+  if (motion.fallback) plan.fallback = true;
+  const total = Math.max(360, Math.round(def.duration ?? 900));
+  const hitFrame = Math.min(Math.round(total * 0.42), Math.max(180, motion.preset.windup.duration));
+  const strikeDur = Math.min(motion.preset.strike.duration, Math.max(120, Math.round(total * 0.25)));
+  const recoverDur = Math.max(120, total - hitFrame - strikeDur);
+  addLabel(builder, 0, actorId, def.label ?? def.name ?? bossName);
+  addMotion(builder, 0, actorId, motion.id, 'windup', hitFrame);
+  addMotion(builder, hitFrame, actorId, motion.id, 'strike', strikeDur);
+  addMotion(builder, hitFrame + strikeDur, actorId, motion.id, 'recover', recoverDur);
+  if (!profile.reduced) {
+    addFx(builder, Math.min(100, Math.round(hitFrame * 0.6)), def.fx, { actorId, source: 'action', intensity: 1.4 });
+    addFx(builder, Math.min(140, Math.round(hitFrame * 0.8)), def.fx2, { actorId, source: 'action', intensity: 1.2 });
+    addCamera(builder, Math.min(160, hitFrame), def.camera ?? 'boss', { actorId, source: 'action' });
+  }
+  addSfx(builder, Math.min(80, hitFrame), def.sfx, { actorId, source: 'action' });
+  if (def.roarSfx) addSfx(builder, def.roarAt ?? hitFrame, def.roarSfx, { actorId, source: 'action' });
+  addFlash(builder, hitFrame, actorId, '0xffe0a0');
+  plan.duration = total;
+  plan.hitFrame = hitFrame;
+  plan.actorMotion = motion.id;
+  plan.burstFx = def.fx;
+  plan.beats = dedupeSfxBeats(builder.beats.sort(compareBeats));
+  plan.sfx = sfxListOf(plan.beats);
+  plan.hitSfx = [...new Set(plan.beats.filter((b) => b.channel === 'sfx' && b.at === hitFrame && b.sfx).map((b) => b.sfx!))];
+  plan.reactions = [];
+  applyModeTransform(builder, plan, { windupDur: hitFrame, strikeDur, recoverDur });
+  plan.kind = 'boss-entrance';
+  plan.action = 'boss-entrance';
+  return plan;
+}
+
+/**
+ * 战斗结束收束演出：胜利亮相 / 失败倒地+唐僧被擒；随后由场景显示结算面板。
+ */
+export function planEndSequence(
+  animator: AnimatorState,
+  input: EndSequenceInput,
+  config: AnimConfig,
+  presentation: CombatPresentationConfig,
+): PerformancePlan {
+  const profile = resolvePerformanceProfile(animator, config);
+  const catalog = catalogFor(config, presentation);
+  const units = input.units;
+  const plan = basePlan(animator, 'end', input.outcome, null, config);
+  const builder: Builder = {
+    config,
+    presentation,
+    catalog,
+    profile,
+    input: { kind: 'enemy-action', actorId: '', correct: true, combo: 0, events: [], units },
+    units,
+    beats: [],
+    reactions: [],
+    fallback: false,
+    lastImpactAt: 0,
+    otherRecoverEnd: 0,
+    reactionMotionLast: new Map(),
+    actorTeam: 'party',
+  };
+  const party = Object.values(units).filter((u) => u.team === 'party');
+  if (input.outcome === 'victory') {
+    addSfx(builder, 0, 'sys-victory', { source: 'end' });
+    addCamera(builder, 80, 'crit', { source: 'end' });
+    addFlash(builder, 80, party[0]?.id ?? '', '0xfff2c4');
+    party.forEach((unit, index) => {
+      const view = actorViewFor(unit, config);
+      const victory = view?.victory ?? view?.cast;
+      if (!victory) return;
+      const motion = resolveMotion(catalog, victory.motion);
+      const at = 60 + index * 90;
+      addMotion(builder, at, unit.id, motion.id, 'strike', motion.preset.strike.duration, 'victory');
+      addFx(builder, at, victory.fx, { actorId: unit.id, source: 'end', reaction: 'victory' });
+      addFx(builder, at, victory.fx2, { actorId: unit.id, source: 'end', reaction: 'victory' });
+      const recoverAt = at + motion.preset.strike.duration + 80;
+      addMotion(builder, recoverAt, unit.id, motion.id, 'recover', motion.preset.recover.duration, 'victory');
+      builder.otherRecoverEnd = Math.max(builder.otherRecoverEnd, recoverAt + motion.preset.recover.duration);
+    });
+  } else if (input.outcome === 'defeat') {
+    addSfx(builder, 0, 'sys-fail', { source: 'end' });
+    addCamera(builder, 80, 'boss', { source: 'end' });
+    const tang = party.find((u) => u.isCore);
+    party.forEach((unit, index) => {
+      const at = unit.id === tang?.id ? 140 : 60 + index * 70;
+      const kind: ReactionKind = unit.id === tang?.id ? 'captured' : 'ko-party';
+      builder.reactions.push({ at, targetId: unit.id, kind });
+      const view = actorViewFor(unit, config);
+      const down = view?.down ?? view?.hurt;
+      if (down) {
+        const motion = resolveMotion(catalog, down.motion);
+        addMotion(builder, at, unit.id, motion.id, 'strike', motion.preset.strike.duration, kind);
+        builder.reactionMotionLast.set(unit.id, { at, motionId: motion.id, dead: true });
+      }
+      addFx(builder, at, kind === 'captured' ? 'fx-captured' : 'fx-down', { targetId: unit.id, source: 'end', reaction: kind });
+      if (kind === 'captured') {
+        addFx(builder, at + 60, 'fx-capture-ring', { targetId: unit.id, source: 'end', reaction: kind });
+        addSfx(builder, at, 'combat2-captured', { targetId: unit.id, source: 'end', reaction: kind });
+        addSfx(builder, at + 60, 'enemy-tang-alert', { targetId: unit.id, source: 'end', reaction: kind });
+        addFlash(builder, at, unit.id, '0xffd0b0', kind);
+        addPopup(builder, at, unit.id, '师父被擒', 'status', { reaction: kind, source: 'end' });
+      } else {
+        addSfx(builder, at, 'combat2-death-ally', { targetId: unit.id, source: 'end', reaction: kind });
+        addFlash(builder, at, unit.id, '0xffffff', kind);
+      }
+      builder.lastImpactAt = Math.max(builder.lastImpactAt, at);
+    });
+  } else {
+    addSfx(builder, 0, 'combat2-miss', { source: 'end' });
+    party.slice(0, 1).forEach((unit) => addFlash(builder, 60, unit.id, '0xffffff'));
+  }
+  plan.targetIds = [...new Set(builder.reactions.map((r) => r.targetId))];
+  plan.reactions = builder.reactions.sort((a, b) => a.at - b.at);
+  plan.fallback = builder.fallback;
+  const end = Math.max(builder.otherRecoverEnd, builder.lastImpactAt + 260, 520);
+  plan.duration = Math.round(end);
+  plan.beats = dedupeSfxBeats(builder.beats.sort(compareBeats));
+  plan.sfx = sfxListOf(plan.beats);
+  plan.hitFrame = 0;
+  plan.hitSfx = [...new Set(plan.beats.filter((b) => b.channel === 'sfx' && b.at === 0 && b.sfx).map((b) => b.sfx!))];
+  applyModeTransform(builder, plan, { windupDur: 0, strikeDur: 0, recoverDur: 0 });
+  plan.kind = 'end';
+  plan.action = input.outcome;
+  return plan;
+}
+
+// ---------------------------------------------------------------------------
+// 配置校验（Boot 拦截；单测可直接调用）
+// ---------------------------------------------------------------------------
+
+function isObj(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isNum(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function checkRef(
+  map: Record<string, unknown> | undefined,
+  id: unknown,
+  where: string,
+  fail: FailFn,
+): void {
+  if (typeof id !== 'string' || !id) fail(`${where} 必须是非空字符串`);
+  if (!map || !map[id]) fail(`${where} 引用了未定义项：${String(id)}`);
+}
+
+function validateMotionMap(motions: Record<string, MotionPreset>, fail: FailFn): void {
+  for (const [id, motion] of Object.entries(motions)) {
+    if (!isObj(motion)) fail(`anims.motions.${id} 非法`);
+    for (const phase of ['windup', 'strike', 'recover'] as const) {
+      const key = motion[phase];
+      if (!isObj(key)) fail(`anims.motions.${id}.${phase} 缺失`);
+      if (!isNum(key.duration) || key.duration <= 0 || key.duration > 3000) {
+        fail(`anims.motions.${id}.${phase}.duration 必须为 1–3000`);
+      }
+      for (const field of ['advance', 'lift', 'lean', 'scale', 'alpha'] as const) {
+        if (key[field] !== undefined && !isNum(key[field])) fail(`anims.motions.${id}.${phase}.${field} 必须为数字`);
+      }
+    }
+    if (motion.afterimages !== undefined && (!isNum(motion.afterimages) || motion.afterimages < 0 || motion.afterimages > 6)) {
+      fail(`anims.motions.${id}.afterimages 必须为 0–6`);
+    }
+  }
+}
+
+function validateFxMap(fx: Record<string, FxPreset>, where: string, fail: FailFn): void {
+  if (!isObj(fx)) fail(`${where} 缺失`);
+  for (const [id, preset] of Object.entries(fx)) {
+    if (!isObj(preset)) fail(`${where}.${id} 非法`);
+    if (!FX_SHAPES.includes(preset.shape)) fail(`${where}.${id}.shape 非法：${String(preset.shape)}`);
+    if (typeof preset.color !== 'string' || !preset.color.trim()) fail(`${where}.${id}.color 缺失`);
+    for (const field of ['count', 'size', 'radius', 'duration', 'pixel', 'delay'] as const) {
+      if (preset[field] !== undefined && (!isNum(preset[field]) || (preset[field] as number) < 0)) {
+        fail(`${where}.${id}.${field} 必须为非负数字`);
+      }
+    }
+    if (preset.blend !== undefined && !['ADD', 'SCREEN', 'NORMAL'].includes(preset.blend)) {
+      fail(`${where}.${id}.blend 非法`);
+    }
+  }
+}
+
+function validateActionProfile(
+  profile: ActionProfile | undefined,
+  where: string,
+  ctx: { motions: Record<string, MotionPreset>; fx: Record<string, FxPreset>; cameras: Record<string, unknown>; knownSfx?: ReadonlySet<string> },
+  fail: FailFn,
+  requiredMotion = true,
+): void {
+  if (!isObj(profile)) fail(`${where} 缺失`);
+  if (requiredMotion) checkRef(ctx.motions, profile.motion, `${where}.motion`, fail);
+  else if (profile.motion !== undefined) checkRef(ctx.motions, profile.motion, `${where}.motion`, fail);
+  for (const [field, map] of [['fx', ctx.fx], ['fx2', ctx.fx], ['camera', ctx.cameras]] as const) {
+    const value = profile[field];
+    if (value !== undefined && value !== null) checkRef(map, value, `${where}.${field}`, fail);
+  }
+  for (const field of ['sfx', 'sfx2', 'windupSfx'] as const) {
+    const value = (profile as unknown as Record<string, unknown>)[field];
+    if (value !== undefined && value !== null) {
+      if (typeof value !== 'string') fail(`${where}.${field} 必须为字符串`);
+      if (ctx.knownSfx && !ctx.knownSfx.has(value)) fail(`${where}.${field} 引用了未注册音效：${value}`);
+    }
+  }
+}
+
+export function validateAnimConfig(config: unknown, fail: FailFn, knownSfx?: ReadonlySet<string>): void {
+  if (!isObj(config)) fail('anims 配置缺失');
+  const raw = config as unknown as Partial<AnimConfig>;
+  if (raw.version !== 2) fail('anims.version 必须为 2');
+  const safe = raw.safeArea;
+  if (!isObj(safe) || !isNum(safe.x) || !isNum(safe.y) || !isNum(safe.width) || !isNum(safe.height) || safe.width <= 0 || safe.height <= 0) {
+    fail('anims.safeArea 非法');
+  }
+  if (!isObj(raw.camera) || !isNum(raw.camera.maxIntensity) || raw.camera.maxIntensity <= 0 || raw.camera.maxIntensity > 0.05) {
+    fail('anims.camera.maxIntensity 必须为 (0, 0.05]');
+  }
+  if (!isObj(raw.camera.presets) || Object.keys(raw.camera.presets).length === 0) fail('anims.camera.presets 缺失');
+  for (const [id, preset] of Object.entries(raw.camera.presets ?? {})) {
+    if (!isObj(preset) || !isNum(preset.duration) || preset.duration <= 0 || !isNum(preset.intensity) || preset.intensity < 0) {
+      fail(`anims.camera.presets.${id} 非法`);
+    }
+  }
+  if (!isObj(raw.fastCombat) || typeof raw.fastCombat.skipAllSteps !== 'boolean' || !Array.isArray(raw.fastCombat.keepSfx)) {
     fail('anims.fastCombat 非法');
+  }
+  if (knownSfx) {
+    for (const id of raw.fastCombat.keepSfx) {
+      if (typeof id !== 'string' || !knownSfx.has(id)) fail(`anims.fastCombat.keepSfx 音频未注册：${String(id)}`);
+    }
+  }
+  if (!isObj(raw.degrade) || !isObj(raw.degrade.reducedMotion) || !isObj(raw.degrade.lowEnd)) fail('anims.degrade 非法');
+  const reduced = raw.degrade?.reducedMotion;
+  if (!isObj(reduced) || !isNum(reduced.durationScale) || reduced.durationScale <= 0 || reduced.durationScale > 1) {
+    fail('anims.degrade.reducedMotion.durationScale 必须为 (0,1]');
+  }
+  const low = raw.degrade?.lowEnd;
+  if (!isObj(low) || !isNum(low.maxParticles) || low.maxParticles < 0 || !isObj(low.thresholds)) {
+    fail('anims.degrade.lowEnd 非法');
+  }
+  if (!Array.isArray(raw.comboTiers) || raw.comboTiers.length < 4) fail('anims.comboTiers 至少 4 档');
+  const tiers = (raw.comboTiers ?? []) as ComboTierDef[];
+  for (let i = 1; i <= 4; i += 1) {
+    if (!tiers.some((t) => t.tier === i && isNum(t.minCombo) && typeof t.label === 'string' && t.label)) {
+      fail(`anims.comboTiers 缺少第 ${i} 档`);
+    }
+  }
+  validateFxMap(raw.fx as Record<string, FxPreset>, 'anims.fx', fail);
+  if (!isObj(raw.motions) || Object.keys(raw.motions).length === 0) fail('anims.motions 缺失');
+  validateMotionMap(raw.motions as Record<string, MotionPreset>, fail);
+
+  const fxMap = raw.fx as Record<string, FxPreset>;
+  const motionMap = raw.motions as Record<string, MotionPreset>;
+  const cameras = raw.camera?.presets ?? {};
+  const ctx = { motions: motionMap, fx: fxMap, cameras: cameras as Record<string, unknown>, ...(knownSfx ? { knownSfx } : {}) };
+
+  // actors.party
+  if (!isObj(raw.actors) || !isObj(raw.actors.party) || !isObj(raw.actors.enemyArchetypes)) fail('anims.actors 非法');
+  const party = raw.actors?.party ?? {};
+  for (const id of PARTY_ACTOR_IDS) {
+    if (!party[id]) fail(`anims.actors.party 缺少角色：${id}`);
+  }
+  const requiredActions = ['defend', 'cast', 'hurt', 'guard', 'dodge', 'victory', 'down', 'revive'] as const;
+  for (const [id, actor] of Object.entries(party)) {
+    if (!isObj(actor)) fail(`anims.actors.party.${id} 非法`);
+    if (typeof actor.name !== 'string' || !actor.name) fail(`anims.actors.party.${id}.name 缺失`);
+    if (typeof actor.weapon !== 'string' || !actor.weapon) fail(`anims.actors.party.${id}.weapon 缺失`);
+    const idle = actor.idle;
+    if (!isObj(idle) || !isNum(idle.bob) || !isNum(idle.period) || idle.period <= 0) fail(`anims.actors.party.${id}.idle 非法`);
+    if (!isObj(actor.attacks)) fail(`anims.actors.party.${id}.attacks 缺失`);
+    for (const key of ['1', '2', '3', '4'] as const) {
+      const atk = actor.attacks?.[key];
+      validateActionProfile(atk, `anims.actors.party.${id}.attacks.${key}`, ctx, fail, true);
+      if (!atk?.fx || !atk?.sfx) fail(`anims.actors.party.${id}.attacks.${key} 必须含 fx/sfx`);
+    }
+    for (const action of requiredActions) {
+      validateActionProfile(actor[action], `anims.actors.party.${id}.${action}`, ctx, fail, true);
+    }
+  }
+  // 唯一性：我方每人动作 motion 不复用（保证角色间动作独立）
+  const partyMotions = new Map<string, string>();
+  for (const [id, actor] of Object.entries(party)) {
+    for (const action of ['1', '2', '3', '4', ...requiredActions] as const) {
+      const profile = action === '1' || action === '2' || action === '3' || action === '4'
+        ? actor.attacks?.[action]
+        : (actor as unknown as Record<string, ActionProfile>)[action];
+      const motionId = profile?.motion;
+      if (!motionId) continue;
+      if (partyMotions.has(motionId)) fail(`anims.actors.party 动作 motion 复用：${id}.${action} 与 ${partyMotions.get(motionId)} 共用 ${motionId}`);
+      partyMotions.set(motionId, `${id}.${action}`);
+    }
+  }
+
+  // actors.enemyArchetypes
+  const archetypes = raw.actors?.enemyArchetypes ?? {};
+  for (const id of ENEMY_ARCHETYPES) {
+    if (!archetypes[id]) fail(`anims.actors.enemyArchetypes 缺少种族：${id}`);
+  }
+  for (const [id, arch] of Object.entries(archetypes)) {
+    if (!isObj(arch)) fail(`anims.actors.enemyArchetypes.${id} 非法`);
+    for (const field of ['label', 'body', 'palette'] as const) {
+      if (typeof arch[field] !== 'string' || !arch[field]) fail(`anims.actors.enemyArchetypes.${id}.${field} 缺失`);
+    }
+    const idle = arch.idle;
+    if (!isObj(idle) || !isNum(idle.bob) || !isNum(idle.period) || idle.period <= 0) fail(`anims.actors.enemyArchetypes.${id}.idle 非法`);
+    if (!Array.isArray(arch.attacks) || arch.attacks.length === 0) fail(`anims.actors.enemyArchetypes.${id}.attacks 至少 1 个`);
+    arch.attacks.forEach((atk, index) => validateActionProfile(atk, `anims.actors.enemyArchetypes.${id}.attacks[${index}]`, ctx, fail, true));
+    for (const action of ['cast', 'hurt', 'guard', 'dodge', 'death'] as const) {
+      validateActionProfile(arch[action], `anims.actors.enemyArchetypes.${id}.${action}`, ctx, fail, true);
+    }
+  }
+
+  // reactions：必须覆盖全部结果类型，且引用有效
+  // 说明：reactions.motion 既可以是角色动作别名（hurt/guard/dodge/down/death/revive/cast/victory/attack/defend），
+  // 也可以是 anims.motions 中的显式 motion id（时间轴按目标角色 profile 解析）。
+  const REACTION_MOTION_ALIASES = ['hurt', 'guard', 'dodge', 'down', 'death', 'revive', 'cast', 'victory', 'attack', 'defend'];
+  const reactions = raw.reactions ?? {};
+  for (const kind of REACTION_KINDS) {
+    const def = reactions[kind];
+    if (!def) fail(`anims.reactions 缺少反应：${kind}`);
+    if (typeof def.motion === 'string' && def.motion && !REACTION_MOTION_ALIASES.includes(def.motion) && !motionMap[def.motion]) {
+      fail(`anims.reactions.${kind}.motion 引用了未定义动作：${def.motion}`);
+    }
+    validateActionProfile({ ...(def as unknown as ActionProfile), motion: undefined }, `anims.reactions.${kind}`, ctx, fail, false);
+    for (const field of ['sfx', 'sfx2'] as const) {
+      const value = def[field];
+      if (value !== undefined && value !== null) {
+        if (typeof value !== 'string') fail(`anims.reactions.${kind}.${field} 必须为字符串`);
+        if (knownSfx && !knownSfx.has(value)) fail(`anims.reactions.${kind}.${field} 引用了未注册音效：${value}`);
+      }
+    }
+  }
+
+  // themes：8 主题齐全，ambientFx 有效
+  if (!isObj(raw.themes)) fail('anims.themes 缺失');
+  for (const theme of SCENE_THEMES) {
+    const def = raw.themes?.[theme];
+    if (!def) fail(`anims.themes 缺少场景主题：${theme}`);
+    if (typeof def.label !== 'string' || !def.label) fail(`anims.themes.${theme}.label 缺失`);
+    if (def.ambientFx !== undefined) checkRef(fxMap, def.ambientFx, `anims.themes.${theme}.ambientFx`, fail);
+  }
+
+  // 动作配置中不允许未知步骤/越界参数（保持旧版兼容语义）
+  for (const [id, motion] of Object.entries(motionMap)) {
+    for (const phase of ['windup', 'strike', 'recover'] as const) {
+      const key = motion[phase];
+      if (key.scale !== undefined && (key.scale <= 0 || key.scale > 3)) fail(`anims.motions.${id}.${phase}.scale 越界`);
+      if (key.alpha !== undefined && (key.alpha < 0 || key.alpha > 1)) fail(`anims.motions.${id}.${phase}.alpha 越界`);
+    }
+  }
+}
+
+export interface PresentationExpectations {
+  activeEntries: Record<string, 'skill' | 'treasure' | 'divine' | 'equipment'>;
+  passiveEntries: Record<string, 'skill' | 'treasure' | 'divine' | 'equipment'>;
+  enemySkills: readonly string[];
+  bosses: readonly string[];
+}
+
+/** 从四体系/敌方源配置推导映射覆盖期望（Boot 校验与测试共用）。 */
+export function derivePresentationExpectations(): PresentationExpectations {
+  const activeEntries: PresentationExpectations['activeEntries'] = {};
+  const passiveEntries: PresentationExpectations['passiveEntries'] = {};
+  for (const s of (skillsRpgConfig as { skills: { id: string }[] }).skills) activeEntries[s.id] = 'skill';
+  for (const t of (treasuresConfig as { treasures: { id: string }[] }).treasures) activeEntries[t.id] = 'treasure';
+  for (const d of (divineArtsConfig as { divineArts: { id: string; mode: string }[] }).divineArts) {
+    if (d.mode === 'active') activeEntries[d.id] = 'divine';
+    else passiveEntries[d.id] = 'divine';
+  }
+  for (const e of (equipmentConfig as { equipment: { id: string; type: string; active?: unknown }[] }).equipment) {
+    if (e.active) activeEntries[e.id] = 'equipment';
+    else passiveEntries[e.id] = 'equipment';
+  }
+  const skillNames = new Set<string>();
+  const bossNames = new Set<string>();
+  const levels = (enemiesConfig as { levels: Record<string, { kind: string; foe: string; skills: { name: string }[] }> }).levels;
+  for (const level of Object.values(levels)) {
+    if (level.kind === 'boss') bossNames.add(level.foe);
+    for (const skill of level.skills ?? []) skillNames.add(skill.name);
+  }
+  return {
+    activeEntries,
+    passiveEntries,
+    enemySkills: [...skillNames],
+    bosses: [...bossNames],
+  };
+}
+
+function validateEntry(
+  entry: EntryPresentationDef | undefined,
+  where: string,
+  expectedActive: boolean,
+  fxCatalog: Record<string, FxPreset>,
+  knownSfx: ReadonlySet<string> | undefined,
+  fail: FailFn,
+  cameras: Record<string, unknown>,
+): void {
+  if (!isObj(entry)) fail(`${where} 缺失`);
+  if (typeof entry.name !== 'string' || !entry.name) fail(`${where}.name 缺失`);
+  if (typeof entry.group !== 'string' || !entry.group) fail(`${where}.group 缺失`);
+  if (typeof entry.active !== 'boolean') fail(`${where}.active 必须为布尔值`);
+  if (!ELEMENT_KINDS.includes(entry.element)) fail(`${where}.element 非法：${String(entry.element)}`);
+  const sfxOk = (id: unknown): boolean => typeof id === 'string' && (!knownSfx || knownSfx.has(id));
+  if (entry.active !== expectedActive) fail(`${where}.active 与源配置不一致`);
+  if (expectedActive) {
+    if (!isObj(entry.burst)) fail(`${where}.burst 缺失（active 条目必须配置 windup/burst/recover）`);
+    const burst = entry.burst as BurstDef;
+    for (const phase of ['windup', 'recover'] as const) {
+      if (!isObj(entry[phase])) fail(`${where}.${phase} 缺失（active 条目必须配置 windup/burst/recover）`);
+    }
+    for (const field of ['fx', 'fx2'] as const) {
+      const value = field === 'fx' ? burst.fx : burst.fx2;
+      if (value !== undefined) checkRef(fxCatalog, value, `${where}.burst.${field}`, fail);
+    }
+    if (!sfxOk(burst.sfx)) fail(`${where}.burst.sfx 未注册：${String(burst.sfx)}`);
+    if (burst.camera !== undefined) checkRef(cameras, burst.camera, `${where}.burst.camera`, fail);
+    if (burst.intensity !== undefined && (!isNum(burst.intensity) || burst.intensity <= 0 || burst.intensity > 3)) {
+      fail(`${where}.burst.intensity 越界`);
+    }
+    if (burst.staggerMs !== undefined && (!isNum(burst.staggerMs) || burst.staggerMs < 20 || burst.staggerMs > 400)) {
+      fail(`${where}.burst.staggerMs 越界`);
+    }
+    for (const phase of ['windup', 'recover'] as const) {
+      const p = entry[phase];
+      if (!p) continue;
+      if (p.fx !== undefined) checkRef(fxCatalog, p.fx, `${where}.${phase}.fx`, fail);
+      if (p.fx2 !== undefined) checkRef(fxCatalog, p.fx2, `${where}.${phase}.fx2`, fail);
+      if (p.sfx !== undefined && !sfxOk(p.sfx)) fail(`${where}.${phase}.sfx 未注册：${String(p.sfx)}`);
+      if (p.duration !== undefined && (!isNum(p.duration) || p.duration < 1 || p.duration > 1500)) fail(`${where}.${phase}.duration 越界`);
+    }
+    if (entry.target === undefined) fail(`${where}.target 缺失`);
+    if (entry.statuses !== undefined) {
+      if (!Array.isArray(entry.statuses)) fail(`${where}.statuses 必须为数组`);
+      for (const status of entry.statuses) {
+        if (!REACTION_KINDS.includes(status as ReactionKind)) fail(`${where}.statuses 含未知反应：${String(status)}`);
+      }
+    }
+  } else {
+    if (!isObj(entry.trigger)) fail(`${where}.trigger 缺失（passive 条目必须配置触发演出）`);
+    const trigger = entry.trigger;
+    if (!trigger || typeof trigger.on !== 'string' || !trigger.on) fail(`${where}.trigger.on 缺失`);
+    if (trigger?.fx !== undefined) checkRef(fxCatalog, trigger.fx, `${where}.trigger.fx`, fail);
+    if (trigger?.fx2 !== undefined) checkRef(fxCatalog, trigger.fx2, `${where}.trigger.fx2`, fail);
+    if (trigger?.sfx !== undefined && !sfxOk(trigger.sfx)) fail(`${where}.trigger.sfx 未注册：${String(trigger.sfx)}`);
+  }
+}
+
+export function validateCombatPresentation(
+  config: unknown,
+  animConfig: unknown,
+  knownSfx: ReadonlySet<string> | undefined,
+  fail: FailFn,
+  expectations: PresentationExpectations = derivePresentationExpectations(),
+): void {
+  if (!isObj(config)) fail('combat_presentation 配置缺失');
+  const raw = config as unknown as Partial<CombatPresentationConfig>;
+  if (raw.version !== 1) fail('combat_presentation.version 必须为 1');
+  if (!isObj(raw.fx)) fail('combat_presentation.fx 缺失');
+  validateFxMap(raw.fx as Record<string, FxPreset>, 'combat_presentation.fx', fail);
+
+  const anim = animConfig as AnimConfig;
+  const animFx = anim?.fx ?? {};
+  for (const id of Object.keys(raw.fx ?? {})) {
+    if (animFx[id]) fail(`combat_presentation.fx 与 anims.fx 重复定义：${id}`);
+  }
+  const fxCatalog: Record<string, FxPreset> = { ...animFx, ...(raw.fx as Record<string, FxPreset>) };
+  const cameras: Record<string, unknown> = anim?.camera?.presets ?? {};
+  const entries = raw.entries ?? {};
+  const enemySkills = raw.enemySkills ?? {};
+  const bosses = raw.bosses ?? {};
+
+  // 条目覆盖（active/passive）
+  for (const [id, group] of Object.entries(expectations.activeEntries)) {
+    const entry = entries[id];
+    validateEntry(entry, `combat_presentation.entries.${id}`, true, fxCatalog, knownSfx, fail, cameras);
+    if (entry && entry.group !== group) fail(`combat_presentation.entries.${id}.group 应为 ${group}，实际 ${entry.group}`);
+  }
+  for (const [id, group] of Object.entries(expectations.passiveEntries)) {
+    const entry = entries[id];
+    validateEntry(entry, `combat_presentation.entries.${id}`, false, fxCatalog, knownSfx, fail, cameras);
+    if (entry && entry.group !== group) fail(`combat_presentation.entries.${id}.group 应为 ${group}，实际 ${entry.group}`);
+  }
+  for (const id of Object.keys(entries)) {
+    if (!expectations.activeEntries[id] && !expectations.passiveEntries[id]) {
+      fail(`combat_presentation.entries 含未知条目：${id}`);
+    }
+  }
+  // 敌方技能覆盖
+  for (const name of expectations.enemySkills) {
+    const entry = enemySkills[name];
+    validateEntry(entry, `combat_presentation.enemySkills.${name}`, true, fxCatalog, knownSfx, fail, cameras);
+    if (entry && entry.group !== 'enemy-skill') fail(`combat_presentation.enemySkills.${name}.group 应为 enemy-skill`);
+  }
+  for (const name of Object.keys(enemySkills)) {
+    if (!expectations.enemySkills.includes(name)) fail(`combat_presentation.enemySkills 含未知技能：${name}`);
+  }
+  // Boss 入场覆盖
+  for (const name of expectations.bosses) {
+    const boss = bosses[name];
+    if (!isObj(boss)) fail(`combat_presentation.bosses 缺少 Boss：${name}`);
+    if (boss.name !== name) fail(`combat_presentation.bosses.${name}.name 必须与 key 一致`);
+    if (!ENEMY_ARCHETYPES.includes(boss.archetype)) fail(`combat_presentation.bosses.${name}.archetype 非法`);
+    checkRef(fxCatalog, boss.fx, `combat_presentation.bosses.${name}.fx`, fail);
+    if (boss.fx2 !== undefined) checkRef(fxCatalog, boss.fx2, `combat_presentation.bosses.${name}.fx2`, fail);
+    if (boss.motion !== undefined) checkRef(anim?.motions ?? {}, boss.motion, `combat_presentation.bosses.${name}.motion`, fail);
+    for (const field of ['sfx', 'roarSfx'] as const) {
+      const id = boss[field];
+      if (id === undefined) continue;
+      if (typeof id !== 'string' || (knownSfx && !knownSfx.has(id))) fail(`combat_presentation.bosses.${name}.${field} 未注册：${String(id)}`);
+    }
+    if (boss.camera !== undefined) checkRef(cameras, boss.camera, `combat_presentation.bosses.${name}.camera`, fail);
+    if (boss.duration !== undefined && (!isNum(boss.duration) || boss.duration < 300 || boss.duration > 2000)) {
+      fail(`combat_presentation.bosses.${name}.duration 越界`);
+    }
+  }
+  for (const name of Object.keys(bosses)) {
+    if (!expectations.bosses.includes(name)) fail(`combat_presentation.bosses 含未知 Boss：${name}`);
+  }
+
+  // 每个 active 条目的签名音/专属 burst fx 必须唯一（禁止通用占位蒙混）
+  const sigSfx = new Map<string, string>();
+  const burstFx = new Map<string, string>();
+  const activeList: [string, EntryPresentationDef][] = [
+    ...Object.entries(entries).filter(([, e]) => e?.active),
+    ...Object.entries(enemySkills).filter(([, e]) => e?.active),
+  ];
+  for (const [id, entry] of activeList) {
+    const sfx = entry.burst?.sfx;
+    if (typeof sfx !== 'string' || !sfx.startsWith('sig-')) fail(`active 条目 ${id} 的 burst.sfx 必须为签名音 sig-*，实际 ${String(sfx)}`);
+    if (sigSfx.has(sfx)) fail(`active 条目 ${id} 与 ${sigSfx.get(sfx)} 共用签名音 ${sfx}`);
+    sigSfx.set(sfx, id);
+    const fx = entry.burst?.fx;
+    if (typeof fx !== 'string' || !fx) fail(`active 条目 ${id} 缺少专属 burst.fx`);
+    if (burstFx.has(fx)) fail(`active 条目 ${id} 与 ${burstFx.get(fx)} 共用 burst.fx ${fx}`);
+    burstFx.set(fx, id);
+  }
+  // 我方 active 的签名音必须与 entryId 对应（防止错配）
+  for (const [id, entry] of Object.entries(entries)) {
+    if (!entry?.active) continue;
+    const expected = `sig-${id}`;
+    if (entry.burst?.sfx !== expected) fail(`条目 ${id} 的签名音应为 ${expected}，实际 ${String(entry.burst?.sfx)}`);
+  }
+}
+
+export function validateEnemyPresentation(
+  config: unknown,
+  enemyPresentation: { levels: Record<string, unknown> },
+  animConfig: unknown,
+  fail: FailFn,
+): void {
+  if (!isObj(config)) fail('enemy_presentation 配置缺失');
+  const raw = config as unknown as Partial<EnemyPresentationConfig>;
+  if (raw.version !== 1) fail('enemy_presentation.version 必须为 1');
+  if (!isObj(raw.levels)) fail('enemy_presentation.levels 缺失');
+  const anim = animConfig as AnimConfig;
+  const archetypes = anim?.actors?.enemyArchetypes ?? {};
+  const levels = raw.levels ?? {};
+  const expected = Object.keys(enemyPresentation.levels);
+  for (const nan of expected) {
+    const entry = levels[nan];
+    if (!isObj(entry)) fail(`enemy_presentation.levels 缺少第 ${nan} 难`);
+    if (!ENEMY_ARCHETYPES.includes(entry.archetype)) fail(`enemy_presentation.levels.${nan}.archetype 非法`);
+    if (!archetypes[entry.archetype]) fail(`enemy_presentation.levels.${nan}.archetype 在 anims 中不存在：${entry.archetype}`);
+    if (!SCENE_THEMES.includes(entry.theme)) fail(`enemy_presentation.levels.${nan}.theme 非法`);
+    if (!anim?.themes?.[entry.theme]) fail(`enemy_presentation.levels.${nan}.theme 在 anims.themes 中不存在：${entry.theme}`);
+    if (entry.attackVariant !== undefined && entry.attackVariant !== 0 && entry.attackVariant !== 1) {
+      fail(`enemy_presentation.levels.${nan}.attackVariant 必须为 0 或 1`);
+    }
+    const arch = archetypes[entry.archetype] as EnemyArchetypeDef | undefined;
+    const variant = entry.attackVariant ?? 0;
+    if (arch && !arch.attacks?.[variant]) fail(`enemy_presentation.levels.${nan}.attackVariant=${variant} 超出 ${entry.archetype}.attacks 范围`);
+    if (entry.scale !== undefined && (!isNum(entry.scale) || entry.scale < 0.7 || entry.scale > 1.4)) {
+      fail(`enemy_presentation.levels.${nan}.scale 越界`);
+    }
+    if (typeof entry.note !== 'string' || !entry.note) fail(`enemy_presentation.levels.${nan}.note 缺失`);
+  }
+  for (const nan of Object.keys(levels)) {
+    if (!expected.includes(nan)) fail(`enemy_presentation.levels 含未知关卡：${nan}`);
   }
 }

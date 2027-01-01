@@ -166,6 +166,8 @@ export interface AssetMapConfig {
   icons: Record<string, string>;
   banners: Record<string, string>;
   menuBackground: string | null;
+  /** 可选：独立像素特效素材覆盖（key = FxPreset.asset；缺省走程序化像素特效） */
+  fx?: Record<string, string>;
 }
 
 export const PROGRESSION_RULES = progressionRules as ProgressionRules;

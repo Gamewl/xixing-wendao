@@ -1,8 +1,8 @@
 {
   "name": "xixing-wendao",
   "private": true,
-  "version": "2.1.0",
-  "description": "西行问道 · 八十一难横屏回合制知识闯关 RPG（V2.1 账号与西行榜）",
+  "version": "2.2.0",
+  "description": "西行问道 · 八十一难横屏回合制知识闯关 RPG（V2.2 打斗表现体系）",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -20,7 +20,9 @@
     "serve:device": "node scripts/serve-device.mjs",
     "test:device": "npm run build && node scripts/serve-device.mjs",
     "account:admin": "node scripts/account-admin.mjs",
-    "sync:art": "node scripts/sync-character-art.mjs"
+    "sync:art": "node scripts/sync-character-art.mjs",
+    "generate:combat-sfx": "node scripts/generate-combat-sfx.mjs",
+    "matrix:combat": "node scripts/build-combat-matrix.mjs"
   },
   "engines": {
     "node": ">=24"

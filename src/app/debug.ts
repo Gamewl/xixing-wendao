@@ -360,6 +360,52 @@ export interface DebugCombatMenuEntry {
   rect: Rect;
 }
 
+export interface DebugCombatPlanBeat {
+  at: number;
+  channel: string;
+  actorId?: string;
+  targetId?: string;
+  motion?: string;
+  phase?: string;
+  fx?: string;
+  sfx?: string;
+  camera?: string;
+  text?: string;
+  tone?: string;
+  reaction?: string;
+  amount?: number;
+  color?: string;
+}
+
+export interface DebugCombatPlan {
+  id: string;
+  kind: string;
+  action: string;
+  actorId: string | null;
+  targetIds: string[];
+  entryId: string | null;
+  entryName: string | null;
+  element: string;
+  combo: number;
+  tier: number | null;
+  tierLabel: string | null;
+  hitFrame: number;
+  duration: number;
+  mode: 'full' | 'reduced' | 'fast';
+  reduced: boolean;
+  lowEnd: boolean;
+  fast: boolean;
+  fallback: boolean;
+  actorMotion: string | null;
+  burstFx: string | null;
+  signatureSfx: string | null;
+  sfx: string[];
+  hitSfx: string[];
+  reactions: { at: number; targetId: string; kind: string; amount?: number }[];
+  beats: DebugCombatPlanBeat[];
+  bossName: string | null;
+}
+
 export interface DebugCombat {
   nan: number;
   difficulty: Difficulty;
@@ -386,6 +432,13 @@ export interface DebugCombat {
   stars: number | null;
   fastCombat: boolean;
   skipButton: DebugButton | null;
+  /** 打斗表现（issue #1）：减弱动效/低端机/当前演出与命中帧音效日志 */
+  reducedMotion: boolean;
+  lowEnd: boolean;
+  presentationBusy: boolean;
+  lastPlan: DebugCombatPlan | null;
+  sfxLog: string[];
+  hitMarkers: { at: number; action: string; planId: string; sfx: string[] }[];
 }
 
 export interface DebugSnapshot {

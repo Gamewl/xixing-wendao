@@ -21,6 +21,9 @@ export interface AssetLookup {
   iconPath(id: string): string | null;
   bannerPath(groupOrdinal: string): string | null;
   menuBackgroundPath(): string | null;
+  /** 打斗特效独立素材（asset_map.fx）路径；未映射返回 null → 程序化像素回退。 */
+  fxPath(key: string): string | null;
+  fxKeys(): string[];
 }
 
 export function createAssetLookup(config: AssetMapConfig = ASSET_MAP_CONFIG): AssetLookup {
@@ -50,6 +53,8 @@ export function createAssetLookup(config: AssetMapConfig = ASSET_MAP_CONFIG): As
     iconPath: (id) => config.icons[id] ?? null,
     bannerPath: (groupOrdinal) => config.banners[groupOrdinal] ?? null,
     menuBackgroundPath: () => config.menuBackground,
+    fxPath: (key) => config.fx?.[key] ?? null,
+    fxKeys: () => Object.keys(config.fx ?? {}),
   };
 }
 
