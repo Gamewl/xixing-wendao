@@ -23,7 +23,9 @@
     "sync:art": "node scripts/sync-character-art.mjs && node scripts/sync-fx-art.mjs",
     "sync:fx": "node scripts/sync-fx-art.mjs",
     "generate:combat-sfx": "node scripts/generate-combat-sfx.mjs",
-    "matrix:combat": "node scripts/build-combat-matrix.mjs"
+    "matrix:combat": "node scripts/build-combat-matrix.mjs",
+    "balance:report": "node scripts/balance-report.mjs",
+    "balance:check": "node scripts/balance-report.mjs --check"
   },
   "engines": {
     "node": ">=24"

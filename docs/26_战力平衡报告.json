@@ -1,0 +1,6799 @@
+{
+  "generatedBy": "scripts/balance-report.mjs",
+  "targets": {
+    "normalSingleRounds": [
+      3,
+      3
+    ],
+    "normalMultiRounds": [
+      3,
+      4
+    ],
+    "bossRounds": [
+      4,
+      5
+    ],
+    "minWinRate70": 0.05,
+    "maxWinRate70": 0.98,
+    "minAllCorrectRounds": 2
+  },
+  "trials": 300,
+  "summary": {
+    "基础": {
+      "single": {
+        "count": 27,
+        "roundsMin": 2,
+        "roundsMedian": 2,
+        "roundsMax": 3,
+        "winRate85Avg": 1,
+        "winRate70Avg": 0.9938271604938271,
+        "winRate70Min": 0.9733333333333334,
+        "winRate70MinNan": 6,
+        "winRate85Min": 1,
+        "winRate85MinNan": 1
+      },
+      "multi": {
+        "count": 42,
+        "roundsMin": 4,
+        "roundsMedian": 4,
+        "roundsMax": 5,
+        "winRate85Avg": 1,
+        "winRate70Avg": 0.9973015873015872,
+        "winRate70Min": 0.9766666666666667,
+        "winRate70MinNan": 57,
+        "winRate85Min": 1,
+        "winRate85MinNan": 17
+      },
+      "boss": {
+        "count": 12,
+        "roundsMin": 3,
+        "roundsMedian": 5,
+        "roundsMax": 8,
+        "winRate85Avg": 1,
+        "winRate70Avg": 0.9869444444444443,
+        "winRate70Min": 0.93,
+        "winRate70MinNan": 54,
+        "winRate85Min": 1,
+        "winRate85MinNan": 13
+      }
+    },
+    "困难": {
+      "single": {
+        "count": 27,
+        "roundsMin": 2,
+        "roundsMedian": 2,
+        "roundsMax": 3,
+        "winRate85Avg": 0.9990123456790124,
+        "winRate70Avg": 0.9803703703703703,
+        "winRate70Min": 0.91,
+        "winRate70MinNan": 7,
+        "winRate85Min": 0.9933333333333333,
+        "winRate85MinNan": 5
+      },
+      "multi": {
+        "count": 42,
+        "roundsMin": 4,
+        "roundsMedian": 4,
+        "roundsMax": 5,
+        "winRate85Avg": 0.999920634920635,
+        "winRate70Avg": 0.9676190476190475,
+        "winRate70Min": 0.86,
+        "winRate70MinNan": 18,
+        "winRate85Min": 0.9966666666666667,
+        "winRate85MinNan": 18
+      },
+      "boss": {
+        "count": 12,
+        "roundsMin": 3,
+        "roundsMedian": 5,
+        "roundsMax": 8,
+        "winRate85Avg": 0.9980555555555557,
+        "winRate70Avg": 0.8941666666666667,
+        "winRate70Min": 0.5966666666666667,
+        "winRate70MinNan": 54,
+        "winRate85Min": 0.9866666666666667,
+        "winRate85MinNan": 54
+      }
+    },
+    "地狱": {
+      "single": {
+        "count": 27,
+        "roundsMin": 2,
+        "roundsMedian": 2,
+        "roundsMax": 3,
+        "winRate85Avg": 0.9930864197530864,
+        "winRate70Avg": 0.9444444444444443,
+        "winRate70Min": 0.8033333333333333,
+        "winRate70MinNan": 6,
+        "winRate85Min": 0.96,
+        "winRate85MinNan": 3
+      },
+      "multi": {
+        "count": 42,
+        "roundsMin": 4,
+        "roundsMedian": 4,
+        "roundsMax": 5,
+        "winRate85Avg": 0.9957142857142858,
+        "winRate70Avg": 0.8328571428571427,
+        "winRate70Min": 0.47333333333333333,
+        "winRate70MinNan": 24,
+        "winRate85Min": 0.9766666666666667,
+        "winRate85MinNan": 33
+      },
+      "boss": {
+        "count": 12,
+        "roundsMin": 3,
+        "roundsMedian": 5,
+        "roundsMax": 8,
+        "winRate85Avg": 0.985,
+        "winRate70Avg": 0.6597222222222222,
+        "winRate70Min": 0.16666666666666666,
+        "winRate70MinNan": 54,
+        "winRate85Min": 0.9366666666666666,
+        "winRate85MinNan": 54
+      }
+    }
+  },
+  "problems": [
+    "第 2 难（基础）：70% 正确率胜率 98.3%，几乎一键胜利",
+    "第 5 难（基础）：70% 正确率胜率 99.0%，几乎一键胜利",
+    "第 9 难（基础·单敌普通）：全对 2 回合，目标 3–3",
+    "第 9 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 9 难（困难）：70% 正确率胜率 99.3%，几乎一键胜利",
+    "第 10 难（基础·单敌普通）：全对 2 回合，目标 3–3",
+    "第 10 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 10 难（困难）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 10 难（地狱）：70% 正确率胜率 99.3%，几乎一键胜利",
+    "第 11 难（基础·单敌普通）：全对 2 回合，目标 3–3",
+    "第 11 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 11 难（困难）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 11 难（地狱）：70% 正确率胜率 98.3%，几乎一键胜利",
+    "第 12 难（基础·单敌普通）：全对 2 回合，目标 3–3",
+    "第 12 难（基础）：70% 正确率胜率 99.7%，几乎一键胜利",
+    "第 12 难（困难）：70% 正确率胜率 99.7%，几乎一键胜利",
+    "第 12 难（地狱）：70% 正确率胜率 99.0%，几乎一键胜利",
+    "第 13 难（基础·Boss）：全对 3 回合，目标 4–5",
+    "第 13 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 13 难（困难）：70% 正确率胜率 99.3%，几乎一键胜利",
+    "第 14 难（基础·单敌普通）：全对 2 回合，目标 3–3",
+    "第 14 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 14 难（困难）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 14 难（地狱）：70% 正确率胜率 99.7%，几乎一键胜利",
+    "第 15 难（基础·单敌普通）：全对 2 回合，目标 3–3",
+    "第 15 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 15 难（困难）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 15 难（地狱）：70% 正确率胜率 99.7%，几乎一键胜利",
+    "第 16 难（基础·单敌普通）：全对 2 回合，目标 3–3",
+    "第 16 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 16 难（困难）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 16 难（地狱）：70% 正确率胜率 99.3%，几乎一键胜利",
+    "第 17 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 17 难（困难）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 18 难（基础·多敌普通）：全对 5 回合，目标 3–4",
+    "第 18 难（基础）：70% 正确率胜率 99.7%，几乎一键胜利",
+    "第 19 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 19 难（困难）：70% 正确率胜率 99.7%，几乎一键胜利",
+    "第 20 难（基础·Boss）：全对 3 回合，目标 4–5",
+    "第 20 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 20 难（困难）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 20 难（地狱）：70% 正确率胜率 98.3%，几乎一键胜利",
+    "第 21 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 21 难（困难）：70% 正确率胜率 99.0%，几乎一键胜利",
+    "第 22 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 22 难（困难）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 23 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 23 难（困难）：70% 正确率胜率 99.0%，几乎一键胜利",
+    "第 24 难（基础·多敌普通）：全对 5 回合，目标 3–4",
+    "第 24 难（基础）：70% 正确率胜率 99.7%，几乎一键胜利",
+    "第 25 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 25 难（困难）：70% 正确率胜率 99.7%，几乎一键胜利",
+    "第 26 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 26 难（困难）：70% 正确率胜率 99.7%，几乎一键胜利",
+    "第 27 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 27 难（困难）：70% 正确率胜率 99.0%，几乎一键胜利",
+    "第 28 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 28 难（困难）：70% 正确率胜率 99.0%，几乎一键胜利",
+    "第 29 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 29 难（困难）：70% 正确率胜率 99.0%，几乎一键胜利",
+    "第 30 难（基础·Boss）：全对 3 回合，目标 4–5",
+    "第 30 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 30 难（困难）：70% 正确率胜率 99.7%，几乎一键胜利",
+    "第 31 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 31 难（困难）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 32 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 32 难（困难）：70% 正确率胜率 99.7%，几乎一键胜利",
+    "第 33 难（基础·多敌普通）：全对 5 回合，目标 3–4",
+    "第 33 难（基础）：70% 正确率胜率 98.3%，几乎一键胜利",
+    "第 34 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 34 难（困难）：70% 正确率胜率 99.7%，几乎一键胜利",
+    "第 35 难（基础·单敌普通）：全对 2 回合，目标 3–3",
+    "第 35 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 35 难（困难）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 35 难（地狱）：70% 正确率胜率 99.0%，几乎一键胜利",
+    "第 36 难（基础·多敌普通）：全对 5 回合，目标 3–4",
+    "第 36 难（基础）：70% 正确率胜率 99.0%，几乎一键胜利",
+    "第 37 难（基础·单敌普通）：全对 2 回合，目标 3–3",
+    "第 37 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 37 难（困难）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 37 难（地狱）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 38 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 38 难（困难）：70% 正确率胜率 99.3%，几乎一键胜利",
+    "第 39 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 40 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 41 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 41 难（困难）：70% 正确率胜率 99.7%，几乎一键胜利",
+    "第 42 难（基础·单敌普通）：全对 2 回合，目标 3–3",
+    "第 42 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 42 难（困难）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 42 难（地狱）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 43 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 43 难（困难）：70% 正确率胜率 98.7%，几乎一键胜利",
+    "第 44 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 44 难（困难）：70% 正确率胜率 99.0%，几乎一键胜利",
+    "第 45 难（基础·多敌普通）：全对 5 回合，目标 3–4",
+    "第 45 难（基础）：70% 正确率胜率 99.0%，几乎一键胜利",
+    "第 46 难（基础）：70% 正确率胜率 99.7%，几乎一键胜利",
+    "第 47 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 47 难（困难）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 48 难（基础·多敌普通）：全对 5 回合，目标 3–4",
+    "第 48 难（基础）：70% 正确率胜率 99.3%，几乎一键胜利",
+    "第 49 难（基础）：70% 正确率胜率 99.0%，几乎一键胜利",
+    "第 50 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 50 难（困难）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 51 难（基础·多敌普通）：全对 5 回合，目标 3–4",
+    "第 51 难（基础）：70% 正确率胜率 98.7%，几乎一键胜利",
+    "第 52 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 52 难（困难）：70% 正确率胜率 99.0%，几乎一键胜利",
+    "第 53 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 53 难（困难）：70% 正确率胜率 99.7%，几乎一键胜利",
+    "第 54 难（基础·Boss）：全对 8 回合，目标 4–5",
+    "第 55 难（基础·单敌普通）：全对 2 回合，目标 3–3",
+    "第 55 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 55 难（困难）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 55 难（地狱）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 56 难（基础）：70% 正确率胜率 99.3%，几乎一键胜利",
+    "第 57 难（基础·多敌普通）：全对 5 回合，目标 3–4",
+    "第 58 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 58 难（困难）：70% 正确率胜率 99.7%，几乎一键胜利",
+    "第 59 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 59 难（困难）：70% 正确率胜率 99.7%，几乎一键胜利",
+    "第 60 难（基础·Boss）：全对 8 回合，目标 4–5",
+    "第 61 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 62 难（基础）：70% 正确率胜率 99.7%，几乎一键胜利",
+    "第 63 难（基础·多敌普通）：全对 5 回合，目标 3–4",
+    "第 63 难（基础）：70% 正确率胜率 99.0%，几乎一键胜利",
+    "第 64 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 64 难（困难）：70% 正确率胜率 99.7%，几乎一键胜利",
+    "第 65 难（基础·单敌普通）：全对 2 回合，目标 3–3",
+    "第 65 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 65 难（困难）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 65 难（地狱）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 66 难（基础·单敌普通）：全对 2 回合，目标 3–3",
+    "第 66 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 66 难（困难）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 66 难（地狱）：70% 正确率胜率 99.3%，几乎一键胜利",
+    "第 67 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 67 难（困难）：70% 正确率胜率 99.3%，几乎一键胜利",
+    "第 68 难（基础·单敌普通）：全对 2 回合，目标 3–3",
+    "第 68 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 68 难（困难）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 68 难（地狱）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 69 难（基础·单敌普通）：全对 2 回合，目标 3–3",
+    "第 69 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 69 难（困难）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 69 难（地狱）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 70 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 70 难（困难）：70% 正确率胜率 99.0%，几乎一键胜利",
+    "第 71 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 71 难（困难）：70% 正确率胜率 99.7%，几乎一键胜利",
+    "第 72 难（基础·单敌普通）：全对 2 回合，目标 3–3",
+    "第 72 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 72 难（困难）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 72 难（地狱）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 73 难（基础）：70% 正确率胜率 98.7%，几乎一键胜利",
+    "第 74 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 74 难（困难）：70% 正确率胜率 99.3%，几乎一键胜利",
+    "第 75 难（基础·多敌普通）：全对 5 回合，目标 3–4",
+    "第 75 难（基础）：70% 正确率胜率 98.3%，几乎一键胜利",
+    "第 76 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 76 难（困难）：70% 正确率胜率 99.7%，几乎一键胜利",
+    "第 77 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 77 难（困难）：70% 正确率胜率 99.7%，几乎一键胜利",
+    "第 78 难（基础·单敌普通）：全对 2 回合，目标 3–3",
+    "第 78 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 78 难（困难）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 78 难（地狱）：70% 正确率胜率 99.7%，几乎一键胜利",
+    "第 79 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 79 难（困难）：70% 正确率胜率 98.7%，几乎一键胜利",
+    "第 80 难（基础·单敌普通）：全对 2 回合，目标 3–3",
+    "第 80 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 80 难（困难）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 80 难（地狱）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 81 难（基础·单敌普通）：全对 2 回合，目标 3–3",
+    "第 81 难（基础）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 81 难（困难）：70% 正确率胜率 100.0%，几乎一键胜利",
+    "第 81 难（地狱）：70% 正确率胜率 100.0%，几乎一键胜利"
+  ],
+  "rows": [
+    {
+      "nan": 1,
+      "difficulty": "基础",
+      "kind": "single",
+      "level": 1,
+      "partySize": 1,
+      "enemies": [
+        {
+          "name": "心魔",
+          "maxHp": 53,
+          "atk": 14,
+          "def": 3
+        }
+      ],
+      "allCorrectRounds": 3,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 0.9333333333333333,
+      "winRate85": 1,
+      "winRate70": 0.9766666666666667,
+      "avgRounds85": 3.4066666666666667,
+      "avgRounds70": 4.020477815699659
+    },
+    {
+      "nan": 1,
+      "difficulty": "困难",
+      "kind": "single",
+      "level": 1,
+      "partySize": 1,
+      "enemies": [
+        {
+          "name": "心魔",
+          "maxHp": 75,
+          "atk": 20,
+          "def": 5
+        }
+      ],
+      "allCorrectRounds": 3,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 0.9166666666666666,
+      "winRate85": 1,
+      "winRate70": 0.93,
+      "avgRounds85": 3.42,
+      "avgRounds70": 4.028673835125448
+    },
+    {
+      "nan": 1,
+      "difficulty": "地狱",
+      "kind": "single",
+      "level": 1,
+      "partySize": 1,
+      "enemies": [
+        {
+          "name": "心魔",
+          "maxHp": 106,
+          "atk": 28,
+          "def": 6
+        }
+      ],
+      "allCorrectRounds": 3,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 0.9,
+      "winRate85": 0.9866666666666667,
+      "winRate70": 0.83,
+      "avgRounds85": 3.331081081081081,
+      "avgRounds70": 3.6586345381526106
+    },
+    {
+      "nan": 2,
+      "difficulty": "基础",
+      "kind": "single",
+      "level": 1,
+      "partySize": 1,
+      "enemies": [
+        {
+          "name": "刘洪",
+          "maxHp": 55,
+          "atk": 14,
+          "def": 4
+        }
+      ],
+      "allCorrectRounds": 3,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 0.9333333333333333,
+      "winRate85": 1,
+      "winRate70": 0.9833333333333333,
+      "avgRounds85": 3.3733333333333335,
+      "avgRounds70": 3.864406779661017
+    },
+    {
+      "nan": 2,
+      "difficulty": "困难",
+      "kind": "single",
+      "level": 1,
+      "partySize": 1,
+      "enemies": [
+        {
+          "name": "刘洪",
+          "maxHp": 77,
+          "atk": 20,
+          "def": 6
+        }
+      ],
+      "allCorrectRounds": 3,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 0.9166666666666666,
+      "winRate85": 0.9966666666666667,
+      "winRate70": 0.9466666666666667,
+      "avgRounds85": 3.411371237458194,
+      "avgRounds70": 3.8380281690140845
+    },
+    {
+      "nan": 2,
+      "difficulty": "地狱",
+      "kind": "single",
+      "level": 1,
+      "partySize": 1,
+      "enemies": [
+        {
+          "name": "刘洪",
+          "maxHp": 110,
+          "atk": 28,
+          "def": 8
+        }
+      ],
+      "allCorrectRounds": 3,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 0.9,
+      "winRate85": 0.9733333333333334,
+      "winRate70": 0.8233333333333334,
+      "avgRounds85": 3.3184931506849313,
+      "avgRounds70": 3.5951417004048585
+    },
+    {
+      "nan": 3,
+      "difficulty": "基础",
+      "kind": "single",
+      "level": 1,
+      "partySize": 1,
+      "enemies": [
+        {
+          "name": "刘洪",
+          "maxHp": 57,
+          "atk": 15,
+          "def": 4
+        }
+      ],
+      "allCorrectRounds": 3,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 0.9333333333333333,
+      "winRate85": 1,
+      "winRate70": 0.98,
+      "avgRounds85": 3.4466666666666668,
+      "avgRounds70": 4.0646258503401365
+    },
+    {
+      "nan": 3,
+      "difficulty": "困难",
+      "kind": "single",
+      "level": 1,
+      "partySize": 1,
+      "enemies": [
+        {
+          "name": "刘洪",
+          "maxHp": 80,
+          "atk": 21,
+          "def": 6
+        }
+      ],
+      "allCorrectRounds": 3,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 0.9166666666666666,
+      "winRate85": 0.9966666666666667,
+      "winRate70": 0.94,
+      "avgRounds85": 3.4448160535117056,
+      "avgRounds70": 3.8297872340425534
+    },
+    {
+      "nan": 3,
+      "difficulty": "地狱",
+      "kind": "single",
+      "level": 1,
+      "partySize": 1,
+      "enemies": [
+        {
+          "name": "刘洪",
+          "maxHp": 114,
+          "atk": 30,
+          "def": 8
+        }
+      ],
+      "allCorrectRounds": 3,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 0.9,
+      "winRate85": 0.96,
+      "winRate70": 0.8266666666666667,
+      "avgRounds85": 3.3854166666666665,
+      "avgRounds70": 3.649193548387097
+    },
+    {
+      "nan": 4,
+      "difficulty": "基础",
+      "kind": "single",
+      "level": 2,
+      "partySize": 1,
+      "enemies": [
+        {
+          "name": "刘洪",
+          "maxHp": 67,
+          "atk": 18,
+          "def": 5
+        }
+      ],
+      "allCorrectRounds": 3,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 0.9411764705882353,
+      "winRate85": 1,
+      "winRate70": 0.9766666666666667,
+      "avgRounds85": 3.3466666666666667,
+      "avgRounds70": 3.9795221843003414
+    },
+    {
+      "nan": 4,
+      "difficulty": "困难",
+      "kind": "single",
+      "level": 2,
+      "partySize": 1,
+      "enemies": [
+        {
+          "name": "刘洪",
+          "maxHp": 94,
+          "atk": 26,
+          "def": 7
+        }
+      ],
+      "allCorrectRounds": 3,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 0.9264705882352942,
+      "winRate85": 1,
+      "winRate70": 0.9333333333333333,
+      "avgRounds85": 3.4266666666666667,
+      "avgRounds70": 4.025
+    },
+    {
+      "nan": 4,
+      "difficulty": "地狱",
+      "kind": "single",
+      "level": 2,
+      "partySize": 1,
+      "enemies": [
+        {
+          "name": "刘洪",
+          "maxHp": 134,
+          "atk": 36,
+          "def": 10
+        }
+      ],
+      "allCorrectRounds": 3,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 0.8970588235294118,
+      "winRate85": 0.9633333333333334,
+      "winRate70": 0.8466666666666667,
+      "avgRounds85": 3.370242214532872,
+      "avgRounds70": 3.6181102362204722
+    },
+    {
+      "nan": 5,
+      "difficulty": "基础",
+      "kind": "single",
+      "level": 2,
+      "partySize": 1,
+      "enemies": [
+        {
+          "name": "老虎",
+          "maxHp": 68,
+          "atk": 18,
+          "def": 5
+        }
+      ],
+      "allCorrectRounds": 3,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 0.9411764705882353,
+      "winRate85": 1,
+      "winRate70": 0.99,
+      "avgRounds85": 3.3833333333333333,
+      "avgRounds70": 4.026936026936027
+    },
+    {
+      "nan": 5,
+      "difficulty": "困难",
+      "kind": "single",
+      "level": 2,
+      "partySize": 1,
+      "enemies": [
+        {
+          "name": "老虎",
+          "maxHp": 96,
+          "atk": 26,
+          "def": 7
+        }
+      ],
+      "allCorrectRounds": 3,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 0.9264705882352942,
+      "winRate85": 0.9933333333333333,
+      "winRate70": 0.94,
+      "avgRounds85": 3.325503355704698,
+      "avgRounds70": 3.851063829787234
+    },
+    {
+      "nan": 5,
+      "difficulty": "地狱",
+      "kind": "single",
+      "level": 2,
+      "partySize": 1,
+      "enemies": [
+        {
+          "name": "老虎",
+          "maxHp": 136,
+          "atk": 36,
+          "def": 10
+        }
+      ],
+      "allCorrectRounds": 3,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 0.8970588235294118,
+      "winRate85": 0.9833333333333333,
+      "winRate70": 0.8433333333333334,
+      "avgRounds85": 3.4033898305084747,
+      "avgRounds70": 3.6126482213438735
+    },
+    {
+      "nan": 6,
+      "difficulty": "基础",
+      "kind": "single",
+      "level": 3,
+      "partySize": 1,
+      "enemies": [
+        {
+          "name": "寅将军",
+          "maxHp": 77,
+          "atk": 21,
+          "def": 6
+        }
+      ],
+      "allCorrectRounds": 3,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 0.9473684210526315,
+      "winRate85": 1,
+      "winRate70": 0.9733333333333334,
+      "avgRounds85": 3.3933333333333335,
+      "avgRounds70": 3.9794520547945207
+    },
+    {
+      "nan": 6,
+      "difficulty": "困难",
+      "kind": "single",
+      "level": 3,
+      "partySize": 1,
+      "enemies": [
+        {
+          "name": "寅将军",
+          "maxHp": 108,
+          "atk": 30,
+          "def": 9
+        }
+      ],
+      "allCorrectRounds": 3,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 0.9210526315789473,
+      "winRate85": 0.9966666666666667,
+      "winRate70": 0.9466666666666667,
+      "avgRounds85": 3.4782608695652173,
+      "avgRounds70": 4
+    },
+    {
+      "nan": 6,
+      "difficulty": "地狱",
+      "kind": "single",
+      "level": 3,
+      "partySize": 1,
+      "enemies": [
+        {
+          "name": "寅将军",
+          "maxHp": 154,
+          "atk": 42,
+          "def": 12
+        }
+      ],
+      "allCorrectRounds": 3,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 0.8947368421052632,
+      "winRate85": 0.9866666666666667,
+      "winRate70": 0.8033333333333333,
+      "avgRounds85": 3.4222972972972974,
+      "avgRounds70": 3.6431535269709543
+    },
+    {
+      "nan": 7,
+      "difficulty": "基础",
+      "kind": "single",
+      "level": 3,
+      "partySize": 1,
+      "enemies": [
+        {
+          "name": "老虎",
+          "maxHp": 80,
+          "atk": 21,
+          "def": 6
+        }
+      ],
+      "allCorrectRounds": 3,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 0.9473684210526315,
+      "winRate85": 1,
+      "winRate70": 0.98,
+      "avgRounds85": 3.43,
+      "avgRounds70": 3.989795918367347
+    },
+    {
+      "nan": 7,
+      "difficulty": "困难",
+      "kind": "single",
+      "level": 3,
+      "partySize": 1,
+      "enemies": [
+        {
+          "name": "老虎",
+          "maxHp": 112,
+          "atk": 30,
+          "def": 9
+        }
+      ],
+      "allCorrectRounds": 3,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 0.9210526315789473,
+      "winRate85": 1,
+      "winRate70": 0.91,
+      "avgRounds85": 3.4066666666666667,
+      "avgRounds70": 3.948717948717949
+    },
+    {
+      "nan": 7,
+      "difficulty": "地狱",
+      "kind": "single",
+      "level": 3,
+      "partySize": 1,
+      "enemies": [
+        {
+          "name": "老虎",
+          "maxHp": 160,
+          "atk": 42,
+          "def": 12
+        }
+      ],
+      "allCorrectRounds": 3,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 0.8947368421052632,
+      "winRate85": 0.98,
+      "winRate70": 0.8266666666666667,
+      "avgRounds85": 3.3537414965986394,
+      "avgRounds70": 3.592741935483871
+    },
+    {
+      "nan": 8,
+      "difficulty": "基础",
+      "kind": "single",
+      "level": 3,
+      "partySize": 1,
+      "enemies": [
+        {
+          "name": "孙悟空",
+          "maxHp": 82,
+          "atk": 22,
+          "def": 6
+        }
+      ],
+      "allCorrectRounds": 3,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 0.9473684210526315,
+      "winRate85": 1,
+      "winRate70": 0.9766666666666667,
+      "avgRounds85": 3.3466666666666667,
+      "avgRounds70": 4.156996587030717
+    },
+    {
+      "nan": 8,
+      "difficulty": "困难",
+      "kind": "single",
+      "level": 3,
+      "partySize": 1,
+      "enemies": [
+        {
+          "name": "孙悟空",
+          "maxHp": 115,
+          "atk": 31,
+          "def": 9
+        }
+      ],
+      "allCorrectRounds": 3,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 0.9210526315789473,
+      "winRate85": 0.9966666666666667,
+      "winRate70": 0.9333333333333333,
+      "avgRounds85": 3.4816053511705687,
+      "avgRounds70": 3.9357142857142855
+    },
+    {
+      "nan": 8,
+      "difficulty": "地狱",
+      "kind": "single",
+      "level": 3,
+      "partySize": 1,
+      "enemies": [
+        {
+          "name": "孙悟空",
+          "maxHp": 164,
+          "atk": 44,
+          "def": 12
+        }
+      ],
+      "allCorrectRounds": 3,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 0.8947368421052632,
+      "winRate85": 0.9833333333333333,
+      "winRate70": 0.83,
+      "avgRounds85": 3.457627118644068,
+      "avgRounds70": 3.606425702811245
+    },
+    {
+      "nan": 9,
+      "difficulty": "基础",
+      "kind": "single",
+      "level": 4,
+      "partySize": 2,
+      "enemies": [
+        {
+          "name": "白龙马",
+          "maxHp": 93,
+          "atk": 25,
+          "def": 7
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.7933333333333334,
+      "avgRounds70": 3.93
+    },
+    {
+      "nan": 9,
+      "difficulty": "困难",
+      "kind": "single",
+      "level": 4,
+      "partySize": 2,
+      "enemies": [
+        {
+          "name": "白龙马",
+          "maxHp": 131,
+          "atk": 35,
+          "def": 10
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 0.9933333333333333,
+      "winRate70": 0.9933333333333333,
+      "avgRounds85": 2.8523489932885906,
+      "avgRounds70": 3.771812080536913
+    },
+    {
+      "nan": 9,
+      "difficulty": "地狱",
+      "kind": "single",
+      "level": 4,
+      "partySize": 2,
+      "enemies": [
+        {
+          "name": "白龙马",
+          "maxHp": 186,
+          "atk": 50,
+          "def": 14
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 0.9966666666666667,
+      "winRate70": 0.9366666666666666,
+      "avgRounds85": 2.749163879598662,
+      "avgRounds70": 3.697508896797153
+    },
+    {
+      "nan": 10,
+      "difficulty": "基础",
+      "kind": "single",
+      "level": 4,
+      "partySize": 3,
+      "enemies": [
+        {
+          "name": "金池长老",
+          "maxHp": 94,
+          "atk": 25,
+          "def": 8
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.8866666666666667,
+      "avgRounds70": 3.6633333333333336
+    },
+    {
+      "nan": 10,
+      "difficulty": "困难",
+      "kind": "single",
+      "level": 4,
+      "partySize": 3,
+      "enemies": [
+        {
+          "name": "金池长老",
+          "maxHp": 132,
+          "atk": 35,
+          "def": 12
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.86,
+      "avgRounds70": 3.6866666666666665
+    },
+    {
+      "nan": 10,
+      "difficulty": "地狱",
+      "kind": "single",
+      "level": 4,
+      "partySize": 3,
+      "enemies": [
+        {
+          "name": "金池长老",
+          "maxHp": 188,
+          "atk": 50,
+          "def": 16
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9933333333333333,
+      "avgRounds85": 2.8866666666666667,
+      "avgRounds70": 3.7986577181208054
+    },
+    {
+      "nan": 11,
+      "difficulty": "基础",
+      "kind": "single",
+      "level": 5,
+      "partySize": 3,
+      "enemies": [
+        {
+          "name": "黑熊精",
+          "maxHp": 106,
+          "atk": 28,
+          "def": 8
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.8733333333333335,
+      "avgRounds70": 3.736666666666667
+    },
+    {
+      "nan": 11,
+      "difficulty": "困难",
+      "kind": "single",
+      "level": 5,
+      "partySize": 3,
+      "enemies": [
+        {
+          "name": "黑熊精",
+          "maxHp": 149,
+          "atk": 40,
+          "def": 12
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.9066666666666667,
+      "avgRounds70": 3.723333333333333
+    },
+    {
+      "nan": 11,
+      "difficulty": "地狱",
+      "kind": "single",
+      "level": 5,
+      "partySize": 3,
+      "enemies": [
+        {
+          "name": "黑熊精",
+          "maxHp": 212,
+          "atk": 56,
+          "def": 16
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9833333333333333,
+      "avgRounds85": 2.8966666666666665,
+      "avgRounds70": 3.7966101694915255
+    },
+    {
+      "nan": 12,
+      "difficulty": "基础",
+      "kind": "single",
+      "level": 5,
+      "partySize": 3,
+      "enemies": [
+        {
+          "name": "猪八戒",
+          "maxHp": 109,
+          "atk": 28,
+          "def": 8
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9966666666666667,
+      "avgRounds85": 2.8333333333333335,
+      "avgRounds70": 3.7926421404682276
+    },
+    {
+      "nan": 12,
+      "difficulty": "困难",
+      "kind": "single",
+      "level": 5,
+      "partySize": 3,
+      "enemies": [
+        {
+          "name": "猪八戒",
+          "maxHp": 153,
+          "atk": 40,
+          "def": 12
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9966666666666667,
+      "avgRounds85": 2.8966666666666665,
+      "avgRounds70": 3.782608695652174
+    },
+    {
+      "nan": 12,
+      "difficulty": "地狱",
+      "kind": "single",
+      "level": 5,
+      "partySize": 3,
+      "enemies": [
+        {
+          "name": "猪八戒",
+          "maxHp": 218,
+          "atk": 56,
+          "def": 16
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.99,
+      "avgRounds85": 2.86,
+      "avgRounds70": 3.7205387205387206
+    },
+    {
+      "nan": 13,
+      "difficulty": "基础",
+      "kind": "boss",
+      "level": 5,
+      "partySize": 4,
+      "enemies": [
+        {
+          "name": "黄风怪",
+          "maxHp": 111,
+          "atk": 30,
+          "def": 8
+        }
+      ],
+      "allCorrectRounds": 3,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 3.6866666666666665,
+      "avgRounds70": 4.953333333333333
+    },
+    {
+      "nan": 13,
+      "difficulty": "困难",
+      "kind": "boss",
+      "level": 5,
+      "partySize": 4,
+      "enemies": [
+        {
+          "name": "黄风怪",
+          "maxHp": 156,
+          "atk": 42,
+          "def": 12
+        }
+      ],
+      "allCorrectRounds": 3,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9933333333333333,
+      "avgRounds85": 3.68,
+      "avgRounds70": 5
+    },
+    {
+      "nan": 13,
+      "difficulty": "地狱",
+      "kind": "boss",
+      "level": 5,
+      "partySize": 4,
+      "enemies": [
+        {
+          "name": "黄风怪",
+          "maxHp": 222,
+          "atk": 60,
+          "def": 16
+        }
+      ],
+      "allCorrectRounds": 3,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 0.9966666666666667,
+      "winRate70": 0.9166666666666666,
+      "avgRounds85": 3.819397993311037,
+      "avgRounds70": 4.92
+    },
+    {
+      "nan": 14,
+      "difficulty": "基础",
+      "kind": "single",
+      "level": 6,
+      "partySize": 4,
+      "enemies": [
+        {
+          "name": "黄风怪",
+          "maxHp": 124,
+          "atk": 33,
+          "def": 10
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.74,
+      "avgRounds70": 3.6466666666666665
+    },
+    {
+      "nan": 14,
+      "difficulty": "困难",
+      "kind": "single",
+      "level": 6,
+      "partySize": 4,
+      "enemies": [
+        {
+          "name": "黄风怪",
+          "maxHp": 174,
+          "atk": 47,
+          "def": 14
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.84,
+      "avgRounds70": 3.6533333333333333
+    },
+    {
+      "nan": 14,
+      "difficulty": "地狱",
+      "kind": "single",
+      "level": 6,
+      "partySize": 4,
+      "enemies": [
+        {
+          "name": "黄风怪",
+          "maxHp": 248,
+          "atk": 66,
+          "def": 20
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9966666666666667,
+      "avgRounds85": 2.9366666666666665,
+      "avgRounds70": 3.7157190635451505
+    },
+    {
+      "nan": 15,
+      "difficulty": "基础",
+      "kind": "single",
+      "level": 6,
+      "partySize": 4,
+      "enemies": [
+        {
+          "name": "沙僧",
+          "maxHp": 125,
+          "atk": 33,
+          "def": 10
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.7933333333333334,
+      "avgRounds70": 3.59
+    },
+    {
+      "nan": 15,
+      "difficulty": "困难",
+      "kind": "single",
+      "level": 6,
+      "partySize": 4,
+      "enemies": [
+        {
+          "name": "沙僧",
+          "maxHp": 175,
+          "atk": 47,
+          "def": 14
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.79,
+      "avgRounds70": 3.6433333333333335
+    },
+    {
+      "nan": 15,
+      "difficulty": "地狱",
+      "kind": "single",
+      "level": 6,
+      "partySize": 4,
+      "enemies": [
+        {
+          "name": "沙僧",
+          "maxHp": 250,
+          "atk": 66,
+          "def": 20
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9966666666666667,
+      "avgRounds85": 2.8766666666666665,
+      "avgRounds70": 3.6755852842809364
+    },
+    {
+      "nan": 16,
+      "difficulty": "基础",
+      "kind": "single",
+      "level": 7,
+      "partySize": 4,
+      "enemies": [
+        {
+          "name": "沙僧",
+          "maxHp": 138,
+          "atk": 37,
+          "def": 11
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.8966666666666665,
+      "avgRounds70": 3.6566666666666667
+    },
+    {
+      "nan": 16,
+      "difficulty": "困难",
+      "kind": "single",
+      "level": 7,
+      "partySize": 4,
+      "enemies": [
+        {
+          "name": "沙僧",
+          "maxHp": 194,
+          "atk": 52,
+          "def": 16
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.796666666666667,
+      "avgRounds70": 3.5833333333333335
+    },
+    {
+      "nan": 16,
+      "difficulty": "地狱",
+      "kind": "single",
+      "level": 7,
+      "partySize": 4,
+      "enemies": [
+        {
+          "name": "沙僧",
+          "maxHp": 276,
+          "atk": 74,
+          "def": 22
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9933333333333333,
+      "avgRounds85": 2.8266666666666667,
+      "avgRounds70": 3.6946308724832213
+    },
+    {
+      "nan": 17,
+      "difficulty": "基础",
+      "kind": "multi",
+      "level": 7,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "黎山老母",
+          "maxHp": 142,
+          "atk": 37,
+          "def": 11
+        },
+        {
+          "name": "观音菩萨",
+          "maxHp": 142,
+          "atk": 37,
+          "def": 11
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 4.95,
+      "avgRounds70": 6.52
+    },
+    {
+      "nan": 17,
+      "difficulty": "困难",
+      "kind": "multi",
+      "level": 7,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "黎山老母",
+          "maxHp": 199,
+          "atk": 52,
+          "def": 16
+        },
+        {
+          "name": "观音菩萨",
+          "maxHp": 199,
+          "atk": 52,
+          "def": 16
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 4.91,
+      "avgRounds70": 6.516666666666667
+    },
+    {
+      "nan": 17,
+      "difficulty": "地狱",
+      "kind": "multi",
+      "level": 7,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "黎山老母",
+          "maxHp": 284,
+          "atk": 74,
+          "def": 22
+        },
+        {
+          "name": "观音菩萨",
+          "maxHp": 284,
+          "atk": 74,
+          "def": 22
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9466666666666667,
+      "avgRounds85": 5.03,
+      "avgRounds70": 6.563380281690141
+    },
+    {
+      "nan": 18,
+      "difficulty": "基础",
+      "kind": "multi",
+      "level": 7,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "镇元大仙",
+          "maxHp": 145,
+          "atk": 39,
+          "def": 12
+        },
+        {
+          "name": "清风",
+          "maxHp": 145,
+          "atk": 39,
+          "def": 12
+        },
+        {
+          "name": "明月",
+          "maxHp": 145,
+          "atk": 39,
+          "def": 12
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9966666666666667,
+      "avgRounds85": 6.993333333333333,
+      "avgRounds70": 9.351170568561873
+    },
+    {
+      "nan": 18,
+      "difficulty": "困难",
+      "kind": "multi",
+      "level": 7,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "镇元大仙",
+          "maxHp": 203,
+          "atk": 55,
+          "def": 17
+        },
+        {
+          "name": "清风",
+          "maxHp": 203,
+          "atk": 55,
+          "def": 17
+        },
+        {
+          "name": "明月",
+          "maxHp": 203,
+          "atk": 55,
+          "def": 17
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 0.9966666666666667,
+      "winRate70": 0.86,
+      "avgRounds85": 7.043478260869565,
+      "avgRounds70": 9.4031007751938
+    },
+    {
+      "nan": 18,
+      "difficulty": "地狱",
+      "kind": "multi",
+      "level": 7,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "镇元大仙",
+          "maxHp": 290,
+          "atk": 78,
+          "def": 24
+        },
+        {
+          "name": "清风",
+          "maxHp": 290,
+          "atk": 78,
+          "def": 24
+        },
+        {
+          "name": "明月",
+          "maxHp": 290,
+          "atk": 78,
+          "def": 24
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 0.9933333333333333,
+      "winRate70": 0.5266666666666666,
+      "avgRounds85": 7.167785234899329,
+      "avgRounds70": 9.139240506329115
+    },
+    {
+      "nan": 19,
+      "difficulty": "基础",
+      "kind": "multi",
+      "level": 8,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "观音菩萨",
+          "maxHp": 159,
+          "atk": 43,
+          "def": 13
+        },
+        {
+          "name": "镇元大仙",
+          "maxHp": 159,
+          "atk": 43,
+          "def": 13
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 4.83,
+      "avgRounds70": 6.426666666666667
+    },
+    {
+      "nan": 19,
+      "difficulty": "困难",
+      "kind": "multi",
+      "level": 8,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "观音菩萨",
+          "maxHp": 223,
+          "atk": 61,
+          "def": 19
+        },
+        {
+          "name": "镇元大仙",
+          "maxHp": 223,
+          "atk": 61,
+          "def": 19
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9966666666666667,
+      "avgRounds85": 4.99,
+      "avgRounds70": 6.6521739130434785
+    },
+    {
+      "nan": 19,
+      "difficulty": "地狱",
+      "kind": "multi",
+      "level": 8,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "观音菩萨",
+          "maxHp": 318,
+          "atk": 86,
+          "def": 26
+        },
+        {
+          "name": "镇元大仙",
+          "maxHp": 318,
+          "atk": 86,
+          "def": 26
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 0.99,
+      "winRate70": 0.92,
+      "avgRounds85": 4.875420875420875,
+      "avgRounds70": 6.434782608695652
+    },
+    {
+      "nan": 20,
+      "difficulty": "基础",
+      "kind": "boss",
+      "level": 8,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "白骨精",
+          "maxHp": 161,
+          "atk": 43,
+          "def": 13
+        }
+      ],
+      "allCorrectRounds": 3,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 3.65,
+      "avgRounds70": 4.95
+    },
+    {
+      "nan": 20,
+      "difficulty": "困难",
+      "kind": "boss",
+      "level": 8,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "白骨精",
+          "maxHp": 226,
+          "atk": 61,
+          "def": 19
+        }
+      ],
+      "allCorrectRounds": 3,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 3.6766666666666667,
+      "avgRounds70": 4.76
+    },
+    {
+      "nan": 20,
+      "difficulty": "地狱",
+      "kind": "boss",
+      "level": 8,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "白骨精",
+          "maxHp": 322,
+          "atk": 86,
+          "def": 26
+        }
+      ],
+      "allCorrectRounds": 3,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9833333333333333,
+      "avgRounds85": 3.7666666666666666,
+      "avgRounds70": 5.027118644067796
+    },
+    {
+      "nan": 21,
+      "difficulty": "基础",
+      "kind": "multi",
+      "level": 9,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "黄袍怪",
+          "maxHp": 175,
+          "atk": 47,
+          "def": 14
+        },
+        {
+          "name": "百花羞",
+          "maxHp": 175,
+          "atk": 47,
+          "def": 14
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 4.93,
+      "avgRounds70": 6.506666666666667
+    },
+    {
+      "nan": 21,
+      "difficulty": "困难",
+      "kind": "multi",
+      "level": 9,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "黄袍怪",
+          "maxHp": 245,
+          "atk": 66,
+          "def": 20
+        },
+        {
+          "name": "百花羞",
+          "maxHp": 245,
+          "atk": 66,
+          "def": 20
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.99,
+      "avgRounds85": 4.866666666666666,
+      "avgRounds70": 6.64983164983165
+    },
+    {
+      "nan": 21,
+      "difficulty": "地狱",
+      "kind": "multi",
+      "level": 9,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "黄袍怪",
+          "maxHp": 350,
+          "atk": 94,
+          "def": 28
+        },
+        {
+          "name": "百花羞",
+          "maxHp": 350,
+          "atk": 94,
+          "def": 28
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 0.9966666666666667,
+      "winRate70": 0.96,
+      "avgRounds85": 4.9799331103678925,
+      "avgRounds70": 6.545138888888889
+    },
+    {
+      "nan": 22,
+      "difficulty": "基础",
+      "kind": "multi",
+      "level": 9,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "百花羞",
+          "maxHp": 179,
+          "atk": 49,
+          "def": 14
+        },
+        {
+          "name": "黄袍怪",
+          "maxHp": 179,
+          "atk": 49,
+          "def": 14
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 4.98,
+      "avgRounds70": 6.61
+    },
+    {
+      "nan": 22,
+      "difficulty": "困难",
+      "kind": "multi",
+      "level": 9,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "百花羞",
+          "maxHp": 251,
+          "atk": 69,
+          "def": 20
+        },
+        {
+          "name": "黄袍怪",
+          "maxHp": 251,
+          "atk": 69,
+          "def": 20
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 4.903333333333333,
+      "avgRounds70": 6.713333333333333
+    },
+    {
+      "nan": 22,
+      "difficulty": "地狱",
+      "kind": "multi",
+      "level": 9,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "百花羞",
+          "maxHp": 358,
+          "atk": 98,
+          "def": 28
+        },
+        {
+          "name": "黄袍怪",
+          "maxHp": 358,
+          "atk": 98,
+          "def": 28
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9266666666666666,
+      "avgRounds85": 5.04,
+      "avgRounds70": 6.58273381294964
+    },
+    {
+      "nan": 23,
+      "difficulty": "基础",
+      "kind": "multi",
+      "level": 9,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "黄袍怪",
+          "maxHp": 183,
+          "atk": 49,
+          "def": 15
+        },
+        {
+          "name": "百花羞",
+          "maxHp": 183,
+          "atk": 49,
+          "def": 15
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 4.866666666666666,
+      "avgRounds70": 6.496666666666667
+    },
+    {
+      "nan": 23,
+      "difficulty": "困难",
+      "kind": "multi",
+      "level": 9,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "黄袍怪",
+          "maxHp": 257,
+          "atk": 69,
+          "def": 21
+        },
+        {
+          "name": "百花羞",
+          "maxHp": 257,
+          "atk": 69,
+          "def": 21
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.99,
+      "avgRounds85": 4.85,
+      "avgRounds70": 6.622895622895623
+    },
+    {
+      "nan": 23,
+      "difficulty": "地狱",
+      "kind": "multi",
+      "level": 9,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "黄袍怪",
+          "maxHp": 366,
+          "atk": 98,
+          "def": 30
+        },
+        {
+          "name": "百花羞",
+          "maxHp": 366,
+          "atk": 98,
+          "def": 30
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9366666666666666,
+      "avgRounds85": 5.023333333333333,
+      "avgRounds70": 6.669039145907473
+    },
+    {
+      "nan": 24,
+      "difficulty": "基础",
+      "kind": "multi",
+      "level": 10,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "金角大王",
+          "maxHp": 198,
+          "atk": 54,
+          "def": 16
+        },
+        {
+          "name": "银角大王",
+          "maxHp": 198,
+          "atk": 54,
+          "def": 16
+        },
+        {
+          "name": "太上老君",
+          "maxHp": 198,
+          "atk": 54,
+          "def": 16
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9966666666666667,
+      "avgRounds85": 7.1066666666666665,
+      "avgRounds70": 9.491638795986622
+    },
+    {
+      "nan": 24,
+      "difficulty": "困难",
+      "kind": "multi",
+      "level": 10,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "金角大王",
+          "maxHp": 278,
+          "atk": 76,
+          "def": 23
+        },
+        {
+          "name": "银角大王",
+          "maxHp": 278,
+          "atk": 76,
+          "def": 23
+        },
+        {
+          "name": "太上老君",
+          "maxHp": 278,
+          "atk": 76,
+          "def": 23
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.91,
+      "avgRounds85": 7.1,
+      "avgRounds70": 9.27838827838828
+    },
+    {
+      "nan": 24,
+      "difficulty": "地狱",
+      "kind": "multi",
+      "level": 10,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "金角大王",
+          "maxHp": 396,
+          "atk": 108,
+          "def": 32
+        },
+        {
+          "name": "银角大王",
+          "maxHp": 396,
+          "atk": 108,
+          "def": 32
+        },
+        {
+          "name": "太上老君",
+          "maxHp": 396,
+          "atk": 108,
+          "def": 32
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 0.9833333333333333,
+      "winRate70": 0.47333333333333333,
+      "avgRounds85": 7.128813559322034,
+      "avgRounds70": 9.492957746478874
+    },
+    {
+      "nan": 25,
+      "difficulty": "基础",
+      "kind": "multi",
+      "level": 10,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "银角大王",
+          "maxHp": 200,
+          "atk": 54,
+          "def": 16
+        },
+        {
+          "name": "金角大王",
+          "maxHp": 200,
+          "atk": 54,
+          "def": 16
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 4.8966666666666665,
+      "avgRounds70": 6.623333333333333
+    },
+    {
+      "nan": 25,
+      "difficulty": "困难",
+      "kind": "multi",
+      "level": 10,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "银角大王",
+          "maxHp": 280,
+          "atk": 76,
+          "def": 23
+        },
+        {
+          "name": "金角大王",
+          "maxHp": 280,
+          "atk": 76,
+          "def": 23
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9966666666666667,
+      "avgRounds85": 4.87,
+      "avgRounds70": 6.511705685618729
+    },
+    {
+      "nan": 25,
+      "difficulty": "地狱",
+      "kind": "multi",
+      "level": 10,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "银角大王",
+          "maxHp": 400,
+          "atk": 108,
+          "def": 32
+        },
+        {
+          "name": "金角大王",
+          "maxHp": 400,
+          "atk": 108,
+          "def": 32
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9333333333333333,
+      "avgRounds85": 4.9366666666666665,
+      "avgRounds70": 6.664285714285715
+    },
+    {
+      "nan": 26,
+      "difficulty": "基础",
+      "kind": "multi",
+      "level": 11,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "青狮精",
+          "maxHp": 216,
+          "atk": 58,
+          "def": 17
+        },
+        {
+          "name": "乌鸡国王",
+          "maxHp": 216,
+          "atk": 58,
+          "def": 17
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 4.9,
+      "avgRounds70": 6.583333333333333
+    },
+    {
+      "nan": 26,
+      "difficulty": "困难",
+      "kind": "multi",
+      "level": 11,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "青狮精",
+          "maxHp": 303,
+          "atk": 82,
+          "def": 24
+        },
+        {
+          "name": "乌鸡国王",
+          "maxHp": 303,
+          "atk": 82,
+          "def": 24
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9966666666666667,
+      "avgRounds85": 4.95,
+      "avgRounds70": 6.491638795986622
+    },
+    {
+      "nan": 26,
+      "difficulty": "地狱",
+      "kind": "multi",
+      "level": 11,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "青狮精",
+          "maxHp": 432,
+          "atk": 116,
+          "def": 34
+        },
+        {
+          "name": "乌鸡国王",
+          "maxHp": 432,
+          "atk": 116,
+          "def": 34
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 0.9933333333333333,
+      "winRate70": 0.93,
+      "avgRounds85": 4.953020134228188,
+      "avgRounds70": 6.426523297491039
+    },
+    {
+      "nan": 27,
+      "difficulty": "基础",
+      "kind": "multi",
+      "level": 11,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "文殊菩萨",
+          "maxHp": 221,
+          "atk": 60,
+          "def": 18
+        },
+        {
+          "name": "青狮精",
+          "maxHp": 221,
+          "atk": 60,
+          "def": 18
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 4.94,
+      "avgRounds70": 6.41
+    },
+    {
+      "nan": 27,
+      "difficulty": "困难",
+      "kind": "multi",
+      "level": 11,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "文殊菩萨",
+          "maxHp": 310,
+          "atk": 84,
+          "def": 26
+        },
+        {
+          "name": "青狮精",
+          "maxHp": 310,
+          "atk": 84,
+          "def": 26
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.99,
+      "avgRounds85": 4.966666666666667,
+      "avgRounds70": 6.5993265993265995
+    },
+    {
+      "nan": 27,
+      "difficulty": "地狱",
+      "kind": "multi",
+      "level": 11,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "文殊菩萨",
+          "maxHp": 442,
+          "atk": 120,
+          "def": 36
+        },
+        {
+          "name": "青狮精",
+          "maxHp": 442,
+          "atk": 120,
+          "def": 36
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 0.9966666666666667,
+      "winRate70": 0.8833333333333333,
+      "avgRounds85": 5.070234113712375,
+      "avgRounds70": 6.535849056603774
+    },
+    {
+      "nan": 28,
+      "difficulty": "基础",
+      "kind": "multi",
+      "level": 11,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "红孩儿",
+          "maxHp": 225,
+          "atk": 60,
+          "def": 18
+        },
+        {
+          "name": "牛魔王",
+          "maxHp": 225,
+          "atk": 60,
+          "def": 18
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 4.93,
+      "avgRounds70": 6.733333333333333
+    },
+    {
+      "nan": 28,
+      "difficulty": "困难",
+      "kind": "multi",
+      "level": 11,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "红孩儿",
+          "maxHp": 315,
+          "atk": 84,
+          "def": 26
+        },
+        {
+          "name": "牛魔王",
+          "maxHp": 315,
+          "atk": 84,
+          "def": 26
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.99,
+      "avgRounds85": 4.986666666666666,
+      "avgRounds70": 6.64983164983165
+    },
+    {
+      "nan": 28,
+      "difficulty": "地狱",
+      "kind": "multi",
+      "level": 11,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "红孩儿",
+          "maxHp": 450,
+          "atk": 120,
+          "def": 36
+        },
+        {
+          "name": "牛魔王",
+          "maxHp": 450,
+          "atk": 120,
+          "def": 36
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9166666666666666,
+      "avgRounds85": 4.966666666666667,
+      "avgRounds70": 6.505454545454546
+    },
+    {
+      "nan": 29,
+      "difficulty": "基础",
+      "kind": "multi",
+      "level": 12,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "红孩儿",
+          "maxHp": 239,
+          "atk": 66,
+          "def": 19
+        },
+        {
+          "name": "牛魔王",
+          "maxHp": 239,
+          "atk": 66,
+          "def": 19
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 4.96,
+      "avgRounds70": 6.726666666666667
+    },
+    {
+      "nan": 29,
+      "difficulty": "困难",
+      "kind": "multi",
+      "level": 12,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "红孩儿",
+          "maxHp": 335,
+          "atk": 93,
+          "def": 27
+        },
+        {
+          "name": "牛魔王",
+          "maxHp": 335,
+          "atk": 93,
+          "def": 27
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.99,
+      "avgRounds85": 4.983333333333333,
+      "avgRounds70": 6.609427609427609
+    },
+    {
+      "nan": 29,
+      "difficulty": "地狱",
+      "kind": "multi",
+      "level": 12,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "红孩儿",
+          "maxHp": 478,
+          "atk": 132,
+          "def": 38
+        },
+        {
+          "name": "牛魔王",
+          "maxHp": 478,
+          "atk": 132,
+          "def": 38
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9166666666666666,
+      "avgRounds85": 4.98,
+      "avgRounds70": 6.669090909090909
+    },
+    {
+      "nan": 30,
+      "difficulty": "基础",
+      "kind": "boss",
+      "level": 12,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "红孩儿",
+          "maxHp": 244,
+          "atk": 66,
+          "def": 19
+        }
+      ],
+      "allCorrectRounds": 3,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 3.73,
+      "avgRounds70": 5.006666666666667
+    },
+    {
+      "nan": 30,
+      "difficulty": "困难",
+      "kind": "boss",
+      "level": 12,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "红孩儿",
+          "maxHp": 342,
+          "atk": 93,
+          "def": 27
+        }
+      ],
+      "allCorrectRounds": 3,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9966666666666667,
+      "avgRounds85": 3.7533333333333334,
+      "avgRounds70": 5.073578595317726
+    },
+    {
+      "nan": 30,
+      "difficulty": "地狱",
+      "kind": "boss",
+      "level": 12,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "红孩儿",
+          "maxHp": 488,
+          "atk": 132,
+          "def": 38
+        }
+      ],
+      "allCorrectRounds": 3,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9466666666666667,
+      "avgRounds85": 3.7666666666666666,
+      "avgRounds70": 5.042253521126761
+    },
+    {
+      "nan": 31,
+      "difficulty": "基础",
+      "kind": "multi",
+      "level": 13,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "观音菩萨",
+          "maxHp": 262,
+          "atk": 71,
+          "def": 22
+        },
+        {
+          "name": "红孩儿",
+          "maxHp": 262,
+          "atk": 71,
+          "def": 22
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 4.953333333333333,
+      "avgRounds70": 6.523333333333333
+    },
+    {
+      "nan": 31,
+      "difficulty": "困难",
+      "kind": "multi",
+      "level": 13,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "观音菩萨",
+          "maxHp": 367,
+          "atk": 100,
+          "def": 31
+        },
+        {
+          "name": "红孩儿",
+          "maxHp": 367,
+          "atk": 100,
+          "def": 31
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 5.016666666666667,
+      "avgRounds70": 6.75
+    },
+    {
+      "nan": 31,
+      "difficulty": "地狱",
+      "kind": "multi",
+      "level": 13,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "观音菩萨",
+          "maxHp": 524,
+          "atk": 142,
+          "def": 44
+        },
+        {
+          "name": "红孩儿",
+          "maxHp": 524,
+          "atk": 142,
+          "def": 44
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 0.9966666666666667,
+      "winRate70": 0.9066666666666666,
+      "avgRounds85": 4.949832775919733,
+      "avgRounds70": 6.6838235294117645
+    },
+    {
+      "nan": 32,
+      "difficulty": "基础",
+      "kind": "multi",
+      "level": 13,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "小鼍龙",
+          "maxHp": 266,
+          "atk": 73,
+          "def": 22
+        },
+        {
+          "name": "摩昂太子",
+          "maxHp": 266,
+          "atk": 73,
+          "def": 22
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 4.86,
+      "avgRounds70": 6.54
+    },
+    {
+      "nan": 32,
+      "difficulty": "困难",
+      "kind": "multi",
+      "level": 13,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "小鼍龙",
+          "maxHp": 373,
+          "atk": 103,
+          "def": 31
+        },
+        {
+          "name": "摩昂太子",
+          "maxHp": 373,
+          "atk": 103,
+          "def": 31
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9966666666666667,
+      "avgRounds85": 5.02,
+      "avgRounds70": 6.698996655518394
+    },
+    {
+      "nan": 32,
+      "difficulty": "地狱",
+      "kind": "multi",
+      "level": 13,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "小鼍龙",
+          "maxHp": 532,
+          "atk": 146,
+          "def": 44
+        },
+        {
+          "name": "摩昂太子",
+          "maxHp": 532,
+          "atk": 146,
+          "def": 44
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 0.9966666666666667,
+      "winRate70": 0.9366666666666666,
+      "avgRounds85": 4.916387959866221,
+      "avgRounds70": 6.672597864768683
+    },
+    {
+      "nan": 33,
+      "difficulty": "基础",
+      "kind": "multi",
+      "level": 13,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "虎力大仙",
+          "maxHp": 271,
+          "atk": 73,
+          "def": 22
+        },
+        {
+          "name": "鹿力大仙",
+          "maxHp": 271,
+          "atk": 73,
+          "def": 22
+        },
+        {
+          "name": "羊力大仙",
+          "maxHp": 271,
+          "atk": 73,
+          "def": 22
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9833333333333333,
+      "avgRounds85": 7.07,
+      "avgRounds70": 9.596610169491525
+    },
+    {
+      "nan": 33,
+      "difficulty": "困难",
+      "kind": "multi",
+      "level": 13,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "虎力大仙",
+          "maxHp": 380,
+          "atk": 103,
+          "def": 31
+        },
+        {
+          "name": "鹿力大仙",
+          "maxHp": 380,
+          "atk": 103,
+          "def": 31
+        },
+        {
+          "name": "羊力大仙",
+          "maxHp": 380,
+          "atk": 103,
+          "def": 31
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.86,
+      "avgRounds85": 7.1,
+      "avgRounds70": 9.643410852713178
+    },
+    {
+      "nan": 33,
+      "difficulty": "地狱",
+      "kind": "multi",
+      "level": 13,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "虎力大仙",
+          "maxHp": 542,
+          "atk": 146,
+          "def": 44
+        },
+        {
+          "name": "鹿力大仙",
+          "maxHp": 542,
+          "atk": 146,
+          "def": 44
+        },
+        {
+          "name": "羊力大仙",
+          "maxHp": 542,
+          "atk": 146,
+          "def": 44
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 0.9766666666666667,
+      "winRate70": 0.5433333333333333,
+      "avgRounds85": 7.163822525597269,
+      "avgRounds70": 9.631901840490798
+    },
+    {
+      "nan": 34,
+      "difficulty": "基础",
+      "kind": "multi",
+      "level": 14,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "鹿力大仙",
+          "maxHp": 287,
+          "atk": 79,
+          "def": 23
+        },
+        {
+          "name": "羊力大仙",
+          "maxHp": 287,
+          "atk": 79,
+          "def": 23
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 4.87,
+      "avgRounds70": 6.553333333333334
+    },
+    {
+      "nan": 34,
+      "difficulty": "困难",
+      "kind": "multi",
+      "level": 14,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "鹿力大仙",
+          "maxHp": 402,
+          "atk": 111,
+          "def": 33
+        },
+        {
+          "name": "羊力大仙",
+          "maxHp": 402,
+          "atk": 111,
+          "def": 33
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9966666666666667,
+      "avgRounds85": 4.996666666666667,
+      "avgRounds70": 6.722408026755853
+    },
+    {
+      "nan": 34,
+      "difficulty": "地狱",
+      "kind": "multi",
+      "level": 14,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "鹿力大仙",
+          "maxHp": 574,
+          "atk": 158,
+          "def": 46
+        },
+        {
+          "name": "羊力大仙",
+          "maxHp": 574,
+          "atk": 158,
+          "def": 46
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9433333333333334,
+      "avgRounds85": 5.01,
+      "avgRounds70": 6.568904593639576
+    },
+    {
+      "nan": 35,
+      "difficulty": "基础",
+      "kind": "single",
+      "level": 14,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "车迟国王",
+          "maxHp": 292,
+          "atk": 79,
+          "def": 25
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.8733333333333335,
+      "avgRounds70": 3.6533333333333333
+    },
+    {
+      "nan": 35,
+      "difficulty": "困难",
+      "kind": "single",
+      "level": 14,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "车迟国王",
+          "maxHp": 409,
+          "atk": 111,
+          "def": 35
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.86,
+      "avgRounds70": 3.6233333333333335
+    },
+    {
+      "nan": 35,
+      "difficulty": "地狱",
+      "kind": "single",
+      "level": 14,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "车迟国王",
+          "maxHp": 584,
+          "atk": 158,
+          "def": 50
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.99,
+      "avgRounds85": 2.81,
+      "avgRounds70": 3.531986531986532
+    },
+    {
+      "nan": 36,
+      "difficulty": "基础",
+      "kind": "multi",
+      "level": 15,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "灵感大王",
+          "maxHp": 311,
+          "atk": 85,
+          "def": 26
+        },
+        {
+          "name": "陈关保",
+          "maxHp": 311,
+          "atk": 85,
+          "def": 26
+        },
+        {
+          "name": "一秤金",
+          "maxHp": 311,
+          "atk": 85,
+          "def": 26
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.99,
+      "avgRounds85": 7.18,
+      "avgRounds70": 9.663299663299663
+    },
+    {
+      "nan": 36,
+      "difficulty": "困难",
+      "kind": "multi",
+      "level": 15,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "灵感大王",
+          "maxHp": 436,
+          "atk": 119,
+          "def": 37
+        },
+        {
+          "name": "陈关保",
+          "maxHp": 436,
+          "atk": 119,
+          "def": 37
+        },
+        {
+          "name": "一秤金",
+          "maxHp": 436,
+          "atk": 119,
+          "def": 37
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.91,
+      "avgRounds85": 7.0633333333333335,
+      "avgRounds70": 9.443223443223443
+    },
+    {
+      "nan": 36,
+      "difficulty": "地狱",
+      "kind": "multi",
+      "level": 15,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "灵感大王",
+          "maxHp": 622,
+          "atk": 170,
+          "def": 52
+        },
+        {
+          "name": "陈关保",
+          "maxHp": 622,
+          "atk": 170,
+          "def": 52
+        },
+        {
+          "name": "一秤金",
+          "maxHp": 622,
+          "atk": 170,
+          "def": 52
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 0.98,
+      "winRate70": 0.5566666666666666,
+      "avgRounds85": 7.183673469387755,
+      "avgRounds70": 9.341317365269461
+    },
+    {
+      "nan": 37,
+      "difficulty": "基础",
+      "kind": "single",
+      "level": 15,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "灵感大王",
+          "maxHp": 317,
+          "atk": 87,
+          "def": 26
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.763333333333333,
+      "avgRounds70": 3.5
+    },
+    {
+      "nan": 37,
+      "difficulty": "困难",
+      "kind": "single",
+      "level": 15,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "灵感大王",
+          "maxHp": 444,
+          "atk": 122,
+          "def": 37
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.8433333333333333,
+      "avgRounds70": 3.6566666666666667
+    },
+    {
+      "nan": 37,
+      "difficulty": "地狱",
+      "kind": "single",
+      "level": 15,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "灵感大王",
+          "maxHp": 634,
+          "atk": 174,
+          "def": 52
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.9033333333333333,
+      "avgRounds70": 3.6133333333333333
+    },
+    {
+      "nan": 38,
+      "difficulty": "基础",
+      "kind": "multi",
+      "level": 15,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "观音菩萨",
+          "maxHp": 322,
+          "atk": 87,
+          "def": 26
+        },
+        {
+          "name": "灵感大王",
+          "maxHp": 322,
+          "atk": 87,
+          "def": 26
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 5.003333333333333,
+      "avgRounds70": 6.68
+    },
+    {
+      "nan": 38,
+      "difficulty": "困难",
+      "kind": "multi",
+      "level": 15,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "观音菩萨",
+          "maxHp": 451,
+          "atk": 122,
+          "def": 37
+        },
+        {
+          "name": "灵感大王",
+          "maxHp": 451,
+          "atk": 122,
+          "def": 37
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9933333333333333,
+      "avgRounds85": 4.883333333333334,
+      "avgRounds70": 6.593959731543624
+    },
+    {
+      "nan": 38,
+      "difficulty": "地狱",
+      "kind": "multi",
+      "level": 15,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "观音菩萨",
+          "maxHp": 644,
+          "atk": 174,
+          "def": 52
+        },
+        {
+          "name": "灵感大王",
+          "maxHp": 644,
+          "atk": 174,
+          "def": 52
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.8966666666666666,
+      "avgRounds85": 5,
+      "avgRounds70": 6.609665427509293
+    },
+    {
+      "nan": 39,
+      "difficulty": "基础",
+      "kind": "multi",
+      "level": 16,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "青牛精",
+          "maxHp": 339,
+          "atk": 93,
+          "def": 29
+        },
+        {
+          "name": "太上老君",
+          "maxHp": 339,
+          "atk": 93,
+          "def": 29
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 5.006666666666667,
+      "avgRounds70": 6.623333333333333
+    },
+    {
+      "nan": 39,
+      "difficulty": "困难",
+      "kind": "multi",
+      "level": 16,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "青牛精",
+          "maxHp": 475,
+          "atk": 131,
+          "def": 41
+        },
+        {
+          "name": "太上老君",
+          "maxHp": 475,
+          "atk": 131,
+          "def": 41
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9733333333333334,
+      "avgRounds85": 5.043333333333333,
+      "avgRounds70": 6.571917808219178
+    },
+    {
+      "nan": 39,
+      "difficulty": "地狱",
+      "kind": "multi",
+      "level": 16,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "青牛精",
+          "maxHp": 678,
+          "atk": 186,
+          "def": 58
+        },
+        {
+          "name": "太上老君",
+          "maxHp": 678,
+          "atk": 186,
+          "def": 58
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.93,
+      "avgRounds85": 4.946666666666666,
+      "avgRounds70": 6.534050179211469
+    },
+    {
+      "nan": 40,
+      "difficulty": "基础",
+      "kind": "boss",
+      "level": 16,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "青牛精",
+          "maxHp": 345,
+          "atk": 93,
+          "def": 29
+        },
+        {
+          "name": "哪吒",
+          "maxHp": 345,
+          "atk": 93,
+          "def": 29
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 7.05,
+      "avgRounds70": 9.413333333333334
+    },
+    {
+      "nan": 40,
+      "difficulty": "困难",
+      "kind": "boss",
+      "level": 16,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "青牛精",
+          "maxHp": 483,
+          "atk": 131,
+          "def": 41
+        },
+        {
+          "name": "哪吒",
+          "maxHp": 483,
+          "atk": 131,
+          "def": 41
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.97,
+      "avgRounds85": 7.08,
+      "avgRounds70": 9.450171821305842
+    },
+    {
+      "nan": 40,
+      "difficulty": "地狱",
+      "kind": "boss",
+      "level": 16,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "青牛精",
+          "maxHp": 690,
+          "atk": 186,
+          "def": 58
+        },
+        {
+          "name": "哪吒",
+          "maxHp": 690,
+          "atk": 186,
+          "def": 58
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.7966666666666666,
+      "avgRounds85": 7.083333333333333,
+      "avgRounds70": 9.460251046025105
+    },
+    {
+      "nan": 41,
+      "difficulty": "基础",
+      "kind": "multi",
+      "level": 17,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "太上老君",
+          "maxHp": 365,
+          "atk": 99,
+          "def": 30
+        },
+        {
+          "name": "青牛精",
+          "maxHp": 365,
+          "atk": 99,
+          "def": 30
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 4.9366666666666665,
+      "avgRounds70": 6.6066666666666665
+    },
+    {
+      "nan": 41,
+      "difficulty": "困难",
+      "kind": "multi",
+      "level": 17,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "太上老君",
+          "maxHp": 511,
+          "atk": 139,
+          "def": 42
+        },
+        {
+          "name": "青牛精",
+          "maxHp": 511,
+          "atk": 139,
+          "def": 42
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9966666666666667,
+      "avgRounds85": 4.926666666666667,
+      "avgRounds70": 6.7324414715719065
+    },
+    {
+      "nan": 41,
+      "difficulty": "地狱",
+      "kind": "multi",
+      "level": 17,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "太上老君",
+          "maxHp": 730,
+          "atk": 198,
+          "def": 60
+        },
+        {
+          "name": "青牛精",
+          "maxHp": 730,
+          "atk": 198,
+          "def": 60
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 0.9966666666666667,
+      "winRate70": 0.9166666666666666,
+      "avgRounds85": 5.003344481605351,
+      "avgRounds70": 6.636363636363637
+    },
+    {
+      "nan": 42,
+      "difficulty": "基础",
+      "kind": "single",
+      "level": 17,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "如意真仙",
+          "maxHp": 371,
+          "atk": 102,
+          "def": 30
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.9033333333333333,
+      "avgRounds70": 3.6733333333333333
+    },
+    {
+      "nan": 42,
+      "difficulty": "困难",
+      "kind": "single",
+      "level": 17,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "如意真仙",
+          "maxHp": 520,
+          "atk": 143,
+          "def": 42
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.7866666666666666,
+      "avgRounds70": 3.66
+    },
+    {
+      "nan": 42,
+      "difficulty": "地狱",
+      "kind": "single",
+      "level": 17,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "如意真仙",
+          "maxHp": 742,
+          "atk": 204,
+          "def": 60
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.8733333333333335,
+      "avgRounds70": 3.6166666666666667
+    },
+    {
+      "nan": 43,
+      "difficulty": "基础",
+      "kind": "multi",
+      "level": 17,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "女儿国国王",
+          "maxHp": 377,
+          "atk": 102,
+          "def": 30
+        },
+        {
+          "name": "蝎子精",
+          "maxHp": 377,
+          "atk": 102,
+          "def": 30
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 4.91,
+      "avgRounds70": 6.696666666666666
+    },
+    {
+      "nan": 43,
+      "difficulty": "困难",
+      "kind": "multi",
+      "level": 17,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "女儿国国王",
+          "maxHp": 528,
+          "atk": 143,
+          "def": 42
+        },
+        {
+          "name": "蝎子精",
+          "maxHp": 528,
+          "atk": 143,
+          "def": 42
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9866666666666667,
+      "avgRounds85": 5,
+      "avgRounds70": 6.587837837837838
+    },
+    {
+      "nan": 43,
+      "difficulty": "地狱",
+      "kind": "multi",
+      "level": 17,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "女儿国国王",
+          "maxHp": 754,
+          "atk": 204,
+          "def": 60
+        },
+        {
+          "name": "蝎子精",
+          "maxHp": 754,
+          "atk": 204,
+          "def": 60
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9033333333333333,
+      "avgRounds85": 4.96,
+      "avgRounds70": 6.715867158671586
+    },
+    {
+      "nan": 44,
+      "difficulty": "基础",
+      "kind": "multi",
+      "level": 18,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "蝎子精",
+          "maxHp": 396,
+          "atk": 108,
+          "def": 34
+        },
+        {
+          "name": "昴日星官",
+          "maxHp": 396,
+          "atk": 108,
+          "def": 34
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 5.053333333333334,
+      "avgRounds70": 6.68
+    },
+    {
+      "nan": 44,
+      "difficulty": "困难",
+      "kind": "multi",
+      "level": 18,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "蝎子精",
+          "maxHp": 555,
+          "atk": 152,
+          "def": 48
+        },
+        {
+          "name": "昴日星官",
+          "maxHp": 555,
+          "atk": 152,
+          "def": 48
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.99,
+      "avgRounds85": 5.01,
+      "avgRounds70": 6.730639730639731
+    },
+    {
+      "nan": 44,
+      "difficulty": "地狱",
+      "kind": "multi",
+      "level": 18,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "蝎子精",
+          "maxHp": 792,
+          "atk": 216,
+          "def": 68
+        },
+        {
+          "name": "昴日星官",
+          "maxHp": 792,
+          "atk": 216,
+          "def": 68
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9,
+      "avgRounds85": 5,
+      "avgRounds70": 6.6
+    },
+    {
+      "nan": 45,
+      "difficulty": "基础",
+      "kind": "multi",
+      "level": 18,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "六耳猕猴",
+          "maxHp": 402,
+          "atk": 108,
+          "def": 34
+        },
+        {
+          "name": "如来佛祖",
+          "maxHp": 402,
+          "atk": 108,
+          "def": 34
+        },
+        {
+          "name": "谛听",
+          "maxHp": 402,
+          "atk": 108,
+          "def": 34
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.99,
+      "avgRounds85": 7.213333333333333,
+      "avgRounds70": 9.683501683501683
+    },
+    {
+      "nan": 45,
+      "difficulty": "困难",
+      "kind": "multi",
+      "level": 18,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "六耳猕猴",
+          "maxHp": 563,
+          "atk": 152,
+          "def": 48
+        },
+        {
+          "name": "如来佛祖",
+          "maxHp": 563,
+          "atk": 152,
+          "def": 48
+        },
+        {
+          "name": "谛听",
+          "maxHp": 563,
+          "atk": 152,
+          "def": 48
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.8666666666666667,
+      "avgRounds85": 7.213333333333333,
+      "avgRounds70": 9.680769230769231
+    },
+    {
+      "nan": 45,
+      "difficulty": "地狱",
+      "kind": "multi",
+      "level": 18,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "六耳猕猴",
+          "maxHp": 804,
+          "atk": 216,
+          "def": 68
+        },
+        {
+          "name": "如来佛祖",
+          "maxHp": 804,
+          "atk": 216,
+          "def": 68
+        },
+        {
+          "name": "谛听",
+          "maxHp": 804,
+          "atk": 216,
+          "def": 68
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 0.99,
+      "winRate70": 0.5566666666666666,
+      "avgRounds85": 7.124579124579125,
+      "avgRounds70": 9.365269461077844
+    },
+    {
+      "nan": 46,
+      "difficulty": "基础",
+      "kind": "boss",
+      "level": 19,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "六耳猕猴",
+          "maxHp": 424,
+          "atk": 115,
+          "def": 35
+        },
+        {
+          "name": "如来佛祖",
+          "maxHp": 424,
+          "atk": 115,
+          "def": 35
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9966666666666667,
+      "avgRounds85": 7,
+      "avgRounds70": 9.538461538461538
+    },
+    {
+      "nan": 46,
+      "difficulty": "困难",
+      "kind": "boss",
+      "level": 19,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "六耳猕猴",
+          "maxHp": 594,
+          "atk": 161,
+          "def": 49
+        },
+        {
+          "name": "如来佛祖",
+          "maxHp": 594,
+          "atk": 161,
+          "def": 49
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 0.9966666666666667,
+      "winRate70": 0.9066666666666666,
+      "avgRounds85": 7.006688963210703,
+      "avgRounds70": 9.680147058823529
+    },
+    {
+      "nan": 46,
+      "difficulty": "地狱",
+      "kind": "boss",
+      "level": 19,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "六耳猕猴",
+          "maxHp": 848,
+          "atk": 230,
+          "def": 70
+        },
+        {
+          "name": "如来佛祖",
+          "maxHp": 848,
+          "atk": 230,
+          "def": 70
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 0.9866666666666667,
+      "winRate70": 0.51,
+      "avgRounds85": 7.010135135135135,
+      "avgRounds70": 9.248366013071895
+    },
+    {
+      "nan": 47,
+      "difficulty": "基础",
+      "kind": "multi",
+      "level": 19,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "铁扇公主",
+          "maxHp": 430,
+          "atk": 118,
+          "def": 35
+        },
+        {
+          "name": "牛魔王",
+          "maxHp": 430,
+          "atk": 118,
+          "def": 35
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 5.026666666666666,
+      "avgRounds70": 6.826666666666667
+    },
+    {
+      "nan": 47,
+      "difficulty": "困难",
+      "kind": "multi",
+      "level": 19,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "铁扇公主",
+          "maxHp": 602,
+          "atk": 166,
+          "def": 49
+        },
+        {
+          "name": "牛魔王",
+          "maxHp": 602,
+          "atk": 166,
+          "def": 49
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 5,
+      "avgRounds70": 6.75
+    },
+    {
+      "nan": 47,
+      "difficulty": "地狱",
+      "kind": "multi",
+      "level": 19,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "铁扇公主",
+          "maxHp": 860,
+          "atk": 236,
+          "def": 70
+        },
+        {
+          "name": "牛魔王",
+          "maxHp": 860,
+          "atk": 236,
+          "def": 70
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 0.9966666666666667,
+      "winRate70": 0.92,
+      "avgRounds85": 4.969899665551839,
+      "avgRounds70": 6.630434782608695
+    },
+    {
+      "nan": 48,
+      "difficulty": "基础",
+      "kind": "multi",
+      "level": 19,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "铁扇公主",
+          "maxHp": 437,
+          "atk": 118,
+          "def": 37
+        },
+        {
+          "name": "牛魔王",
+          "maxHp": 437,
+          "atk": 118,
+          "def": 37
+        },
+        {
+          "name": "玉面公主",
+          "maxHp": 437,
+          "atk": 118,
+          "def": 37
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9933333333333333,
+      "avgRounds85": 7.123333333333333,
+      "avgRounds70": 9.543624161073826
+    },
+    {
+      "nan": 48,
+      "difficulty": "困难",
+      "kind": "multi",
+      "level": 19,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "铁扇公主",
+          "maxHp": 612,
+          "atk": 166,
+          "def": 52
+        },
+        {
+          "name": "牛魔王",
+          "maxHp": 612,
+          "atk": 166,
+          "def": 52
+        },
+        {
+          "name": "玉面公主",
+          "maxHp": 612,
+          "atk": 166,
+          "def": 52
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.88,
+      "avgRounds85": 7.233333333333333,
+      "avgRounds70": 9.662878787878787
+    },
+    {
+      "nan": 48,
+      "difficulty": "地狱",
+      "kind": "multi",
+      "level": 19,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "铁扇公主",
+          "maxHp": 874,
+          "atk": 236,
+          "def": 74
+        },
+        {
+          "name": "牛魔王",
+          "maxHp": 874,
+          "atk": 236,
+          "def": 74
+        },
+        {
+          "name": "玉面公主",
+          "maxHp": 874,
+          "atk": 236,
+          "def": 74
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 0.9866666666666667,
+      "winRate70": 0.5266666666666666,
+      "avgRounds85": 7.121621621621622,
+      "avgRounds70": 9.234177215189874
+    },
+    {
+      "nan": 49,
+      "difficulty": "基础",
+      "kind": "boss",
+      "level": 20,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "牛魔王",
+          "maxHp": 456,
+          "atk": 125,
+          "def": 38
+        },
+        {
+          "name": "哪吒",
+          "maxHp": 456,
+          "atk": 125,
+          "def": 38
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.99,
+      "avgRounds85": 6.933333333333334,
+      "avgRounds70": 9.478114478114477
+    },
+    {
+      "nan": 49,
+      "difficulty": "困难",
+      "kind": "boss",
+      "level": 20,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "牛魔王",
+          "maxHp": 639,
+          "atk": 175,
+          "def": 54
+        },
+        {
+          "name": "哪吒",
+          "maxHp": 639,
+          "atk": 175,
+          "def": 54
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.91,
+      "avgRounds85": 6.953333333333333,
+      "avgRounds70": 9.633699633699633
+    },
+    {
+      "nan": 49,
+      "difficulty": "地狱",
+      "kind": "boss",
+      "level": 20,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "牛魔王",
+          "maxHp": 912,
+          "atk": 250,
+          "def": 76
+        },
+        {
+          "name": "哪吒",
+          "maxHp": 912,
+          "atk": 250,
+          "def": 76
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 0.9766666666666667,
+      "winRate70": 0.5833333333333334,
+      "avgRounds85": 7.010238907849829,
+      "avgRounds70": 9.245714285714286
+    },
+    {
+      "nan": 50,
+      "difficulty": "基础",
+      "kind": "multi",
+      "level": 20,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "九头虫",
+          "maxHp": 463,
+          "atk": 125,
+          "def": 38
+        },
+        {
+          "name": "万圣龙王",
+          "maxHp": 463,
+          "atk": 125,
+          "def": 38
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 4.98,
+      "avgRounds70": 6.746666666666667
+    },
+    {
+      "nan": 50,
+      "difficulty": "困难",
+      "kind": "multi",
+      "level": 20,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "九头虫",
+          "maxHp": 649,
+          "atk": 175,
+          "def": 54
+        },
+        {
+          "name": "万圣龙王",
+          "maxHp": 649,
+          "atk": 175,
+          "def": 54
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 5.043333333333333,
+      "avgRounds70": 6.73
+    },
+    {
+      "nan": 50,
+      "difficulty": "地狱",
+      "kind": "multi",
+      "level": 20,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "九头虫",
+          "maxHp": 926,
+          "atk": 250,
+          "def": 76
+        },
+        {
+          "name": "万圣龙王",
+          "maxHp": 926,
+          "atk": 250,
+          "def": 76
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 0.9966666666666667,
+      "winRate70": 0.9366666666666666,
+      "avgRounds85": 5,
+      "avgRounds70": 6.629893238434164
+    },
+    {
+      "nan": 51,
+      "difficulty": "基础",
+      "kind": "multi",
+      "level": 21,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "九头虫",
+          "maxHp": 487,
+          "atk": 132,
+          "def": 39
+        },
+        {
+          "name": "二郎神",
+          "maxHp": 487,
+          "atk": 132,
+          "def": 39
+        },
+        {
+          "name": "细犬",
+          "maxHp": 487,
+          "atk": 132,
+          "def": 39
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9866666666666667,
+      "avgRounds85": 7.08,
+      "avgRounds70": 9.68918918918919
+    },
+    {
+      "nan": 51,
+      "difficulty": "困难",
+      "kind": "multi",
+      "level": 21,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "九头虫",
+          "maxHp": 682,
+          "atk": 185,
+          "def": 55
+        },
+        {
+          "name": "二郎神",
+          "maxHp": 682,
+          "atk": 185,
+          "def": 55
+        },
+        {
+          "name": "细犬",
+          "maxHp": 682,
+          "atk": 185,
+          "def": 55
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9033333333333333,
+      "avgRounds85": 7.193333333333333,
+      "avgRounds70": 9.671586715867159
+    },
+    {
+      "nan": 51,
+      "difficulty": "地狱",
+      "kind": "multi",
+      "level": 21,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "九头虫",
+          "maxHp": 974,
+          "atk": 264,
+          "def": 78
+        },
+        {
+          "name": "二郎神",
+          "maxHp": 974,
+          "atk": 264,
+          "def": 78
+        },
+        {
+          "name": "细犬",
+          "maxHp": 974,
+          "atk": 264,
+          "def": 78
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 0.98,
+      "winRate70": 0.57,
+      "avgRounds85": 7.244897959183674,
+      "avgRounds70": 9.543859649122806
+    },
+    {
+      "nan": 52,
+      "difficulty": "基础",
+      "kind": "multi",
+      "level": 21,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "树精",
+          "maxHp": 493,
+          "atk": 135,
+          "def": 42
+        },
+        {
+          "name": "杏仙",
+          "maxHp": 493,
+          "atk": 135,
+          "def": 42
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 4.91,
+      "avgRounds70": 6.79
+    },
+    {
+      "nan": 52,
+      "difficulty": "困难",
+      "kind": "multi",
+      "level": 21,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "树精",
+          "maxHp": 691,
+          "atk": 189,
+          "def": 59
+        },
+        {
+          "name": "杏仙",
+          "maxHp": 691,
+          "atk": 189,
+          "def": 59
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.99,
+      "avgRounds85": 4.963333333333333,
+      "avgRounds70": 6.619528619528619
+    },
+    {
+      "nan": 52,
+      "difficulty": "地狱",
+      "kind": "multi",
+      "level": 21,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "树精",
+          "maxHp": 986,
+          "atk": 270,
+          "def": 84
+        },
+        {
+          "name": "杏仙",
+          "maxHp": 986,
+          "atk": 270,
+          "def": 84
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9166666666666666,
+      "avgRounds85": 5.006666666666667,
+      "avgRounds70": 6.585454545454546
+    },
+    {
+      "nan": 53,
+      "difficulty": "基础",
+      "kind": "multi",
+      "level": 21,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "黄眉怪",
+          "maxHp": 497,
+          "atk": 135,
+          "def": 42
+        },
+        {
+          "name": "弥勒佛",
+          "maxHp": 497,
+          "atk": 135,
+          "def": 42
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 4.946666666666666,
+      "avgRounds70": 6.723333333333334
+    },
+    {
+      "nan": 53,
+      "difficulty": "困难",
+      "kind": "multi",
+      "level": 21,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "黄眉怪",
+          "maxHp": 696,
+          "atk": 189,
+          "def": 59
+        },
+        {
+          "name": "弥勒佛",
+          "maxHp": 696,
+          "atk": 189,
+          "def": 59
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9966666666666667,
+      "avgRounds85": 4.883333333333334,
+      "avgRounds70": 6.8361204013377925
+    },
+    {
+      "nan": 53,
+      "difficulty": "地狱",
+      "kind": "multi",
+      "level": 21,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "黄眉怪",
+          "maxHp": 994,
+          "atk": 270,
+          "def": 84
+        },
+        {
+          "name": "弥勒佛",
+          "maxHp": 994,
+          "atk": 270,
+          "def": 84
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9,
+      "avgRounds85": 4.976666666666667,
+      "avgRounds70": 6.607407407407408
+    },
+    {
+      "nan": 54,
+      "difficulty": "基础",
+      "kind": "boss",
+      "level": 22,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "黄眉怪",
+          "maxHp": 521,
+          "atk": 143,
+          "def": 43
+        },
+        {
+          "name": "弥勒佛",
+          "maxHp": 521,
+          "atk": 143,
+          "def": 43
+        },
+        {
+          "name": "众神",
+          "maxHp": 521,
+          "atk": 143,
+          "def": 43
+        }
+      ],
+      "allCorrectRounds": 8,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.93,
+      "avgRounds85": 10.266666666666667,
+      "avgRounds70": 13.853046594982079
+    },
+    {
+      "nan": 54,
+      "difficulty": "困难",
+      "kind": "boss",
+      "level": 22,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "黄眉怪",
+          "maxHp": 730,
+          "atk": 201,
+          "def": 61
+        },
+        {
+          "name": "弥勒佛",
+          "maxHp": 730,
+          "atk": 201,
+          "def": 61
+        },
+        {
+          "name": "众神",
+          "maxHp": 730,
+          "atk": 201,
+          "def": 61
+        }
+      ],
+      "allCorrectRounds": 8,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 0.9866666666666667,
+      "winRate70": 0.5966666666666667,
+      "avgRounds85": 10.381756756756756,
+      "avgRounds70": 13.620111731843576
+    },
+    {
+      "nan": 54,
+      "difficulty": "地狱",
+      "kind": "boss",
+      "level": 22,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "黄眉怪",
+          "maxHp": 1042,
+          "atk": 286,
+          "def": 86
+        },
+        {
+          "name": "弥勒佛",
+          "maxHp": 1042,
+          "atk": 286,
+          "def": 86
+        },
+        {
+          "name": "众神",
+          "maxHp": 1042,
+          "atk": 286,
+          "def": 86
+        }
+      ],
+      "allCorrectRounds": 8,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 0.9366666666666666,
+      "winRate70": 0.16666666666666666,
+      "avgRounds85": 10.213523131672599,
+      "avgRounds70": 12.92
+    },
+    {
+      "nan": 55,
+      "difficulty": "基础",
+      "kind": "single",
+      "level": 22,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "红鳞大蟒",
+          "maxHp": 528,
+          "atk": 143,
+          "def": 43
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.8433333333333333,
+      "avgRounds70": 3.64
+    },
+    {
+      "nan": 55,
+      "difficulty": "困难",
+      "kind": "single",
+      "level": 22,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "红鳞大蟒",
+          "maxHp": 740,
+          "atk": 201,
+          "def": 61
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.88,
+      "avgRounds70": 3.6233333333333335
+    },
+    {
+      "nan": 55,
+      "difficulty": "地狱",
+      "kind": "single",
+      "level": 22,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "红鳞大蟒",
+          "maxHp": 1056,
+          "atk": 286,
+          "def": 86
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.82,
+      "avgRounds70": 3.67
+    },
+    {
+      "nan": 56,
+      "difficulty": "基础",
+      "kind": "boss",
+      "level": 23,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "赛太岁",
+          "maxHp": 554,
+          "atk": 151,
+          "def": 47
+        },
+        {
+          "name": "朱紫国王",
+          "maxHp": 554,
+          "atk": 151,
+          "def": 47
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9933333333333333,
+      "avgRounds85": 6.956666666666667,
+      "avgRounds70": 9.406040268456376
+    },
+    {
+      "nan": 56,
+      "difficulty": "困难",
+      "kind": "boss",
+      "level": 23,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "赛太岁",
+          "maxHp": 776,
+          "atk": 212,
+          "def": 66
+        },
+        {
+          "name": "朱紫国王",
+          "maxHp": 776,
+          "atk": 212,
+          "def": 66
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9166666666666666,
+      "avgRounds85": 7.043333333333333,
+      "avgRounds70": 9.58909090909091
+    },
+    {
+      "nan": 56,
+      "difficulty": "地狱",
+      "kind": "boss",
+      "level": 23,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "赛太岁",
+          "maxHp": 1108,
+          "atk": 302,
+          "def": 94
+        },
+        {
+          "name": "朱紫国王",
+          "maxHp": 1108,
+          "atk": 302,
+          "def": 94
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 0.9933333333333333,
+      "winRate70": 0.7233333333333334,
+      "avgRounds85": 6.969798657718121,
+      "avgRounds70": 9.290322580645162
+    },
+    {
+      "nan": 57,
+      "difficulty": "基础",
+      "kind": "multi",
+      "level": 23,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "金毛犼",
+          "maxHp": 561,
+          "atk": 154,
+          "def": 47
+        },
+        {
+          "name": "金圣宫",
+          "maxHp": 561,
+          "atk": 154,
+          "def": 47
+        },
+        {
+          "name": "紫阳真人",
+          "maxHp": 561,
+          "atk": 154,
+          "def": 47
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9766666666666667,
+      "avgRounds85": 7.196666666666666,
+      "avgRounds70": 9.761092150170649
+    },
+    {
+      "nan": 57,
+      "difficulty": "困难",
+      "kind": "multi",
+      "level": 23,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "金毛犼",
+          "maxHp": 786,
+          "atk": 216,
+          "def": 66
+        },
+        {
+          "name": "金圣宫",
+          "maxHp": 786,
+          "atk": 216,
+          "def": 66
+        },
+        {
+          "name": "紫阳真人",
+          "maxHp": 786,
+          "atk": 216,
+          "def": 66
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.8766666666666667,
+      "avgRounds85": 7.17,
+      "avgRounds70": 9.608365019011407
+    },
+    {
+      "nan": 57,
+      "difficulty": "地狱",
+      "kind": "multi",
+      "level": 23,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "金毛犼",
+          "maxHp": 1122,
+          "atk": 308,
+          "def": 94
+        },
+        {
+          "name": "金圣宫",
+          "maxHp": 1122,
+          "atk": 308,
+          "def": 94
+        },
+        {
+          "name": "紫阳真人",
+          "maxHp": 1122,
+          "atk": 308,
+          "def": 94
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 0.99,
+      "winRate70": 0.53,
+      "avgRounds85": 7.175084175084175,
+      "avgRounds70": 9.264150943396226
+    },
+    {
+      "nan": 58,
+      "difficulty": "基础",
+      "kind": "multi",
+      "level": 23,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "蜘蛛精_红",
+          "maxHp": 565,
+          "atk": 154,
+          "def": 47
+        },
+        {
+          "name": "蜘蛛精_橙",
+          "maxHp": 565,
+          "atk": 154,
+          "def": 47
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 5.02,
+      "avgRounds70": 6.763333333333334
+    },
+    {
+      "nan": 58,
+      "difficulty": "困难",
+      "kind": "multi",
+      "level": 23,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "蜘蛛精_红",
+          "maxHp": 791,
+          "atk": 216,
+          "def": 66
+        },
+        {
+          "name": "蜘蛛精_橙",
+          "maxHp": 791,
+          "atk": 216,
+          "def": 66
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9966666666666667,
+      "avgRounds85": 5.016666666666667,
+      "avgRounds70": 6.678929765886288
+    },
+    {
+      "nan": 58,
+      "difficulty": "地狱",
+      "kind": "multi",
+      "level": 23,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "蜘蛛精_红",
+          "maxHp": 1130,
+          "atk": 308,
+          "def": 94
+        },
+        {
+          "name": "蜘蛛精_橙",
+          "maxHp": 1130,
+          "atk": 308,
+          "def": 94
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9166666666666666,
+      "avgRounds85": 5.07,
+      "avgRounds70": 6.636363636363637
+    },
+    {
+      "nan": 59,
+      "difficulty": "基础",
+      "kind": "multi",
+      "level": 24,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "百眼魔君",
+          "maxHp": 591,
+          "atk": 162,
+          "def": 49
+        },
+        {
+          "name": "毗蓝婆菩萨",
+          "maxHp": 591,
+          "atk": 162,
+          "def": 49
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 5.006666666666667,
+      "avgRounds70": 6.683333333333334
+    },
+    {
+      "nan": 59,
+      "difficulty": "困难",
+      "kind": "multi",
+      "level": 24,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "百眼魔君",
+          "maxHp": 828,
+          "atk": 227,
+          "def": 69
+        },
+        {
+          "name": "毗蓝婆菩萨",
+          "maxHp": 828,
+          "atk": 227,
+          "def": 69
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9966666666666667,
+      "avgRounds85": 5.033333333333333,
+      "avgRounds70": 6.702341137123746
+    },
+    {
+      "nan": 59,
+      "difficulty": "地狱",
+      "kind": "multi",
+      "level": 24,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "百眼魔君",
+          "maxHp": 1182,
+          "atk": 324,
+          "def": 98
+        },
+        {
+          "name": "毗蓝婆菩萨",
+          "maxHp": 1182,
+          "atk": 324,
+          "def": 98
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 0.9966666666666667,
+      "winRate70": 0.9333333333333333,
+      "avgRounds85": 4.966555183946488,
+      "avgRounds70": 6.5285714285714285
+    },
+    {
+      "nan": 60,
+      "difficulty": "基础",
+      "kind": "boss",
+      "level": 24,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "青狮精",
+          "maxHp": 598,
+          "atk": 165,
+          "def": 49
+        },
+        {
+          "name": "白象精",
+          "maxHp": 598,
+          "atk": 165,
+          "def": 49
+        },
+        {
+          "name": "大鹏金翅雕",
+          "maxHp": 598,
+          "atk": 165,
+          "def": 49
+        }
+      ],
+      "allCorrectRounds": 8,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.95,
+      "avgRounds85": 10.196666666666667,
+      "avgRounds70": 14.017543859649123
+    },
+    {
+      "nan": 60,
+      "difficulty": "困难",
+      "kind": "boss",
+      "level": 24,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "青狮精",
+          "maxHp": 838,
+          "atk": 231,
+          "def": 69
+        },
+        {
+          "name": "白象精",
+          "maxHp": 838,
+          "atk": 231,
+          "def": 69
+        },
+        {
+          "name": "大鹏金翅雕",
+          "maxHp": 838,
+          "atk": 231,
+          "def": 69
+        }
+      ],
+      "allCorrectRounds": 8,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.6533333333333333,
+      "avgRounds85": 10.243333333333334,
+      "avgRounds70": 13.83673469387755
+    },
+    {
+      "nan": 60,
+      "difficulty": "地狱",
+      "kind": "boss",
+      "level": 24,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "青狮精",
+          "maxHp": 1196,
+          "atk": 330,
+          "def": 98
+        },
+        {
+          "name": "白象精",
+          "maxHp": 1196,
+          "atk": 330,
+          "def": 98
+        },
+        {
+          "name": "大鹏金翅雕",
+          "maxHp": 1196,
+          "atk": 330,
+          "def": 98
+        }
+      ],
+      "allCorrectRounds": 8,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 0.97,
+      "winRate70": 0.18666666666666668,
+      "avgRounds85": 10.309278350515465,
+      "avgRounds70": 12.857142857142858
+    },
+    {
+      "nan": 61,
+      "difficulty": "基础",
+      "kind": "boss",
+      "level": 25,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "白象精",
+          "maxHp": 625,
+          "atk": 171,
+          "def": 53
+        },
+        {
+          "name": "大鹏金翅雕",
+          "maxHp": 625,
+          "atk": 171,
+          "def": 53
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 6.97,
+      "avgRounds70": 9.666666666666666
+    },
+    {
+      "nan": 61,
+      "difficulty": "困难",
+      "kind": "boss",
+      "level": 25,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "白象精",
+          "maxHp": 875,
+          "atk": 240,
+          "def": 75
+        },
+        {
+          "name": "大鹏金翅雕",
+          "maxHp": 875,
+          "atk": 240,
+          "def": 75
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.98,
+      "avgRounds85": 7.07,
+      "avgRounds70": 9.619047619047619
+    },
+    {
+      "nan": 61,
+      "difficulty": "地狱",
+      "kind": "boss",
+      "level": 25,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "白象精",
+          "maxHp": 1250,
+          "atk": 342,
+          "def": 106
+        },
+        {
+          "name": "大鹏金翅雕",
+          "maxHp": 1250,
+          "atk": 342,
+          "def": 106
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 0.99,
+      "winRate70": 0.84,
+      "avgRounds85": 6.98989898989899,
+      "avgRounds70": 9.21031746031746
+    },
+    {
+      "nan": 62,
+      "difficulty": "基础",
+      "kind": "boss",
+      "level": 25,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "大鹏金翅雕",
+          "maxHp": 633,
+          "atk": 174,
+          "def": 53
+        },
+        {
+          "name": "如来佛祖",
+          "maxHp": 633,
+          "atk": 174,
+          "def": 53
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9966666666666667,
+      "avgRounds85": 7.033333333333333,
+      "avgRounds70": 9.538461538461538
+    },
+    {
+      "nan": 62,
+      "difficulty": "困难",
+      "kind": "boss",
+      "level": 25,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "大鹏金翅雕",
+          "maxHp": 887,
+          "atk": 244,
+          "def": 75
+        },
+        {
+          "name": "如来佛祖",
+          "maxHp": 887,
+          "atk": 244,
+          "def": 75
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.8966666666666666,
+      "avgRounds85": 7.136666666666667,
+      "avgRounds70": 9.41635687732342
+    },
+    {
+      "nan": 62,
+      "difficulty": "地狱",
+      "kind": "boss",
+      "level": 25,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "大鹏金翅雕",
+          "maxHp": 1266,
+          "atk": 348,
+          "def": 106
+        },
+        {
+          "name": "如来佛祖",
+          "maxHp": 1266,
+          "atk": 348,
+          "def": 106
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 0.9766666666666667,
+      "winRate70": 0.6066666666666667,
+      "avgRounds85": 7.146757679180888,
+      "avgRounds70": 9.236263736263735
+    },
+    {
+      "nan": 63,
+      "difficulty": "基础",
+      "kind": "multi",
+      "level": 25,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "白鹿精",
+          "maxHp": 637,
+          "atk": 174,
+          "def": 53
+        },
+        {
+          "name": "比丘国王",
+          "maxHp": 637,
+          "atk": 174,
+          "def": 53
+        },
+        {
+          "name": "白面狐狸",
+          "maxHp": 637,
+          "atk": 174,
+          "def": 53
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.99,
+      "avgRounds85": 7.08,
+      "avgRounds70": 9.760942760942761
+    },
+    {
+      "nan": 63,
+      "difficulty": "困难",
+      "kind": "multi",
+      "level": 25,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "白鹿精",
+          "maxHp": 892,
+          "atk": 244,
+          "def": 75
+        },
+        {
+          "name": "比丘国王",
+          "maxHp": 892,
+          "atk": 244,
+          "def": 75
+        },
+        {
+          "name": "白面狐狸",
+          "maxHp": 892,
+          "atk": 244,
+          "def": 75
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.8766666666666667,
+      "avgRounds85": 7.183333333333334,
+      "avgRounds70": 9.479087452471482
+    },
+    {
+      "nan": 63,
+      "difficulty": "地狱",
+      "kind": "multi",
+      "level": 25,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "白鹿精",
+          "maxHp": 1274,
+          "atk": 348,
+          "def": 106
+        },
+        {
+          "name": "比丘国王",
+          "maxHp": 1274,
+          "atk": 348,
+          "def": 106
+        },
+        {
+          "name": "白面狐狸",
+          "maxHp": 1274,
+          "atk": 348,
+          "def": 106
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 0.99,
+      "winRate70": 0.6,
+      "avgRounds85": 7.168350168350169,
+      "avgRounds70": 9.333333333333334
+    },
+    {
+      "nan": 64,
+      "difficulty": "基础",
+      "kind": "multi",
+      "level": 26,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "白鹿精",
+          "maxHp": 664,
+          "atk": 182,
+          "def": 54
+        },
+        {
+          "name": "寿星",
+          "maxHp": 664,
+          "atk": 182,
+          "def": 54
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 5.003333333333333,
+      "avgRounds70": 6.796666666666667
+    },
+    {
+      "nan": 64,
+      "difficulty": "困难",
+      "kind": "multi",
+      "level": 26,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "白鹿精",
+          "maxHp": 930,
+          "atk": 255,
+          "def": 76
+        },
+        {
+          "name": "寿星",
+          "maxHp": 930,
+          "atk": 255,
+          "def": 76
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9966666666666667,
+      "avgRounds85": 4.976666666666667,
+      "avgRounds70": 6.709030100334449
+    },
+    {
+      "nan": 64,
+      "difficulty": "地狱",
+      "kind": "multi",
+      "level": 26,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "白鹿精",
+          "maxHp": 1328,
+          "atk": 364,
+          "def": 108
+        },
+        {
+          "name": "寿星",
+          "maxHp": 1328,
+          "atk": 364,
+          "def": 108
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 0.9966666666666667,
+      "winRate70": 0.9133333333333333,
+      "avgRounds85": 4.963210702341137,
+      "avgRounds70": 6.642335766423358
+    },
+    {
+      "nan": 65,
+      "difficulty": "基础",
+      "kind": "single",
+      "level": 26,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "金鼻白毛老鼠精",
+          "maxHp": 672,
+          "atk": 186,
+          "def": 57
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.85,
+      "avgRounds70": 3.64
+    },
+    {
+      "nan": 65,
+      "difficulty": "困难",
+      "kind": "single",
+      "level": 26,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "金鼻白毛老鼠精",
+          "maxHp": 941,
+          "atk": 261,
+          "def": 80
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.8266666666666667,
+      "avgRounds70": 3.68
+    },
+    {
+      "nan": 65,
+      "difficulty": "地狱",
+      "kind": "single",
+      "level": 26,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "金鼻白毛老鼠精",
+          "maxHp": 1344,
+          "atk": 372,
+          "def": 114
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.8466666666666667,
+      "avgRounds70": 3.69
+    },
+    {
+      "nan": 66,
+      "difficulty": "基础",
+      "kind": "single",
+      "level": 27,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "金鼻白毛老鼠精",
+          "maxHp": 701,
+          "atk": 191,
+          "def": 59
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.85,
+      "avgRounds70": 3.67
+    },
+    {
+      "nan": 66,
+      "difficulty": "困难",
+      "kind": "single",
+      "level": 27,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "金鼻白毛老鼠精",
+          "maxHp": 982,
+          "atk": 268,
+          "def": 83
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.8333333333333335,
+      "avgRounds70": 3.683333333333333
+    },
+    {
+      "nan": 66,
+      "difficulty": "地狱",
+      "kind": "single",
+      "level": 27,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "金鼻白毛老鼠精",
+          "maxHp": 1402,
+          "atk": 382,
+          "def": 118
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9933333333333333,
+      "avgRounds85": 2.8466666666666667,
+      "avgRounds70": 3.684563758389262
+    },
+    {
+      "nan": 67,
+      "difficulty": "基础",
+      "kind": "multi",
+      "level": 27,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "金鼻白毛老鼠精",
+          "maxHp": 709,
+          "atk": 195,
+          "def": 59
+        },
+        {
+          "name": "哪吒",
+          "maxHp": 709,
+          "atk": 195,
+          "def": 59
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 4.96,
+      "avgRounds70": 6.69
+    },
+    {
+      "nan": 67,
+      "difficulty": "困难",
+      "kind": "multi",
+      "level": 27,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "金鼻白毛老鼠精",
+          "maxHp": 993,
+          "atk": 273,
+          "def": 83
+        },
+        {
+          "name": "哪吒",
+          "maxHp": 993,
+          "atk": 273,
+          "def": 83
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9933333333333333,
+      "avgRounds85": 5.003333333333333,
+      "avgRounds70": 6.593959731543624
+    },
+    {
+      "nan": 67,
+      "difficulty": "地狱",
+      "kind": "multi",
+      "level": 27,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "金鼻白毛老鼠精",
+          "maxHp": 1418,
+          "atk": 390,
+          "def": 118
+        },
+        {
+          "name": "哪吒",
+          "maxHp": 1418,
+          "atk": 390,
+          "def": 118
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9266666666666666,
+      "avgRounds85": 4.943333333333333,
+      "avgRounds70": 6.672661870503597
+    },
+    {
+      "nan": 68,
+      "difficulty": "基础",
+      "kind": "single",
+      "level": 27,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "灭法国王",
+          "maxHp": 713,
+          "atk": 195,
+          "def": 59
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.736666666666667,
+      "avgRounds70": 3.6733333333333333
+    },
+    {
+      "nan": 68,
+      "difficulty": "困难",
+      "kind": "single",
+      "level": 27,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "灭法国王",
+          "maxHp": 999,
+          "atk": 273,
+          "def": 83
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.85,
+      "avgRounds70": 3.6733333333333333
+    },
+    {
+      "nan": 68,
+      "difficulty": "地狱",
+      "kind": "single",
+      "level": 27,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "灭法国王",
+          "maxHp": 1426,
+          "atk": 390,
+          "def": 118
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.8433333333333333,
+      "avgRounds70": 3.55
+    },
+    {
+      "nan": 69,
+      "difficulty": "基础",
+      "kind": "single",
+      "level": 28,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "豹子精",
+          "maxHp": 742,
+          "atk": 204,
+          "def": 64
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.89,
+      "avgRounds70": 3.6766666666666667
+    },
+    {
+      "nan": 69,
+      "difficulty": "困难",
+      "kind": "single",
+      "level": 28,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "豹子精",
+          "maxHp": 1039,
+          "atk": 286,
+          "def": 90
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.8466666666666667,
+      "avgRounds70": 3.67
+    },
+    {
+      "nan": 69,
+      "difficulty": "地狱",
+      "kind": "single",
+      "level": 28,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "豹子精",
+          "maxHp": 1484,
+          "atk": 408,
+          "def": 128
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.87,
+      "avgRounds70": 3.5566666666666666
+    },
+    {
+      "nan": 70,
+      "difficulty": "基础",
+      "kind": "multi",
+      "level": 28,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "郡侯",
+          "maxHp": 751,
+          "atk": 208,
+          "def": 64
+        },
+        {
+          "name": "玉帝",
+          "maxHp": 751,
+          "atk": 208,
+          "def": 64
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 4.916666666666667,
+      "avgRounds70": 6.706666666666667
+    },
+    {
+      "nan": 70,
+      "difficulty": "困难",
+      "kind": "multi",
+      "level": 28,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "郡侯",
+          "maxHp": 1052,
+          "atk": 292,
+          "def": 90
+        },
+        {
+          "name": "玉帝",
+          "maxHp": 1052,
+          "atk": 292,
+          "def": 90
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.99,
+      "avgRounds85": 4.986666666666666,
+      "avgRounds70": 6.703703703703703
+    },
+    {
+      "nan": 70,
+      "difficulty": "地狱",
+      "kind": "multi",
+      "level": 28,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "郡侯",
+          "maxHp": 1502,
+          "atk": 416,
+          "def": 128
+        },
+        {
+          "name": "玉帝",
+          "maxHp": 1502,
+          "atk": 416,
+          "def": 128
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9433333333333334,
+      "avgRounds85": 4.96,
+      "avgRounds70": 6.540636042402827
+    },
+    {
+      "nan": 71,
+      "difficulty": "基础",
+      "kind": "multi",
+      "level": 29,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "黄狮精",
+          "maxHp": 781,
+          "atk": 213,
+          "def": 65
+        },
+        {
+          "name": "玉华州三王子",
+          "maxHp": 781,
+          "atk": 213,
+          "def": 65
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 5.053333333333334,
+      "avgRounds70": 6.773333333333333
+    },
+    {
+      "nan": 71,
+      "difficulty": "困难",
+      "kind": "multi",
+      "level": 29,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "黄狮精",
+          "maxHp": 1094,
+          "atk": 299,
+          "def": 91
+        },
+        {
+          "name": "玉华州三王子",
+          "maxHp": 1094,
+          "atk": 299,
+          "def": 91
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9966666666666667,
+      "avgRounds85": 4.996666666666667,
+      "avgRounds70": 6.725752508361204
+    },
+    {
+      "nan": 71,
+      "difficulty": "地狱",
+      "kind": "multi",
+      "level": 29,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "黄狮精",
+          "maxHp": 1562,
+          "atk": 426,
+          "def": 130
+        },
+        {
+          "name": "玉华州三王子",
+          "maxHp": 1562,
+          "atk": 426,
+          "def": 130
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9,
+      "avgRounds85": 4.986666666666666,
+      "avgRounds70": 6.662962962962963
+    },
+    {
+      "nan": 72,
+      "difficulty": "基础",
+      "kind": "single",
+      "level": 29,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "黄狮精",
+          "maxHp": 790,
+          "atk": 217,
+          "def": 65
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.82,
+      "avgRounds70": 3.6433333333333335
+    },
+    {
+      "nan": 72,
+      "difficulty": "困难",
+      "kind": "single",
+      "level": 29,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "黄狮精",
+          "maxHp": 1106,
+          "atk": 304,
+          "def": 91
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.8666666666666667,
+      "avgRounds70": 3.63
+    },
+    {
+      "nan": 72,
+      "difficulty": "地狱",
+      "kind": "single",
+      "level": 29,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "黄狮精",
+          "maxHp": 1580,
+          "atk": 434,
+          "def": 130
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.8233333333333333,
+      "avgRounds70": 3.683333333333333
+    },
+    {
+      "nan": 73,
+      "difficulty": "基础",
+      "kind": "boss",
+      "level": 29,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "九灵元圣",
+          "maxHp": 794,
+          "atk": 217,
+          "def": 69
+        },
+        {
+          "name": "太乙救苦天尊",
+          "maxHp": 794,
+          "atk": 217,
+          "def": 69
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9866666666666667,
+      "avgRounds85": 7.09,
+      "avgRounds70": 9.56418918918919
+    },
+    {
+      "nan": 73,
+      "difficulty": "困难",
+      "kind": "boss",
+      "level": 29,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "九灵元圣",
+          "maxHp": 1112,
+          "atk": 304,
+          "def": 97
+        },
+        {
+          "name": "太乙救苦天尊",
+          "maxHp": 1112,
+          "atk": 304,
+          "def": 97
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 0.9933333333333333,
+      "winRate70": 0.91,
+      "avgRounds85": 7.003355704697986,
+      "avgRounds70": 9.487179487179487
+    },
+    {
+      "nan": 73,
+      "difficulty": "地狱",
+      "kind": "boss",
+      "level": 29,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "九灵元圣",
+          "maxHp": 1588,
+          "atk": 434,
+          "def": 138
+        },
+        {
+          "name": "太乙救苦天尊",
+          "maxHp": 1588,
+          "atk": 434,
+          "def": 138
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 0.9933333333333333,
+      "winRate70": 0.6566666666666666,
+      "avgRounds85": 7.046979865771812,
+      "avgRounds70": 9.269035532994923
+    },
+    {
+      "nan": 74,
+      "difficulty": "基础",
+      "kind": "multi",
+      "level": 30,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "九灵元圣",
+          "maxHp": 825,
+          "atk": 227,
+          "def": 70
+        },
+        {
+          "name": "辟寒大王",
+          "maxHp": 825,
+          "atk": 227,
+          "def": 70
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 5.0633333333333335,
+      "avgRounds70": 6.71
+    },
+    {
+      "nan": 74,
+      "difficulty": "困难",
+      "kind": "multi",
+      "level": 30,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "九灵元圣",
+          "maxHp": 1155,
+          "atk": 318,
+          "def": 98
+        },
+        {
+          "name": "辟寒大王",
+          "maxHp": 1155,
+          "atk": 318,
+          "def": 98
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9933333333333333,
+      "avgRounds85": 5.013333333333334,
+      "avgRounds70": 6.6879194630872485
+    },
+    {
+      "nan": 74,
+      "difficulty": "地狱",
+      "kind": "multi",
+      "level": 30,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "九灵元圣",
+          "maxHp": 1650,
+          "atk": 454,
+          "def": 140
+        },
+        {
+          "name": "辟寒大王",
+          "maxHp": 1650,
+          "atk": 454,
+          "def": 140
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9466666666666667,
+      "avgRounds85": 4.913333333333333,
+      "avgRounds70": 6.577464788732394
+    },
+    {
+      "nan": 75,
+      "difficulty": "基础",
+      "kind": "multi",
+      "level": 30,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "犀牛精",
+          "maxHp": 834,
+          "atk": 231,
+          "def": 70
+        },
+        {
+          "name": "四木禽星",
+          "maxHp": 834,
+          "atk": 231,
+          "def": 70
+        },
+        {
+          "name": "井木犴",
+          "maxHp": 834,
+          "atk": 231,
+          "def": 70
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9833333333333333,
+      "avgRounds85": 7.226666666666667,
+      "avgRounds70": 9.664406779661016
+    },
+    {
+      "nan": 75,
+      "difficulty": "困难",
+      "kind": "multi",
+      "level": 30,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "犀牛精",
+          "maxHp": 1168,
+          "atk": 324,
+          "def": 98
+        },
+        {
+          "name": "四木禽星",
+          "maxHp": 1168,
+          "atk": 324,
+          "def": 98
+        },
+        {
+          "name": "井木犴",
+          "maxHp": 1168,
+          "atk": 324,
+          "def": 98
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.8933333333333333,
+      "avgRounds85": 7.1,
+      "avgRounds70": 9.611940298507463
+    },
+    {
+      "nan": 75,
+      "difficulty": "地狱",
+      "kind": "multi",
+      "level": 30,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "犀牛精",
+          "maxHp": 1668,
+          "atk": 462,
+          "def": 140
+        },
+        {
+          "name": "四木禽星",
+          "maxHp": 1668,
+          "atk": 462,
+          "def": 140
+        },
+        {
+          "name": "井木犴",
+          "maxHp": 1668,
+          "atk": 462,
+          "def": 140
+        }
+      ],
+      "allCorrectRounds": 5,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.56,
+      "avgRounds85": 7.1,
+      "avgRounds70": 9.226190476190476
+    },
+    {
+      "nan": 76,
+      "difficulty": "基础",
+      "kind": "multi",
+      "level": 30,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "玉兔精",
+          "maxHp": 843,
+          "atk": 231,
+          "def": 70
+        },
+        {
+          "name": "太阴星君",
+          "maxHp": 843,
+          "atk": 231,
+          "def": 70
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 4.97,
+      "avgRounds70": 6.623333333333333
+    },
+    {
+      "nan": 76,
+      "difficulty": "困难",
+      "kind": "multi",
+      "level": 30,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "玉兔精",
+          "maxHp": 1181,
+          "atk": 324,
+          "def": 98
+        },
+        {
+          "name": "太阴星君",
+          "maxHp": 1181,
+          "atk": 324,
+          "def": 98
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9966666666666667,
+      "avgRounds85": 4.933333333333334,
+      "avgRounds70": 6.668896321070235
+    },
+    {
+      "nan": 76,
+      "difficulty": "地狱",
+      "kind": "multi",
+      "level": 30,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "玉兔精",
+          "maxHp": 1686,
+          "atk": 462,
+          "def": 140
+        },
+        {
+          "name": "太阴星君",
+          "maxHp": 1686,
+          "atk": 462,
+          "def": 140
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9333333333333333,
+      "avgRounds85": 4.963333333333333,
+      "avgRounds70": 6.542857142857143
+    },
+    {
+      "nan": 77,
+      "difficulty": "基础",
+      "kind": "multi",
+      "level": 30,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "寇员外",
+          "maxHp": 852,
+          "atk": 235,
+          "def": 74
+        },
+        {
+          "name": "寇梁",
+          "maxHp": 852,
+          "atk": 235,
+          "def": 74
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 4.956666666666667,
+      "avgRounds70": 6.566666666666666
+    },
+    {
+      "nan": 77,
+      "difficulty": "困难",
+      "kind": "multi",
+      "level": 30,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "寇员外",
+          "maxHp": 1193,
+          "atk": 329,
+          "def": 104
+        },
+        {
+          "name": "寇梁",
+          "maxHp": 1193,
+          "atk": 329,
+          "def": 104
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9966666666666667,
+      "avgRounds85": 4.97,
+      "avgRounds70": 6.625418060200669
+    },
+    {
+      "nan": 77,
+      "difficulty": "地狱",
+      "kind": "multi",
+      "level": 30,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "寇员外",
+          "maxHp": 1704,
+          "atk": 470,
+          "def": 148
+        },
+        {
+          "name": "寇梁",
+          "maxHp": 1704,
+          "atk": 470,
+          "def": 148
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.94,
+      "avgRounds85": 5.04,
+      "avgRounds70": 6.613475177304965
+    },
+    {
+      "nan": 78,
+      "difficulty": "基础",
+      "kind": "single",
+      "level": 30,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "接引佛祖",
+          "maxHp": 856,
+          "atk": 235,
+          "def": 74
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.8766666666666665,
+      "avgRounds70": 3.65
+    },
+    {
+      "nan": 78,
+      "difficulty": "困难",
+      "kind": "single",
+      "level": 30,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "接引佛祖",
+          "maxHp": 1199,
+          "atk": 329,
+          "def": 104
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.8266666666666667,
+      "avgRounds70": 3.7
+    },
+    {
+      "nan": 78,
+      "difficulty": "地狱",
+      "kind": "single",
+      "level": 30,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "接引佛祖",
+          "maxHp": 1712,
+          "atk": 470,
+          "def": 148
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9966666666666667,
+      "avgRounds85": 2.796666666666667,
+      "avgRounds70": 3.568561872909699
+    },
+    {
+      "nan": 79,
+      "difficulty": "基础",
+      "kind": "multi",
+      "level": 30,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "阿傩尊者",
+          "maxHp": 865,
+          "atk": 238,
+          "def": 74
+        },
+        {
+          "name": "迦叶尊者",
+          "maxHp": 865,
+          "atk": 238,
+          "def": 74
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 5,
+      "avgRounds70": 6.74
+    },
+    {
+      "nan": 79,
+      "difficulty": "困难",
+      "kind": "multi",
+      "level": 30,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "阿傩尊者",
+          "maxHp": 1211,
+          "atk": 334,
+          "def": 104
+        },
+        {
+          "name": "迦叶尊者",
+          "maxHp": 1211,
+          "atk": 334,
+          "def": 104
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 0.9866666666666667,
+      "avgRounds85": 5.016666666666667,
+      "avgRounds70": 6.72972972972973
+    },
+    {
+      "nan": 79,
+      "difficulty": "地狱",
+      "kind": "multi",
+      "level": 30,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "阿傩尊者",
+          "maxHp": 1730,
+          "atk": 476,
+          "def": 148
+        },
+        {
+          "name": "迦叶尊者",
+          "maxHp": 1730,
+          "atk": 476,
+          "def": 148
+        }
+      ],
+      "allCorrectRounds": 4,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 0.9966666666666667,
+      "winRate70": 0.9066666666666666,
+      "avgRounds85": 4.966555183946488,
+      "avgRounds70": 6.4963235294117645
+    },
+    {
+      "nan": 80,
+      "difficulty": "基础",
+      "kind": "single",
+      "level": 31,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "通天河老鼋",
+          "maxHp": 897,
+          "atk": 248,
+          "def": 75
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.8466666666666667,
+      "avgRounds70": 3.5533333333333332
+    },
+    {
+      "nan": 80,
+      "difficulty": "困难",
+      "kind": "single",
+      "level": 31,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "通天河老鼋",
+          "maxHp": 1256,
+          "atk": 348,
+          "def": 105
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.783333333333333,
+      "avgRounds70": 3.62
+    },
+    {
+      "nan": 80,
+      "difficulty": "地狱",
+      "kind": "single",
+      "level": 31,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "通天河老鼋",
+          "maxHp": 1794,
+          "atk": 496,
+          "def": 150
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.8466666666666667,
+      "avgRounds70": 3.703333333333333
+    },
+    {
+      "nan": 81,
+      "difficulty": "基础",
+      "kind": "single",
+      "level": 31,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "唐太宗",
+          "maxHp": 907,
+          "atk": 248,
+          "def": 75
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.85,
+      "avgRounds70": 3.723333333333333
+    },
+    {
+      "nan": 81,
+      "difficulty": "困难",
+      "kind": "single",
+      "level": 31,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "唐太宗",
+          "maxHp": 1270,
+          "atk": 348,
+          "def": 105
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.8233333333333333,
+      "avgRounds70": 3.71
+    },
+    {
+      "nan": 81,
+      "difficulty": "地狱",
+      "kind": "single",
+      "level": 31,
+      "partySize": 5,
+      "enemies": [
+        {
+          "name": "唐太宗",
+          "maxHp": 1814,
+          "atk": 496,
+          "def": 150
+        }
+      ],
+      "allCorrectRounds": 2,
+      "allCorrectResult": "win",
+      "hpLeftPctAllCorrect": 1,
+      "winRate85": 1,
+      "winRate70": 1,
+      "avgRounds85": 2.8233333333333333,
+      "avgRounds70": 3.5233333333333334
+    }
+  ]
+}
