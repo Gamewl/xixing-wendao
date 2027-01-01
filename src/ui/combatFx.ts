@@ -40,6 +40,8 @@ export interface FxSpawnOptions {
   intensity?: number;
   /** asset_map.fx 解析后的纹理 key；纹理存在时以单张素材图覆盖程序化形状。 */
   assetKey?: string;
+  /** 素材图是否随敌方演出水平镜像（程序化形状仍由 facing 控制，不受此项影响）。 */
+  mirrorAssetX?: boolean;
   /**
    * 特效基准 depth：默认 320（战斗特效落在 300–360，低于题目 UI 400 / 结算 600）；
    * 场景可显式覆盖（例如环境层传 80 使其位于角色之后），统一钳制在 0–360。
@@ -1508,8 +1510,8 @@ class CombatFxRun {
   }
 
   /** assetKey / preset.asset 命中时使用：单张既有素材图，白 tint 保留原色。 */
-  asset(key: string, width: number, height: number, alpha: number, blend: Phaser.BlendModes): Phaser.GameObjects.Image {
-    return this.addImage(key, 0, 0, width, height, 0xffffff, alpha, { blend });
+  asset(key: string, width: number, height: number, alpha: number, blend: Phaser.BlendModes, flipX = false): Phaser.GameObjects.Image {
+    return this.addImage(key, 0, 0, width, height, 0xffffff, alpha, { blend, flipX });
   }
 
   /** 给已有图元追加 tween；时间 at / dur 都是相对特效起点（毫秒）。 */
@@ -3673,6 +3675,11 @@ interface AssetFxParams {
   x: number;
   y: number;
   facing: 1 | -1;
+  mirrorX: boolean;
+  glyph: string;
+  c1: number;
+  c2: number;
+  c3: number;
   duration: number;
   delay: number;
   sizeMul: number;
@@ -3683,7 +3690,7 @@ interface AssetFxParams {
 
 /** assetKey 覆盖：单张既有素材图，等比例适配安全区，缩放+淡入+淡出，生命周期同 Run。 */
 function spawnAssetFx(p: AssetFxParams): boolean {
-  const { scene, assetKey, raw, meta, safe, facing, duration, delay, sizeMul, depth, lowEnd, onComplete } = p;
+  const { scene, assetKey, raw, meta, safe, facing, mirrorX, glyph, c1, c2, c3, duration, delay, sizeMul, depth, lowEnd, onComplete } = p;
   let run: CombatFxRun | null = null;
   try {
     if (!scene.textures.exists(assetKey)) return false;
@@ -3711,22 +3718,38 @@ function spawnAssetFx(p: AssetFxParams): boolean {
       facing,
       duration,
       delay,
-      c1: 0xffffff,
-      c2: 0xffffff,
-      c3: 0xffffff,
+      c1,
+      c2,
+      c3,
       blend,
       lowEnd,
       count: 0,
-      glyph: '',
+      glyph,
       depth,
       direction: null,
       onComplete,
       seed: 1,
     });
-    const img = run.asset(assetKey, dispW, dispH, 0, blend);
+    const img = run.asset(assetKey, dispW, dispH, 0, blend, mirrorX);
     run.popXY(img, 0.72, 0.72, 0, run.at(0.28), 'Cubic.easeOut');
     run.fadeIn(img, 0.96, 0, Math.max(40, run.at(0.16)));
     run.fadeOut(img, run.at(0.58), run.at(0.42));
+    // 素材符环/箍环内圈留白，由程序叠加汉字（素材本身不出字）。
+    if (glyph) {
+      run.addGlyph({
+        x: 0,
+        y: 0,
+        height: Math.max(12, run.S * 0.42),
+        maxWidth: Math.max(20, run.S * 0.84),
+        tint: c2,
+        outlineTint: c1,
+        at: run.at(0.04),
+        popFrom: 0.55,
+        popDur: run.at(0.24),
+        fadeOutAt: run.at(0.58),
+        fadeOutDur: run.at(0.42),
+      });
+    }
     run.launch();
     return true;
   } catch (error) {
@@ -3875,6 +3898,11 @@ export function spawnCombatFx(
         x,
         y,
         facing,
+        mirrorX: opts.mirrorAssetX === true,
+        glyph,
+        c1,
+        c2,
+        c3,
         duration,
         delay,
         sizeMul,

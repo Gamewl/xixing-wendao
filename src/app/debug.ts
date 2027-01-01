@@ -439,6 +439,14 @@ export interface DebugCombat {
   lastPlan: DebugCombatPlan | null;
   sfxLog: string[];
   hitMarkers: { at: number; action: string; planId: string; sfx: string[] }[];
+  /** V2.3.0 后续：独立特效图按需加载/使用情况（验收用） */
+  fxAssetsLoaded: number;
+  fxAssetsTotal: number;
+  fxAssetsUsed: string[];
+  fxGlyphsUsed: string[];
+  lastFxAsset: string | null;
+  lastFxAssetMirrored: boolean;
+  lastFxAssetGlyph: string | null;
 }
 
 export interface DebugSnapshot {

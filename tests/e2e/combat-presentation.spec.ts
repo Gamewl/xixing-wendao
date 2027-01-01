@@ -20,6 +20,9 @@ const ANIMS = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'config/ani
   comboTiers: { tier: number; label: string; intensity: number }[];
   degrade: { lowEnd: { thresholds: { maxHardwareConcurrency: number; maxDeviceMemory: number; saveData: boolean } }; reducedMotion: { minHitFrame: number } };
 };
+const ASSET_MAP = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'config/asset_map.json'), 'utf8')) as {
+  fx?: Record<string, string>;
+};
 
 const FX_SETTINGS_KEY = 'xixing_wendao_fx_settings_v1';
 
@@ -93,9 +96,11 @@ test.describe('打斗表现体系（issue #1）', () => {
     await waitForPresentationIdle(page);
     let snap = await snapshot(page);
     expect(snap.combat?.presentationBusy).toBe(false);
+    expect(snap.combat?.fxAssetsTotal).toBe(170);
 
     const seenMotions = new Set<string>();
     const seenSfx = new Set<string>();
+    const expectedExternalFx = new Set<string>();
     for (let tier = 1; tier <= 4; tier += 1) {
       const { actorId, plan } = await performAttackCapture(page, testInfo, `20-attack-tier-${tier}`);
       const atk = ANIMS.actors.party[actorId]!.attacks[String(tier)]!;
@@ -135,10 +140,19 @@ test.describe('打斗表现体系（issue #1）', () => {
       }
       seenMotions.add(plan.actorMotion!);
       seenSfx.add(atk.sfx);
+      if (plan.burstFx && ASSET_MAP.fx?.[plan.burstFx]) expectedExternalFx.add(plan.burstFx);
       snap = await snapshot(page);
     }
     expect(seenMotions.size).toBe(4);
     expect(seenSfx.size).toBe(4);
+    // V2.3.0 后续：外部特效图按演出实际加载，burst 使用对应素材；唐僧四段符环叠加「镇」字。
+    expect(expectedExternalFx.size).toBeGreaterThan(0);
+    for (const fxId of expectedExternalFx) {
+      expect(snap.combat!.fxAssetsUsed, `未使用外部特效图 ${fxId}`).toContain(fxId);
+    }
+    expect(snap.combat!.lastFxAssetMirrored).toBe(false);
+    expect(snap.combat!.fxAssetsLoaded).toBeGreaterThanOrEqual(expectedExternalFx.size);
+    if (expectedExternalFx.has('fx-tang-t4')) expect(snap.combat!.fxGlyphsUsed).toContain('镇');
     // 音效分发：起手、招式、连击/暴击、受击、命中分工不同 ID
     for (const id of ['combat2-whoosh', 'combat2-hit', 'combat2-hurt-enemy', 'combat-combo', 'combat-crit']) {
       expect(snap.combat!.sfxLog, `sfxLog 缺少 ${id}`).toContain(id);
@@ -180,6 +194,10 @@ test.describe('打斗表现体系（issue #1）', () => {
     expect(snap.combat!.presentationBusy).toBe(false);
     expect(snap.buttons['action-attack']?.enabled).toBe(true);
     expect(snap.combat!.sfxLog).toEqual(expect.arrayContaining(['boss-honghai-er-enter', 'enemy-boss-roar']));
+    // V2.3.0 后续：Boss 入场使用独立特效图，并按敌方演出水平镜像。
+    expect(snap.combat!.fxAssetsUsed).toContain('fx-boss-entrance-honghai');
+    expect(snap.combat!.lastFxAsset).toBe('fx-boss-entrance-honghai');
+    expect(snap.combat!.lastFxAssetMirrored).toBe(true);
     expectNoErrors(collector);
   });
 

@@ -20,7 +20,8 @@
     "serve:device": "node scripts/serve-device.mjs",
     "test:device": "npm run build && node scripts/serve-device.mjs",
     "account:admin": "node scripts/account-admin.mjs",
-    "sync:art": "node scripts/sync-character-art.mjs",
+    "sync:art": "node scripts/sync-character-art.mjs && node scripts/sync-fx-art.mjs",
+    "sync:fx": "node scripts/sync-fx-art.mjs",
     "generate:combat-sfx": "node scripts/generate-combat-sfx.mjs",
     "matrix:combat": "node scripts/build-combat-matrix.mjs"
   },

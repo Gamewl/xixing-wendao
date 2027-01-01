@@ -39,6 +39,28 @@ describe('素材映射与兜底', () => {
     }
   });
 
+  it('V2.3.0 后续：170 张打斗特效图接入 asset_map.fx 并落盘为 512×512 8-bit RGBA PNG', () => {
+    const fxMap = ASSET_MAP_CONFIG.fx ?? {};
+    expect(Object.keys(fxMap)).toHaveLength(170);
+    expect(lookup.fxKeys()).toHaveLength(170);
+    expect(lookup.fxPath('fx-hit-spark')).toBe('fx/fx-hit-spark.png');
+    const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const assetsDir = path.join(root, 'assets', 'fx');
+    const files = fs.readdirSync(assetsDir).filter((name) => name.endsWith('.png')).sort();
+    expect(files).toEqual(Object.keys(fxMap).map((key) => `${key}.png`).sort());
+    for (const [key, rel] of Object.entries(fxMap)) {
+      expect(rel, `fx.${key} 映射格式`).toBe(`fx/${key}.png`);
+      const full = path.join(root, 'assets', rel);
+      expect(fs.existsSync(full), `fx.${key} 文件缺失：${rel}`).toBe(true);
+      const header = fs.readFileSync(full).subarray(0, 29);
+      expect(header.subarray(0, 8), `fx.${key} 不是 PNG`).toEqual(pngSignature);
+      expect(header.readUInt32BE(16), `fx.${key} 宽度`).toBe(512);
+      expect(header.readUInt32BE(20), `fx.${key} 高度`).toBe(512);
+      expect(header[24], `fx.${key} bitDepth`).toBe(8);
+      expect(header[25], `fx.${key} colorType`).toBe(6);
+    }
+  });
+
   it('V2.0：战斗敌方 / 简报人物 / 队伍角色全部有立绘（零缺口）', () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const enemies = JSON.parse(fs.readFileSync(path.join(root, 'config/enemies.json'), 'utf8')) as { levels: Record<string, { foe: string }> };

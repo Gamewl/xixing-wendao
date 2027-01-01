@@ -11,7 +11,8 @@
       "duration": 220,
       "blend": "ADD",
       "direction": "in",
-      "note": "金系起手：金云聚气"
+      "note": "金系起手：金云聚气",
+      "asset": "fx-cp-cast-gold"
     },
     "fx-cp-cast-fire": {
       "shape": "sparkle",
@@ -22,7 +23,8 @@
       "duration": 220,
       "blend": "ADD",
       "direction": "in",
-      "note": "火系起手：火星聚焰"
+      "note": "火系起手：火星聚焰",
+      "asset": "fx-cp-cast-fire"
     },
     "fx-cp-cast-water": {
       "shape": "orbs",
@@ -33,7 +35,8 @@
       "duration": 220,
       "blend": "ADD",
       "direction": "in",
-      "note": "水系起手：水珠凝波"
+      "note": "水系起手：水珠凝波",
+      "asset": "fx-cp-cast-water"
     },
     "fx-cp-cast-wind": {
       "shape": "wind-lines",
@@ -44,7 +47,8 @@
       "duration": 220,
       "blend": "ADD",
       "direction": "in",
-      "note": "风系起手：青绿风线回卷"
+      "note": "风系起手：青绿风线回卷",
+      "asset": "fx-cp-cast-wind"
     },
     "fx-cp-cast-wood": {
       "shape": "sparkle",
@@ -55,7 +59,8 @@
       "duration": 220,
       "blend": "ADD",
       "direction": "in",
-      "note": "木系起手：翠绿灵光"
+      "note": "木系起手：翠绿灵光",
+      "asset": "fx-cp-cast-wood"
     },
     "fx-cp-cast-spirit": {
       "shape": "aura",
@@ -66,7 +71,8 @@
       "duration": 220,
       "blend": "ADD",
       "direction": "in",
-      "note": "灵系起手：幽光罩身"
+      "note": "灵系起手：幽光罩身",
+      "asset": "fx-cp-cast-spirit"
     },
     "fx-cp-cast-dark": {
       "shape": "dark-mist",
@@ -77,7 +83,8 @@
       "duration": 220,
       "blend": "ADD",
       "direction": "in",
-      "note": "暗系起手：墨紫妖雾聚拢"
+      "note": "暗系起手：墨紫妖雾聚拢",
+      "asset": "fx-cp-cast-dark"
     },
     "fx-cp-enemy-cast-wind": {
       "shape": "wind-lines",
@@ -88,7 +95,8 @@
       "duration": 240,
       "blend": "ADD",
       "direction": "in",
-      "note": "敌方风系起手：黄沙倒卷"
+      "note": "敌方风系起手：黄沙倒卷",
+      "asset": "fx-cp-enemy-cast-wind"
     },
     "fx-cp-enemy-cast-fire": {
       "shape": "sparkle",
@@ -99,7 +107,8 @@
       "duration": 240,
       "blend": "ADD",
       "direction": "in",
-      "note": "敌方火系起手：赤焰凝聚"
+      "note": "敌方火系起手：赤焰凝聚",
+      "asset": "fx-cp-enemy-cast-fire"
     },
     "fx-cp-enemy-cast-gold": {
       "shape": "ring-pulse",
@@ -110,7 +119,8 @@
       "duration": 240,
       "blend": "ADD",
       "direction": "in",
-      "note": "敌方金系起手：金环收束"
+      "note": "敌方金系起手：金环收束",
+      "asset": "fx-cp-enemy-cast-gold"
     },
     "fx-cp-enemy-cast-dark": {
       "shape": "dark-mist",
@@ -121,7 +131,8 @@
       "duration": 240,
       "blend": "ADD",
       "direction": "in",
-      "note": "敌方妖法起手：墨紫妖雾"
+      "note": "敌方妖法起手：墨紫妖雾",
+      "asset": "fx-cp-enemy-cast-dark"
     },
     "fx-skill-jingubang-fa": {
       "shape": "staff",
@@ -134,7 +145,8 @@
       "duration": 460,
       "blend": "ADD",
       "direction": "forward",
-      "note": "金箍棒横扫如山，金芒破空"
+      "note": "金箍棒横扫如山，金芒破空",
+      "asset": "fx-skill-jingubang-fa"
     },
     "fx-sigil-jingubang-fa": {
       "shape": "sigil",
@@ -156,7 +168,8 @@
       "duration": 420,
       "blend": "ADD",
       "direction": "forward",
-      "note": "两道金芒分身连刺"
+      "note": "两道金芒分身连刺",
+      "asset": "fx-skill-fenshen-tuxi"
     },
     "fx-sigil-fenshen-tuxi": {
       "shape": "sigil",
@@ -178,7 +191,8 @@
       "duration": 430,
       "blend": "ADD",
       "direction": "forward",
-      "note": "翠金钉钯横耙破防"
+      "note": "翠金钉钯横耙破防",
+      "asset": "fx-skill-jiuchi-hengpa"
     },
     "fx-sigil-jiuchi-hengpa": {
       "shape": "sigil",
@@ -200,7 +214,8 @@
       "duration": 420,
       "blend": "ADD",
       "direction": "back",
-      "note": "回身倒打一耙，耙光向后反卷（反击架势）"
+      "note": "回身倒打一耙，耙光向后反卷（反击架势）",
+      "asset": "fx-skill-daoda-yipa"
     },
     "fx-sigil-daoda-yipa": {
       "shape": "sigil",
@@ -222,7 +237,8 @@
       "duration": 480,
       "blend": "ADD",
       "direction": "forward",
-      "note": "宝杖劈开青蓝水波"
+      "note": "宝杖劈开青蓝水波",
+      "asset": "fx-skill-xiangyao-pibo"
     },
     "fx-sigil-xiangyao-pibo": {
       "shape": "sigil",
@@ -244,7 +260,8 @@
       "duration": 520,
       "blend": "ADD",
       "direction": "out",
-      "note": "卷帘水幕横护全队"
+      "note": "卷帘水幕横护全队",
+      "asset": "fx-skill-juanlian-hufa"
     },
     "fx-sigil-juanlian-hufa": {
       "shape": "sigil",
@@ -266,7 +283,8 @@
       "duration": 560,
       "blend": "ADD",
       "direction": "out",
-      "note": "锦襕袈裟化金光护罩"
+      "note": "锦襕袈裟化金光护罩",
+      "asset": "fx-skill-jiasha-huti"
     },
     "fx-sigil-jiasha-huti": {
       "shape": "sigil",
@@ -288,7 +306,8 @@
       "duration": 420,
       "blend": "ADD",
       "direction": "forward",
-      "note": "银鬃龙马化银白弧光冲阵"
+      "note": "银鬃龙马化银白弧光冲阵",
+      "asset": "fx-skill-yinzong-chongzhen"
     },
     "fx-sigil-yinzong-chongzhen": {
       "shape": "sigil",
@@ -310,7 +329,8 @@
       "duration": 540,
       "blend": "ADD",
       "direction": "out",
-      "note": "白龙化形，水环盘身护主"
+      "note": "白龙化形，水环盘身护主",
+      "asset": "fx-skill-hualong-huzhu"
     },
     "fx-sigil-hualong-huzhu": {
       "shape": "sigil",
@@ -332,7 +352,8 @@
       "duration": 560,
       "blend": "ADD",
       "direction": "out",
-      "note": "金刚琢金环扩散，套走敌兵"
+      "note": "金刚琢金环扩散，套走敌兵",
+      "asset": "fx-treasure-jingang-zhuo"
     },
     "fx-sigil-jingang-zhuo": {
       "shape": "sigil",
@@ -354,7 +375,8 @@
       "duration": 520,
       "blend": "ADD",
       "direction": "forward",
-      "note": "芭蕉扇青绿风浪扇灭火焰"
+      "note": "芭蕉扇青绿风浪扇灭火焰",
+      "asset": "fx-treasure-bajiao-shan"
     },
     "fx-sigil-bajiao-shan": {
       "shape": "sigil",
@@ -376,7 +398,8 @@
       "duration": 520,
       "blend": "ADD",
       "direction": "in",
-      "note": "紫金红葫芦赤金葫芦口收摄"
+      "note": "紫金红葫芦赤金葫芦口收摄",
+      "asset": "fx-treasure-zijin-honghulu"
     },
     "fx-sigil-zijin-honghulu": {
       "shape": "sigil",
@@ -398,7 +421,8 @@
       "duration": 480,
       "blend": "ADD",
       "direction": "in",
-      "note": "羊脂玉净瓶青白宝珠收缚"
+      "note": "羊脂玉净瓶青白宝珠收缚",
+      "asset": "fx-treasure-yangzhi-yujingping"
     },
     "fx-sigil-yangzhi-yujingping": {
       "shape": "sigil",
@@ -420,7 +444,8 @@
       "duration": 520,
       "blend": "ADD",
       "direction": "out",
-      "note": "幌金绳金索缠缚敌身"
+      "note": "幌金绳金索缠缚敌身",
+      "asset": "fx-treasure-huangjin-sheng"
     },
     "fx-sigil-huangjin-sheng": {
       "shape": "sigil",
@@ -442,7 +467,8 @@
       "duration": 520,
       "blend": "ADD",
       "direction": "forward",
-      "note": "照妖镜幽蓝镜光照破本相"
+      "note": "照妖镜幽蓝镜光照破本相",
+      "asset": "fx-treasure-zhaoyao-jing"
     },
     "fx-sigil-zhaoyao-jing": {
       "shape": "sigil",
@@ -464,7 +490,8 @@
       "duration": 560,
       "blend": "ADD",
       "direction": "out",
-      "note": "紫金铃三震动，放火放烟放沙"
+      "note": "紫金铃三震动，放火放烟放沙",
+      "asset": "fx-treasure-zijin-ling"
     },
     "fx-sigil-zijin-ling": {
       "shape": "sigil",
@@ -486,7 +513,8 @@
       "duration": 620,
       "blend": "ADD",
       "direction": "in",
-      "note": "人种袋墨紫妖袋张开收人"
+      "note": "人种袋墨紫妖袋张开收人",
+      "asset": "fx-treasure-renzhong-dai"
     },
     "fx-sigil-renzhong-dai": {
       "shape": "sigil",
@@ -508,7 +536,8 @@
       "duration": 560,
       "blend": "ADD",
       "direction": "in",
-      "note": "金铙合罩，金光困敌"
+      "note": "金铙合罩，金光困敌",
+      "asset": "fx-treasure-jinnao"
     },
     "fx-sigil-jinnao": {
       "shape": "sigil",
@@ -530,7 +559,8 @@
       "duration": 500,
       "blend": "ADD",
       "direction": "out",
-      "note": "七十二变旋身换形，青绿灵光"
+      "note": "七十二变旋身换形，青绿灵光",
+      "asset": "fx-divine-qishier-bian"
     },
     "fx-sigil-qishier-bian": {
       "shape": "sigil",
@@ -552,7 +582,8 @@
       "duration": 480,
       "blend": "ADD",
       "direction": "forward",
-      "note": "毫毛化金珠分身齐出"
+      "note": "毫毛化金珠分身齐出",
+      "asset": "fx-divine-shenwai-shenfa"
     },
     "fx-sigil-shenwai-shenfa": {
       "shape": "sigil",
@@ -575,7 +606,8 @@
       "blend": "ADD",
       "glyph": "定",
       "direction": "out",
-      "note": "定身法金色符环定住敌身"
+      "note": "定身法金色符环定住敌身",
+      "asset": "fx-divine-dingshen-fa"
     },
     "fx-sigil-dingshen-fa": {
       "shape": "sigil",
@@ -597,7 +629,8 @@
       "duration": 620,
       "blend": "ADD",
       "direction": "up",
-      "note": "法天象地金光巨柱拔地而起"
+      "note": "法天象地金光巨柱拔地而起",
+      "asset": "fx-divine-fatian-xiangdi"
     },
     "fx-sigil-fatian-xiangdi": {
       "shape": "sigil",
@@ -619,7 +652,8 @@
       "duration": 540,
       "blend": "ADD",
       "direction": "forward",
-      "note": "三头六臂金刃风暴"
+      "note": "三头六臂金刃风暴",
+      "asset": "fx-divine-santou-liubi"
     },
     "fx-sigil-santou-liubi": {
       "shape": "sigil",
@@ -641,7 +675,8 @@
       "duration": 540,
       "blend": "ADD",
       "direction": "out",
-      "note": "三十六变翠金光罩护身"
+      "note": "三十六变翠金光罩护身",
+      "asset": "fx-divine-sanshiliu-bian"
     },
     "fx-sigil-sanshiliu-bian": {
       "shape": "sigil",
@@ -663,7 +698,8 @@
       "duration": 560,
       "blend": "ADD",
       "direction": "in",
-      "note": "紧箍儿咒金环收束悟空"
+      "note": "紧箍儿咒金环收束悟空",
+      "asset": "fx-divine-jinguzhou"
     },
     "fx-sigil-jinguzhou": {
       "shape": "sigil",
@@ -685,7 +721,8 @@
       "duration": 680,
       "blend": "ADD",
       "direction": "up",
-      "note": "救命毫毛金光升腾，倒地续命"
+      "note": "救命毫毛金光升腾，倒地续命",
+      "asset": "fx-item-jiuming-haomao"
     },
     "fx-sigil-jiuming-haomao": {
       "shape": "sigil",
@@ -707,7 +744,8 @@
       "duration": 560,
       "blend": "ADD",
       "direction": "up",
-      "note": "蟠桃翠绿桃粉回春，全队回复"
+      "note": "蟠桃翠绿桃粉回春，全队回复",
+      "asset": "fx-item-pantao"
     },
     "fx-sigil-pantao": {
       "shape": "sigil",
@@ -729,7 +767,8 @@
       "duration": 560,
       "blend": "ADD",
       "direction": "up",
-      "note": "人参果翠金灵光，最低气血队友回元"
+      "note": "人参果翠金灵光，最低气血队友回元",
+      "asset": "fx-item-renshen-guo"
     },
     "fx-sigil-renshen-guo": {
       "shape": "sigil",
@@ -750,7 +789,8 @@
       "duration": 420,
       "blend": "ADD",
       "direction": "forward",
-      "note": "觔斗云腾云先手"
+      "note": "觔斗云腾云先手",
+      "asset": "fx-passive-jindou-yun"
     },
     "fx-passive-bihuo-bishui": {
       "shape": "barrier",
@@ -763,7 +803,8 @@
       "duration": 480,
       "blend": "ADD",
       "direction": "out",
-      "note": "避火诀/避水诀：蓝罩带火色，双减伤"
+      "note": "避火诀/避水诀：蓝罩带火色，双减伤",
+      "asset": "fx-passive-bihuo-bishui"
     },
     "fx-passive-huoyan-jinjing": {
       "shape": "eye",
@@ -775,7 +816,8 @@
       "radius": 170,
       "duration": 480,
       "blend": "ADD",
-      "note": "火眼金睛金瞳识破"
+      "note": "火眼金睛金瞳识破",
+      "asset": "fx-passive-huoyan-jinjing"
     },
     "fx-passive-jingubang": {
       "shape": "staff",
@@ -788,7 +830,8 @@
       "duration": 380,
       "blend": "ADD",
       "direction": "forward",
-      "note": "金箍棒神珍显威"
+      "note": "金箍棒神珍显威",
+      "asset": "fx-passive-jingubang"
     },
     "fx-passive-jiuchi-dingpa": {
       "shape": "rake",
@@ -801,7 +844,8 @@
       "duration": 380,
       "blend": "ADD",
       "direction": "forward",
-      "note": "九齿钉钯破防"
+      "note": "九齿钉钯破防",
+      "asset": "fx-passive-jiuchi-dingpa"
     },
     "fx-passive-xiangyao-baozhang": {
       "shape": "staff",
@@ -814,7 +858,8 @@
       "duration": 380,
       "blend": "ADD",
       "direction": "forward",
-      "note": "降妖宝杖水光降妖"
+      "note": "降妖宝杖水光降妖",
+      "asset": "fx-passive-xiangyao-baozhang"
     },
     "fx-passive-jiuhuan-xizhang": {
       "shape": "ring-pulse",
@@ -827,7 +872,8 @@
       "duration": 460,
       "blend": "ADD",
       "direction": "out",
-      "note": "九环锡杖环鸣聚气"
+      "note": "九环锡杖环鸣聚气",
+      "asset": "fx-passive-jiuhuan-xizhang"
     },
     "fx-passive-suozi-huangjinjia": {
       "shape": "shield-bubble",
@@ -839,7 +885,8 @@
       "radius": 170,
       "duration": 480,
       "blend": "ADD",
-      "note": "锁子黄金甲护身"
+      "note": "锁子黄金甲护身",
+      "asset": "fx-passive-suozi-huangjinjia"
     },
     "fx-passive-fengchi-zijinguan": {
       "shape": "feather-burst",
@@ -852,7 +899,8 @@
       "duration": 480,
       "blend": "ADD",
       "direction": "up",
-      "note": "凤翅紫金冠金羽增元"
+      "note": "凤翅紫金冠金羽增元",
+      "asset": "fx-passive-fengchi-zijinguan"
     },
     "fx-passive-ousi-buyunlv": {
       "shape": "wind-lines",
@@ -864,7 +912,8 @@
       "duration": 420,
       "blend": "ADD",
       "direction": "forward",
-      "note": "藕丝步云履踏云提准"
+      "note": "藕丝步云履踏云提准",
+      "asset": "fx-passive-ousi-buyunlv"
     },
     "fx-passive-jinlan-jiasha": {
       "shape": "revive-rays",
@@ -877,7 +926,8 @@
       "duration": 620,
       "blend": "ADD",
       "direction": "up",
-      "note": "锦襕袈裟免死金辉"
+      "note": "锦襕袈裟免死金辉",
+      "asset": "fx-passive-jinlan-jiasha"
     },
     "fx-passive-jingu-er": {
       "shape": "seal-ring",
@@ -890,7 +940,8 @@
       "duration": 480,
       "blend": "ADD",
       "glyph": "箍",
-      "note": "紧箍儿与紧箍儿咒联动"
+      "note": "紧箍儿与紧箍儿咒联动",
+      "asset": "fx-passive-jingu-er"
     },
     "fx-passive-dingfeng-dan": {
       "shape": "barrier",
@@ -903,7 +954,8 @@
       "duration": 520,
       "blend": "ADD",
       "direction": "out",
-      "note": "定风丹沙金风障，免疫风系"
+      "note": "定风丹沙金风障，免疫风系",
+      "asset": "fx-passive-dingfeng-dan"
     },
     "fx-enemy-sanmei-shenfeng": {
       "shape": "wind-lines",
@@ -916,7 +968,8 @@
       "duration": 560,
       "blend": "ADD",
       "direction": "forward",
-      "note": "三昧神风黄沙风线席卷"
+      "note": "三昧神风黄沙风线席卷",
+      "asset": "fx-enemy-sanmei-shenfeng"
     },
     "fx-sigil-enemy-sanmei-shenfeng": {
       "shape": "sigil",
@@ -938,7 +991,8 @@
       "duration": 560,
       "blend": "ADD",
       "direction": "forward",
-      "note": "三昧真火橙红烈焰"
+      "note": "三昧真火橙红烈焰",
+      "asset": "fx-enemy-sanmei-zhenhuo"
     },
     "fx-sigil-enemy-sanmei-zhenhuo": {
       "shape": "sigil",
@@ -960,7 +1014,8 @@
       "duration": 600,
       "blend": "ADD",
       "direction": "in",
-      "note": "金刚琢金环倒卷收兵"
+      "note": "金刚琢金环倒卷收兵",
+      "asset": "fx-enemy-jingang-zhuo"
     },
     "fx-sigil-enemy-jingang-zhuo": {
       "shape": "sigil",
@@ -982,7 +1037,8 @@
       "duration": 500,
       "blend": "ADD",
       "direction": "forward",
-      "note": "真假分身双棍金紫交击"
+      "note": "真假分身双棍金紫交击",
+      "asset": "fx-enemy-fenshen-gunfa"
     },
     "fx-sigil-enemy-fenshen-gunfa": {
       "shape": "sigil",
@@ -1004,7 +1060,8 @@
       "duration": 560,
       "blend": "ADD",
       "direction": "forward",
-      "note": "百丈魔躯墨紫横扫"
+      "note": "百丈魔躯墨紫横扫",
+      "asset": "fx-enemy-moqu-hengsao"
     },
     "fx-sigil-enemy-moqu-hengsao": {
       "shape": "sigil",
@@ -1026,7 +1083,8 @@
       "duration": 660,
       "blend": "ADD",
       "direction": "in",
-      "note": "人种袋墨紫袋口吞摄"
+      "note": "人种袋墨紫袋口吞摄",
+      "asset": "fx-enemy-renzhong-dai"
     },
     "fx-sigil-enemy-renzhong-dai": {
       "shape": "sigil",
@@ -1048,7 +1106,8 @@
       "duration": 600,
       "blend": "ADD",
       "direction": "out",
-      "note": "紫金铃火铃三震"
+      "note": "紫金铃火铃三震",
+      "asset": "fx-enemy-zijin-ling"
     },
     "fx-sigil-enemy-zijin-ling": {
       "shape": "sigil",
@@ -1070,7 +1129,8 @@
       "duration": 560,
       "blend": "ADD",
       "direction": "in",
-      "note": "墨紫妖雾裹身吞人"
+      "note": "墨紫妖雾裹身吞人",
+      "asset": "fx-enemy-tunren"
     },
     "fx-sigil-enemy-tunren": {
       "shape": "sigil",
@@ -1092,7 +1152,8 @@
       "duration": 560,
       "blend": "ADD",
       "direction": "in",
-      "note": "白象长鼻如索卷人"
+      "note": "白象长鼻如索卷人",
+      "asset": "fx-enemy-juanbi"
     },
     "fx-sigil-enemy-juanbi": {
       "shape": "sigil",
@@ -1114,7 +1175,8 @@
       "duration": 580,
       "blend": "ADD",
       "direction": "out",
-      "note": "大鹏双翅风羽席卷"
+      "note": "大鹏双翅风羽席卷",
+      "asset": "fx-enemy-shuangchi-xijuan"
     },
     "fx-sigil-enemy-shuangchi-xijuan": {
       "shape": "sigil",
@@ -1136,7 +1198,8 @@
       "duration": 600,
       "blend": "ADD",
       "direction": "forward",
-      "note": "九灵元圣九口齐张擒人"
+      "note": "九灵元圣九口齐张擒人",
+      "asset": "fx-enemy-jiukou-qinren"
     },
     "fx-sigil-enemy-jiukou-qinren": {
       "shape": "sigil",
@@ -1158,7 +1221,8 @@
       "duration": 900,
       "blend": "ADD",
       "direction": "out",
-      "note": "黄风大圣卷沙登场"
+      "note": "黄风大圣卷沙登场",
+      "asset": "fx-boss-entrance-huangfeng"
     },
     "fx-boss-sigil-huangfeng": {
       "shape": "sigil",
@@ -1180,7 +1244,8 @@
       "duration": 900,
       "blend": "ADD",
       "direction": "out",
-      "note": "白骨夫人阴雾现身"
+      "note": "白骨夫人阴雾现身",
+      "asset": "fx-boss-entrance-baigu"
     },
     "fx-boss-sigil-baigu": {
       "shape": "sigil",
@@ -1202,7 +1267,8 @@
       "duration": 900,
       "blend": "ADD",
       "direction": "out",
-      "note": "圣婴大王火轮临世"
+      "note": "圣婴大王火轮临世",
+      "asset": "fx-boss-entrance-honghai"
     },
     "fx-boss-sigil-honghai": {
       "shape": "sigil",
@@ -1224,7 +1290,8 @@
       "duration": 900,
       "blend": "ADD",
       "direction": "out",
-      "note": "青牛精金琢环光登场"
+      "note": "青牛精金琢环光登场",
+      "asset": "fx-boss-entrance-qingniu"
     },
     "fx-boss-sigil-qingniu": {
       "shape": "sigil",
@@ -1246,7 +1313,8 @@
       "duration": 900,
       "blend": "ADD",
       "direction": "forward",
-      "note": "六耳猕猴金紫棍影登场"
+      "note": "六耳猕猴金紫棍影登场",
+      "asset": "fx-boss-entrance-liuer"
     },
     "fx-boss-sigil-liuer": {
       "shape": "sigil",
@@ -1268,7 +1336,8 @@
       "duration": 900,
       "blend": "ADD",
       "direction": "up",
-      "note": "牛魔王魔柱擎天登场"
+      "note": "牛魔王魔柱擎天登场",
+      "asset": "fx-boss-entrance-niumo"
     },
     "fx-boss-sigil-niumo": {
       "shape": "sigil",
@@ -1290,7 +1359,8 @@
       "duration": 900,
       "blend": "ADD",
       "direction": "out",
-      "note": "黄眉老佛金云妖雾登场"
+      "note": "黄眉老佛金云妖雾登场",
+      "asset": "fx-boss-entrance-huangmei"
     },
     "fx-boss-sigil-huangmei": {
       "shape": "sigil",
@@ -1312,7 +1382,8 @@
       "duration": 900,
       "blend": "ADD",
       "direction": "out",
-      "note": "赛太岁紫金铃火铃摇响"
+      "note": "赛太岁紫金铃火铃摇响",
+      "asset": "fx-boss-entrance-saitaisui"
     },
     "fx-boss-sigil-saitaisui": {
       "shape": "sigil",
@@ -1334,7 +1405,8 @@
       "duration": 900,
       "blend": "ADD",
       "direction": "forward",
-      "note": "青狮精金爪裂空登场"
+      "note": "青狮精金爪裂空登场",
+      "asset": "fx-boss-entrance-qingshi"
     },
     "fx-boss-sigil-qingshi": {
       "shape": "sigil",
@@ -1356,7 +1428,8 @@
       "duration": 900,
       "blend": "ADD",
       "direction": "forward",
-      "note": "白象精长鼻重踏登场"
+      "note": "白象精长鼻重踏登场",
+      "asset": "fx-boss-entrance-baixiang"
     },
     "fx-boss-sigil-baixiang": {
       "shape": "sigil",
@@ -1378,7 +1451,8 @@
       "duration": 900,
       "blend": "ADD",
       "direction": "out",
-      "note": "云程万里鹏金羽风卷登场"
+      "note": "云程万里鹏金羽风卷登场",
+      "asset": "fx-boss-entrance-dapeng"
     },
     "fx-boss-sigil-dapeng": {
       "shape": "sigil",
@@ -1400,7 +1474,8 @@
       "duration": 900,
       "blend": "ADD",
       "direction": "out",
-      "note": "九灵元圣九首魔影登场"
+      "note": "九灵元圣九首魔影登场",
+      "asset": "fx-boss-entrance-jiuling"
     },
     "fx-boss-sigil-jiuling": {
       "shape": "sigil",

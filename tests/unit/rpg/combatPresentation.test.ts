@@ -3,6 +3,7 @@ import animsConfig from '../../../config/anims.json';
 import combatPresentationConfig from '../../../config/combat_presentation.json';
 import enemyPresentationConfig from '../../../config/enemy_presentation.json';
 import audioManifestConfig from '../../../config/audio_manifest.json';
+import assetMapConfig from '../../../config/asset_map.json';
 import enemiesConfig from '../../../config/enemies.json';
 import skillsRpgConfig from '../../../config/skills_rpg.json';
 import treasuresConfig from '../../../config/treasures.json';
@@ -107,6 +108,20 @@ describe('打斗表现配置（issue #1）：完整性与覆盖', () => {
     for (const level of Object.values((enemiesConfig as { levels: Record<string, { kind: string; foe: string }> }).levels)) {
       if (level.kind === 'boss') expect(PRES.bosses[level.foe], `缺少 Boss 入场：${level.foe}`).toBeTruthy();
     }
+  });
+
+  it('独立特效图接线：170 个非 sigil 均设置 asset=自身 ID，53 个 sigil 保持程序化，asset_map.fx 全量映射', () => {
+    const allPresets = { ...ANIMS.fx, ...PRES.fx };
+    const nonSigil = Object.entries(allPresets).filter(([, preset]) => preset.shape !== 'sigil');
+    const sigils = Object.entries(allPresets).filter(([, preset]) => preset.shape === 'sigil');
+    expect(nonSigil).toHaveLength(170);
+    expect(sigils).toHaveLength(53);
+    for (const [id, preset] of nonSigil) expect(preset.asset, `${id}.asset`).toBe(id);
+    for (const [id, preset] of sigils) expect(preset.asset, `${id} 为 sigil，不应设置 asset`).toBeUndefined();
+    const assetFx = (assetMapConfig as { fx?: Record<string, string> }).fx ?? {};
+    expect(Object.keys(assetFx)).toHaveLength(170);
+    expect(Object.keys(assetFx).sort()).toEqual(nonSigil.map(([id]) => id).sort());
+    for (const [id] of nonSigil) expect(assetFx[id], `asset_map.fx.${id}`).toBe(`fx/${id}.png`);
   });
 
   it('阴影引用全部有效：motion/fx/sfx/camera 无悬空，且所有形状均在 FX_SHAPES 内', () => {
@@ -228,6 +243,10 @@ describe('打斗表现配置（issue #1）：完整性与覆盖', () => {
     const badSfx = structuredClone(PRES) as unknown as Record<string, any>;
     badSfx.entries[ids[0]!].windup.sfx = 'not-a-real-sfx';
     expect(() => validateCombatPresentation(badSfx, ANIMS, known, fail)).toThrow(/未注册/);
+    // 非法素材 key
+    const badAsset = structuredClone(ANIMS) as unknown as Record<string, any>;
+    badAsset.fx['fx-hit-spark'].asset = 123;
+    expect(() => validateAnimConfig(badAsset, fail)).toThrow(/asset 必须为非空字符串/);
     // 缺关卡
     const badEnemy = structuredClone(ENEMY_PRES) as unknown as Record<string, any>;
     delete badEnemy.levels['81'];

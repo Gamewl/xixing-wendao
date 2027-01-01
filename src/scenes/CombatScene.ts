@@ -259,6 +259,13 @@ export class CombatScene extends Phaser.Scene {
   private finishing = false;
   private ambientEvent?: Phaser.Time.TimerEvent;
   private loadedFxAssets = new Set<string>();
+  private fxLoadQueue: Promise<void> = Promise.resolve();
+  private fxRunToken = 0;
+  private fxAssetsUsed = new Set<string>();
+  private fxGlyphsUsed = new Set<string>();
+  private lastFxAsset: string | null = null;
+  private lastFxAssetMirrored = false;
+  private lastFxAssetGlyph: string | null = null;
   private ambientRand = 20270101;
 
   constructor() {
@@ -289,6 +296,13 @@ export class CombatScene extends Phaser.Scene {
     this.finishing = false;
     this.ambientEvent = undefined;
     this.loadedFxAssets = new Set<string>();
+    this.fxLoadQueue = Promise.resolve();
+    this.fxRunToken += 1;
+    this.fxAssetsUsed = new Set<string>();
+    this.fxGlyphsUsed = new Set<string>();
+    this.lastFxAsset = null;
+    this.lastFxAssetMirrored = false;
+    this.lastFxAssetGlyph = null;
     this.ambientRand = 20270101;
     this.levelTheme = 'ink';
     this.enemyArchetype = 'demon';
@@ -350,7 +364,6 @@ export class CombatScene extends Phaser.Scene {
     audio.playBgm(enemies.isBoss ? 'boss' : 'battle');
 
     ensureCombatFxTextures(this);
-    void this.loadFxAssets();
     this.buildBackdrop(nan);
     this.buildHud(nan, difficulty as Difficulty);
     this.buildRoster();
@@ -475,7 +488,8 @@ export class CombatScene extends Phaser.Scene {
     }
     // 主题环境像素层：余烬/水光/风线/落叶/云絮等（低端机/减弱动效自动降频或关闭）
     if (theme.ambientFx && ANIMS.fx[theme.ambientFx] && ambientOn) {
-      const ambientPreset = ANIMS.fx[theme.ambientFx]!;
+      const ambientFxId = theme.ambientFx;
+      const ambientPreset = ANIMS.fx[ambientFxId]!;
       const spawnAmbient = (): void => {
         if (!this.sys.isActive() || this.reducedMotion || this.fastCombat || this.resultUi) return;
         this.ambientRand = (Math.imul(this.ambientRand, 1664525) + 1013904223) >>> 0;
@@ -484,16 +498,36 @@ export class CombatScene extends Phaser.Scene {
         const r2 = this.ambientRand / 0x1_0000_0000;
         const x = 120 + r1 * (GAME_WIDTH - 240);
         const y = 180 + r2 * 360;
+        const ambientAssetId = ambientPreset.asset;
+        const ambientAssetKey = ambientAssetId ? `fx-asset-${ambientAssetId}` : null;
+        const assetKey =
+          ambientAssetId && ambientAssetKey && this.loadedFxAssets.has(ambientAssetId) && this.textures.exists(ambientAssetKey)
+            ? ambientAssetKey
+            : undefined;
         spawnCombatFx(this, ambientPreset, x, y, {
           safeArea: ANIMS.safeArea,
           lowEnd: this.lowEnd,
           maxParticles: Math.max(2, Math.round((ambientPreset.count ?? 4) * ambientFactor)),
           depth: 80,
+          assetKey,
+          mirrorAssetX: false,
         });
       };
       const interval = Math.max(900, Math.round((theme.ambientCount ? 3600 / Math.max(1, theme.ambientCount) : 900) / Math.max(0.35, ambientFactor)));
-      this.ambientEvent = this.time.addEvent({ delay: interval, loop: true, callback: spawnAmbient });
-      spawnAmbient();
+      const token = this.fxRunToken;
+      const startAmbient = (): void => {
+        if (!this.sys.isActive() || this.reducedMotion || this.fastCombat || this.resultUi || this.ambientEvent) return;
+        this.ambientEvent = this.time.addEvent({ delay: interval, loop: true, callback: spawnAmbient });
+        spawnAmbient();
+      };
+      if (ambientPreset.asset) {
+        void this.ensureFxAssets([ambientFxId], token).then(() => {
+          if (!this.sys.isActive() || token !== this.fxRunToken) return;
+          startAmbient();
+        });
+      } else {
+        startAmbient();
+      }
     }
     // 上下暗角
     this.add.rectangle(GAME_WIDTH / 2, 54, GAME_WIDTH, 108, 0x040d16, 0.5).setDepth(-60);
@@ -1381,15 +1415,54 @@ export class CombatScene extends Phaser.Scene {
   // 打斗表现执行（时间轴 beat → 动作/特效/音效/飘字/镜头/同步；issue #1）
   // ---------------------------------------------------------------------------
 
-  /** 异步加载 config/asset_map.json 中 fx 映射的独立特效素材（缺省/失败走程序化像素特效）。 */
-  private async loadFxAssets(): Promise<void> {
-    const keys = assetLookup.fxKeys();
-    for (const key of keys) {
-      const path = assetLookup.fxPath(key);
+  /** 一次演出实际会用到的非 sigil 特效（含起手/爆发/反应/收势），用于按需预加载。 */
+  private fxIdsForPlan(plan: PerformancePlan): string[] {
+    const ids = new Set<string>();
+    for (const beat of plan.beats) {
+      if (beat.channel !== 'fx' || !beat.fx) continue;
+      if (FX_CATALOG[beat.fx]?.asset) ids.add(beat.fx);
+    }
+    return [...ids];
+  }
+
+  /**
+   * 按需加载独立特效图（V2.3.0 后续）：
+   * 只加载当前演出实际用到的 fx，不一次预载 170 张；缺图/失败继续回退程序化。
+   * 通过队列串行调用 Phaser Loader，避免与背景/角色立绘加载交错导致 COMPLETE 事件串批。
+   */
+  private async ensureFxAssets(fxIds: readonly string[], token: number): Promise<void> {
+    const entries: { key: string; path: string; assetId: string }[] = [];
+    const queued = new Set<string>();
+    for (const fxId of fxIds) {
+      const preset = FX_CATALOG[fxId];
+      const assetId = preset?.asset;
+      if (!assetId || this.loadedFxAssets.has(assetId)) continue;
+      const textureKey = `fx-asset-${assetId}`;
+      if (this.sys.isActive() && this.textures.exists(textureKey)) {
+        this.loadedFxAssets.add(assetId);
+        continue;
+      }
+      if (queued.has(assetId)) continue;
+      const path = assetLookup.fxPath(assetId);
       if (!path) continue;
-      const textureKey = `fx-asset-${key}`;
-      const loaded = await loadAssetsWithFallback(this, [{ key: textureKey, path: resolveAssetUrl(path) }]);
-      if (this.sys.isActive() && loaded.has(textureKey)) this.loadedFxAssets.add(key);
+      queued.add(assetId);
+      entries.push({ key: textureKey, path: resolveAssetUrl(path), assetId });
+    }
+    if (entries.length === 0) return;
+    const batch = this.fxLoadQueue.then(() => {
+      if (token !== this.fxRunToken || !this.sys.isActive()) return new Set<string>();
+      return loadAssetsWithFallback(this, entries.map(({ key, path }) => ({ key, path })));
+    });
+    this.fxLoadQueue = batch.then(() => undefined, () => undefined);
+    try {
+      const loaded = await batch;
+      if (!this.sys.isActive() || token !== this.fxRunToken) return;
+      for (const entry of entries) {
+        if (loaded.has(entry.key)) this.loadedFxAssets.add(entry.assetId);
+      }
+      this.updateDebug();
+    } catch (error) {
+      console.warn('[西行问道] 特效素材预加载异常，已回退程序化：', error);
     }
   }
 
@@ -1487,13 +1560,38 @@ export class CombatScene extends Phaser.Scene {
    * - 常规/减弱/低端：按 beat.at 定时执行，命中帧触发受击/飘字/血条同步，收势结束后回调；
    * - 同一时刻只允许一个主动作（beginPerformance 互斥，避免叠播穿帮）。
    */
-  private playPerformance(plan: PerformancePlan | null, onDone: () => void): void {
+  private playPerformance(plan: PerformancePlan | null, onDone: () => void, assetsPrepared = false): void {
     if (!plan || !this.sys.isActive()) {
       onDone();
       return;
     }
-    if (!beginPerformance(this.animator, plan)) {
+    // V2.3.0 后续：独立特效图按演出按需预加载；加载期间维持演出占用，
+    // 加载完成后再正式开始时间轴（lastPlan/hitFrame 从正式开始起算，E2E 时序不变）。
+    // 若加载失败仍会进入下一步，由 spawnCombatFx 回退程序化形状。
+    if (!assetsPrepared && !plan.fast && !plan.reduced) {
+      const fxIds = this.fxIdsForPlan(plan);
+      const needsAssets = fxIds.some((fxId) => {
+        const assetId = FX_CATALOG[fxId]?.asset;
+        return Boolean(assetId && !this.loadedFxAssets.has(assetId) && assetLookup.fxPath(assetId));
+      });
+      if (needsAssets) {
+        const token = this.fxRunToken;
+        this.presentationBusy = true;
+        this.updateDebug();
+        void this.ensureFxAssets(fxIds, token).then(() => {
+          if (!this.sys.isActive() || token !== this.fxRunToken) return;
+          this.playPerformance(plan, onDone, true);
+        });
+        return;
+      }
+    }
+    if (!assetsPrepared && this.presentationBusy) {
       // 场景层已用 presentationBusy 串行化；若仍冲突则短暂延后，避免叠播。
+      this.time.delayedCall(60, () => this.playPerformance(plan, onDone));
+      return;
+    }
+    if (!beginPerformance(this.animator, plan)) {
+      this.presentationBusy = false;
       this.time.delayedCall(60, () => this.playPerformance(plan, onDone));
       return;
     }
@@ -1575,8 +1673,20 @@ export class CombatScene extends Phaser.Scene {
       y += Math.min(60, (preset.radius ?? 60) * 0.4);
     }
     const profile = resolvePerformanceProfile(this.animator, ANIMS);
+    // 素材基准统一朝右；敌方出手/Boss 入场时水平翻转，程序化形状仍由 facing 控制。
+    const mirrorAssetX = plan.kind === 'enemy-action' || plan.kind === 'enemy-skill' || plan.kind === 'boss-entrance';
     let assetKey: string | undefined;
-    if (preset.asset && this.loadedFxAssets.has(preset.asset)) assetKey = `fx-asset-${preset.asset}`;
+    if (preset.asset && this.loadedFxAssets.has(preset.asset)) {
+      const textureKey = `fx-asset-${preset.asset}`;
+      if (this.textures.exists(textureKey)) {
+        assetKey = textureKey;
+        this.fxAssetsUsed.add(preset.asset);
+        if (preset.glyph) this.fxGlyphsUsed.add(preset.glyph);
+        this.lastFxAsset = preset.asset;
+        this.lastFxAssetMirrored = mirrorAssetX;
+        this.lastFxAssetGlyph = preset.glyph ?? null;
+      }
+    }
     spawnCombatFx(this, preset, x, y, {
       safeArea: ANIMS.safeArea,
       facing,
@@ -1584,6 +1694,7 @@ export class CombatScene extends Phaser.Scene {
       maxParticles: profile.maxParticles,
       intensity: beat.intensity ?? 1,
       assetKey,
+      mirrorAssetX,
       depth: 300,
     });
   }
@@ -2109,6 +2220,13 @@ export class CombatScene extends Phaser.Scene {
       lastPlan: this.lastPlanDebug,
       sfxLog: [...this.sfxLog],
       hitMarkers: this.hitMarkers.map((m) => ({ ...m, sfx: [...m.sfx] })),
+      fxAssetsLoaded: this.loadedFxAssets.size,
+      fxAssetsTotal: assetLookup.fxKeys().length,
+      fxAssetsUsed: [...this.fxAssetsUsed].sort(),
+      fxGlyphsUsed: [...this.fxGlyphsUsed].sort(),
+      lastFxAsset: this.lastFxAsset,
+      lastFxAssetMirrored: this.lastFxAssetMirrored,
+      lastFxAssetGlyph: this.lastFxAssetGlyph,
     };
     const buttons: Record<string, DebugButton> = {};
     buttons.back = { ...this.backButton.rect, enabled: true };

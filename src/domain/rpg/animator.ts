@@ -1916,6 +1916,9 @@ function validateFxMap(fx: Record<string, FxPreset>, where: string, fail: FailFn
     if (preset.blend !== undefined && !['ADD', 'SCREEN', 'NORMAL'].includes(preset.blend)) {
       fail(`${where}.${id}.blend 非法`);
     }
+    if (preset.asset !== undefined && (typeof preset.asset !== 'string' || !preset.asset.trim())) {
+      fail(`${where}.${id}.asset 必须为非空字符串`);
+    }
   }
 }
 
