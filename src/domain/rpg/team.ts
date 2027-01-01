@@ -39,6 +39,8 @@ export function partyUnitsForNan(nan: number, teamLevel: number): UnitStats[] {
         isCore: c.role === 'core',
         base: c.base,
         growth: c.growth,
+        basicAction: c.basicAction,
+        combatRole: c.combatRole,
       },
       teamLevel,
     ),

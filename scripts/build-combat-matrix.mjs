@@ -53,10 +53,10 @@ const EXPECTED_ENTRY_GROUPS = [
   { group: 'skill', file: 'skills_rpg.json', total: 9, active: 9, passive: 0, arrayKey: 'skills' },
   { group: 'treasure', file: 'treasures.json', total: 9, active: 9, passive: 0, arrayKey: 'treasures' },
   { group: 'divine', file: 'divine_arts.json', total: 10, active: 7, passive: 3, arrayKey: 'divineArts' },
-  { group: 'equipment', file: 'equipment.json', total: 13, active: 3, passive: 10, arrayKey: 'equipment' },
+  { group: 'equipment', file: 'equipment.json', total: 14, active: 3, passive: 11, arrayKey: 'equipment' },
 ];
 const GROUP_LABEL = { skill: '技能', treasure: '法宝', divine: '神通', equipment: '装备/道具', 'enemy-skill': '敌方技能' };
-const EXPECTED_PASSIVE_TRIGGER = { 'jindou-yun': 'firstStrike', 'bihuo-bishui': 'elementReduce', 'huoyan-jinjing': 'seeThrough', jingubang: 'onHit', 'jiuchi-dingpa': 'onHit', 'xiangyao-baozhang': 'onHit', 'jiuhuan-xizhang': 'passive', 'suozi-huangjinjia': 'passive', 'fengchi-zijinguan': 'passive', 'ousi-buyunlv': 'passive', 'jinlan-jiasha': 'deathSave', 'jingu-er': 'passive', 'dingfeng-dan': 'elementReduce' };
+const EXPECTED_PASSIVE_TRIGGER = { 'jindou-yun': 'firstStrike', 'bihuo-bishui': 'elementReduce', 'huoyan-jinjing': 'seeThrough', jingubang: 'onHit', 'jiuchi-dingpa': 'onHit', 'xiangyao-baozhang': 'onHit', 'jiuhuan-xizhang': 'passive', 'suozi-huangjinjia': 'passive', 'fengchi-zijinguan': 'passive', 'ousi-buyunlv': 'passive', 'zijin-boyu': 'passive', 'jinlan-jiasha': 'deathSave', 'jingu-er': 'passive', 'dingfeng-dan': 'elementReduce' };
 const EXPECTED_ENEMY_TARGETS = {
   三昧神风: ['enemy', 'all-enemies'],
   三昧真火: ['enemy'],
@@ -640,7 +640,7 @@ function main() {
     if (!info.levels.some((x) => x.kind === 'boss')) fail(`敌方技能「${name}」未挂在任何 Boss 关（kind=boss）上`);
   }
 
-  // ── 6. combat_presentation.json：entries 41 条 ──────────────────────────────
+  // ── 6. combat_presentation.json：entries 42 条 ──────────────────────────────
   const entries = isRecord(cp.entries) ? cp.entries : {};
   if (!isRecord(cp.entries)) fail('combat_presentation.entries 缺失');
   const sources = [];
@@ -691,11 +691,11 @@ function main() {
   const expectedSourceById = new Map(sources.map((s) => [s.id, s]));
   for (const s of sources) if (!isRecord(entries[s.id])) fail(`combat_presentation.entries 缺少条目：${s.id}（${s.name}）`);
   for (const id of Object.keys(entries)) if (!expectedSourceById.has(id)) fail(`combat_presentation.entries 出现源配置中不存在的条目：${id}`);
-  if (Object.keys(entries).length !== 41) fail(`combat_presentation.entries 应为 41 条（当前 ${Object.keys(entries).length}）`);
+  if (Object.keys(entries).length !== 42) fail(`combat_presentation.entries 应为 42 条（当前 ${Object.keys(entries).length}）`);
   const activeSources = sources.filter((s) => s.active);
   const passiveSources = sources.filter((s) => !s.active);
   if (activeSources.length !== 28) fail(`四体系 active 应为 28 条（当前 ${activeSources.length}）`);
-  if (passiveSources.length !== 13) fail(`四体系 passive 应为 13 条（当前 ${passiveSources.length}）`);
+  if (passiveSources.length !== 14) fail(`四体系 passive 应为 14 条（当前 ${passiveSources.length}）`);
 
   // 由源配置推导状态与目标口径。
   const mapSourceStatus = (status) => (status === 'sealed' ? 'seal' : status);
@@ -1280,7 +1280,7 @@ function main() {
     '> - 命中帧：我方 active 条目 = `entry.windup.duration`；我方普攻/角色动作 = `anims.motions[motion].windup.duration`。',
     '> - 配置口径说明：`target=all-enemies`、`hits>1` 仅存在于 `combat_presentation.enemySkills` 表现配置（按语义预留）；`enemies.json` 的敌方技能没有结构化 `target`/`hits` 字段（描述文字只含“群伤/三连/多段”意图）。截至 V2.3.0，战斗引擎实际按单体、单段结算，运行时不会产生多目标/多段伤害或对应多目标反应（见 docs/19 §5.4）。',
     '> - 音效顺序：`windupSfx`（前摇）→ `sfx`（命中/主体）→ 目标反应；`reactions[kind].sfx2` 见 §7。运行时时间轴另会自动叠加：命中/暴击等伤害类反应叠阵营受击音 `combat2-hurt-ally` / `combat2-hurt-enemy`，敌方技能爆发帧叠 `combat2-boss-ult`（animator `extraHitSfx`）。',
-    '> - 章节导航：§1 覆盖总览 · §2 我方 5 人动作 · §3 81 难敌人 · §4 四体系 41 条 · §5 敌方技能 · §6 Boss 入场 · §7 受击/状态反应 · §8 场景主题 · §9 音效素材 · §10 覆盖结论。',
+    '> - 章节导航：§1 覆盖总览 · §2 我方 5 人动作 · §3 81 难敌人 · §4 四体系 42 条 · §5 敌方技能 · §6 Boss 入场 · §7 受击/状态反应 · §8 场景主题 · §9 音效素材 · §10 覆盖结论。',
     ''
   );
 
@@ -1294,12 +1294,12 @@ function main() {
         ['我方角色动作', '5 人 × 13 动作（待机 + 连对 1–4 + 防御/施法/受击/格挡/闪避/胜利/倒地/复活）', `${partyCount} 人 × 13 = ${partyActionRows} 行；除待机外 ${ourMotionUnique}/${partyMotionList.length} 个 motion 独立`, '✅'],
         ['81 难敌人', 'enemies.levels 1–81 逐关 + enemy_presentation 1–81 逐关', `${enemyLevelRows}/${EXPECTED_LEVEL_COUNT} 行；种族模板 ${Object.keys(enemyArchetypes).length}/11；主题 ${themesCovered}/8`, '✅'],
         ['Boss 入场', '12 个 kind=boss 敌方', `${Object.keys(bosses).length}/12；入场 sfx 唯一 ${new Set(bossEnterSfxList).size}/12；专属 fx ${bossFxList.length}+${bossFx2List.length}`, '✅'],
-        ['四体系条目', 'skills 9 + treasures 9 + divine 10 + equipment 13 = 41（active 28 / passive 13）', `${sources.length}/41；active ${activeCount}；passive ${passiveCount}`, '✅'],
+        ['四体系条目', 'skills 9 + treasures 9 + divine 10 + equipment 14 = 42（active 28 / passive 14）', `${sources.length}/42；active ${activeCount}；passive ${passiveCount}`, '✅'],
         ['敌方技能', 'enemies.json 全部技能名 11 条', `${enemyMeta.length}/11；均由 Boss 关施放`, '✅'],
         ['受击 / 状态反应', 'REACTION_KINDS 29 种', `${REACTIONS.filter((k) => isRecord(reactions[k])).length}/${REACTIONS.length}`, '✅'],
         ['场景主题', 'ink / river / forest / fire / wind / gold / cloud / spirit', `${themesCovered}/8`, '✅'],
         ['专属特效', 'active 28 × (burst.fx + sigil) + 敌方 11 × 2 + Boss 12 × 2', `${dedicatedCount} 个专属（含 sigil ${sigilList.length} 个），唯一性通过`, '✅'],
-        ['共享 / 被动特效', '起手（元素 7 + 敌方 4） + passive 13', `${cpFxCount - dedicatedCount} 个（起手 ${cpFxCount - dedicatedCount - passiveMeta.length} + 被动 ${passiveMeta.length}）`, '✅'],
+        ['共享 / 被动特效', '起手（元素 7 + 敌方 4） + passive 14', `${cpFxCount - dedicatedCount} 个（起手 ${cpFxCount - dedicatedCount - passiveMeta.length} + 被动 ${passiveMeta.length}）`, '✅'],
         ['combatSfx', '99 条锁定 ID（6 组）', `${combatSfxCount}/99 在册（wav ${wavCount}/99 落盘）；配置直引 ${combatSfxUsed.length}/99 + 运行时自动叠加 ${combatSfxAutoUsed.length}（${combatSfxAutoUsed.map(C).join('、') || '—'}）= ${combatSfxEffectiveUsed}/99 使用；保留未用 ${combatSfxReservedUnused.length}`, '✅'],
         ['既有音频资产', '9 BGM / 38 精灵帧 / 16 Boss 独立 sfx', `${Object.keys(existingBgm).length} / ${Object.keys(spriteFrames).length} / ${Object.keys(bossSfxMap).length}` , '✅'],
         ['引用完整性', '全部 fx / sfx / motion / camera 引用存在', `FX 引用 ${fxRefs.size} 个唯一 id / SFX 引用 ${sfxRefs.size} 个唯一 id，缺失 0`, '✅'],
@@ -1427,8 +1427,8 @@ function main() {
   push(table(['难号', '敌人', 'kind', '数量', '种族模板', '场景主题', 'attackVariant / scale', '普通攻击（motion / fx / sfx / 命中帧）', '受击（motion / fx / sfx）', '应对（格挡 / 闪避）', '阵亡（motion / fx / sfx）', '备注'], levelRows), '');
   push('> 说明：`attackVariant` 取 `anims.actors.enemyArchetypes[archetype].attacks[variant]`；受击/格挡/闪避/阵亡取对应种族模板的 `hurt/guard/dodge/death`。敌方各族 `attacks` 均有 2 个变体（v0/v1），81 关全部有有效映射。`敌人` 列为该关实际出场的 `enemies.json.levels.<难>.foes` 阵容（首项为主敌 `foe`，`数量=阵容长度`）；同一角色在单关内只出现一次，多敌关卡由本关其他角色组成，若本关没有足够的其他角色则只保留实际存在的角色（不复制同名敌人）。', '');
 
-  // §4 四体系 41 条
-  push('## 4. 四体系 41 条技能 / 法宝 / 神通 / 装备表现矩阵', '', '### 4.1 分组统计', '');
+  // §4 四体系 42 条
+  push('## 4. 四体系 42 条技能 / 法宝 / 神通 / 装备表现矩阵', '', '### 4.1 分组统计', '');
   const groupStatRows = [];
   const allActiveDurations = { windup: [], recover: [], intensity: [] };
   for (const g of EXPECTED_ENTRY_GROUPS) {
@@ -1459,7 +1459,7 @@ function main() {
     '**合计**', '4 份源配置', sources.length, activeCount, passiveCount, activeCount, activeCount, allRange(allActiveDurations.windup), allRange(allActiveDurations.recover), allRange(allActiveDurations.intensity, ''),
   ]);
   push(table(['体系', '源文件', '条目', 'active', 'passive', '专属 burst.fx', '专属 sigil', 'windup 时长', 'recover 时长', 'intensity 区间'], groupStatRows), '');
-  push('### 4.2 逐条明细（41 条：active 28 + passive 13）', '');
+  push('### 4.2 逐条明细（42 条：active 28 + passive 14）', '');
   const entryRows = [];
   for (const def of sources) {
     const entry = entries[def.id];
@@ -1480,8 +1480,8 @@ function main() {
     ]);
   }
   push(table(['id', '名称', 'group', '类型', '元素', '目标', 'windup / 触发', 'burst', '命中帧', 'recover', '状态 → 反应（目标）', '备注'], entryRows), '');
-  push(`> 说明：共 ${entryRows.length} 行 = active ${activeCount} + passive ${passiveCount}（技能 9、法宝 9、神通 10、装备/道具 13）。所有 active 条目均有 windup/burst/recover；windup ${allRange(allActiveDurations.windup)}、recover ${allRange(allActiveDurations.recover)}，均在规范 160–260ms 内；intensity ${allRange(allActiveDurations.intensity, '')}，在 1.0–1.8 内；burst.sfx 为唯一 \`sig-<entryId>\`，burst.fx 为专属 preset，不在其它条目/Boss 间共用。`, '');
-  push('> 被动 trigger 运行时口径（V2.3 定稿）：13 条均已接入运行时播放（每场首次触发/展示一次，label/fx/sfx 来自 `combat_presentation.entries.<id>.trigger`）。其中 5 条由真实规则事件 `CombatEvent.passiveTriggers` 驱动：避火避水（元素减伤）、定风免疫（元素免疫）、神珍显威（连对加成）、九环聚气（回合回气）、袈裟免死（免死复活）；7 条装备/被动仅作「被动 · 名称」身份展示（觔斗云、火眼金睛、九齿钉钯、降妖宝杖、锁子黄金甲、凤翅紫金冠、藕丝步云履——对应数值机制尚未接入规则，不宣称生效）；紧箍儿在首次施放「紧箍儿咒 / 定心真言」时联动展示。', '');
+  push(`> 说明：共 ${entryRows.length} 行 = active ${activeCount} + passive ${passiveCount}（技能 9、法宝 9、神通 10、装备/道具 14）。所有 active 条目均有 windup/burst/recover；windup ${allRange(allActiveDurations.windup)}、recover ${allRange(allActiveDurations.recover)}，均在规范 160–260ms 内；intensity ${allRange(allActiveDurations.intensity, '')}，在 1.0–1.8 内；burst.sfx 为唯一 \`sig-<entryId>\`，burst.fx 为专属 preset，不在其它条目/Boss 间共用。`, '');
+  push('> 被动 trigger 运行时口径（V2.3 定稿）：14 条均已接入运行时播放（每场首次触发/展示一次，label/fx/sfx 来自 `combat_presentation.entries.<id>.trigger`）。其中 5 条由真实规则事件 `CombatEvent.passiveTriggers` 驱动：避火避水（元素减伤）、定风免疫（元素免疫）、神珍显威（连对加成）、九环聚气（回合回气）、袈裟免死（免死复活）；7 条装备/被动仅作「被动 · 名称」身份展示（觔斗云、火眼金睛、九齿钉钯、降妖宝杖、锁子黄金甲、凤翅紫金冠、藕丝步云履——对应数值机制尚未接入规则，不宣称生效）；紧箍儿在首次施放「紧箍儿咒 / 定心真言」时联动展示。', '');
 
   // §5 敌方技能
   push('## 5. 敌方技能矩阵（11 条）', '');
@@ -1670,7 +1670,7 @@ function main() {
     ['我方 5 人 × 13 动作', `${partyCount}/5 人，${partyActionRows}/65 行；除待机外 ${ourMotionUnique}/${partyMotionList.length} 个 motion 独立`, '✅'],
     ['81 难敌人', `${enemyLevelRows}/81 行；12 列均有实际值（难号/敌人/kind/数量/种族/主题/变体缩放/普攻/受击/应对/阵亡/备注）`, '✅'],
     ['12 Boss 入场', `${Object.keys(bosses).length}/12；入场 sfx 唯一 ${new Set(bossEnterSfxList).size}/12；label 唯一 ${bossLabelSet.size}/12`, '✅'],
-    ['四体系 41 条', `${sources.length}/41（skill 9、treasure 9、divine 10、equipment 13）；active ${activeCount}/28、passive ${passiveCount}/13`, '✅'],
+    ['四体系 42 条', `${sources.length}/42（skill 9、treasure 9、divine 10、equipment 14）；active ${activeCount}/28、passive ${passiveCount}/14`, '✅'],
     ['敌方技能 11 条', `${enemyMeta.length}/11；均由 Boss 关施放；签名 11/11`, '✅'],
     ['29 种受击/状态反应', `${REACTIONS.filter((k) => isRecord(reactions[k])).length}/29；含 motion/fx/fx2/sfx/sfx2/camera/flash/popup 口径`, '✅'],
     ['8 大场景主题', `${themesCovered}/8；关卡归属 ${Object.values(epLevels).filter((v) => isRecord(v) && THEMES.includes(v.theme)).length}/81`, '✅'],
@@ -1683,7 +1683,7 @@ function main() {
   push(table(['校验项', '结果', '状态'], conclusionRows), '');
   push(
     '',
-    `**结论：无遗漏。** 矩阵覆盖 **5 人**（${partyCount}/5）、**81 关**（${enemyLevelRows}/81）、**12 Boss**（${Object.keys(bosses).length}/12）、**41 条四体系条目**（${sources.length}/41：active ${activeCount} + passive ${passiveCount}）、**11 个敌方技能**（${enemyMeta.length}/11）、**29 种受击/状态反应**（${REACTIONS.filter((k) => isRecord(reactions[k])).length}/29）、**8 个场景主题**（${themesCovered}/8）与 **99 条 combatSfx**（配置直引 ${combatSfxUsed.length} + 运行时自动叠加 ${combatSfxAutoUsed.length} = ${combatSfxEffectiveUsed}/99 使用，保留未用 ${combatSfxReservedUnused.length}）；所有 \`burst.sfx\` 签名与 \`burst.fx\` 专属特效逐条唯一，全部 \`fx\` / \`sfx\` / \`motion\` / \`camera\` 引用均已解析。脚本自检通过（缺失 0、唯一性通过、覆盖完整），本文件由配置确定性生成。`,
+    `**结论：无遗漏。** 矩阵覆盖 **5 人**（${partyCount}/5）、**81 关**（${enemyLevelRows}/81）、**12 Boss**（${Object.keys(bosses).length}/12）、**42 条四体系条目**（${sources.length}/42：active ${activeCount} + passive ${passiveCount}）、**11 个敌方技能**（${enemyMeta.length}/11）、**29 种受击/状态反应**（${REACTIONS.filter((k) => isRecord(reactions[k])).length}/29）、**8 个场景主题**（${themesCovered}/8）与 **99 条 combatSfx**（配置直引 ${combatSfxUsed.length} + 运行时自动叠加 ${combatSfxAutoUsed.length} = ${combatSfxEffectiveUsed}/99 使用，保留未用 ${combatSfxReservedUnused.length}）；所有 \`burst.sfx\` 签名与 \`burst.fx\` 专属特效逐条唯一，全部 \`fx\` / \`sfx\` / \`motion\` / \`camera\` 引用均已解析。脚本自检通过（缺失 0、唯一性通过、覆盖完整），本文件由配置确定性生成。`,
     '',
     `> 复现：\`node scripts/build-combat-matrix.mjs --check\`（仅校验，退出码 0）；\`node scripts/build-combat-matrix.mjs\`（校验并重写本文件，内容逐字节一致）。`,
     ''
@@ -1708,7 +1708,7 @@ function main() {
   console.log(`  - 覆盖：我方 ${partyCount} 人 / ${partyActionRows} 行动作；${enemyLevelRows} 难；${Object.keys(bosses).length} Boss；${sources.length} 条四体系（active ${activeCount} / passive ${passiveCount}）；${enemyMeta.length} 敌方技能；${REACTIONS.length} 反应；${themesCovered} 主题`);
   console.log(`  - 唯一性：burst.fx 39/39；burst.sfx 39/39；专属 fx ${dedicatedCount}/${dedicatedCount}；sigil ${sigilList.length}/51；Boss 入场音 12/12`);
   console.log(`  - 引用：FX ${fxRefs.size} 唯一 id；SFX ${sfxRefs.size} 唯一 id；combatSfx ${combatSfxCount}/99（WAV ${wavCount}/99 落盘；配置直引 ${combatSfxUsed.length} + 运行时自动叠加 ${combatSfxAutoUsed.length} = ${combatSfxEffectiveUsed}/99 使用，保留未用 ${combatSfxReservedUnused.length}）；缺失 0`);
-  console.log('  - 结论：无遗漏（5 人 / 81 关 / 12 Boss / 41 条 / 11 技能 / 29 反应 / 8 主题）');
+  console.log('  - 结论：无遗漏（5 人 / 81 关 / 12 Boss / 42 条 / 11 技能 / 29 反应 / 8 主题）');
   if (warnings.length) console.log(`  - 提示 ${warnings.length} 项（见上，不阻断）`);
 }
 

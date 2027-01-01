@@ -49,7 +49,7 @@ describe('打斗表现配置（issue #1）：完整性与覆盖', () => {
     expect(() => validateEnemyPresentation(ENEMY_PRES, enemiesConfig, ANIMS, fail)).not.toThrow();
   });
 
-  it('覆盖数量：5 人 / 11 种族 / 8 主题 / 81 难 / 12 Boss / 41 条四体系 / 11 敌方技能 / 29 种反应', () => {
+  it('覆盖数量：5 人 / 11 种族 / 8 主题 / 81 难 / 12 Boss / 42 条四体系 / 11 敌方技能 / 29 种反应', () => {
     expect(Object.keys(ANIMS.actors.party)).toEqual(
       expect.arrayContaining(['tang-sanzang', 'sun-wukong', 'bailongma', 'zhu-bajie', 'sha-wujing']),
     );
@@ -66,12 +66,12 @@ describe('打斗表现配置（issue #1）：完整性与覆盖', () => {
     const active = Object.values(PRES.entries).filter((e) => e.active);
     const passive = Object.values(PRES.entries).filter((e) => !e.active);
     expect(active).toHaveLength(28);
-    expect(passive).toHaveLength(13);
-    expect(Object.keys(PRES.entries)).toHaveLength(41);
+    expect(passive).toHaveLength(14);
+    expect(Object.keys(PRES.entries)).toHaveLength(42);
     expect(Object.keys(PRES.enemySkills)).toHaveLength(11);
     expect(Object.keys(PRES.bosses)).toHaveLength(12);
 
-    // 四体系源配置 41 条逐条覆盖
+    // 四体系源配置 42 条逐条覆盖
     const ids = [
       ...skillsRpgConfig.skills.map((s) => s.id),
       ...treasuresConfig.treasures.map((t) => t.id),
@@ -94,7 +94,7 @@ describe('打斗表现配置（issue #1）：完整性与覆盖', () => {
     }
     expect(sigs.size).toBe(28);
     expect(fxs.size).toBe(28);
-    // 13 条 passive 都有触发演出（不混入通用占位）
+    // 14 条 passive 都有触发演出（不混入通用占位）
     for (const entry of passive) {
       expect(entry.trigger, `${entry.name} 缺 passive trigger`).toBeTruthy();
       expect(entry.trigger!.sfx).toBeTruthy();
@@ -258,7 +258,7 @@ describe('打斗表现配置（issue #1）：完整性与覆盖', () => {
     // 期望推导
     const exp = derivePresentationExpectations();
     expect(Object.keys(exp.activeEntries)).toHaveLength(28);
-    expect(Object.keys(exp.passiveEntries)).toHaveLength(13);
+    expect(Object.keys(exp.passiveEntries)).toHaveLength(14);
     expect(exp.enemySkills).toHaveLength(11);
     expect(exp.bosses).toHaveLength(12);
   });

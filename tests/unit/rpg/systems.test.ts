@@ -35,11 +35,45 @@ import equipmentConfig from '../../../config/equipment.json';
 import treasuresConfig from '../../../config/treasures.json';
 import divineArtsConfig from '../../../config/divine_arts.json';
 
-const tang = { id: 'tang', name: '唐僧', portraitKey: '唐僧', isCore: true, base: { hp: 60, atk: 12, def: 8, hit: 92 }, growth: { hp: 8, atk: 2, def: 1, hit: 0.1 } };
-const wukong = { id: 'wukong', name: '孙悟空', portraitKey: '孙悟空', isCore: false, base: { hp: 100, atk: 30, def: 12, hit: 95 }, growth: { hp: 12, atk: 3, def: 1.5, hit: 0.1 } };
+const tang = {
+  id: 'tang',
+  name: '唐僧',
+  portraitKey: '唐僧',
+  isCore: true,
+  base: { hp: 60, mp: 100, atk: 12, mag: 20, def: 8, mdef: 12, spd: 60 },
+  growth: { hp: 8, mp: 8, atk: 2, mag: 3, def: 1, mdef: 1, spd: 0.1 },
+  basicAction: { kind: 'physical' as const, power: 1 },
+};
+const wukong = {
+  id: 'wukong',
+  name: '孙悟空',
+  portraitKey: '孙悟空',
+  isCore: false,
+  base: { hp: 100, mp: 60, atk: 30, mag: 8, def: 12, mdef: 8, spd: 100 },
+  growth: { hp: 12, mp: 5, atk: 3, mag: 1, def: 1.5, mdef: 1, spd: 0.5 },
+  basicAction: { kind: 'physical' as const, power: 1 },
+};
 
 function enemy(id: string, name: string, hp: number, atk: number, def: number): UnitStats {
-  return { id, name, portraitKey: name, level: 1, maxHp: hp, hp, atk, def, hit: 90, isCore: false, isEnemy: true, statuses: [], mods: emptyMods() };
+  return {
+    id,
+    name,
+    portraitKey: name,
+    level: 1,
+    maxHp: hp,
+    hp,
+    mp: 0,
+    maxMp: 0,
+    atk,
+    mag: atk,
+    def,
+    mdef: def,
+    spd: 90,
+    isCore: false,
+    isEnemy: true,
+    statuses: [],
+    mods: emptyMods(),
+  };
 }
 
 function battle(over: { party?: UnitStats[]; enemies?: UnitStats[]; rng?: () => number } = {}): CombatState {
@@ -98,8 +132,8 @@ describe('四大体系：目录与候选语义', () => {
     s.qi = 60;
     const before = s.enemies[0]!.hp;
     resolvePartyAction(s, { kind: 'skill', actorId: 'wukong', targetId: 'e1', entryId: 'jingubang-fa' }, true);
-    // 兜底普攻：ceil(40 × 1/6 × 1) = 7；不耗气
-    expect(s.enemies[0]!.hp).toBe(before - 7);
+    // 兜底普攻：ATK 30 vs DEF 5 → round(30×(1−5/135))=29；不耗气
+    expect(s.enemies[0]!.hp).toBe(before - 29);
     expect(s.qi).toBe(80);
   });
 
@@ -123,14 +157,14 @@ describe('四大体系：目录与候选语义', () => {
 });
 
 describe('四大体系：技能/法宝/神通/道具执行', () => {
-  it('技能答对：气消耗全额，伤害 = 敌方最大气血 × 每题比例 × 倍率', () => {
+  it('技能答对：气消耗全额，伤害 = ATK × power × (1−r物)', () => {
     const s = battle();
     s.qi = 60;
     const before = s.enemies[0]!.hp;
     resolvePartyAction(s, { kind: 'skill', actorId: 'wukong', targetId: 'e1', entryId: 'jingubang-fa' }, true);
     expect(s.qi).toBe(40); // 60 + 20 − 40
-    // ceil(40 × 1/6 × 1.3) = 9
-    expect(s.enemies[0]!.hp).toBe(before - 9);
+    // round(30 × 1.3 × (1 − 5/135)) = 38
+    expect(s.enemies[0]!.hp).toBe(before - 38);
   });
 
   it('技能答错：只消耗少量气（0.2 折），不命中', () => {
@@ -180,13 +214,13 @@ describe('四大体系：技能/法宝/神通/道具执行', () => {
     expect(s.events.some((e) => e.text?.includes('次数已尽'))).toBe(true);
   });
 
-  it('神通答错被打断：按普攻处理（落空遭反击）', () => {
+  it('神通答错被打断：按普攻处理（落空遭反击），反击 = 敌 ATK × 0.6 × (1−r物)', () => {
     const s = battle();
     s.qi = 100;
     const before = s.party[1]!.hp;
     resolvePartyAction(s, { kind: 'divine', actorId: 'wukong', targetId: 'e1', entryId: 'dingshen-fa' }, false);
-    // 反击 = ceil(100 × 0.08) = 8
-    expect(s.party[1]!.hp).toBe(before - 8);
+    // round(18 × 0.6 × (1 − 12/142)) = 10
+    expect(s.party[1]!.hp).toBe(before - 10);
     expect(s.qi).toBe(100 - Math.ceil(80 * 0.2));
   });
 
@@ -216,18 +250,23 @@ describe('四大体系：技能/法宝/神通/道具执行', () => {
 });
 
 describe('四大体系：装备被动与免死/识破', () => {
-  it('prepareParty 聚合装备被动：金箍棒/龙宫防具/避火诀/锡杖回气', () => {
+  it('prepareParty 聚合装备被动：金箍棒/龙宫防具/金冠/步云履/锡杖/袈裟/钵盂', () => {
     const units = partyUnitsForNan(16, 1);
     const prepared = prepareParty(units);
     const w = prepared.units.find((u) => u.id === 'sun-wukong')!;
-    expect(w.atk).toBe(40); // 30 + 10
-    expect(w.def).toBe(20); // 12 + 8
-    expect(w.maxHp).toBe(112); // 100 × 1.12
-    expect(w.hit).toBe(98); // 95 + 3
+    expect(w.atk).toBe(46); // 36 + 10
+    expect(w.def).toBe(14); // 8 + 6
+    expect(w.maxHp).toBe(108); // round(96 × 1.12)
+    expect(w.spd).toBe(124); // 118 + 6
     expect(w.mods.comboDamagePct).toBeCloseTo(0.15);
     expect(w.mods.elementReduce['fire']).toBeCloseTo(0.5);
     const tangUnit = prepared.units.find((u) => u.id === 'tang-sanzang')!;
-    expect(tangUnit.mods.qiRegenPct).toBeCloseTo(0.1);
+    expect(tangUnit.maxMp).toBe(150); // 130 + 20
+    expect(tangUnit.mp).toBe(150);
+    expect(tangUnit.mag).toBe(32); // 26 + 6
+    expect(tangUnit.mdef).toBe(20); // 16 + 4
+    expect(tangUnit.mods.mpRegenPct).toBeCloseTo(0.08);
+    expect(tangUnit.mods.qiRegenPct).toBe(0);
     expect(prepared.deathSaves.some((d) => d.holderId === 'tang-sanzang' && d.entryId === 'jinlan-jiasha')).toBe(true);
     expect(prepared.seeThrough).toEqual({ usesLeft: 3, maxPerBattle: 3 });
   });
@@ -238,7 +277,8 @@ describe('四大体系：装备被动与免死/识破', () => {
     expect(prepared.deathSaves).toHaveLength(0);
     expect(prepared.seeThrough.usesLeft).toBe(0);
     const w = prepared.units.find((u) => u.id === 'sun-wukong')!;
-    expect(w.atk).toBe(30);
+    expect(w.atk).toBe(36);
+    expect(w.spd).toBe(118);
     expect(passiveTotalsFor('sun-wukong', candidateCatalogs()).mods.ignoreDefPct).toBe(0);
   });
 
@@ -276,7 +316,7 @@ describe('四大体系：装备被动与免死/识破', () => {
     expect(spendSeeThrough(s)).toBe(false);
   });
 
-  it('锡杖回气：敌方回合结束后队伍回气 10%', () => {
+  it('锡杖回气（P1 过渡）：敌方回合结束后队伍回气 8%（mpRegenPct）', () => {
     const units = partyUnitsForNan(16, 1);
     const prepared = prepareParty(units);
     const s = createCombat({
@@ -291,19 +331,20 @@ describe('四大体系：装备被动与免死/识破', () => {
     s.enemyQueue = [0];
     const p = beginEnemyStep(s)!;
     applyEnemyStep(s, p, { correct: false, skipped: true });
-    expect(s.qi).toBe(10); // ceil(100 × 0.1)
+    expect(s.qi).toBe(8); // ceil(100 × 0.08)
   });
 });
 
 describe('被动 loadout 与来源归因（仅元数据）', () => {
-  it('prepareParty 返回完整 13 条 loadout（entryId/holderId/group）', () => {
+  it('prepareParty 返回完整 14 条 loadout（entryId/holderId/group）', () => {
     const prepared = prepareParty(partyUnitsForNan(17, 1));
-    expect(prepared.passiveLoadout).toHaveLength(13);
+    expect(prepared.passiveLoadout).toHaveLength(14);
     expect(
       prepared.passiveLoadout.map((entry) => `${entry.entryId}|${entry.holderId}|${entry.group}`),
     ).toEqual([
       'jiuhuan-xizhang|tang-sanzang|equipment',
       'jinlan-jiasha|tang-sanzang|equipment',
+      'zijin-boyu|tang-sanzang|equipment',
       'jingubang|sun-wukong|equipment',
       'suozi-huangjinjia|sun-wukong|equipment',
       'fengchi-zijinguan|sun-wukong|equipment',
@@ -316,18 +357,18 @@ describe('被动 loadout 与来源归因（仅元数据）', () => {
       'jiuchi-dingpa|zhu-bajie|equipment',
       'xiangyao-baozhang|sha-wujing|equipment',
     ]);
-    expect(new Set(prepared.passiveLoadout.map((entry) => entry.entryId)).size).toBe(13);
+    expect(new Set(prepared.passiveLoadout.map((entry) => entry.entryId)).size).toBe(14);
     // 候选目录不应进入 loadout
     expect(prepareParty(partyUnitsForNan(17, 1), candidateCatalogs()).passiveLoadout).toHaveLength(0);
   });
 
-  it('passiveSources 按持有人记录 elementReduce/immuneTo/comboDamagePct/qiRegenPct 等来源', () => {
+  it('passiveSources 按持有人记录新属性/元素/连对/回蓝等来源', () => {
     const prepared = prepareParty(partyUnitsForNan(17, 1));
     const wukong = prepared.passiveSources['sun-wukong']!;
     expect(wukong.atkFlat).toEqual([{ entryId: 'jingubang', value: 10 }]);
-    expect(wukong.defFlat).toEqual([{ entryId: 'suozi-huangjinjia', value: 8 }]);
+    expect(wukong.defFlat).toEqual([{ entryId: 'suozi-huangjinjia', value: 6 }]);
+    expect(wukong.spdFlat).toEqual([{ entryId: 'ousi-buyunlv', value: 6 }]);
     expect(wukong.hpPct).toEqual([{ entryId: 'fengchi-zijinguan', value: 0.12 }]);
-    expect(wukong.hitFlat).toEqual([{ entryId: 'ousi-buyunlv', value: 3 }]);
     expect(wukong.comboDamagePct).toEqual([{ entryId: 'jingubang', value: 0.15 }]);
     expect(wukong.ignoreDefPct).toEqual([]);
     expect(wukong.dmgVsDemonPct).toEqual([]);
@@ -343,7 +384,11 @@ describe('被动 loadout 与来源归因（仅元数据）', () => {
     expect(wukong.deathSave).toBeUndefined();
 
     const tang = prepared.passiveSources['tang-sanzang']!;
-    expect(tang.qiRegenPct).toEqual([{ entryId: 'jiuhuan-xizhang', value: 0.1 }]);
+    expect(tang.magFlat).toEqual([{ entryId: 'jiuhuan-xizhang', value: 6 }]);
+    expect(tang.mdefFlat).toEqual([{ entryId: 'jinlan-jiasha', value: 4 }]);
+    expect(tang.mpFlat).toEqual([{ entryId: 'zijin-boyu', value: 20 }]);
+    expect(tang.mpRegenPct).toEqual([{ entryId: 'jiuhuan-xizhang', value: 0.08 }]);
+    expect(tang.qiRegenPct).toEqual([]);
     expect(tang.deathSave).toBe('jinlan-jiasha');
     expect(tang.elementReduce).toEqual({});
     expect(tang.immuneTo).toEqual({});
@@ -385,10 +430,11 @@ describe('四大体系：战斗状态交互（守护/反击/规避/减伤）', (
     expect(p.targetId).toBe('tang');
     applyEnemyStep(s, p, { correct: false, skipped: true });
     expect(s.party[0]!.hp).toBe(60); // 唐僧未受伤
-    expect(s.party[1]!.hp).toBe(88); // 悟空挡伤 ceil(100 × 0.12) = 12
+    // 悟空挡伤：round(18 × (1 − 12/142)) = 16
+    expect(s.party[1]!.hp).toBe(84);
   });
 
-  it('受击反击：倒打一耙对攻击者造成比例伤害', () => {
+  it('受击反击（倒打一耙）：按攻击者 ATK 物理公式反击', () => {
     const s = battle({ rng: () => 0 });
     s.party[0]!.statuses.push({ kind: 'counter', turnsLeft: 2, magnitude: 0.8 });
     s.phase = 'enemy';
@@ -396,9 +442,9 @@ describe('四大体系：战斗状态交互（守护/反击/规避/减伤）', (
     const p = beginEnemyStep(s)!;
     const enemyHp = s.enemies[0]!.hp;
     applyEnemyStep(s, p, { correct: false, skipped: true });
-    expect(s.party[0]!.hp).toBe(52); // ceil(60 × 0.12) = 8
-    // 反击 = ceil(40 × 1/6 × 0.8) = 6
-    expect(s.enemies[0]!.hp).toBe(enemyHp - 6);
+    expect(s.party[0]!.hp).toBe(43); // round(18 × (1 − 8/138)) = 17
+    // 反击 round(12 × 0.8 × (1 − 5/135)) = 9
+    expect(s.enemies[0]!.hp).toBe(enemyHp - 9);
   });
 
   it('变化规避：dodge 让本次攻击落空并消耗状态', () => {
@@ -419,26 +465,26 @@ describe('四大体系：战斗状态交互（守护/反击/规避/减伤）', (
     s.enemyQueue = [0];
     const p = beginEnemyStep(s)!;
     applyEnemyStep(s, p, { correct: false, skipped: true });
-    // ceil(60 × 0.12) = 8 → ×0.7 = 5.6 → ceil 6
-    expect(s.party[0]!.hp).toBe(54);
+    // raw = round(18 × (1 − 8/138)) = 17 → ceil(17 × 0.7) = 12
+    expect(s.party[0]!.hp).toBe(48);
   });
 
-  it('幌金绳：敌方攻击减半 2 回合（attackDown）', () => {
+  it('幌金绳：敌方攻击减半 2 回合（attackDown 作用于敌方 ATK）', () => {
     const s = battle({ rng: () => 0 });
     s.enemies[0]!.statuses.push({ kind: 'attackDown', turnsLeft: 2, magnitude: 0.5 });
     s.phase = 'enemy';
     s.enemyQueue = [0];
     const p = beginEnemyStep(s)!;
     applyEnemyStep(s, p, { correct: false, skipped: true });
-    // ceil(60 × 0.12 × 0.5) = 4
-    expect(s.party[0]!.hp).toBe(56);
+    // 敌 ATK 18×0.5=9 → round(9 × (1 − 8/138)) = 8
+    expect(s.party[0]!.hp).toBe(52);
   });
 
-  it('attackUp（法天象地 ×2）与连对加成作用在比例伤害上', () => {
+  it('attackUp（法天象地 ×2）作用在属性伤害上', () => {
     const s = battle({ enemies: [enemy('e1', '妖', 600, 18, 5)] });
     addStatus(s.party[1]!, { kind: 'attackUp', turnsLeft: 1, magnitude: 1.0 });
     resolvePartyAction(s, { kind: 'attack', actorId: 'wukong', targetId: 'e1' }, true);
-    // ceil(600 × 1/6 × 1 × 2) = 200
-    expect(s.enemies[0]!.hp).toBe(400);
+    // ATK 30×2=60 → round(60 × (1 − 5/135)) = 58
+    expect(s.enemies[0]!.hp).toBe(600 - 58);
   });
 });

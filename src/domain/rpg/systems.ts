@@ -16,6 +16,7 @@ import type {
 import {
   addStatus,
   alive,
+  counterDamage,
   damageUnit,
   emptyMods,
   healUnit,
@@ -135,8 +136,11 @@ export function activeItemsFor(holderId: string, catalogs: SystemCatalogs = DEFA
 export interface PassiveTotals {
   atkFlat: number;
   defFlat: number;
+  magFlat: number;
+  mdefFlat: number;
+  spdFlat: number;
+  mpFlat: number;
   hpPct: number;
-  hitFlat: number;
   mods: UnitMods;
   deathSave: { entryId: string; healPct: number } | null;
   /** 该 holder 实际装备/生效的 approved 被动条目（仅元数据；不含候选） */
@@ -149,8 +153,11 @@ export function passiveTotalsFor(holderId: string, catalogs: SystemCatalogs = DE
   const totals: PassiveTotals = {
     atkFlat: 0,
     defFlat: 0,
+    magFlat: 0,
+    mdefFlat: 0,
+    spdFlat: 0,
+    mpFlat: 0,
     hpPct: 0,
-    hitFlat: 0,
     mods: emptyMods(),
     deathSave: null,
     passiveLoadout: [],
@@ -160,20 +167,28 @@ export function passiveTotalsFor(holderId: string, catalogs: SystemCatalogs = DE
     if (!passive) return;
     totals.atkFlat += passive.atkFlat ?? 0;
     totals.defFlat += passive.defFlat ?? 0;
+    totals.magFlat += passive.magFlat ?? 0;
+    totals.mdefFlat += passive.mdefFlat ?? 0;
+    totals.spdFlat += passive.spdFlat ?? 0;
+    totals.mpFlat += passive.mpFlat ?? 0;
     totals.hpPct += passive.hpPct ?? 0;
-    totals.hitFlat += passive.hitFlat ?? 0;
     if (passive.atkFlat) totals.passiveSources.atkFlat.push({ entryId, value: passive.atkFlat });
     if (passive.defFlat) totals.passiveSources.defFlat.push({ entryId, value: passive.defFlat });
+    if (passive.magFlat) totals.passiveSources.magFlat.push({ entryId, value: passive.magFlat });
+    if (passive.mdefFlat) totals.passiveSources.mdefFlat.push({ entryId, value: passive.mdefFlat });
+    if (passive.spdFlat) totals.passiveSources.spdFlat.push({ entryId, value: passive.spdFlat });
+    if (passive.mpFlat) totals.passiveSources.mpFlat.push({ entryId, value: passive.mpFlat });
     if (passive.hpPct) totals.passiveSources.hpPct.push({ entryId, value: passive.hpPct });
-    if (passive.hitFlat) totals.passiveSources.hitFlat.push({ entryId, value: passive.hitFlat });
     totals.mods.ignoreDefPct = Math.min(1, totals.mods.ignoreDefPct + (passive.ignoreDefPct ?? 0));
     totals.mods.comboDamagePct += passive.comboDamagePct ?? 0;
     totals.mods.dmgVsDemonPct += passive.dmgVsDemonPct ?? 0;
     totals.mods.qiRegenPct += passive.qiRegenPct ?? 0;
+    totals.mods.mpRegenPct += passive.mpRegenPct ?? 0;
     if (passive.ignoreDefPct) totals.passiveSources.ignoreDefPct.push({ entryId, value: passive.ignoreDefPct });
     if (passive.comboDamagePct) totals.passiveSources.comboDamagePct.push({ entryId, value: passive.comboDamagePct });
     if (passive.dmgVsDemonPct) totals.passiveSources.dmgVsDemonPct.push({ entryId, value: passive.dmgVsDemonPct });
     if (passive.qiRegenPct) totals.passiveSources.qiRegenPct.push({ entryId, value: passive.qiRegenPct });
+    if (passive.mpRegenPct) totals.passiveSources.mpRegenPct.push({ entryId, value: passive.mpRegenPct });
     for (const element of passive.immuneTo ?? []) {
       if (!totals.mods.immuneTo.includes(element)) totals.mods.immuneTo.push(element);
       const list = (totals.passiveSources.immuneTo[element] ??= []);
@@ -244,8 +259,14 @@ export function prepareParty(
       statuses: unit.statuses.map((s) => ({ ...s })),
     };
     clone.atk += totals.atkFlat;
+    clone.mag += totals.magFlat;
     clone.def += totals.defFlat;
-    clone.hit = Math.min(100, clone.hit + totals.hitFlat);
+    clone.mdef += totals.mdefFlat;
+    clone.spd += totals.spdFlat;
+    if (totals.mpFlat > 0) {
+      clone.maxMp += totals.mpFlat;
+      clone.mp += totals.mpFlat;
+    }
     if (totals.hpPct > 0) {
       const bonus = Math.round(clone.maxHp * totals.hpPct);
       clone.maxHp += bonus;
@@ -387,7 +408,7 @@ export function executeSystemAction(
       const enemy = target ?? alive(state.enemies)[0];
       if (enemy) {
         push(state, { type: 'miss', actorId: actor.id, targetId: enemy.id, text: `${actor.name} 神通被打断` });
-        const counter = Math.max(1, Math.ceil(actor.maxHp * COMBAT_RULES.counterPct * COMBAT_RULES.difficultyMultipliers[state.difficulty]));
+        const counter = counterDamage(state, enemy, actor);
         damageUnit(state, actor, counter, enemy);
         push(state, { type: 'countered', actorId: enemy.id, targetId: actor.id, amount: counter, text: `${enemy.name} 反击` });
       }
@@ -427,7 +448,10 @@ function applyEffect(
         for (let hit = 0; hit < hits; hit += 1) {
           if (enemy.hp <= 0) break;
           const passiveTriggers: PassiveTriggerRef[] = [];
-          const raw = rhythmicDamage(state, actor, enemy, (effect.power ?? 1) * skillBonus, 1, passiveTriggers);
+          const raw = rhythmicDamage(state, actor, enemy, (effect.power ?? 1) * skillBonus, 1, passiveTriggers, {
+            damageType: effect.damageType ?? 'physical',
+            ignoreDefPct: effect.ignoreDefPct ?? 0,
+          });
           damageUnit(state, enemy, raw, actor, effect.element, passiveTriggers);
         }
       }

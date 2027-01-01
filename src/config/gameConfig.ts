@@ -195,10 +195,15 @@ export interface CombatRules {
   perfectBlockCombo: number;
   defendDamageReduction: number;
   counterAttackFactor: number;
-  /** 节奏比例制：敌方每击伤害 = 目标最大气血 × 本比例 × 难度系数 */
-  enemyDamagePct: number;
-  /** 节奏比例制：答错遭反击 = 受击者最大气血 × 本比例 × 难度系数 */
-  counterPct: number;
+  /** 防御减伤常数：K(L) = defenseKBase + defenseKPerLevel × L */
+  defenseKBase: number;
+  defenseKPerLevel: number;
+  /** 防御减伤上限（0–1） */
+  maxMitigation: number;
+  /** 破防比例上限（0–1） */
+  ignoreDefCap: number;
+  /** 答错遭反击：敌将 ATK × counterPower × (1 − r物) */
+  counterPower: number;
   difficultyMultipliers: Record<Difficulty, number>;
   eval: {
     hpWeight: number;
@@ -212,15 +217,37 @@ export interface CombatRules {
   loot: { lingshiPerStar: number; jingwenPerPerfect: number };
 }
 
+export type CombatRole = 'mage' | 'striker' | 'guardian' | 'warden' | 'reserve';
+export type FormationSlot = 'active' | 'reserve';
+
+export interface PartyStatBlock {
+  hp: number;
+  mp: number;
+  atk: number;
+  mag: number;
+  def: number;
+  mdef: number;
+  spd: number;
+}
+
+export interface BasicActionDef {
+  kind: 'physical' | 'spell';
+  label: string;
+  power: number;
+}
+
 export interface PartyCharacterDef {
   id: string;
   name: string;
   joinNan: number;
   role: 'core' | 'fighter' | 'support';
+  combatRole: CombatRole;
+  formation: FormationSlot;
   portraitKey: string;
   source: { chapter: string; quote: string; audit: 'candidate' | 'approved' };
-  base: { hp: number; atk: number; def: number; hit: number };
-  growth: { hp: number; atk: number; def: number; hit: number };
+  base: PartyStatBlock;
+  growth: PartyStatBlock;
+  basicAction: BasicActionDef;
 }
 
 export const COMBAT_RULES = combatRules as CombatRules;
@@ -261,6 +288,8 @@ export interface SystemEffectSpec {
   hits?: number;
   /** 破防比例 0–1 */
   ignoreDefPct?: number;
+  /** 伤害类型；缺省物理（法术技能按 MAG 结算） */
+  damageType?: 'physical' | 'magic';
   /** buff/debuff/control 施加的状态 */
   status?: string;
   magnitude?: number;
@@ -289,11 +318,17 @@ export type EquipmentType = 'weapon' | 'armor' | 'trinket' | 'item';
 export interface EquipmentPassive {
   atkFlat?: number;
   defFlat?: number;
+  magFlat?: number;
+  mdefFlat?: number;
+  spdFlat?: number;
+  mpFlat?: number;
   hpPct?: number;
-  hitFlat?: number;
   ignoreDefPct?: number;
   comboDamagePct?: number;
   dmgVsDemonPct?: number;
+  /** P3 法力经济：每回合全队回蓝比例（九环锡杖 0.08） */
+  mpRegenPct?: number;
+  /** 旧共享气池回气（已迁移到 mpRegenPct，保留兼容字段但配置不再使用） */
   qiRegenPct?: number;
   deathSave?: boolean;
   deathSaveHealPct?: number;
@@ -357,6 +392,8 @@ export interface EnemySkillDef {
   name: string;
   element?: 'fire' | 'water' | 'wind' | null;
   power: number;
+  /** 可选伤害类型；缺省：有 element 视为法术，否则物理 */
+  damageType?: 'physical' | 'magic';
   turns?: number;
   status?: string | null;
   magnitude?: number;
@@ -370,7 +407,8 @@ export interface EnemyLevelDef {
   count: number;
   /** 本关实际出场的敌方阵容（首项为主敌 foe；同一关卡内角色名不可重复，长度须等于 count） */
   foes: string[];
-  base: { hp: number; atk: number; def: number; hit: number };
+  /** 主敌 Lv.1 基础属性；mag/mdef/spd 可选（P1 缺省派生 mag=atk、mdef=def、spd=90，P2 名册覆盖） */
+  base: { hp: number; atk: number; def: number; mag?: number; mdef?: number; spd?: number };
   element: 'fire' | 'water' | 'wind' | null;
   weakness: string | null;
   mechanic: { name: string; description: string; breakBy: string } | null;

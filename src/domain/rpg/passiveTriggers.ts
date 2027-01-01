@@ -48,12 +48,16 @@ export interface PassiveSourceRef {
 export interface PassiveSourceMap {
   atkFlat: PassiveSourceRef[];
   defFlat: PassiveSourceRef[];
+  magFlat: PassiveSourceRef[];
+  mdefFlat: PassiveSourceRef[];
+  spdFlat: PassiveSourceRef[];
+  mpFlat: PassiveSourceRef[];
   hpPct: PassiveSourceRef[];
-  hitFlat: PassiveSourceRef[];
   ignoreDefPct: PassiveSourceRef[];
   comboDamagePct: PassiveSourceRef[];
   dmgVsDemonPct: PassiveSourceRef[];
   qiRegenPct: PassiveSourceRef[];
+  mpRegenPct: PassiveSourceRef[];
   /** 元素 → 实际取得该减免上限的来源（当前为避火/避水）。 */
   elementReduce: Record<string, PassiveSourceRef[]>;
   /** 元素 → 提供该免疫的来源 entryId 列表（当前为定风丹）。 */
@@ -88,12 +92,16 @@ export function createEmptyPassiveSourceMap(): PassiveSourceMap {
   return {
     atkFlat: [],
     defFlat: [],
+    magFlat: [],
+    mdefFlat: [],
+    spdFlat: [],
+    mpFlat: [],
     hpPct: [],
-    hitFlat: [],
     ignoreDefPct: [],
     comboDamagePct: [],
     dmgVsDemonPct: [],
     qiRegenPct: [],
+    mpRegenPct: [],
     elementReduce: {},
     immuneTo: {},
   };

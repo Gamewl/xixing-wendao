@@ -2297,6 +2297,19 @@
       },
       "note": "唐僧每场免死一次（受致命伤时以 50% 气血起身）。"
     },
+    "zijin-boyu": {
+      "name": "紫金钵盂",
+      "group": "equipment",
+      "active": false,
+      "element": "gold",
+      "trigger": {
+        "on": "passive",
+        "fx": "fx-passive-jiuhuan-xizhang",
+        "sfx": "combat2-buff",
+        "label": "紫金钵盂"
+      },
+      "note": "唐僧本命法宝：法力上限 +20。"
+    },
     "jingu-er": {
       "name": "紧箍儿（剧情绑定）",
       "group": "equipment",

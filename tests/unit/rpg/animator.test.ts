@@ -192,14 +192,14 @@ describe('打斗表现时间轴（issue #1，纯逻辑）', () => {
     expect(signatures.size).toBe(20);
   });
 
-  it('我方 5 人 41 条四体系 active 条目：均有独立 windup/burst/recover 与唯一签名音/专属特效', () => {
+  it('我方 5 人 42 条四体系 active 条目：均有独立 windup/burst/recover 与唯一签名音/专属特效', () => {
     const units = baseUnits();
     const holderOfSkill = new Map(skillsRpgConfig.skills.map((s) => [s.id, s.holder]));
     const holderOfDivine = new Map(divineArtsConfig.divineArts.map((d) => [d.id, d.holder]));
     const holderOfEquip = new Map(equipmentConfig.equipment.map((e) => [e.id, e.holder]));
     const activeEntries = Object.entries(PRES.entries).filter(([, e]) => e.active);
     expect(activeEntries).toHaveLength(28);
-    expect(Object.values(PRES.entries).filter((e) => !e.active)).toHaveLength(13);
+    expect(Object.values(PRES.entries).filter((e) => !e.active)).toHaveLength(14);
     expect(Object.keys(PRES.enemySkills)).toHaveLength(11);
     expect(Object.keys(PRES.bosses)).toHaveLength(12);
 

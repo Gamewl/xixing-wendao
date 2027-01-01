@@ -1,5 +1,7 @@
 import { COMBAT_RULES } from '../../config/gameConfig';
+import type { CombatRole, EnemyLevelDef } from '../../config/gameConfig';
 import type { Difficulty } from '../../data/types';
+import { mitigation, type DamageType } from './power';
 import type { PassiveLoadoutEntry, PassiveSourceMap, PassiveTriggerRef } from './passiveTriggers';
 
 export type {
@@ -29,13 +31,33 @@ export interface SourceRef {
   audit: 'candidate' | 'approved';
 }
 
+export interface BasicAction {
+  kind: 'physical' | 'spell';
+  label?: string;
+  power: number;
+}
+
+export interface StatBlock {
+  hp: number;
+  mp: number;
+  atk: number;
+  mag: number;
+  def: number;
+  mdef: number;
+  spd: number;
+}
+
 export interface UnitTemplate {
   id: string;
   name: string;
   portraitKey: string;
   isCore: boolean;
-  base: { hp: number; atk: number; def: number; hit: number };
-  growth: { hp: number; atk: number; def: number; hit: number };
+  base: StatBlock;
+  growth: StatBlock;
+  /** 基础动作（攻击/诵经）；缺省物理 1.0×ATK */
+  basicAction?: BasicAction;
+  /** 我方定位（可选，用于展示/快照） */
+  combatRole?: CombatRole;
 }
 
 export interface UnitStats {
@@ -45,11 +67,21 @@ export interface UnitStats {
   level: number;
   maxHp: number;
   hp: number;
+  mp: number;
+  maxMp: number;
   atk: number;
+  mag: number;
   def: number;
-  hit: number;
+  mdef: number;
+  spd: number;
   isCore: boolean;
   isEnemy: boolean;
+  /** 敌方种族（来自 enemies.json kind；用于对妖增伤等判定） */
+  kind?: EnemyLevelDef['kind'];
+  /** 我方定位（mage/striker/guardian/warden/reserve） */
+  combatRole?: CombatRole;
+  /** 基础动作（唐僧为 0.7×MAG 诵经） */
+  basicAction?: BasicAction;
   statuses: StatusEffect[];
   /**
    * 常驻修正（四体系被动聚合：装备/被动神通）。由 systems.applyPassiveLoadout 写入；
@@ -71,12 +103,23 @@ export interface UnitMods {
   elementReduce: Record<string, number>;
   /** 免疫的元素列表 */
   immuneTo: string[];
-  /** 每回合开始为队伍气池回复的比例（0–1） */
+  /** 每回合开始为队伍气池回复的比例（0–1，旧共享气池，保留兼容） */
   qiRegenPct: number;
+  /** 每回合全队回蓝比例（0–1；P3 法力经济接线，P1 仅聚合） */
+  mpRegenPct: number;
 }
 
 export function emptyMods(): UnitMods {
-  return { ignoreDefPct: 0, comboDamagePct: 0, dmgVsDemonPct: 0, dmgTakenPct: 0, elementReduce: {}, immuneTo: [], qiRegenPct: 0 };
+  return {
+    ignoreDefPct: 0,
+    comboDamagePct: 0,
+    dmgVsDemonPct: 0,
+    dmgTakenPct: 0,
+    elementReduce: {},
+    immuneTo: [],
+    qiRegenPct: 0,
+    mpRegenPct: 0,
+  };
 }
 
 export type StatusKind =
@@ -178,11 +221,6 @@ export interface CombatState {
   rng: RandomSource;
   /** 每难每难度战斗评价（结算时写入） */
   stars: number | null;
-  /**
-   * 节奏比例制（v2.0）：每答对一题造成敌方最大气血的比例伤害。
-   * 默认 = 1 / (3 × 初始队伍人数)（3 回合全对可击杀）；Boss 关可经 roundsFactor 拉长。
-   */
-  damagePerQuestionPct: number;
   /** 法宝本场已用次数（key = 法宝 id） */
   artifactUses: Record<string, number>;
   /** 道具本场已用次数（key = 道具 id） */
@@ -207,6 +245,8 @@ export interface EnemySkillSpec {
   name: string;
   power: number;
   element?: 'fire' | 'water' | 'wind';
+  /** 可选：缺省按 element 判定（有 element=magic，否则 physical） */
+  damageType?: DamageType;
   status?: StatusKind;
   magnitude?: number;
   turns?: number;
@@ -223,29 +263,50 @@ export function qiGainFor(consecutiveCorrect: number): number {
   return COMBAT_RULES.qiGainCorrect + COMBAT_RULES.qiGainComboBonus * Math.max(0, consecutiveCorrect - 1);
 }
 
+/** 取整采用四舍六入五成双（与 issue #5 §6.2 面板/CP 锚点表一致：Lv.50 八戒 MAG 30.5→30）。 */
+function roundHalfEven(value: number): number {
+  const floor = Math.floor(value);
+  const diff = value - floor;
+  if (diff > 0.5) return floor + 1;
+  if (diff < 0.5) return floor;
+  return floor % 2 === 0 ? floor : floor + 1;
+}
+
 export function statsForLevel(template: UnitTemplate, level: number): UnitStats {
   const l = Math.max(1, Math.floor(level));
-  const scale = (value: number, growth: number): number => Math.round(value + growth * (l - 1));
-  const hp = scale(template.base.hp, template.growth.hp);
+  const scale = (value: number, growth: number): number => roundHalfEven(value + growth * (l - 1));
+  const hp = Math.max(1, scale(template.base.hp, template.growth.hp));
+  const mp = Math.max(0, scale(template.base.mp, template.growth.mp));
   return {
     id: template.id,
     name: template.name,
     portraitKey: template.portraitKey,
     level: l,
     maxHp: hp,
-    hp: hp,
-    atk: scale(template.base.atk, template.growth.atk),
-    def: scale(template.base.def, template.growth.def),
-    hit: Math.min(100, scale(template.base.hit, template.growth.hit)),
+    hp,
+    maxMp: mp,
+    mp,
+    atk: Math.max(1, scale(template.base.atk, template.growth.atk)),
+    mag: Math.max(0, scale(template.base.mag, template.growth.mag)),
+    def: Math.max(0, scale(template.base.def, template.growth.def)),
+    mdef: Math.max(0, scale(template.base.mdef, template.growth.mdef)),
+    spd: Math.max(0, scale(template.base.spd, template.growth.spd)),
     isCore: template.isCore,
     isEnemy: false,
+    combatRole: template.combatRole,
+    basicAction: template.basicAction ? { ...template.basicAction } : undefined,
     statuses: [],
     mods: emptyMods(),
   };
 }
 
 export function cloneUnit(unit: UnitStats): UnitStats {
-  return { ...unit, statuses: unit.statuses.map((s) => ({ ...s })), mods: { ...unit.mods, elementReduce: { ...unit.mods.elementReduce }, immuneTo: [...unit.mods.immuneTo] } };
+  return {
+    ...unit,
+    statuses: unit.statuses.map((s) => ({ ...s })),
+    mods: { ...unit.mods, elementReduce: { ...unit.mods.elementReduce }, immuneTo: [...unit.mods.immuneTo] },
+    ...(unit.basicAction ? { basicAction: { ...unit.basicAction } } : {}),
+  };
 }
 
 export function createCombat(options: {
@@ -254,13 +315,11 @@ export function createCombat(options: {
   party: UnitStats[];
   enemies: UnitStats[];
   rng?: RandomSource;
-  /** 击杀所需回合系数（Boss 关 1.5 → 约 4.5 回合全对击杀）。 */
+  /** 已废弃：新属性公式不再使用比例制回合系数（保留入参兼容旧调用方）。 */
   roundsFactor?: number;
 }): CombatState {
   const rng = options.rng ?? Math.random;
   const enemies = options.enemies.map(cloneUnit);
-  const partySize = Math.max(1, options.party.length);
-  const roundsFactor = Math.max(0.5, options.roundsFactor ?? 1);
   return {
     nan: options.nan,
     difficulty: options.difficulty,
@@ -281,7 +340,6 @@ export function createCombat(options: {
     events: [],
     rng,
     stars: null,
-    damagePerQuestionPct: 1 / (3 * partySize * roundsFactor),
     artifactUses: {},
     itemUses: {},
     deathSaveEntries: [],
@@ -327,6 +385,16 @@ export function effectiveAtk(unit: UnitStats): number {
   return Math.max(1, atk);
 }
 
+/** 法强（含攻/守与增减益修正；attackUp/attackDown 同时作用于法术输出）。 */
+export function effectiveMag(unit: UnitStats): number {
+  let mag = unit.mag;
+  for (const status of unit.statuses) {
+    if (status.kind === 'attackUp') mag *= 1 + status.magnitude;
+    if (status.kind === 'attackDown') mag *= 1 - Math.min(1, status.magnitude);
+  }
+  return Math.max(0, mag);
+}
+
 /** 防御力（含防御增益修正）。 */
 export function effectiveDef(unit: UnitStats): number {
   let def = unit.def;
@@ -336,9 +404,61 @@ export function effectiveDef(unit: UnitStats): number {
   return Math.max(0, def);
 }
 
+export interface DamageOptions {
+  damageType?: DamageType;
+  /** 技能级破防（与装备 mods.ignoreDefPct 相加后按 ignoreDefCap 封顶） */
+  ignoreDefPct?: number;
+}
+
 /**
- * 节奏比例制我方伤害：敌方最大气血 × 每题比例 × 倍率。
- * 3 回合全对（连对系数递增）可击杀普通关；Boss 关按 roundsFactor 拉长。
+ * 属性入公式（issue #5 §5.2）：
+ * 物理 = ATK_eff × power × comboMult × (1 + 增伤修正) × (1 − r物)
+ * 法术 = MAG_eff × power × comboMult × (1 + 增伤修正) × (1 − r法)
+ * 增伤修正 = comboDamagePct（连对 ≥2）+ dmgVsDemonPct（目标 kind=demon/boss）；
+ * attackUp/attackDown 已含在 ATK_eff/MAG_eff；破防作用于目标 DEF/MDEF（上限 ignoreDefCap）。
+ */
+export function computeDamage(
+  state: CombatState,
+  actor: UnitStats,
+  target: UnitStats,
+  power = 1,
+  comboMult = 1,
+  options: DamageOptions = {},
+  outPassiveTriggers?: PassiveTriggerRef[],
+): number {
+  const damageType: DamageType = options.damageType ?? 'physical';
+  const attribute = damageType === 'magic' ? effectiveMag(actor) : effectiveAtk(actor);
+  let bonus = 0;
+  if (state.combo >= 2 && actor.mods.comboDamagePct > 0) {
+    bonus += actor.mods.comboDamagePct;
+    if (outPassiveTriggers) {
+      for (const source of state.passiveSources?.[actor.id]?.comboDamagePct ?? []) {
+        outPassiveTriggers.push({
+          entryId: source.entryId,
+          on: 'onHit',
+          holderId: actor.id,
+          reason: 'combo-bonus',
+          amount: source.value,
+        });
+      }
+    }
+  }
+  if (actor.mods.dmgVsDemonPct > 0 && (target.kind === 'demon' || target.kind === 'boss')) {
+    bonus += actor.mods.dmgVsDemonPct;
+  }
+  const ignoreDefPct = (actor.mods.ignoreDefPct ?? 0) + (options.ignoreDefPct ?? 0);
+  const resistance = mitigation(
+    damageType === 'magic' ? target.mdef : target.def,
+    target.level,
+    ignoreDefPct,
+  );
+  const raw = attribute * Math.max(0.1, power) * Math.max(1, comboMult) * (1 + bonus) * (1 - resistance);
+  return Math.max(1, Math.round(raw));
+}
+
+/**
+ * 我方伤害（新属性公式，默认物理；兼容旧调用名）。
+ * actor 可为 null（极端兜底）：退化为 1×power 的固定基础值。
  */
 export function rhythmicDamage(
   state: CombatState,
@@ -346,45 +466,49 @@ export function rhythmicDamage(
   target: UnitStats,
   power = 1,
   comboMult = 1,
-  /**
-   * 可选归因出口（纯元数据）：当连对 ≥2 且 comboDamagePct 实际参与倍率时，
-   * 把对应被动来源追加进来；不传或来源为空时不产生任何副作用。
-   */
   outPassiveTriggers?: PassiveTriggerRef[],
+  options: DamageOptions = {},
 ): number {
-  let mult = Math.max(1, comboMult) * Math.max(0.1, power);
-  if (actor) {
-    const up = actor.statuses.find((s) => s.kind === 'attackUp');
-    if (up) mult *= 1 + up.magnitude;
-    if (state.combo >= 2 && actor.mods.comboDamagePct > 0) {
-      mult *= 1 + actor.mods.comboDamagePct;
-      if (outPassiveTriggers) {
-        for (const source of state.passiveSources?.[actor.id]?.comboDamagePct ?? []) {
-          outPassiveTriggers.push({
-            entryId: source.entryId,
-            on: 'onHit',
-            holderId: actor.id,
-            reason: 'combo-bonus',
-            amount: source.value,
-          });
-        }
-      }
-    }
+  if (!actor) {
+    const r = mitigation(target.def, target.level, options.ignoreDefPct ?? 0);
+    return Math.max(1, Math.round(Math.max(0.1, power) * Math.max(1, comboMult) * (1 - r)));
   }
-  return Math.max(1, Math.ceil(target.maxHp * state.damagePerQuestionPct * mult));
+  return computeDamage(state, actor, target, power, comboMult, options, outPassiveTriggers);
 }
 
-/** 节奏比例制敌方伤害：目标最大气血 × 难度系数 × 技能倍率 ×（attackDown 减半）。 */
+/** 敌方技能伤害类型缺省口径：有 element 视为法术，否则物理（可显式 damageType 覆盖）。 */
+export function resolveEnemySkillDamageType(skill: Pick<EnemySkillSpec, 'element' | 'damageType'>): DamageType {
+  return skill.damageType ?? (skill.element ? 'magic' : 'physical');
+}
+
+/**
+ * 敌方普攻/技能伤害（与 §5.2 同一公式）：
+ * 用敌方 ATK（物理）或 MAG（法术）× power，对目标 DEF/MDEF 减伤；
+ * 不再使用受击者最大气血比例，也不再乘难度百分比（难度只缩放敌人数值本身）。
+ */
 export function enemyHitDamage(
   state: CombatState,
   enemy: UnitStats,
   target: UnitStats,
   power = 1,
+  damageType: DamageType = 'physical',
 ): number {
-  let pct = COMBAT_RULES.enemyDamagePct * COMBAT_RULES.difficultyMultipliers[state.difficulty] * Math.max(0.1, power);
-  const down = enemy.statuses.find((s) => s.kind === 'attackDown');
-  if (down) pct *= 1 - Math.min(1, down.magnitude);
-  return Math.max(1, Math.ceil(target.maxHp * pct));
+  void state;
+  const attribute = damageType === 'magic' ? effectiveMag(enemy) : effectiveAtk(enemy);
+  const resistance = mitigation(damageType === 'magic' ? target.mdef : target.def, target.level, 0);
+  const raw = attribute * Math.max(0.1, power) * (1 - resistance);
+  return Math.max(1, Math.round(raw));
+}
+
+/** 答错遭反击：max(1, round(敌将 ATK × counterPower × (1 − r物)))（§5.3）。 */
+export function counterDamage(
+  state: CombatState,
+  enemy: UnitStats,
+  target: UnitStats,
+): number {
+  void state;
+  const resistance = mitigation(target.def, target.level, 0);
+  return Math.max(1, Math.round(enemy.atk * COMBAT_RULES.counterPower * (1 - resistance)));
 }
 
 function tickStatuses(units: UnitStats[], state: CombatState): void {
@@ -588,15 +712,23 @@ export function resolvePartyAction(
     }
     if (!correct) {
       push(state, { type: 'miss', actorId: actor.id, targetId: enemy.id, text: `${actor.name} 攻击落空` });
-      // 答错遭敌方反击（节奏比例制：反击 = 受击者最大气血 × counterPct）
-      const counter = Math.max(1, Math.ceil(actor.maxHp * COMBAT_RULES.counterPct * COMBAT_RULES.difficultyMultipliers[state.difficulty]));
+      const counter = counterDamage(state, enemy, actor);
       damageUnit(state, actor, counter, enemy);
       push(state, { type: 'countered', actorId: enemy.id, targetId: actor.id, amount: counter, text: `${enemy.name} 反击` });
       if (checkEnd(state)) return state;
     } else {
       const mult = comboMultiplier(combo);
       const passiveTriggers: PassiveTriggerRef[] = [];
-      const raw = rhythmicDamage(state, actor, enemy, 1, mult, passiveTriggers);
+      const basic = actor.basicAction ?? { kind: 'physical' as const, power: 1 };
+      const raw = computeDamage(
+        state,
+        actor,
+        enemy,
+        basic.power,
+        mult,
+        { damageType: basic.kind === 'spell' ? 'magic' : 'physical' },
+        passiveTriggers,
+      );
       damageUnit(state, enemy, raw, actor, undefined, passiveTriggers);
       if (mult >= 2) push(state, { type: 'critical', actorId: actor.id, targetId: enemy.id, text: '暴击！' });
       else push(state, { type: 'hit', actorId: actor.id, targetId: enemy.id, amount: raw });
@@ -619,12 +751,21 @@ export function resolvePartyAction(
   const enemy = target ?? alive(state.enemies)[0];
   if (enemy && correct) {
     const passiveTriggers: PassiveTriggerRef[] = [];
-    const raw = rhythmicDamage(state, actor, enemy, 1, comboMultiplier(combo), passiveTriggers);
+    const basic = actor.basicAction ?? { kind: 'physical' as const, power: 1 };
+    const raw = computeDamage(
+      state,
+      actor,
+      enemy,
+      basic.power,
+      comboMultiplier(combo),
+      { damageType: basic.kind === 'spell' ? 'magic' : 'physical' },
+      passiveTriggers,
+    );
     damageUnit(state, enemy, raw, actor, undefined, passiveTriggers);
     push(state, { type: 'hit', actorId: actor.id, targetId: enemy.id, amount: raw, text: `${actor.name} 行动奏效` });
   } else if (enemy) {
     push(state, { type: 'miss', actorId: actor.id, targetId: enemy.id, text: `${actor.name} 行动失败` });
-    const counter = Math.max(1, Math.ceil(actor.maxHp * COMBAT_RULES.counterPct * COMBAT_RULES.difficultyMultipliers[state.difficulty]));
+    const counter = counterDamage(state, enemy, actor);
     damageUnit(state, actor, counter, enemy);
     push(state, { type: 'countered', actorId: enemy.id, targetId: actor.id, amount: counter, text: `${enemy.name} 反击` });
   }
@@ -754,7 +895,9 @@ export function applyEnemyStep(
   );
   const hitTarget = guarder ?? target;
   if (guarder) push(state, { type: 'info', actorId: guarder.id, infoKind: 'guard-intercept', text: `${guarder.name} 为 ${target.name} 挡下攻击` });
-  const raw = enemyHitDamage(state, enemy, hitTarget, pending.skill?.power && pending.skill.power > 0 ? pending.skill.power : 1);
+  const skillPower = pending.skill?.power && pending.skill.power > 0 ? pending.skill.power : 1;
+  const skillDamageType = pending.skill ? resolveEnemySkillDamageType(pending.skill) : 'physical';
+  const raw = enemyHitDamage(state, enemy, hitTarget, skillPower, skillDamageType);
   const wasDefending = isDefending(state, target.id);
   let damage = raw;
   if (wasDefending) {
@@ -792,7 +935,15 @@ export function applyEnemyStep(
   const counterStatus = hitTarget.statuses.find((s) => s.kind === 'counter');
   if (counterStatus && hitTarget.hp > 0 && enemy.hp > 0) {
     const passiveTriggers: PassiveTriggerRef[] = [];
-    const counter = rhythmicDamage(state, hitTarget, enemy, counterStatus.magnitude, 1, passiveTriggers);
+    const counter = computeDamage(
+      state,
+      hitTarget,
+      enemy,
+      counterStatus.magnitude,
+      1,
+      { damageType: 'physical' },
+      passiveTriggers,
+    );
     damageUnit(state, enemy, counter, hitTarget, undefined, passiveTriggers);
     push(state, { type: 'countered', actorId: hitTarget.id, targetId: enemy.id, amount: counter, text: `${hitTarget.name} 倒打一耙` });
     if (checkEnd(state)) return state;
@@ -807,14 +958,19 @@ function endEnemyTurn(state: CombatState): void {
   tickStatuses(state.party, state);
   tickStatuses(state.enemies, state);
   if (checkEnd(state)) return;
-  // 锡杖等：回合开始回气。
-  const qiRegenPct = alive(state.party).reduce((sum, u) => sum + u.mods.qiRegenPct, 0);
+  // 锡杖等：回合开始回气。P1 过渡期共享气池仍为技能资源，九环锡杖的 mpRegenPct 暂按回气结算；
+  // P3 切换每角色法力后改为回蓝（见 issue #5 §8.1）。
+  const qiRegenPct = alive(state.party).reduce((sum, u) => sum + u.mods.qiRegenPct + u.mods.mpRegenPct, 0);
   if (qiRegenPct > 0) {
     const gain = Math.ceil(state.maxQi * Math.min(1, qiRegenPct));
     state.qi = Math.min(state.maxQi, state.qi + gain);
     const passiveTriggers: PassiveTriggerRef[] = [];
     for (const unit of alive(state.party)) {
-      for (const source of state.passiveSources?.[unit.id]?.qiRegenPct ?? []) {
+      const sources = [
+        ...(state.passiveSources?.[unit.id]?.qiRegenPct ?? []),
+        ...(state.passiveSources?.[unit.id]?.mpRegenPct ?? []),
+      ];
+      for (const source of sources) {
         passiveTriggers.push({
           entryId: source.entryId,
           on: 'passive',
@@ -907,7 +1063,10 @@ export function computeEvaluation(state: CombatState): { stars: number; breakdow
   return { stars, breakdown: { hp: hpRatio, accuracy, combo: comboScore, round: roundScore } };
 }
 
-/** 敌方属性按难度倍率缩放（配置化）。 */
+/**
+ * 敌方属性按难度倍率缩放（配置化）：
+ * 缩放 hp/atk/mag/def/mdef，SPD 不随难度变化（§9.3）；敌方 mp 保持 0。
+ */
 export function scaleEnemyForDifficulty(stats: UnitStats, difficulty: Difficulty): UnitStats {
   const mult = COMBAT_RULES.difficultyMultipliers[difficulty];
   const scale = (value: number): number => Math.max(1, Math.ceil(value * mult));
@@ -917,6 +1076,8 @@ export function scaleEnemyForDifficulty(stats: UnitStats, difficulty: Difficulty
     maxHp: hp,
     hp,
     atk: scale(stats.atk),
+    mag: scale(stats.mag),
     def: scale(stats.def),
+    mdef: scale(stats.mdef),
   };
 }

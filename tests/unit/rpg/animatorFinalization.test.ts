@@ -378,8 +378,8 @@ describe('V2.3 定稿 · 时间轴/表现收口（纯逻辑）', () => {
     expect(noSnap.beats.every((b) => b.view === undefined)).toBe(true);
   });
 
-  it('被动 trigger 13/13：5 条真实归因事件 + 7 条装备身份展示 + 紧箍儿首次施咒联动', () => {
-    expect(TRIGGER_ENTRIES).toHaveLength(13);
+  it('被动 trigger 14/14：5 条真实归因事件 + 8 条装备身份展示 + 紧箍儿首次施咒联动', () => {
+    expect(TRIGGER_ENTRIES).toHaveLength(14);
     const eventEntries: { id: string; holder: string; events: CombatEvent[]; label: string; kind?: 'party' | 'enemy'; actor: string }[] = [
       {
         id: 'bihuo-bishui',
@@ -442,10 +442,10 @@ describe('V2.3 定稿 · 时间轴/表现收口（纯逻辑）', () => {
     }
 
     // 7 条装备/被动身份展示 + 紧箍儿（首次紧箍儿咒）
-    const staticIds = ['jindou-yun', 'huoyan-jinjing', 'jiuchi-dingpa', 'xiangyao-baozhang', 'suozi-huangjinjia', 'fengchi-zijinguan', 'ousi-buyunlv'];
+    const staticIds = ['jindou-yun', 'huoyan-jinjing', 'jiuchi-dingpa', 'xiangyao-baozhang', 'suozi-huangjinjia', 'fengchi-zijinguan', 'ousi-buyunlv', 'zijin-boyu'];
     for (const id of staticIds) {
       const entry = PRES.entries[id]!;
-      const holder = id === 'jiuchi-dingpa' ? 'zhu-bajie' : id === 'xiangyao-baozhang' ? 'sha-wujing' : 'sun-wukong';
+      const holder = id === 'jiuchi-dingpa' ? 'zhu-bajie' : id === 'xiangyao-baozhang' ? 'sha-wujing' : id === 'zijin-boyu' ? 'tang-sanzang' : 'sun-wukong';
       const label = `被动 · ${entry.name}`;
       const actorId = holder;
       const plan = planPerformance(
