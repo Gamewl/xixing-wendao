@@ -3,10 +3,13 @@ import {
   ASSET_MAP_CONFIG,
   DIFFICULTY_ORDER,
   DIFFICULTY_RULES,
+  ENEMIES_CONFIG,
   MAP_GROUPS,
   PROGRESSION_RULES,
   SKILLS_CONFIG,
   TOTAL_LEVELS,
+  TREASURE_DROP_RULES_CONFIG,
+  TREASURES_CONFIG,
 } from '../config/gameConfig';
 import levelCharactersConfig from '../../config/level_characters.json';
 import combatRulesConfig from '../../config/combat_rules.json';
@@ -16,7 +19,6 @@ import audioManifestConfig from '../../config/audio_manifest.json';
 import type { CombatSfxEntry, CombatSfxRole } from './audio';
 import skillsRpgConfig from '../../config/skills_rpg.json';
 import equipmentConfig from '../../config/equipment.json';
-import treasuresConfig from '../../config/treasures.json';
 import divineArtsConfig from '../../config/divine_arts.json';
 import enemiesConfig from '../../config/enemies.json';
 import animsConfig from '../../config/anims.json';
@@ -37,9 +39,17 @@ import type {
   SkillDef,
   SkillRpgDef,
   SystemEffectSpec,
+  TreasureAnimationDef,
   TreasureDef,
+  TreasureDropRules,
+  TreasureRarity,
 } from '../config/gameConfig';
 import { PARTY_CONFIG } from '../config/gameConfig';
+import {
+  TREASURE_RARITY_META,
+  TREASURE_RARITY_ORDER,
+  TREASURE_STAT_ITEM_CAP,
+} from '../domain/rpg/treasureMeta';
 
 /**
  * 新配置在启动时校验：结构、id 唯一、数值范围、引用完整性。
@@ -217,6 +227,15 @@ export function validateAssetMap(config: AssetMapConfig): void {
   validateStringMap(config.icons, 'icons');
   validateStringMap(config.banners, 'banners');
   if (config.fx !== undefined) validateStringMap(config.fx, 'fx');
+  if (config.treasureAnimations !== undefined) {
+    if (!config.treasureAnimations || typeof config.treasureAnimations !== 'object' || Array.isArray(config.treasureAnimations)) {
+      fail('asset_map.treasureAnimations 必须是对象');
+    }
+    for (const [id, entry] of Object.entries(config.treasureAnimations)) {
+      if (!id.trim()) fail('asset_map.treasureAnimations 键非法');
+      validateTreasureAnimationStructure(id, entry);
+    }
+  }
   if (config.menuBackground !== null && (typeof config.menuBackground !== 'string' || !config.menuBackground.trim())) {
     fail('asset_map.menuBackground 必须为 null 或相对路径');
   }
@@ -570,20 +589,409 @@ export function validateEquipment(config: { version: number; equipment: Equipmen
   }
 }
 
-export function validateTreasures(config: { version: number; treasures: TreasureDef[] }): void {
-  if (!config || !Array.isArray(config.treasures) || config.treasures.length === 0) fail('treasures 配置缺失');
-  if (!isPositiveInt(config.version)) fail('treasures.version 非法');
-  const ids = new Set<string>();
-  for (const treasure of config.treasures) {
-    validateSystemEntry(treasure, 'treasures.treasures');
-    if (ids.has(treasure.id)) fail(`treasures.treasures id 重复：${treasure.id}`);
-    ids.add(treasure.id);
-    validateHolder(treasure.holder, `treasures.${treasure.id}`);
-    if (!isPositiveInt(treasure.usesPerBattle)) fail(`treasures.${treasure.id}.usesPerBattle 非法`);
-    if (!isPositiveInt(treasure.sourceNan) || treasure.sourceNan > 81) fail(`treasures.${treasure.id}.sourceNan 必须为 1–81`);
-    if (typeof treasure.description !== 'string' || !treasure.description.trim()) fail(`treasures.${treasure.id} 缺少描述`);
-    validateSystemEffect(treasure.effect, `treasures.${treasure.id}`);
+// ---------------------------------------------------------------------------
+// 宝物（V2.4 / issue #3）：新 schema、17 件可掉五档齐全 + 1 件旧版珍藏照妖镜、
+// 掉落锚点与 enemies.json 主敌一致、单件属性 ≤ 0.08 且至少一项 > 0。
+// 注意：`TreasureSourceDef` 没有 `chapter` 字段，不能复用要求 source.chapter 的 validateSystemEntry。
+// ---------------------------------------------------------------------------
+
+/** 可掉落宝物必须恰好 17 件（五档各至少 1 件）；旧版珍藏不计入。 */
+const TREASURE_DROPPABLE_TARGET = 17;
+/** 旧版珍藏唯一允许的 id（照妖镜）。 */
+const TREASURE_LEGACY_ID = 'zhaoyao-jing';
+/** 莲花洞四宝（冻结口径）：只掉 24/25 难，只认金角大王 / 银角大王。 */
+const TREASURE_LOTUS_CAVE_IDS: ReadonlySet<string> = new Set([
+  'zijin-honghulu',
+  'yangzhi-yujingping',
+  'huangjin-sheng',
+  'qixing-jian',
+]);
+const TREASURE_LOTUS_CAVE_LEVELS: readonly number[] = [24, 25];
+const TREASURE_LOTUS_CAVE_ENEMIES: readonly string[] = ['金角大王', '银角大王'];
+/** 旧 9 件（迁移资产）必须仍存在于目录中；用于防止目录误删导致旧档宝物丢失。 */
+const TREASURE_LEGACY_ASSET_IDS: readonly string[] = [
+  'jingang-zhuo',
+  'bajiao-shan',
+  'zijin-honghulu',
+  'yangzhi-yujingping',
+  'huangjin-sheng',
+  'zhaoyao-jing',
+  'zijin-ling',
+  'renzhong-dai',
+  'jinnao',
+];
+const TREASURE_STAT_KEYS = ['atkPct', 'defPct', 'hpPct'] as const;
+const TREASURE_SOURCE_REQUIRED_FIELDS = [
+  'originalOwner',
+  'originChapter',
+  'encounterChapter',
+  'edition',
+  'quote',
+  'appearance',
+  'originalFunction',
+] as const;
+
+const TREASURE_ANIMATION_MIN_SIZE = 64;
+const TREASURE_ANIMATION_MAX_SIZE = 256;
+const TREASURE_ANIMATION_MIN_FRAMES = 8;
+const TREASURE_ANIMATION_MAX_FRAMES = 12;
+const TREASURE_ANIMATION_MIN_FPS = 8;
+const TREASURE_ANIMATION_MAX_FPS = 10;
+const TREASURE_ANIMATION_DIR = 'treasures/';
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+/** 单件属性：三字段齐全、每项 0..0.08（含 0.08 浮点容差）、至少一项 > 0。 */
+function validateTreasureStats(stats: unknown, id: string): void {
+  if (!stats || typeof stats !== 'object' || Array.isArray(stats)) fail(`treasures.${id}.stats 缺失`);
+  const record = stats as Record<string, unknown>;
+  let total = 0;
+  for (const key of TREASURE_STAT_KEYS) {
+    const value = record[key];
+    if (!isFiniteNumber(value)) fail(`treasures.${id}.stats.${key} 必须为数字（当前 ${String(value)}）`);
+    if (value < 0 || value > TREASURE_STAT_ITEM_CAP + 1e-9) {
+      fail(`treasures.${id}.stats.${key} 必须在 0–${TREASURE_STAT_ITEM_CAP}（当前 ${value}）`);
+    }
+    total += value;
   }
+  if (total <= 0) fail(`treasures.${id}.stats 至少一项必须大于 0`);
+}
+
+/** 来源：7 个必需字段非空（quote/appearance/原始功用/底本/来历与遭遇回目/原持有者），audit 仅 approved。 */
+function validateTreasureSource(source: unknown, id: string): void {
+  if (!source || typeof source !== 'object' || Array.isArray(source)) fail(`treasures.${id}.source 缺失`);
+  const record = source as Record<string, unknown>;
+  for (const field of TREASURE_SOURCE_REQUIRED_FIELDS) {
+    if (!isNonEmptyString(record[field])) fail(`treasures.${id}.source.${field} 不得为空（出处必须逐项考据）`);
+  }
+  if (record.gameMechanism !== undefined && !isNonEmptyString(record.gameMechanism)) {
+    fail(`treasures.${id}.source.gameMechanism 不得为空字符串`);
+  }
+  if (record.audit !== 'approved') {
+    fail(`treasures.${id}.source.audit 仅允许 approved（当前 ${String(record.audit)}；候选宝物不上线）`);
+  }
+}
+
+/**
+ * 宝物目录（V2.4）：
+ * - version 必须为 2；id 唯一且 slug；holder 全部 party；stats 单件 ≤ 0.08 且至少一项 > 0；
+ * - effect / extraEffects 复用既有 SystemEffectSpec 校验；
+ * - drop：enabled 布尔、levels 1–81 且可掉落时非空、enemyIds 非空且与每难 enemies.json 的 foe 双向一致、
+ *   weight 正整数；legacy 与 drop.enabled 互斥；莲花洞四宝只认 24/25 与金角/银角；
+ * - 旧版珍藏仅 zhaoyao-jing（rare / 不可掉落 / legacy:true / 空锚点 / weight 100；effect 仍须为合法
+ *   SystemEffectSpec，不限定 reveal——照妖镜现用已实现引擎的 debuff attackDown）；
+ * - 目录必须 17 件可掉 + 1 件 legacy，可掉五档各 ≥ 1，旧 9 件仍在目录中；
+ * - source 必需字段非空且 audit 仅 approved。
+ * 错误信息统一带 treasure id、难号与字段名。
+ */
+export function validateTreasures(
+  config: { version: number; treasures: TreasureDef[] },
+  enemies: { levels: Record<string, EnemyLevelDef> } = ENEMIES_CONFIG,
+): void {
+  if (!config || !Array.isArray(config.treasures) || config.treasures.length === 0) fail('treasures 配置缺失');
+  if (config.version !== 2) fail(`treasures.version 必须为 2（当前 ${String(config.version)}；旧版 v1 结构需迁移）`);
+  const ids = new Set<string>();
+  const droppableByRarity: Record<TreasureRarity, number> = {
+    common: 0,
+    fine: 0,
+    rare: 0,
+    epic: 0,
+    legendary: 0,
+  };
+  let droppableCount = 0;
+  let legacyCount = 0;
+  for (const [index, treasure] of config.treasures.entries()) {
+    if (!treasure || typeof treasure !== 'object' || typeof treasure.id !== 'string' || !SLUG.test(treasure.id)) {
+      fail(`treasures.treasures[${index}] id 非法：${String((treasure as { id?: unknown } | null)?.id)}`);
+    }
+    const id = treasure.id;
+    if (ids.has(id)) fail(`treasures.treasures id 重复：${id}`);
+    ids.add(id);
+    if (!isNonEmptyString(treasure.name)) fail(`treasures.${id}.name 缺失`);
+    if (treasure.aliases !== undefined) {
+      if (!Array.isArray(treasure.aliases)) fail(`treasures.${id}.aliases 必须为字符串数组`);
+      for (const [aliasIndex, alias] of treasure.aliases.entries()) {
+        if (!isNonEmptyString(alias)) fail(`treasures.${id}.aliases[${aliasIndex}] 必须为非空字符串`);
+      }
+    }
+    if (!TREASURE_RARITY_ORDER.includes(treasure.rarity)) {
+      fail(`treasures.${id}.rarity 非法：${String(treasure.rarity)}（仅 common/fine/rare/epic/legendary）`);
+    }
+    if (treasure.holder !== 'party') fail(`treasures.${id}.holder 必须为 party（全队宝物）`);
+    if (!isPositiveInt(treasure.usesPerBattle)) fail(`treasures.${id}.usesPerBattle 非法`);
+    validateTreasureStats(treasure.stats, id);
+    if (!isNonEmptyString(treasure.description)) fail(`treasures.${id} 缺少描述`);
+    if (!treasure.effect || typeof treasure.effect !== 'object' || Array.isArray(treasure.effect)) {
+      fail(`treasures.${id}.effect 必填（须为合法 SystemEffectSpec）`);
+    }
+    validateSystemEffect(treasure.effect, `treasures.${id}`);
+    if (treasure.extraEffects !== undefined) {
+      if (!Array.isArray(treasure.extraEffects)) fail(`treasures.${id}.extraEffects 必须为数组`);
+      for (const [extraIndex, extra] of treasure.extraEffects.entries()) {
+        validateSystemEffect(extra, `treasures.${id}.extraEffects[${extraIndex}]`);
+      }
+    }
+    if (treasure.legacy !== undefined && typeof treasure.legacy !== 'boolean') {
+      fail(`treasures.${id}.legacy 必须为布尔值`);
+    }
+    const isLegacy = treasure.legacy === true;
+    if (isLegacy) {
+      legacyCount += 1;
+      if (id !== TREASURE_LEGACY_ID) fail(`treasures.${id}.legacy 仅旧版珍藏 ${TREASURE_LEGACY_ID} 可标记`);
+      if (treasure.rarity !== 'rare') fail(`treasures.${id}.rarity 旧版珍藏必须为 rare（当前 ${String(treasure.rarity)}）`);
+    }
+    validateTreasureSource(treasure.source, id);
+
+    const drop = treasure.drop;
+    if (!drop || typeof drop !== 'object' || Array.isArray(drop)) fail(`treasures.${id}.drop 缺失`);
+    if (typeof drop.enabled !== 'boolean') fail(`treasures.${id}.drop.enabled 必须为布尔值`);
+    if (isLegacy && drop.enabled) fail(`treasures.${id}.drop.enabled 旧版珍藏必须为 false（legacy 与可掉落互斥）`);
+    if (!isLegacy && !drop.enabled) fail(`treasures.${id}.drop.enabled 非旧版珍藏必须为 true（legacy 与可掉落互斥）`);
+    if (!isPositiveInt(drop.weight)) fail(`treasures.${id}.drop.weight 必须为正整数（当前 ${String(drop.weight)}）`);
+    if (!Array.isArray(drop.levels)) fail(`treasures.${id}.drop.levels 必须为数组`);
+    if (drop.enabled && drop.levels.length === 0) fail(`treasures.${id}.drop.levels 不得为空`);
+    if (!Array.isArray(drop.enemyIds)) fail(`treasures.${id}.drop.enemyIds 必须为数组`);
+    if (drop.enabled && drop.enemyIds.length === 0) fail(`treasures.${id}.drop.enemyIds 不得为空`);
+    const levelSet = new Set<number>();
+    for (const [levelIndex, nan] of drop.levels.entries()) {
+      if (!isPositiveInt(nan) || nan > TOTAL_LEVELS) {
+        fail(`treasures.${id}.drop.levels[${levelIndex}] 难号非法：${String(nan)}（必须为 1–${TOTAL_LEVELS}）`);
+      }
+      if (levelSet.has(nan)) fail(`treasures.${id}.drop.levels 难号重复：${nan}`);
+      levelSet.add(nan);
+    }
+    const enemySet = new Set<string>();
+    for (const [enemyIndex, enemy] of drop.enemyIds.entries()) {
+      if (!isNonEmptyString(enemy)) fail(`treasures.${id}.drop.enemyIds[${enemyIndex}] 必须为非空敌人名`);
+      if (enemySet.has(enemy)) fail(`treasures.${id}.drop.enemyIds 敌人重复：${enemy}`);
+      enemySet.add(enemy);
+    }
+    // 旧版珍藏固定为空锚点 + weight 100（不设旧锚点、不参与掉落；仅作旧档迁移 / 携带资产）。
+    if (isLegacy) {
+      if (levelSet.size > 0 || enemySet.size > 0) {
+        fail(`treasures.${id}.drop 旧版珍藏锚点必须为空（levels 与 enemyIds 均为 []）`);
+      }
+      if (drop.weight !== 100) fail(`treasures.${id}.drop.weight 旧版珍藏必须为 100（当前 ${drop.weight}）`);
+    }
+    // 锚点与 enemies.json 主敌双向一致：每难 foe ∈ enemyIds；enemyIds 不得含未对应任何关卡主敌的敌人。
+    const foesAtLevels = new Set<string>();
+    for (const nan of [...levelSet].sort((a, b) => a - b)) {
+      const enemyLevel = enemies?.levels?.[String(nan)];
+      if (!enemyLevel || !isNonEmptyString(enemyLevel.foe)) {
+        fail(`treasures.${id}.drop.levels 含无效关卡：第 ${nan} 难缺少 enemies.levels[${nan}].foe`);
+      }
+      const foe = enemyLevel.foe;
+      foesAtLevels.add(foe);
+      if (!enemySet.has(foe)) {
+        fail(`treasures.${id}.drop.enemyIds 未覆盖第 ${nan} 难主敌「${foe}」`);
+      }
+    }
+    for (const enemy of enemySet) {
+      if (!foesAtLevels.has(enemy)) {
+        fail(`treasures.${id}.drop.enemyIds 含未对应 drop.levels 关卡主敌的敌人「${enemy}」`);
+      }
+    }
+    // 莲花洞四宝冻结口径：只掉 24/25 难，且仅金角大王 / 银角大王。
+    if (TREASURE_LOTUS_CAVE_IDS.has(id)) {
+      const levelsOk =
+        levelSet.size === TREASURE_LOTUS_CAVE_LEVELS.length &&
+        TREASURE_LOTUS_CAVE_LEVELS.every((nan) => levelSet.has(nan));
+      if (!levelsOk) fail(`treasures.${id}.drop.levels 莲花洞四宝只能且必须为 [24, 25]`);
+      const enemiesOk =
+        enemySet.size === TREASURE_LOTUS_CAVE_ENEMIES.length &&
+        TREASURE_LOTUS_CAVE_ENEMIES.every((enemy) => enemySet.has(enemy));
+      if (!enemiesOk) fail(`treasures.${id}.drop.enemyIds 莲花洞四宝只能且必须为 ["金角大王", "银角大王"]`);
+    }
+    if (drop.enabled && !isLegacy) {
+      droppableCount += 1;
+      droppableByRarity[treasure.rarity] += 1;
+    }
+  }
+
+  // 目录口径：17 可掉 + 1 legacy；照妖镜规则；旧 9 件（迁移资产）不得缺失。
+  const legacyEntry = config.treasures.find((treasure) => treasure?.id === TREASURE_LEGACY_ID);
+  if (!legacyEntry) fail(`treasures 缺少旧版珍藏 ${TREASURE_LEGACY_ID}（旧档迁移资产）`);
+  if (legacyEntry.legacy !== true) fail(`treasures.${TREASURE_LEGACY_ID}.legacy 必须为 true（旧版珍藏）`);
+  if (legacyCount !== 1) fail(`treasures 旧版珍藏必须恰好 1 件（当前 ${legacyCount} 件）`);
+  for (const legacyId of TREASURE_LEGACY_ASSET_IDS) {
+    if (!ids.has(legacyId)) fail(`treasures 缺少旧 9 件迁移资产：${legacyId}`);
+  }
+  if (droppableCount !== TREASURE_DROPPABLE_TARGET) {
+    fail(`treasures 可掉落宝物必须为 ${TREASURE_DROPPABLE_TARGET} 件（当前 ${droppableCount} 件；legacy 不计入）`);
+  }
+  for (const rarity of TREASURE_RARITY_ORDER) {
+    if (droppableByRarity[rarity] === 0) {
+      fail(`treasures 可掉落五档缺少稀有度档位：${rarity}（${TREASURE_RARITY_META[rarity].label}）`);
+    }
+  }
+}
+
+/**
+ * 宝物掉落规则（config/treasure_drop_rules.json）：
+ * - 三档 dropChance 均在 0–1；
+ * - rarityWeights 三档 × 五档齐全、非负、每行合计 100；
+ * - 基础 epic/legendary = 0；困难 legendary = 0；地狱 legendary > 0；
+ * - firstClearGuarantee 为布尔；maxDropsPerVictory 必须为 1；
+ * - 可选只读 starsByRarity 若存在则必须与稀有度元数据一致。
+ * 数值表本身另有真实配置测试锁定（0.20/0.35/0.50 与 70/25/5 等）。
+ */
+export function validateTreasureDropRules(rules: TreasureDropRules): void {
+  if (!rules || typeof rules !== 'object' || Array.isArray(rules)) fail('treasure_drop_rules 缺失');
+  const raw = rules as unknown as Record<string, unknown>;
+  if (!isPositiveInt(raw.version)) fail('treasure_drop_rules.version 非法');
+
+  const dropChance = raw.dropChance;
+  if (!dropChance || typeof dropChance !== 'object' || Array.isArray(dropChance)) {
+    fail('treasure_drop_rules.dropChance 缺失');
+  }
+  for (const difficulty of DIFFICULTY_ORDER) {
+    const chance = (dropChance as Record<string, unknown>)[difficulty];
+    if (!isFiniteNumber(chance) || chance < 0 || chance > 1) {
+      fail(`treasure_drop_rules.dropChance.${difficulty} 必须在 0–1（当前 ${String(chance)}）`);
+    }
+  }
+
+  const rarityWeights = raw.rarityWeights;
+  if (!rarityWeights || typeof rarityWeights !== 'object' || Array.isArray(rarityWeights)) {
+    fail('treasure_drop_rules.rarityWeights 缺失');
+  }
+  const rows = rarityWeights as Record<string, unknown>;
+  for (const difficulty of DIFFICULTY_ORDER) {
+    const row = rows[difficulty];
+    if (!row || typeof row !== 'object' || Array.isArray(row)) {
+      fail(`treasure_drop_rules.rarityWeights.${difficulty} 缺失`);
+    }
+    const record = row as Record<string, unknown>;
+    let sum = 0;
+    for (const rarity of TREASURE_RARITY_ORDER) {
+      const value = record[rarity];
+      if (value === undefined) fail(`treasure_drop_rules.rarityWeights.${difficulty} 缺少档位 ${rarity}`);
+      if (!isFiniteNumber(value) || value < 0) {
+        fail(`treasure_drop_rules.rarityWeights.${difficulty}.${rarity} 必须为非负数（当前 ${String(value)}）`);
+      }
+      sum += value;
+    }
+    if (Math.abs(sum - 100) > 1e-6) {
+      fail(`treasure_drop_rules.rarityWeights.${difficulty} 五档权重之和必须为 100（当前 ${sum}）`);
+    }
+    if (difficulty === '基础') {
+      if (record.epic !== 0) fail(`treasure_drop_rules.rarityWeights.基础.epic 必须为 0（基础不出灵品）`);
+      if (record.legendary !== 0) fail(`treasure_drop_rules.rarityWeights.基础.legendary 必须为 0（基础不出极品）`);
+    }
+    if (difficulty === '困难' && record.legendary !== 0) {
+      fail(`treasure_drop_rules.rarityWeights.困难.legendary 必须为 0（困难不出极品）`);
+    }
+    if (difficulty === '地狱' && !((record.legendary as number) > 0)) {
+      fail(`treasure_drop_rules.rarityWeights.地狱.legendary 必须大于 0（极品仅地狱）`);
+    }
+  }
+
+  if (typeof raw.firstClearGuarantee !== 'boolean') {
+    fail(`treasure_drop_rules.firstClearGuarantee 必须为布尔值（当前 ${String(raw.firstClearGuarantee)}）`);
+  }
+  if (raw.maxDropsPerVictory !== 1) {
+    fail(`treasure_drop_rules.maxDropsPerVictory 必须为 1（当前 ${String(raw.maxDropsPerVictory)}）`);
+  }
+  if (raw.starsByRarity !== undefined) {
+    const stars = raw.starsByRarity;
+    if (!stars || typeof stars !== 'object' || Array.isArray(stars)) {
+      fail('treasure_drop_rules.starsByRarity 必须为对象');
+    }
+    const record = stars as Record<string, unknown>;
+    for (const rarity of TREASURE_RARITY_ORDER) {
+      const expected = TREASURE_RARITY_META[rarity].stars;
+      if (record[rarity] !== expected) {
+        fail(`treasure_drop_rules.starsByRarity.${rarity} 必须为 ${expected}（当前 ${String(record[rarity])}）`);
+      }
+    }
+  }
+}
+
+/** 条目结构校验（validateAssetMap 用）：对象、sheet 相对路径、尺寸/帧数为正整数、fps 正数、loop 布尔。 */
+function validateTreasureAnimationStructure(id: string, entry: unknown): void {
+  const where = `asset_map.treasureAnimations.${id}`;
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) fail(`${where} 必须为对象`);
+  const anim = entry as Record<string, unknown>;
+  if (!isNonEmptyString(anim.sheet)) fail(`${where}.sheet 路径非法`);
+  if (anim.sheet.startsWith('/') || anim.sheet.startsWith('\\') || anim.sheet.includes('..')) {
+    fail(`${where}.sheet 必须为相对路径`);
+  }
+  if (!isPositiveInt(anim.frameWidth)) fail(`${where}.frameWidth 必须为正整数`);
+  if (!isPositiveInt(anim.frameHeight)) fail(`${where}.frameHeight 必须为正整数`);
+  if (!isPositiveInt(anim.frames)) fail(`${where}.frames 必须为正整数`);
+  if (!isFiniteNumber(anim.fps) || anim.fps <= 0) fail(`${where}.fps 必须为正数`);
+  if (typeof anim.loop !== 'boolean') fail(`${where}.loop 必须为布尔值`);
+}
+
+/**
+ * 宝物动态立绘映射校验（契约 §3；别名 validateTreasureArtMapping）：
+ * - 目录全部宝物（真实 18 件）必须逐件有动画映射，且不得出现目录外 key；
+ * - sheet 必须位于 `treasures/` 下且为 .png；
+ * - frameWidth/frameHeight 64–256、frames 8–12、fps 8–10、loop === true。
+ * PNG 实际像素尺寸 / RGBA 由 scripts/validate-treasure-art.mjs 在 prebuild/测试期校验。
+ */
+export function validateTreasureAnimations(
+  assetMap: AssetMapConfig,
+  treasures: readonly TreasureDef[] = TREASURES_CONFIG.treasures,
+): void {
+  if (!assetMap || typeof assetMap !== 'object') fail('asset_map 缺失');
+  if (!Array.isArray(treasures) || treasures.length === 0) fail('treasures 目录为空，无法校验宝物动画覆盖');
+  const animations = assetMap.treasureAnimations;
+  if (!animations || typeof animations !== 'object' || Array.isArray(animations)) {
+    fail(`asset_map.treasureAnimations 缺失（宝物图鉴需 ${treasures.length} 件全覆盖）`);
+  }
+  const animationMap = animations as unknown as Record<string, unknown>;
+  const catalogIds = new Set<string>();
+  for (const treasure of treasures) {
+    if (!treasure || !isNonEmptyString(treasure.id)) fail('treasures 目录含非法 id，无法校验宝物动画覆盖');
+    const id = treasure.id;
+    if (catalogIds.has(id)) fail(`treasures 目录 id 重复：${id}`);
+    catalogIds.add(id);
+    const entry = animationMap[id];
+    if (entry === undefined) {
+      fail(`asset_map.treasureAnimations.${id} 缺失（宝物图鉴需 ${treasures.length} 件全覆盖）`);
+    }
+    validateTreasureAnimationStructure(id, entry);
+    const anim = entry as unknown as TreasureAnimationDef;
+    const where = `asset_map.treasureAnimations.${id}`;
+    if (
+      !anim.sheet.startsWith(TREASURE_ANIMATION_DIR) ||
+      !anim.sheet.endsWith('.png') ||
+      anim.sheet.length <= TREASURE_ANIMATION_DIR.length + 4
+    ) {
+      fail(`${where}.sheet 必须为 treasures/ 目录下的 .png 序列帧（当前 ${anim.sheet}）`);
+    }
+    if (anim.frameWidth < TREASURE_ANIMATION_MIN_SIZE || anim.frameWidth > TREASURE_ANIMATION_MAX_SIZE) {
+      fail(`${where}.frameWidth 必须在 ${TREASURE_ANIMATION_MIN_SIZE}–${TREASURE_ANIMATION_MAX_SIZE}（当前 ${anim.frameWidth}）`);
+    }
+    if (anim.frameHeight < TREASURE_ANIMATION_MIN_SIZE || anim.frameHeight > TREASURE_ANIMATION_MAX_SIZE) {
+      fail(`${where}.frameHeight 必须在 ${TREASURE_ANIMATION_MIN_SIZE}–${TREASURE_ANIMATION_MAX_SIZE}（当前 ${anim.frameHeight}）`);
+    }
+    if (anim.frames < TREASURE_ANIMATION_MIN_FRAMES || anim.frames > TREASURE_ANIMATION_MAX_FRAMES) {
+      fail(`${where}.frames 必须在 ${TREASURE_ANIMATION_MIN_FRAMES}–${TREASURE_ANIMATION_MAX_FRAMES}（当前 ${anim.frames}）`);
+    }
+    if (anim.fps < TREASURE_ANIMATION_MIN_FPS || anim.fps > TREASURE_ANIMATION_MAX_FPS) {
+      fail(`${where}.fps 必须在 ${TREASURE_ANIMATION_MIN_FPS}–${TREASURE_ANIMATION_MAX_FPS}（当前 ${anim.fps}）`);
+    }
+    if (anim.loop !== true) fail(`${where}.loop 必须为 true（宝物动态立绘需循环播放）`);
+  }
+  for (const id of Object.keys(animationMap)) {
+    if (!catalogIds.has(id)) fail(`asset_map.treasureAnimations 含目录外宝物动画：${id}`);
+  }
+}
+
+/** 契约旧名兼容：validateTreasureArtMapping === validateTreasureAnimations。 */
+export function validateTreasureArtMapping(
+  assetMap: AssetMapConfig,
+  treasures: readonly TreasureDef[] = TREASURES_CONFIG.treasures,
+): void {
+  validateTreasureAnimations(assetMap, treasures);
 }
 
 export function validateDivineArts(config: { version: number; divineArts: DivineArtDef[] }): void {
@@ -706,7 +1114,10 @@ export function validateGameConfigs(): void {
   validateAudioManifest(audioManifestConfig);
   validateSkillsRpg(skillsRpgConfig as { version: number; skills: SkillRpgDef[] });
   validateEquipment(equipmentConfig as { version: number; equipment: EquipmentDef[] });
-  validateTreasures(treasuresConfig as { version: number; treasures: TreasureDef[] });
+  // 宝物（V2.4 / issue #3）：新 schema、17 可掉 + 旧版照妖镜、掉落规则冻结表与 18 件动画映射全覆盖。
+  validateTreasures(TREASURES_CONFIG);
+  validateTreasureDropRules(TREASURE_DROP_RULES_CONFIG);
+  validateTreasureAnimations(ASSET_MAP_CONFIG, TREASURES_CONFIG.treasures);
   validateDivineArts(divineArtsConfig as { version: number; divineArts: DivineArtDef[] });
   validateEnemies(enemiesConfig as { version: number; levels: Record<string, EnemyLevelDef> });
   // 打斗表现体系（issue #1）：全部动作/特效/音效引用与 81 难 / 12 Boss / 41 条四体系 / 11 敌方技能覆盖校验。

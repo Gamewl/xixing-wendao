@@ -1,4 +1,5 @@
 import type { ActionKind, CombatEvent } from './combat';
+import type { ExtraCueKind, ExtraEffectCueInput } from './effectCues';
 import {
   ELEMENT_KINDS,
   ENEMY_ARCHETYPES,
@@ -36,6 +37,7 @@ export type {
   ReactionKind,
   SafeArea,
 } from './presentationTypes';
+export type { ExtraCueKind, ExtraEffectCueInput } from './effectCues';
 import skillsRpgConfig from '../../../config/skills_rpg.json';
 import treasuresConfig from '../../../config/treasures.json';
 import divineArtsConfig from '../../../config/divine_arts.json';
@@ -86,6 +88,23 @@ const BEAT_PRIORITY: Record<BeatChannel, number> = {
 
 export type BeatChannel = 'label' | 'motion' | 'sfx' | 'fx' | 'camera' | 'flash' | 'popup' | 'sync';
 
+/** 演出 beat 的来源分类（V2.4.1 新增 'extra'：来自条目附加效果的标签/附加伤害演出）。 */
+export type BeatSource = 'action' | 'reaction' | 'status' | 'end' | 'info' | 'passive' | 'extra';
+
+/**
+ * 附加效果 cue 的 beat 载荷（V2.4.1，可序列化；供场景/调试直接读取展示图标、说明与作用对象）。
+ * 仅 `source === 'extra'` 的 label beat 携带。
+ */
+export interface PlannedExtraCue {
+  label: string;
+  detail: string;
+  icon: string;
+  tone: string;
+  kind: ExtraCueKind;
+  status?: string;
+  targetIds: string[];
+}
+
 export type PopupTone =
   | 'damage'
   | 'heal'
@@ -122,7 +141,9 @@ export interface PlannedBeat {
   duration?: number;
   /** 闪白/染色（flash） */
   color?: string;
-  source?: 'action' | 'reaction' | 'status' | 'end' | 'info' | 'passive';
+  source?: BeatSource;
+  /** V2.4.1：附加效果 cue 载荷（仅 source='extra' 的 label beat；可序列化） */
+  extra?: PlannedExtraCue;
   /** 被动 trigger 演出的条目与触发模式（仅 source=passive 的 beat） */
   passiveEntryId?: string;
   passiveMode?: 'event' | 'static';
@@ -406,6 +427,18 @@ export interface PerformanceInput {
   triggeredPassives?: readonly string[];
   /** 场景筛选出的静态被动身份展示候选（只会在本次演出播出尚未触发过的条目） */
   passiveCues?: readonly PassiveCueInput[];
+  /**
+   * V2.4.1：条目 extraEffects 对应的演出 cue（由 effectCues.buildExtraEffectCues 生成，顺序与配置一致）。
+   * 仅 party-action 成功且未被格挡/闪避时播出：非伤害 cue 生成「附加效果 · 标签」label；
+   * 状态反应飘字增强；附加伤害事件（fromExtraEffect）独立演出。缺省时原有逻辑完全不变。
+   */
+  extraEffects?: ExtraEffectCueInput[];
+  /**
+   * V2.4.1：主效果状态反应的飘字增强映射（status kind → 文案，如 stun → 「定身 2 回合」、
+   * shield → 「护盾 1 回合」）。由场景按条目主效果生成；缺省时沿用既有默认飘字（旧行为不变）。
+   * 与 extraEffects 中同 status 的 cue 冲突时，以附加效果 cue 的 popupText 优先。
+   */
+  statusPopups?: Record<string, string>;
 }
 
 export interface PhaseEventsInput {
@@ -821,6 +854,38 @@ function addSync(builder: Builder, at: number): void {
 function addLabel(builder: Builder, at: number, actorId: string | undefined, text: string): void {
   if (!text) return;
   pushBeat(builder, { at: Math.max(0, Math.round(at)), channel: 'label', actorId, text, tone: 'info' });
+}
+
+/**
+ * 附加效果 cue 的标签 beat（V2.4.1）：`附加效果 · ${label}`，source='extra'，并携带可序列化 payload。
+ * 非伤害 cue 的 targetId 为解析出的首个目标（无目标回退行动者）；附加伤害 cue 的 targetId 为事件目标。
+ */
+function addExtraCueBeat(
+  builder: Builder,
+  at: number,
+  actorId: string,
+  targetId: string,
+  cue: ExtraEffectCueInput,
+  targetIds: readonly string[],
+): void {
+  pushBeat(builder, {
+    at: Math.max(0, Math.round(at)),
+    channel: 'label',
+    actorId,
+    targetId,
+    text: `附加效果 · ${cue.label}`,
+    tone: 'info',
+    source: 'extra',
+    extra: {
+      label: cue.label,
+      detail: cue.detail,
+      icon: cue.icon,
+      tone: cue.tone,
+      kind: cue.kind,
+      ...(cue.status ? { status: cue.status } : {}),
+      targetIds: [...targetIds],
+    },
+  });
 }
 
 function addMotion(
@@ -1682,6 +1747,15 @@ export function planPerformance(
   const isCritical = eventsList.some((e) => e.type === 'critical') || (actionKind === 'attack' && input.combo >= 4);
   const perfectBlockedTargets = new Set(eventsList.filter((e) => e.type === 'blocked' && e.actorId).map((e) => e.actorId!));
   const partialBlockedTargets = new Set(eventsList.filter((e) => e.type === 'partial-block' && e.actorId).map((e) => e.actorId!));
+  // V2.4.1 附加效果演出：仅 party-action 成功且未被格挡/闪避（与 entry 状态反应同条件）。
+  const success = input.kind === 'party-action' ? input.correct : true;
+  const blockedOrDodged =
+    perfectBlockedTargets.size > 0 || eventsList.some((e) => e.type === 'info' && e.infoKind === 'dodge');
+  const extraActive = isPartyAction && success && !suppressBurst && !blockedOrDodged;
+  const extraCueList = (input.extraEffects ?? []).filter(
+    (cue): cue is ExtraEffectCueInput => Boolean(cue) && typeof cue.kind === 'string',
+  );
+  const extraDamageCues = extraCueList.filter((cue) => cue.kind === 'damage');
   const counteredEvents = eventsList.filter((e) => e.type === 'countered');
   const counterTargets = new Map<string, { at: number; amount?: number; text: string; kind: ReactionKind; attackerId: string }>();
   for (const ev of counteredEvents) {
@@ -1699,7 +1773,7 @@ export function planPerformance(
   }
   // 反击/倒打一耙造成的实际气血变化发生在延迟反应时刻（若带盾则记录事件实际扣血值）。
   for (const ev of eventsList) {
-    if (ev.type !== 'damage' || !ev.targetId || !counterTargets.has(ev.targetId)) continue;
+    if (ev.type !== 'damage' || !ev.targetId || ev.fromExtraEffect || !counterTargets.has(ev.targetId)) continue;
     if (ev.amount === undefined || ev.amount <= 0) continue;
     const counter = counterTargets.get(ev.targetId)!;
     builder.hpOps.push({ at: counter.at, targetId: ev.targetId, amount: ev.amount, kind: 'damage' });
@@ -1723,6 +1797,7 @@ export function planPerformance(
   for (const ev of eventsList) {
     if (ev.type !== 'damage' || !ev.targetId) continue;
     const targetId = ev.targetId;
+    if (ev.fromExtraEffect) continue; // V2.4.1：附加效果伤害由下方专用块演出（不占主命中时刻/反应）
     if (counterTargets.has(targetId)) continue;
     const targetTeam = teamOf(input, targetId);
     if (ev.cause === 'burn') continue; // 灼烧在下方延迟处理
@@ -1787,7 +1862,7 @@ export function planPerformance(
   // 灼烧等持续伤害：延迟到主命中之后
   let burnIdx = 0;
   for (const ev of eventsList) {
-    if (ev.type !== 'damage' || ev.cause !== 'burn' || !ev.targetId) continue;
+    if (ev.type !== 'damage' || ev.cause !== 'burn' || ev.fromExtraEffect || !ev.targetId) continue;
     const at = input.kind === 'party-action' ? hitFrame + 320 + burnIdx * 140 : hitFrame + 380 + burnIdx * 140;
     if (ev.amount !== undefined && ev.amount > 0) {
       builder.hpOps.push({ at, targetId: ev.targetId, amount: ev.amount, kind: 'damage' });
@@ -1823,6 +1898,49 @@ export function planPerformance(
     addReaction(builder, at, ev.targetId, revive ? 'revive' : 'heal', { amount: ev.amount, source: revive ? 'status' : 'action' });
     markReaction(ev.targetId, at);
     if (!revive) healIdx += 1;
+  }
+
+  // V2.4.1 附加效果（伤害类）：events 中 fromExtraEffect 的伤害事件与主命中分开演出。
+  // 时序：at = hitFrame + 220 + idx*130；at-20 显示「附加效果 · 火伤」cue；命中处播主题 FX/SFX + hit 反应；
+  // markReaction 使后续 KO 排在附加伤害之后；hpOps 参与 sync 投影。无 extraEffects/事件时零影响。
+  if (extraActive) {
+    let extraDamageIdx = 0;
+    let extraDamageCueIdx = 0;
+    for (const ev of eventsList) {
+      if (ev.type !== 'damage' || !ev.fromExtraEffect || !ev.targetId) continue;
+      const targetId = ev.targetId;
+      const at = hitFrame + 220 + extraDamageIdx * 130;
+      const cue = extraDamageCues[extraDamageCueIdx];
+      if (cue) extraDamageCueIdx += 1;
+      if (cue) addExtraCueBeat(builder, at - 20, input.actorId, targetId, cue, [targetId]);
+      if (ev.amount !== undefined && ev.amount > 0) {
+        builder.hpOps.push({ at, targetId, amount: ev.amount, kind: 'damage' });
+      }
+      for (const trigger of ev.passiveTriggers ?? []) {
+        addPassiveCue(builder, at, trigger.entryId, trigger.holderId, 'event', {
+          reason: trigger.reason,
+          element: trigger.element,
+        });
+      }
+      const extraElement = ev.element ?? cue?.element;
+      const fireExtra = extraElement === 'fire';
+      // 附加伤害的主题反馈：火伤优先灼烧火焰 FX/灼烧音；无该 FX 时回退命中火花；其它元素用命中火花/命中音。
+      const extraFxId = fireExtra
+        ? builder.catalog.fx['fx-burn-flames']
+          ? 'fx-burn-flames'
+          : 'fx-hit-spark'
+        : 'fx-hit-spark';
+      addFx(builder, at, extraFxId, { targetId, source: 'extra', reaction: 'hit' });
+      addSfx(builder, at, fireExtra ? 'combat2-burn' : 'combat2-hit', { targetId, source: 'extra', reaction: 'hit' });
+      // addReaction 自带受击动作/闪白/受击音/命中音/飘字/sync；显式 text 生成「附加火伤 -120」。
+      addReaction(builder, at, targetId, 'hit', {
+        amount: ev.amount,
+        text: `附加${cue?.label ?? '伤害'} -${ev.amount ?? 0}`,
+        source: 'reaction',
+      });
+      markReaction(targetId, at);
+      extraDamageIdx += 1;
+    }
   }
 
   // 阵亡 / 被擒：若目标之后还有复活/免死则跳过该次倒地（避免与复活叠播）；
@@ -1900,8 +2018,6 @@ export function planPerformance(
   }
 
   // 条目的附加状态（控制/增益/减益/护盾/护法/反击/变化等）
-  const success = input.kind === 'party-action' ? input.correct : true;
-  const blockedOrDodged = perfectBlockedTargets.size > 0 || eventsList.some((e) => e.type === 'info' && e.infoKind === 'dodge');
   if (entry && entry.statuses && success && !blockedOrDodged && !suppressBurst) {
     let statusIdx = 0;
     for (const status of entry.statuses) {
@@ -1915,10 +2031,36 @@ export function planPerformance(
         const at = hitFrame + 80 + statusIdx * 42;
         const existing = builder.reactions.some((r) => r.targetId === targetId && r.kind === kind && Math.abs(r.at - at) < 90);
         if (existing) continue;
-        addReaction(builder, at, targetId, kind, { source: 'status', hurtSfx: false });
+        // V2.4.1：增强状态反应飘字（只改文案与图标，反应 kind/目标/时刻不变）：
+        // - 附加效果 cue 的 popupText 优先（如 灼烧 12/回合、护法 2 回合）；
+        // - 主效果状态用场景传入的 statusPopups（如 定身 2 回合、护盾 1 回合）；
+        // - 两者都没有时沿用旧默认飘字（不传 statusPopups 的旧调用方计划完全不变）。
+        const popupCue = extraCueList.find(
+          (cue) => cue.kind !== 'damage' && cue.status === status && Boolean(cue.popupText),
+        );
+        const popupText = popupCue?.popupText ?? input.statusPopups?.[status];
+        addReaction(builder, at, targetId, kind, {
+          source: 'status',
+          hurtSfx: false,
+          ...(popupText ? { text: popupText } : {}),
+        });
         markReaction(targetId, at);
       }
       statusIdx += 1;
+    }
+  }
+
+  // V2.4.1 附加效果（状态/非伤害类）：按 extraEffects 顺序跳过伤害 cue，在主命中后依次显示
+  // 「附加效果 · 标签」（at = hitFrame + 64 + idx*90）；目标与 entry 状态反应同源解析。
+  if (extraActive && extraCueList.length > 0) {
+    let extraLabelIdx = 0;
+    for (const cue of extraCueList) {
+      if (cue.kind === 'damage') continue;
+      const mode = cue.status ? entry?.statusTargets?.[cue.status] ?? cue.target : cue.target;
+      const targets = resolveEntryTargets(builder, mode, entry, eventsList);
+      const at = hitFrame + 64 + extraLabelIdx * 90;
+      addExtraCueBeat(builder, at, input.actorId, targets[0] ?? input.actorId, cue, targets);
+      extraLabelIdx += 1;
     }
   }
 

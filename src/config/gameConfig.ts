@@ -10,6 +10,7 @@ import partyConfig from '../../config/party.json';
 import skillsRpgConfig from '../../config/skills_rpg.json';
 import equipmentConfig from '../../config/equipment.json';
 import treasuresConfig from '../../config/treasures.json';
+import treasureDropRulesConfig from '../../config/treasure_drop_rules.json';
 import divineArtsConfig from '../../config/divine_arts.json';
 import enemiesConfig from '../../config/enemies.json';
 import type { Difficulty } from '../data/types';
@@ -168,6 +169,21 @@ export interface AssetMapConfig {
   menuBackground: string | null;
   /** 可选：独立像素特效素材覆盖（key = FxPreset.asset；缺省走程序化像素特效） */
   fx?: Record<string, string>;
+  /**
+   * 宝物动态立绘映射（issue #3 / V2.4）：key = 宝物 id；
+   * sheet 为相对 assets/ 根的横向序列帧 PNG；帧数/尺寸/帧率由配置校验与构建期素材校验双重把关。
+   */
+  treasureAnimations?: Record<string, TreasureAnimationDef>;
+}
+
+export interface TreasureAnimationDef {
+  /** 相对 assets/ 根的序列帧路径，如 treasures/jingang-zhuo_idle_10f.png */
+  sheet: string;
+  frameWidth: number;
+  frameHeight: number;
+  frames: number;
+  fps: number;
+  loop: boolean;
 }
 
 export const PROGRESSION_RULES = progressionRules as ProgressionRules;
@@ -348,17 +364,74 @@ export interface EquipmentDef {
   source: SystemSourceRef;
 }
 
+export type TreasureRarity = 'common' | 'fine' | 'rare' | 'epic' | 'legendary';
+
+export interface TreasureStats {
+  /** 全队攻击加成（小数，0.04 = +4%） */
+  atkPct: number;
+  /** 全队防御加成（小数） */
+  defPct: number;
+  /** 全队最大气血加成（小数） */
+  hpPct: number;
+}
+
+export interface TreasureDropDef {
+  enabled: boolean;
+  /** 难号白名单（1–81） */
+  levels: number[];
+  /** 必须覆盖 levels 中每一难在 enemies.json 的 foe */
+  enemyIds: string[];
+  /** 同稀有度内抽选权重（正整数） */
+  weight: number;
+}
+
+/**
+ * 宝物出处（issue #3）：来历回目与遭遇/使用回目分开记录，不再用单一 chapter。
+ * 原文摘录必须逐字准确；原文无外观细写时 appearance 必须注明为合理艺术还原。
+ */
+export interface TreasureSourceDef {
+  originalOwner: string;
+  originChapter: string;
+  encounterChapter: string;
+  edition: string;
+  quote: string;
+  appearance: string;
+  originalFunction: string;
+  gameMechanism?: string;
+  /** 考据只读字段：核对所用公开全文/版本链接与校勘说明（不参与运行逻辑） */
+  sourceUrl?: string;
+  sourceNote?: string;
+  audit: SystemAudit;
+}
+
 export interface TreasureDef {
   id: string;
   name: string;
+  aliases?: string[];
+  rarity: TreasureRarity;
   holder: string;
   usesPerBattle: number;
-  /** 来源劫难（1–81） */
-  sourceNan: number;
-  sourceLevel?: string;
+  stats: TreasureStats;
   description: string;
   effect: SystemEffectSpec;
-  source: SystemSourceRef;
+  /** 可选附加效果（复用现有 SystemEffectSpec 引擎；如火尖枪火伤+灼烧、蟠龙拐杖打击+自护） */
+  extraEffects?: SystemEffectSpec[];
+  drop: TreasureDropDef;
+  /** 旧版珍藏（如照妖镜）：保留在目录与旧档资产中，但不进入掉落池 */
+  legacy?: boolean;
+  source: TreasureSourceDef;
+}
+
+export interface TreasureDropRules {
+  version: number;
+  /** 非首通时各难度的掉落概率 0–1 */
+  dropChance: Record<Difficulty, number>;
+  /** 各难度五档稀有度权重（每行合计 100） */
+  rarityWeights: Record<Difficulty, Record<TreasureRarity, number>>;
+  firstClearGuarantee: boolean;
+  maxDropsPerVictory: number;
+  notes?: string;
+  note?: string;
 }
 
 export interface DivineArtDef {
@@ -382,6 +455,7 @@ export interface DivineArtDef {
 export const SKILLS_RPG_CONFIG = skillsRpgConfig as { version: number; skills: SkillRpgDef[] };
 export const EQUIPMENT_CONFIG = equipmentConfig as { version: number; equipment: EquipmentDef[] };
 export const TREASURES_CONFIG = treasuresConfig as { version: number; treasures: TreasureDef[] };
+export const TREASURE_DROP_RULES_CONFIG = treasureDropRulesConfig as TreasureDropRules;
 export const DIVINE_ARTS_CONFIG = divineArtsConfig as { version: number; divineArts: DivineArtDef[] };
 
 // ---------------------------------------------------------------------------

@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "note": "宝物掉落规则（issue #3 / V2.4）。dropChance 为非首通时的掉落概率；rarityWeights 为各难度五档稀有度的权重（每行合计 100；实际抽取时仅在仍有候选的稀有度之间按权重归一化）。首通且仍有合法可掉新宝物时跳过掉落率判定必掉 1 件；若过滤后无候选则无掉落、不跨界补发。不得另设隐藏倍率。",
+  "dropChance": {
+    "基础": 0.2,
+    "困难": 0.35,
+    "地狱": 0.5
+  },
+  "rarityWeights": {
+    "基础": {
+      "common": 70,
+      "fine": 25,
+      "rare": 5,
+      "epic": 0,
+      "legendary": 0
+    },
+    "困难": {
+      "common": 20,
+      "fine": 45,
+      "rare": 30,
+      "epic": 5,
+      "legendary": 0
+    },
+    "地狱": {
+      "common": 0,
+      "fine": 10,
+      "rare": 35,
+      "epic": 40,
+      "legendary": 15
+    }
+  },
+  "firstClearGuarantee": true,
+  "maxDropsPerVictory": 1,
+  "starsByRarity": {
+    "common": 1,
+    "fine": 2,
+    "rare": 3,
+    "epic": 4,
+    "legendary": 5
+  },
+  "rarityOrder": [
+    "common",
+    "fine",
+    "rare",
+    "epic",
+    "legendary"
+  ],
+  "rarityNames": {
+    "common": "凡品",
+    "fine": "良品",
+    "rare": "珍品",
+    "epic": "灵品",
+    "legendary": "极品"
+  },
+  "difficultyOrder": [
+    "基础",
+    "困难",
+    "地狱"
+  ]
+}

@@ -17,6 +17,7 @@ import {
 import { partyForNan, partyUnitsForNan, teamLevelFromExp } from '../../../src/domain/rpg/team';
 import { createBattlePool } from '../../../src/domain/rpg/questionPools';
 import { loadQuestionBank } from '../../../src/data/questionBank';
+import { prepareParty } from '../../../src/domain/rpg/systems';
 
 function enemy(id: string, name: string, hp: number, atk: number, def: number, isCore = false): UnitStats {
   return {
@@ -340,5 +341,134 @@ describe('队伍时间线与题池', () => {
       expect(q.id).toBe(first[8]); // 只剩答错的那题循环出现
       pool.markAnswered(q.id, false); // 答错 → 放回，可重复
     }
+  });
+});
+
+describe('V2.4 宝物：CombatState 字段与 resolvePartyAction 携带保护', () => {
+  it('createCombat 默认初始化空 treasureLoadout 与零值 treasureStats；可选参数可注入且与调用方隔离', () => {
+    const s = battle();
+    expect(s.treasureLoadout).toEqual([]);
+    expect(s.treasureStats).toEqual({ atkPct: 0, defPct: 0, hpPct: 0 });
+
+    const ids = ['jingang-zhuo'];
+    const stats = { atkPct: 0.08, defPct: 0.04, hpPct: 0.06 };
+    const injected = createCombat({
+      nan: 8,
+      difficulty: '基础',
+      party: [statsForLevel(wukong, 1)],
+      enemies: [enemy('e1', '妖', 40, 18, 5)],
+      rng: () => 0.5,
+      treasureLoadout: ids,
+      treasureStats: stats,
+    });
+    ids.push('bajiao-shan');
+    stats.atkPct = 0.2;
+    expect(injected.treasureLoadout).toEqual(['jingang-zhuo']);
+    expect(injected.treasureStats).toEqual({ atkPct: 0.08, defPct: 0.04, hpPct: 0.06 });
+  });
+
+  it('未携带宝物（真实 approved 但不在 loadout）：无效行动，不记判定/连对、不耗次数、不触发效果/反击，仍推进回合', () => {
+    const state = battle();
+    state.combo = 2;
+    state.maxCombo = 2;
+    const tangHp = state.party[0]!.hp;
+    const enemyHp = state.enemies[0]!.hp;
+    resolvePartyAction(state, { kind: 'artifact', actorId: 'tang', targetId: 'e1', entryId: 'bajiao-shan' }, true);
+
+    expect(state.events).toEqual([{ type: 'info', actorId: 'tang', text: '未携带该宝物，行动无效' }]);
+    expect(state.judgments).toEqual({ correct: 0, total: 0 });
+    expect(state.combo).toBe(2);
+    expect(state.maxCombo).toBe(2);
+    expect(state.qi).toBe(0);
+    expect(state.artifactUses).toEqual({});
+    expect(state.party[0]!.hp).toBe(tangHp);
+    expect(state.enemies[0]!.hp).toBe(enemyHp);
+    expect(state.enemies[0]!.statuses).toEqual([]);
+    expect(state.phase).toBe('party');
+    expect(state.actedPartyIds.has('tang')).toBe(true);
+    expect(state.activePartyIndex).toBe(1); // 轮到悟空，本回合已被消耗
+  });
+
+  it('伪造/缺失 entryId 答错：不清空连对、不遭反击/伤害，仍消耗本回合', () => {
+    const forged = battle();
+    forged.combo = 1;
+    forged.maxCombo = 1;
+    const tangHp = forged.party[0]!.hp;
+    resolvePartyAction(forged, { kind: 'artifact', actorId: 'tang', targetId: 'e1', entryId: 'not-a-real-treasure' }, false);
+    expect(forged.events.some((e) => e.type === 'info' && e.text === '未携带该宝物，行动无效')).toBe(true);
+    expect(forged.party[0]!.hp).toBe(tangHp);
+    expect(forged.combo).toBe(1);
+    expect(forged.judgments).toEqual({ correct: 0, total: 0 });
+    expect(forged.enemies[0]!.hp).toBe(40);
+    expect(forged.activePartyIndex).toBe(1);
+
+    const missing = battle();
+    resolvePartyAction(missing, { kind: 'artifact', actorId: 'tang', targetId: 'e1' }, true);
+    expect(missing.events.some((e) => e.type === 'info' && e.text === '未携带该宝物，行动无效')).toBe(true);
+    expect(missing.judgments).toEqual({ correct: 0, total: 0 });
+    expect(missing.artifactUses).toEqual({});
+    expect(missing.activePartyIndex).toBe(1);
+  });
+
+  it('未携带宝物作为本回合最后行动：推进到敌方阶段，但不造成伤害/反击/连对变化', () => {
+    const state = battle({ party: [statsForLevel(wukong, 1)], enemies: [enemy('e1', '妖', 600, 18, 5)] });
+    state.combo = 1;
+    state.maxCombo = 1;
+    resolvePartyAction(state, { kind: 'artifact', actorId: 'wukong', targetId: 'e1', entryId: 'jingang-zhuo' }, false);
+    expect(state.phase).toBe('enemy');
+    expect(state.round).toBe(2);
+    expect(state.judgments).toEqual({ correct: 0, total: 0 });
+    expect(state.combo).toBe(1);
+    expect(state.party[0]!.hp).toBe(100);
+    expect(state.enemies[0]!.hp).toBe(600);
+    expect(state.events.some((e) => e.type === 'damage' || e.type === 'countered' || e.type === 'miss')).toBe(false);
+    expect(state.events.some((e) => e.type === 'enemy-turn')).toBe(true);
+  });
+
+  it('合法携带的宝物正常执行：记判定/连对、消耗次数并触发效果；actionLabel 为「宝物」', () => {
+    const prepared = prepareParty(partyUnitsForNan(17, 1), undefined, {
+      loadout: ['jingang-zhuo', null, null],
+      owned: ['jingang-zhuo'],
+    });
+    expect(prepared.treasureLoadout).toEqual(['jingang-zhuo']);
+    const state = createCombat({
+      nan: 17,
+      difficulty: '基础',
+      party: prepared.units,
+      enemies: [enemy('e1', '妖', 600, 18, 5)],
+      rng: () => 0.5,
+    });
+    state.treasureLoadout = prepared.treasureLoadout;
+    state.treasureStats = prepared.treasureStats;
+    resolvePartyAction(state, { kind: 'artifact', actorId: 'sun-wukong', targetId: 'e1', entryId: 'jingang-zhuo' }, true);
+
+    expect(state.judgments).toEqual({ correct: 1, total: 1 });
+    expect(state.combo).toBe(1);
+    expect(state.artifactUses['jingang-zhuo']).toBe(1);
+    expect(state.enemies[0]!.statuses.some((x) => x.kind === 'stun')).toBe(true);
+    const start = state.events.find((e) => e.type === 'action-start');
+    expect(start).toMatchObject({
+      actionKind: 'artifact',
+      entryId: 'jingang-zhuo',
+      actorId: 'sun-wukong',
+      text: '孙悟空 使用「宝物」',
+    });
+    expect(state.events.some((e) => e.text?.includes('法宝'))).toBe(false);
+    expect(state.phase).toBe('party');
+    expect(state.activePartyIndex).toBe(2); // 唐僧 → 悟空（已行动）→ 白龙马
+  });
+
+  it('未携带宝物时其他行动不回归：攻击/防御仍正常记判定并结算', () => {
+    const state = battle();
+    resolvePartyAction(state, { kind: 'attack', actorId: 'tang', targetId: 'e1' }, true);
+    // 唐僧 ATK 12 × power 1 × (1 − 5/135) = round(11.56) = 12 → 40 − 12 = 28
+    expect(state.enemies[0]!.hp).toBe(28);
+    expect(state.judgments).toEqual({ correct: 1, total: 1 });
+    expect(state.combo).toBe(1);
+    resolvePartyAction(state, { kind: 'defend', actorId: 'wukong', targetId: null }, true);
+    expect(state.defendingIds.has('wukong')).toBe(true);
+    expect(state.judgments).toEqual({ correct: 2, total: 2 });
+    expect(state.combo).toBe(2);
+    expect(state.phase).toBe('enemy');
   });
 });

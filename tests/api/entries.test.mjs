@@ -164,7 +164,7 @@ describe('正式入口 server/index.mjs（子进程冒烟：随机端口 + 临�
         mode: 'production',
         version: PACKAGE_VERSION,
         saveKey: 'xixing_wendao_save_v1',
-        saveSchemaVersion: 3,
+        saveSchemaVersion: 4,
         accounts: true,
         userSchemaVersion: 1,
         port,

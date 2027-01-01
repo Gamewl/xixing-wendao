@@ -2,11 +2,13 @@
 /**
  * 打斗特效图一键同步（V2.3.0 后续）：
  *   角色创建/特效/fx/<fx-id>.png → assets/fx/<fx-id>.png
- *   同时把非 sigil 的 fx preset.asset 设为自身 ID，并重建 asset_map.fx。
+ *   同时把需要出图的非 sigil fx（显式设了 asset 的 170 项）preset.asset 设为自身 ID，并重建 asset_map.fx。
  *
- * - 53 个 `shape=sigil` 汉字符印保持程序化绘制，不要求图片、不写 asset；
+ * - 62 个 `shape=sigil` 汉字符印（#1 的 53 个 + V2.4 宝物新增 9 个）保持程序化绘制，不要求图片、不写 asset；
+ * - V2.4（issue #3）：新增 9 个宝物专属 burst.fx 为非 sigil 的程序化像素特效（不设 asset），
+ *   复用 #1 程序化回退，不要求源图；它们与 62 个 sigil 合计 71 个程序化 preset；
  * - 源目录只读；运行目录 `assets/fx` 为生成物，可重复执行；
- * - 校验源图 170 张齐全、文件名与 preset 一一对应、512×512 8-bit RGBA PNG；
+ * - 校验源图 170 张齐全（仅设 asset 的非 sigil fx）、文件名与 preset 一一对应、512×512 8-bit RGBA PNG；
  * - 用法：node scripts/sync-fx-art.mjs [--check]
  *   `--check` 只校验（不写文件）：退出码 0=全部通过，1=有缺口/不一致。
  */
@@ -82,13 +84,17 @@ function main() {
     ...Object.entries(presentation.fx).map(([id, preset]) => ({ id, preset, config: 'combat_presentation' })),
   ];
   const sigils = fxEntries.filter(({ preset }) => preset.shape === 'sigil');
-  const imageEntries = fxEntries.filter(({ preset }) => preset.shape !== 'sigil');
+  // 只有「非 sigil 且显式设了 asset」的 preset 才需要外部源图（#1 的 170 张）；
+  // V2.4 新增的宝物专属 burst.fx 以程序化像素形状绘制（不设 asset），与 sigil 一样不要求出图。
+  const imageEntries = fxEntries.filter(({ preset }) => preset.shape !== 'sigil' && preset.asset !== undefined);
+  const proceduralBursts = fxEntries.filter(({ preset }) => preset.shape !== 'sigil' && preset.asset === undefined);
   const expectedIds = imageEntries.map(({ id }) => id).sort();
   const expectedIdSet = new Set(expectedIds);
   const expectedFiles = new Set(expectedIds.map((id) => `${id}.png`));
 
-  if (imageEntries.length !== 170) fail(`需要出图的非 sigil fx 应为 170，实际 ${imageEntries.length}`);
-  if (sigils.length !== 53) fail(`程序化 sigil fx 应为 53，实际 ${sigils.length}`);
+  if (imageEntries.length !== 170) fail(`需要出图的非 sigil fx（设 asset）应为 170，实际 ${imageEntries.length}`);
+  if (sigils.length !== 62) fail(`程序化 sigil fx 应为 62（#1 的 53 + V2.4 宝物 9），实际 ${sigils.length}`);
+  if (proceduralBursts.length !== 9) fail(`程序化非 sigil 专属 fx（未设 asset，V2.4 宝物新增）应为 9，实际 ${proceduralBursts.length}`);
 
   // 源目录与运行目录清单
   const srcEntries = fs.readdirSync(SRC_FX, { withFileTypes: true }).filter((entry) => entry.isFile());
@@ -135,6 +141,9 @@ function main() {
   for (const { id, preset, config } of sigils) {
     if (preset.asset !== undefined) issues.push(`${config}.fx.${id} 是 sigil，不应设置 asset`);
   }
+  for (const { id, config } of proceduralBursts) {
+    if (config !== 'combat_presentation') issues.push(`${config}.fx.${id} 为非 sigil 程序化专属 fx，应只出现在 combat_presentation.fx`);
+  }
   const mapFx = assetMap.fx ?? {};
   const mapMissing = expectedIds.filter((id) => mapFx[id] !== `fx/${id}.png`);
   const mapExtra = Object.keys(mapFx).filter((id) => !expectedIdSet.has(id));
@@ -147,7 +156,7 @@ function main() {
       for (const issue of issues) console.error(`  - ${issue}`);
       process.exit(1);
     }
-    console.log(`[通过] 特效图接入校验：${expectedIds.length} 张源图/运行图一致；preset.asset 与 asset_map.fx 全覆盖；${sigils.length} 个 sigil 保持程序化。`);
+    console.log(`[通过] 特效图接入校验：${expectedIds.length} 张源图/运行图一致；preset.asset 与 asset_map.fx 全覆盖；${sigils.length} 个 sigil + ${proceduralBursts.length} 个程序化专属 FX 保持程序化（共 ${sigils.length + proceduralBursts.length} 个）。`);
     return;
   }
 
@@ -167,13 +176,13 @@ function main() {
   writeJson(ASSET_MAP_PATH, assetMap);
 
   console.log(`[同步] 特效图：${expectedIds.length} 张（${(totalBytes / 1048576).toFixed(2)} MiB）→ assets/fx/`);
-  console.log(`[同步] preset.asset：非 sigil ${imageEntries.length} 项已设置；sigil ${sigils.length} 项保持程序化`);
+  console.log(`[同步] preset.asset：非 sigil ${imageEntries.length} 项已设置；sigil ${sigils.length} 项 + 程序化专属 FX ${proceduralBursts.length} 项保持程序化`);
   console.log(`[同步] asset_map.fx：${Object.keys(assetMap.fx).length} 项（fx/<fx-id>.png）`);
 
   // 写入后自检
   const post = [
-    ...Object.entries(anims.fx).filter(([, p]) => p.shape !== 'sigil').map(([id, p]) => ({ id, asset: p.asset })),
-    ...Object.entries(presentation.fx).filter(([, p]) => p.shape !== 'sigil').map(([id, p]) => ({ id, asset: p.asset })),
+    ...Object.entries(anims.fx).filter(([, p]) => p.shape !== 'sigil' && p.asset !== undefined).map(([id, p]) => ({ id, asset: p.asset })),
+    ...Object.entries(presentation.fx).filter(([, p]) => p.shape !== 'sigil' && p.asset !== undefined).map(([id, p]) => ({ id, asset: p.asset })),
   ];
   const badAsset = post.filter(({ id, asset }) => asset !== id);
   if (badAsset.length) fail(`写入后校验失败：${badAsset.length} 个 preset.asset 不等于自身 ID`);

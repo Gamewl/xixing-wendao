@@ -27,3 +27,8 @@ export interface CombatData {
   nan: number;
   difficulty: Difficulty;
 }
+
+/** 图鉴入场数据（V2.4）：默认八十一难；'treasures' 直接进入西游法宝录。 */
+export interface CodexData {
+  tab?: 'levels' | 'treasures';
+}

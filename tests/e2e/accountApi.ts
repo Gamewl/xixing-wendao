@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import type { Difficulty } from '../../src/data/types';
-import type { SaveDataV3 } from '../../src/domain/rpg/progress';
+import type { SaveDataV4, SaveTreasures } from '../../src/domain/rpg/progress';
 
 /** E2E 用：在浏览器页面内调用同源 /api（共享页面 Cookie，经 Vite 代理到测试 API）。 */
 export async function apiOnPage<T = unknown>(
@@ -56,7 +56,8 @@ export interface ApiSessionUser {
 
 export interface ApiSession {
   user: ApiSessionUser;
-  save: SaveDataV3;
+  /** V2.4 起服务器返回 v4 存档（schemaVersion 4，含 treasures）。 */
+  save: SaveDataV4;
   revision: number;
   syncedAt: string;
 }
@@ -75,8 +76,8 @@ export async function registerOnPage(
   return result.data;
 }
 
-export async function uploadSaveOnPage(page: Page, save: SaveDataV3): Promise<{ save: SaveDataV3; revision: number }> {
-  const result = await apiOnPage<{ save: SaveDataV3; revision: number }>(page, 'PUT', '/api/save', { save });
+export async function uploadSaveOnPage(page: Page, save: SaveDataV4): Promise<{ save: SaveDataV4; revision: number }> {
+  const result = await apiOnPage<{ save: SaveDataV4; revision: number }>(page, 'PUT', '/api/save', { save });
   expect(result.status, `上传存档失败：${JSON.stringify(result.data)}`).toBe(200);
   return result.data;
 }
@@ -92,10 +93,45 @@ export interface SaveSeed {
   exp?: number;
   lingshi?: number;
   jingwen?: number;
+  /** 可选客户端 updatedAt（用于多端 loadout 新旧比较的 E2E；缺省 null）。 */
+  updatedAt?: string | null;
+  finaleSeen?: boolean;
+  /** 可选宝物种子（v4）；缺省为空宝物（新档不预送）。 */
+  treasures?: Partial<SaveTreasures>;
 }
 
-/** 构造一份可供服务器校验的 v3 存档（派生字段由服务器重算）。 */
-export function makeSaveV3(seed: SaveSeed): SaveDataV3 {
+/** 空宝物：新档 owned=[]、loadout 全空。 */
+export const EMPTY_TREASURES: SaveTreasures = {
+  owned: [],
+  loadout: [null, null, null],
+};
+
+/** 构造一份可供服务器校验的 v4 存档（派生字段由服务器重算；默认空宝物）。 */
+export function makeSaveV4(seed: SaveSeed): SaveDataV4 {
+  return {
+    schemaVersion: 4,
+    exp: seed.exp ?? 0,
+    playerLevel: 1,
+    unlockedNan: 1,
+    cleared: seed.cleared,
+    perfect: [],
+    honor: 0,
+    inventory: { lingshi: seed.lingshi ?? 0, jingwen: seed.jingwen ?? 0 },
+    bestEval: seed.bestEval,
+    finaleSeen: seed.finaleSeen ?? false,
+    treasures: {
+      owned: [...(seed.treasures?.owned ?? [])],
+      loadout: (seed.treasures?.loadout ?? [null, null, null]).slice(0, 3) as SaveTreasures['loadout'],
+    },
+    updatedAt: seed.updatedAt ?? null,
+  };
+}
+
+/**
+ * 旧客户端 v3 夹具（schemaVersion 3、无 treasures 字段）：用于旧存档迁移 / 旧客户端 PUT 保护 E2E。
+ * 服务器会接受该存档并按旧规则合并进度、保留云端宝物。
+ */
+export function makeLegacySaveV3(seed: SaveSeed): Record<string, unknown> {
   return {
     schemaVersion: 3,
     exp: seed.exp ?? 0,
@@ -111,21 +147,43 @@ export function makeSaveV3(seed: SaveSeed): SaveDataV3 {
   };
 }
 
+/** @deprecated 兼容旧测试 import：现在返回 v4 存档（新档空宝物）。新代码请用 makeSaveV4。 */
+export function makeSaveV3(seed: SaveSeed): SaveDataV4 {
+  return makeSaveV4(seed);
+}
+
 const ALL_DIFFICULTIES: Difficulty[] = ['基础', '困难', '地狱'];
 
 /**
- * 构造连续前缀进度的存档：
+ * 构造连续前缀进度的 v4 存档（默认空宝物）：
  * - throughNan 关全部三档通关，基础 5★、困难 5★、地狱 starForHard；
  * - 用于可在真实榜单中稳定占据前列，避免依赖其他测试留下的账号。
  */
-export function makeStreakSave(throughNan: number, starForHard = 5): SaveDataV3 {
+export function makeStreakSave(throughNan: number, starForHard = 5): SaveDataV4 {
   const cleared: Record<string, Difficulty[]> = {};
   const bestEval: Record<string, Partial<Record<Difficulty, number>>> = {};
   for (let nan = 1; nan <= throughNan; nan += 1) {
     cleared[String(nan)] = [...ALL_DIFFICULTIES];
     bestEval[String(nan)] = { 基础: 5, 困难: 5, 地狱: starForHard };
   }
-  return makeSaveV3({
+  return makeSaveV4({
+    cleared,
+    bestEval,
+    exp: throughNan * 60,
+    lingshi: throughNan * 20,
+    jingwen: throughNan,
+  });
+}
+
+/** 旧客户端 v3 版的连续前缀进度夹具（无 treasures；用于迁移/旧客户端 E2E）。 */
+export function makeLegacyStreakSaveV3(throughNan: number, starForHard = 5): Record<string, unknown> {
+  const cleared: Record<string, Difficulty[]> = {};
+  const bestEval: Record<string, Partial<Record<Difficulty, number>>> = {};
+  for (let nan = 1; nan <= throughNan; nan += 1) {
+    cleared[String(nan)] = [...ALL_DIFFICULTIES];
+    bestEval[String(nan)] = { 基础: 5, 困难: 5, 地狱: starForHard };
+  }
+  return makeLegacySaveV3({
     cleared,
     bestEval,
     exp: throughNan * 60,

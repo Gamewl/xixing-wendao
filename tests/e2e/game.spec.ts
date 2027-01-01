@@ -21,7 +21,7 @@ import { clearSave } from './presets';
 /**
  * 西行问道 v0.3.0 横屏回合制 E2E（1280×720）：
  * a 竖屏旋转提示；b Boot→主菜单→舆图；c 简报→难度弹层→CombatScene；
- * d 战斗闭环（全对胜利写 v3 档、返回舆图点亮）；e 失败零写入；
+ * d 战斗闭环（全对胜利写 v4 档且新档不预送宝物、返回舆图点亮）；e 失败零写入；
  * f 快速战斗；g 四体系菜单（候选区全禁）；h 修行页/图鉴页；i Boss 关（白骨精）；
  * j 主菜单音频面板（三轨开关翻转并落盘）。
  * 断言全部走 debug 快照（window.__XIXING__.getSnapshot()），不依赖像素。
@@ -65,7 +65,7 @@ test.describe('西行问道 v0.3.0 · 横屏回合制 E2E', () => {
     expect(snap.buttons.codex?.label).toBe('图 鉴');
     expect(snap.buttons.continue).toBeUndefined();
     expect(snap.save).toMatchObject({
-      schemaVersion: 3,
+      schemaVersion: 4,
       exp: 0,
       playerLevel: 1,
       unlockedNan: 1,
@@ -73,6 +73,8 @@ test.describe('西行问道 v0.3.0 · 横屏回合制 E2E', () => {
       bestEval: {},
       finaleSeen: false,
       inventory: { lingshi: 0, jingwen: 0 },
+      // V2.4：新档不预送宝物（owned=[]、三槽全空）。
+      treasures: { owned: [], loadout: [null, null, null] },
     });
     await saveScreenshot(page, testInfo, '01-menu-landscape');
 
@@ -159,7 +161,7 @@ test.describe('西行问道 v0.3.0 · 横屏回合制 E2E', () => {
     expectNoErrors(collector);
   });
 
-  test('d · 战斗闭环：舆图进入 nan=1 全对+跳过防守 → 胜利写 v3 存档，返回舆图节点点亮', async ({
+  test('d · 战斗闭环：舆图进入 nan=1 全对+跳过防守 → 胜利写 v4 存档（无锚点不掉宝），返回舆图节点点亮', async ({
     page,
   }, testInfo) => {
     const collector = collectErrors(page);
@@ -190,16 +192,18 @@ test.describe('西行问道 v0.3.0 · 横屏回合制 E2E', () => {
     expect(stars).not.toBeNull();
     expect(stars!).toBeGreaterThanOrEqual(1);
     expect(stars!).toBeLessThanOrEqual(5);
-    // 胜利写档 v3：cleared['1'] 含基础、bestEval 记录星评、解锁第 2 难。
-    expect(snap.save).toMatchObject({ schemaVersion: 3, unlockedNan: 2 });
+    // 胜利写档 v4：cleared['1'] 含基础、bestEval 记录星评、解锁第 2 难；第 1 难无宝物锚点 → 不掉落。
+    expect(snap.save).toMatchObject({ schemaVersion: 4, unlockedNan: 2 });
     expect(snap.save?.cleared['1']).toEqual(['基础']);
     expect(snap.save?.bestEval['1']).toMatchObject({ 基础: stars });
     expect(snap.save?.inventory.lingshi).toBeGreaterThanOrEqual(1);
+    expect(snap.save?.treasures).toEqual({ owned: [], loadout: [null, null, null] });
+    expect(snap.combat?.resultTreasure).toBeNull();
     // 通关后新增「开始下一关挑战」选项（victory 且未到 81 难）。
     expect(snap.buttons['result-next']).toBeTruthy();
     expect(snap.buttons['result-next']!.label).toContain('开始下一关');
     const stored = await readStoredSave(page);
-    expect(stored).toMatchObject({ schemaVersion: 3 });
+    expect(stored).toMatchObject({ schemaVersion: 4, treasures: { owned: [], loadout: [null, null, null] } });
     expect((stored?.cleared as Record<string, string[]> | undefined)?.['1']).toEqual(['基础']);
     await saveScreenshot(page, testInfo, '06-victory-result');
 
@@ -229,7 +233,14 @@ test.describe('西行问道 v0.3.0 · 横屏回合制 E2E', () => {
     expect(snap.combat?.phase).toBe('ended');
     // 失败零写入：localStorage 仍为空，内存快照亦无进度。
     expect(await readStoredSave(page)).toBeNull();
-    expect(snap.save).toMatchObject({ schemaVersion: 3, exp: 0, cleared: {}, bestEval: {}, unlockedNan: 1 });
+    expect(snap.save).toMatchObject({
+      schemaVersion: 4,
+      exp: 0,
+      cleared: {},
+      bestEval: {},
+      unlockedNan: 1,
+      treasures: { owned: [], loadout: [null, null, null] },
+    });
     // 未达通关条件：不显示「开始下一关」。
     expect(snap.buttons['result-next']).toBeUndefined();
     await saveScreenshot(page, testInfo, '08-defeat-no-write');
@@ -338,6 +349,10 @@ test.describe('西行问道 v0.3.0 · 横屏回合制 E2E', () => {
     snap = await snapshot(page);
     expect(snap.training).toMatchObject({ activeTab: 'skills', playerLevel: 1, exp: 0 });
     expect(snap.training!.profile).toMatchObject({ litCount: 0 });
+    // V2.4：修行页展示真实宝物栏（新档三槽全空）+ 前往西游法宝录入口。
+    expect(snap.training!.treasureLoadout).toEqual([null, null, null]);
+    expect(snap.training!.treasureStats).toEqual({ atkPct: 0, defPct: 0, hpPct: 0 });
+    expect(snap.buttons['goto-treasures']?.enabled).toBe(true);
     expect(snap.buttons['tab-skills']?.enabled).toBe(true);
     expect(snap.buttons['tab-honor']?.enabled).toBe(true);
     for (const key of ['sys-skill', 'sys-equipment', 'sys-treasure', 'sys-divine']) {
@@ -376,6 +391,8 @@ test.describe('西行问道 v0.3.0 · 横屏回合制 E2E', () => {
       page: 1,
       totalPages: 7,
       pageSize: 12,
+      tab: 'levels',
+      treasures: null,
     });
     expect(snap.codex!.cards).toHaveLength(12);
     expect(snap.buttons.prev).toBeTruthy();

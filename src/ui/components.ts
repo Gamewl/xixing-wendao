@@ -3,6 +3,8 @@ import { getDebugState, patchDebug } from '../app/debug';
 import type { DebugButton } from '../app/debug';
 import { COLORS, FONTS, LAYOUT, MOTION } from './theme';
 import { wrapTextByWidth } from './text';
+import { createActionIcon } from './entryIcons';
+import type { ActionIconKey } from './entryIconMeta';
 
 // ---------------------------------------------------------------------------
 // Graphics primitives
@@ -277,6 +279,9 @@ export interface ButtonOptions {
   enabled?: boolean;
   /** 小按钮不绘制两侧菱形装饰 */
   plain?: boolean;
+  /** V2.4.1：文字左侧的小图标（行动菜单 攻击/技能/宝物/神通/道具/防御/逃跑） */
+  icon?: ActionIconKey;
+  iconSize?: number;
 }
 
 export interface ButtonHandle {
@@ -306,6 +311,7 @@ export function createButton(scene: Phaser.Scene, options: ButtonOptions): Butto
     onClick,
     enabled: initialEnabled = true,
     plain = false,
+    icon: iconKey,
   } = options;
   const fontSize = options.fontSize ?? (height >= 78 ? 34 : height >= 56 ? 26 : 21);
   const palette = BUTTON_PALETTES[variant];
@@ -322,8 +328,21 @@ export function createButton(scene: Phaser.Scene, options: ButtonOptions): Butto
   if (variant === 'primary' || variant === 'gold') {
     text.setShadow(0, 2, 'rgba(18, 6, 2, 0.42)', 4, false, true);
   }
+  // V2.4.1：可选左侧小图标；有图标时图标+文字整体居中（几何 rect 不变）。
+  let iconObj: Phaser.GameObjects.Container | null = null;
+  if (iconKey) {
+    const iconSize = options.iconSize ?? Math.min(26, Math.max(18, Math.round(fontSize * 1.1)));
+    const gap = Math.max(6, Math.round(fontSize * 0.4));
+    const textW = text.width;
+    const total = iconSize + gap + textW;
+    const startX = -total / 2;
+    const created = createActionIcon(scene, iconKey as ActionIconKey, iconSize, palette.label);
+    created.setPosition(startX + iconSize / 2, -1);
+    iconObj = created;
+    text.setX(startX + iconSize + gap + textW / 2);
+  }
   const zone = scene.add.zone(0, 0, width, height).setOrigin(0.5);
-  const container = scene.add.container(x, y, [graphics, text, zone]);
+  const container = scene.add.container(x, y, iconObj ? [graphics, iconObj, text, zone] : [graphics, text, zone]);
   if (parent) parent.add(container);
 
   let enabled = initialEnabled;
@@ -400,7 +419,7 @@ export function createButton(scene: Phaser.Scene, options: ButtonOptions): Butto
 
   const handle: ButtonHandle = {
     container,
-    rect: { x, y, width, height, label, enabled },
+    rect: { x, y, width, height, label, enabled, ...(iconKey ? { icon: iconKey } : {}) },
     setVisible(next) {
       visible = next;
       container.setVisible(next);
@@ -415,6 +434,7 @@ export function createButton(scene: Phaser.Scene, options: ButtonOptions): Butto
     setEnabled(next) {
       enabled = next;
       handle.rect.enabled = next;
+      iconObj?.setAlpha(next ? 1 : 0.42);
       if (!next) {
         hovered = false;
         pressed = false;
@@ -426,6 +446,15 @@ export function createButton(scene: Phaser.Scene, options: ButtonOptions): Butto
     setLabel(next) {
       text.setText(next);
       handle.rect.label = next;
+      if (iconObj) {
+        // 图标按钮（行动菜单）标签不变；若外部改标签，保持「图标+文字」整体居中。
+        const iconSize = options.iconSize ?? Math.min(26, Math.max(18, Math.round(fontSize * 1.1)));
+        const gap = Math.max(6, Math.round(fontSize * 0.4));
+        const textW = text.width;
+        const total = iconSize + gap + textW;
+        iconObj.setX(-total / 2 + iconSize / 2);
+        text.setX(-total / 2 + iconSize + gap + textW / 2);
+      }
     },
     destroy() {
       container.destroy(true);

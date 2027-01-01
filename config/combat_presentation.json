@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "技能/Boss 表现映射（issue #1）：四体系 41 条（28 active + 13 passive）、敌方技能 11 条、Boss 入场 12 条与全部专属/共享特效。由 scripts/build-combat-matrix.mjs 校验并生成 docs/18_打斗表现矩阵.md；命中帧取 windup.duration，burst.fx 与 burst.sfx 逐条唯一。",
+  "note": "技能/Boss 表现映射（issue #1；issue #3 V2.4 扩充）：四体系 50 条（37 active + 13 passive，其中宝物 18 条 = 17 件可掉落 + 旧版照妖镜）、敌方技能 11 条、Boss 入场 12 条与全部专属/共享特效。由 scripts/build-combat-matrix.mjs 校验并生成 docs/18_打斗表现矩阵.md；命中帧取 windup.duration，burst.fx 与 burst.sfx 逐条唯一。V2.4 新增 9 件宝物专属 burst.fx 为程序化像素特效（复用既有 43 种 FX_SHAPES，无外部图、不设 asset）；旧 9 件宝物沿用 #1 已交付的独立 PNG 特效。",
   "fx": {
     "fx-cp-cast-gold": {
       "shape": "gold-cloud",
@@ -544,6 +544,204 @@
       "color": "0xffe08a",
       "color2": "0xffffff",
       "glyph": "铙",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-treasure-qixing-jian": {
+      "shape": "slash-arc",
+      "color": "0xffe08a",
+      "color2": "0xfff3b0",
+      "color3": "0x6fb8ff",
+      "count": 9,
+      "size": 108,
+      "radius": 215,
+      "duration": 500,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "七星剑斜斩：星金剑弧破空，七点星蓝剑屑随刃散落（程序化像素特效，无外部图）"
+    },
+    "fx-sigil-qixing-jian": {
+      "shape": "sigil",
+      "color": "0xffe08a",
+      "color2": "0x9fd0ff",
+      "glyph": "星",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-treasure-heiying-qiang": {
+      "shape": "thrust-streak",
+      "color": "0xb8a8ff",
+      "color2": "0xff7a6a",
+      "color3": "0xffffff",
+      "count": 8,
+      "size": 96,
+      "radius": 190,
+      "duration": 420,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "黑缨枪直刺：墨紫枪芒一线贯出，猩红枪缨随锋炸散（程序化像素特效，无外部图）"
+    },
+    "fx-sigil-heiying-qiang": {
+      "shape": "sigil",
+      "color": "0xc8b8ff",
+      "color2": "0xffb0a0",
+      "glyph": "枪",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-treasure-huojian-qiang": {
+      "shape": "burn-flames",
+      "color": "0xff6a2a",
+      "color2": "0xffc24a",
+      "color3": "0xffe27a",
+      "count": 8,
+      "size": 92,
+      "radius": 210,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "火尖枪喷焰：枪尖真火成排燎原，灼烧余烬沿地卷起（程序化像素特效，无外部图）"
+    },
+    "fx-sigil-huojian-qiang": {
+      "shape": "sigil",
+      "color": "0xffb36a",
+      "color2": "0xfff0b0",
+      "glyph": "焰",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-treasure-jiuban-chitong-chui": {
+      "shape": "smash",
+      "color": "0xd9773a",
+      "color2": "0xffb86a",
+      "color3": "0xffe08a",
+      "count": 9,
+      "size": 104,
+      "radius": 200,
+      "duration": 520,
+      "blend": "ADD",
+      "direction": "down",
+      "note": "九瓣赤铜锤砸落：赤铜重锤震地，九瓣铜屑如莲瓣迸开（程序化像素特效，无外部图）"
+    },
+    "fx-sigil-jiuban-chitong-chui": {
+      "shape": "sigil",
+      "color": "0xffb070",
+      "color2": "0xffe8c0",
+      "glyph": "锤",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-treasure-panlong-guaizhang": {
+      "shape": "barrier",
+      "color": "0x6fe0a8",
+      "color2": "0xffe08a",
+      "color3": "0x2f9a6a",
+      "count": 9,
+      "size": 92,
+      "radius": 195,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "out",
+      "note": "蟠龙盘杖护身：青金盘龙绕杖旋起护壁，龙鳞光屑反震（程序化像素特效，无外部图）"
+    },
+    "fx-sigil-panlong-guaizhang": {
+      "shape": "sigil",
+      "color": "0x9ff0c0",
+      "color2": "0xfff3b0",
+      "glyph": "蟠",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-treasure-huntie-gun": {
+      "shape": "sweep-arc",
+      "color": "0xc8d0e0",
+      "color2": "0xffd76b",
+      "color3": "0x8892a8",
+      "count": 12,
+      "size": 112,
+      "radius": 240,
+      "duration": 520,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "混铁棍横扫：铁灰棍风扫出大弧，金火星随势飞溅（程序化像素特效，无外部图）"
+    },
+    "fx-sigil-huntie-gun": {
+      "shape": "sigil",
+      "color": "0xd8e0f0",
+      "color2": "0xffe08a",
+      "glyph": "铁",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-treasure-yinyang-erqi-ping": {
+      "shape": "spin-ring",
+      "color": "0x8a7cff",
+      "color2": "0xffd76b",
+      "color3": "0xff7a3a",
+      "count": 10,
+      "size": 92,
+      "radius": 215,
+      "duration": 600,
+      "blend": "ADD",
+      "direction": "in",
+      "note": "阴阳二气瓶收摄：紫金二气对旋成涡，瓶口真火随涡卷入（程序化像素特效，无外部图）"
+    },
+    "fx-sigil-yinyang-erqi-ping": {
+      "shape": "sigil",
+      "color": "0xc8b8ff",
+      "color2": "0xffe08a",
+      "glyph": "摄",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-treasure-daoyao-chu": {
+      "shape": "impact-star",
+      "color": "0x9fe8c0",
+      "color2": "0xfff3b0",
+      "color3": "0xffffff",
+      "count": 8,
+      "size": 92,
+      "radius": 180,
+      "duration": 480,
+      "blend": "ADD",
+      "direction": "down",
+      "note": "玉杵捣药：青玉杵直捣药臼，玉屑与药香星芒迸散（程序化像素特效，无外部图）"
+    },
+    "fx-sigil-daoyao-chu": {
+      "shape": "sigil",
+      "color": "0xb8f5d0",
+      "color2": "0xfff3b0",
+      "glyph": "药",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-treasure-suixin-tieguan-bing": {
+      "shape": "staff",
+      "color": "0xb8c8e8",
+      "color2": "0x9a6cff",
+      "color3": "0xffd76b",
+      "count": 12,
+      "size": 104,
+      "radius": 210,
+      "duration": 520,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "随心铁杆兵横扫：冷铁棍影随心旋扫，紫金震波逐棍炸开（程序化像素特效，无外部图）"
+    },
+    "fx-sigil-suixin-tieguan-bing": {
+      "shape": "sigil",
+      "color": "0xc8d0f0",
+      "color2": "0xd8c0ff",
+      "glyph": "随",
       "size": 96,
       "duration": 460,
       "blend": "ADD"
@@ -1748,7 +1946,7 @@
       "note": "收敌兵器：敌方全体一回合无法攻击（stun→all-enemies）。"
     },
     "bajiao-shan": {
-      "name": "芭蕉扇",
+      "name": "芭蕉扇（铁扇公主）",
       "group": "treasure",
       "active": true,
       "element": "wind",
@@ -1770,7 +1968,7 @@
       "recover": {
         "duration": 220
       },
-      "note": "风系群伤，并可熄灭「火焰」类敌方机制。"
+      "note": "风系群伤：敌全体 150% 风属性伤害（wind→all-enemies；每场 2 次）；V2.4 起不再声明「熄灭火焰类敌方机制」（引擎无可执行字段）。"
     },
     "zijin-honghulu": {
       "name": "紫金红葫芦",
@@ -1857,7 +2055,7 @@
       "element": "spirit",
       "target": "all-enemies",
       "statuses": [
-        "reveal"
+        "attackDown"
       ],
       "windup": {
         "fx": "fx-cp-cast-spirit",
@@ -1875,7 +2073,7 @@
       "recover": {
         "duration": 210
       },
-      "note": "照破本相：本场「识破」类判定必对；镜光同时照向敌方全体（reveal→all-enemies）。"
+      "note": "照破本相：敌方全体攻击下降 35%，持续 2 回合；旧版珍藏、不参与掉落，已拥有者可继续携带使用。"
     },
     "zijin-ling": {
       "name": "紫金铃",
@@ -1928,7 +2126,7 @@
       "recover": {
         "duration": 250
       },
-      "note": "收人控场：敌全体跳过 2 回合（stun→all-enemies）；回目归属存疑（候选）。"
+      "note": "收人控场：敌全体跳过 2 回合（stun→all-enemies）。"
     },
     "jinnao": {
       "name": "金铙",
@@ -1955,7 +2153,243 @@
       "recover": {
         "duration": 230
       },
-      "note": "金铙合罩：敌单体跳过 2 回合（stun→enemy）；回目归属存疑（候选）。"
+      "note": "金铙合罩：敌单体跳过 2 回合（stun→enemy）。"
+    },
+    "qixing-jian": {
+      "name": "七星剑",
+      "group": "treasure",
+      "active": true,
+      "element": "gold",
+      "target": "enemy",
+      "hits": 1,
+      "windup": {
+        "fx": "fx-cp-cast-gold",
+        "sfx": "combat2-cast",
+        "duration": 205
+      },
+      "burst": {
+        "fx": "fx-treasure-qixing-jian",
+        "fx2": "fx-sigil-qixing-jian",
+        "sfx": "sig-qixing-jian",
+        "camera": "crit",
+        "intensity": 1.56,
+        "label": "七星斩"
+      },
+      "recover": {
+        "duration": 215
+      },
+      "note": "七星剑出，星纹剑弧斜斩敌单体：珍品单体斩击爆发（七星剑→enemy）。"
+    },
+    "heiying-qiang": {
+      "name": "黑缨枪",
+      "group": "treasure",
+      "active": true,
+      "element": "dark",
+      "target": "enemy",
+      "hits": 1,
+      "windup": {
+        "fx": "fx-cp-cast-dark",
+        "sfx": "combat2-cast",
+        "duration": 170
+      },
+      "burst": {
+        "fx": "fx-treasure-heiying-qiang",
+        "fx2": "fx-sigil-heiying-qiang",
+        "sfx": "sig-heiying-qiang",
+        "camera": "hit",
+        "intensity": 1.16,
+        "label": "黑缨突刺"
+      },
+      "recover": {
+        "duration": 190
+      },
+      "note": "黑缨枪直刺敌单体：起手短、门槛低的凡品刺击（黑缨枪→enemy）。"
+    },
+    "huojian-qiang": {
+      "name": "火尖枪",
+      "group": "treasure",
+      "active": true,
+      "element": "fire",
+      "target": "enemy",
+      "hits": 1,
+      "statuses": [
+        "burn"
+      ],
+      "windup": {
+        "fx": "fx-cp-cast-fire",
+        "sfx": "combat2-cast",
+        "duration": 195
+      },
+      "burst": {
+        "fx": "fx-treasure-huojian-qiang",
+        "fx2": "fx-sigil-huojian-qiang",
+        "sfx": "sig-huojian-qiang",
+        "camera": "hit",
+        "intensity": 1.42,
+        "label": "火尖燎原"
+      },
+      "recover": {
+        "duration": 205
+      },
+      "note": "火尖枪喷焰燎原：火属性伤害并附加灼烧（burn→enemy）。"
+    },
+    "jiuban-chitong-chui": {
+      "name": "九瓣赤铜锤",
+      "group": "treasure",
+      "active": true,
+      "element": "gold",
+      "target": "enemy",
+      "hits": 1,
+      "windup": {
+        "fx": "fx-cp-cast-gold",
+        "sfx": "combat2-cast",
+        "duration": 225
+      },
+      "burst": {
+        "fx": "fx-treasure-jiuban-chitong-chui",
+        "fx2": "fx-sigil-jiuban-chitong-chui",
+        "sfx": "sig-jiuban-chitong-chui",
+        "camera": "hit",
+        "intensity": 1.34,
+        "label": "九瓣震击"
+      },
+      "recover": {
+        "duration": 235
+      },
+      "note": "九瓣赤铜锤砸落：单体重击，九瓣铜屑如莲瓣震开（九瓣赤铜锤→enemy）。"
+    },
+    "panlong-guaizhang": {
+      "name": "蟠龙拐杖",
+      "group": "treasure",
+      "active": true,
+      "element": "wood",
+      "target": "enemy",
+      "hits": 1,
+      "statuses": [
+        "guard"
+      ],
+      "statusTargets": {
+        "guard": "self"
+      },
+      "windup": {
+        "fx": "fx-cp-cast-wood",
+        "sfx": "combat2-cast",
+        "duration": 210
+      },
+      "burst": {
+        "fx": "fx-treasure-panlong-guaizhang",
+        "fx2": "fx-sigil-panlong-guaizhang",
+        "sfx": "sig-panlong-guaizhang",
+        "camera": "guard",
+        "intensity": 1.26,
+        "label": "盘龙护身"
+      },
+      "recover": {
+        "duration": 240
+      },
+      "note": "蟠龙盘杖击敌并护身：单体打击 + 自护招架（guard→self）。"
+    },
+    "huntie-gun": {
+      "name": "混铁棍",
+      "group": "treasure",
+      "active": true,
+      "element": "gold",
+      "target": "enemy",
+      "hits": 1,
+      "windup": {
+        "fx": "fx-cp-cast-gold",
+        "sfx": "combat2-cast",
+        "duration": 235
+      },
+      "burst": {
+        "fx": "fx-treasure-huntie-gun",
+        "fx2": "fx-sigil-huntie-gun",
+        "sfx": "sig-huntie-gun",
+        "camera": "crit",
+        "intensity": 1.58,
+        "label": "混铁横扫"
+      },
+      "recover": {
+        "duration": 245
+      },
+      "note": "混铁棍横扫千钧：单体沉重打击，铁风卷起金火星（混铁棍→enemy）。"
+    },
+    "yinyang-erqi-ping": {
+      "name": "阴阳二气瓶",
+      "group": "treasure",
+      "active": true,
+      "element": "fire",
+      "target": "enemy",
+      "statuses": [
+        "stun"
+      ],
+      "windup": {
+        "fx": "fx-cp-cast-fire",
+        "sfx": "combat2-cast",
+        "duration": 245
+      },
+      "burst": {
+        "fx": "fx-treasure-yinyang-erqi-ping",
+        "fx2": "fx-sigil-yinyang-erqi-ping",
+        "sfx": "sig-yinyang-erqi-ping",
+        "camera": "boss",
+        "intensity": 1.72,
+        "label": "二气收摄"
+      },
+      "recover": {
+        "duration": 255
+      },
+      "note": "阴阳二气瓶收摄敌单体：强控眩晕，瓶口真火灼烧（stun→enemy；火伤）。"
+    },
+    "daoyao-chu": {
+      "name": "捣药杵",
+      "group": "treasure",
+      "active": true,
+      "element": "wood",
+      "target": "enemy",
+      "hits": 1,
+      "windup": {
+        "fx": "fx-cp-cast-wood",
+        "sfx": "combat2-cast",
+        "duration": 185
+      },
+      "burst": {
+        "fx": "fx-treasure-daoyao-chu",
+        "fx2": "fx-sigil-daoyao-chu",
+        "sfx": "sig-daoyao-chu",
+        "camera": "hit",
+        "intensity": 1.18,
+        "label": "玉杵捣药"
+      },
+      "recover": {
+        "duration": 195
+      },
+      "note": "捣药杵直捣药臼：单体打击，青玉星芒与药屑迸散（捣药杵→enemy）。"
+    },
+    "suixin-tieguan-bing": {
+      "name": "随心铁杆兵",
+      "group": "treasure",
+      "active": true,
+      "element": "dark",
+      "target": "enemy",
+      "hits": 1,
+      "windup": {
+        "fx": "fx-cp-cast-dark",
+        "sfx": "combat2-cast",
+        "duration": 215
+      },
+      "burst": {
+        "fx": "fx-treasure-suixin-tieguan-bing",
+        "fx2": "fx-sigil-suixin-tieguan-bing",
+        "sfx": "sig-suixin-tieguan-bing",
+        "camera": "crit",
+        "intensity": 1.52,
+        "label": "铁杆随心"
+      },
+      "recover": {
+        "duration": 225
+      },
+      "note": "随心铁杆兵冷铁横扫：六耳猕猴同源铁杆，单体重击（随心铁杆兵→enemy）。"
     },
     "qishier-bian": {
       "name": "七十二变（地煞数）",

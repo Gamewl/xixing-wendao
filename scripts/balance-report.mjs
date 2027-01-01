@@ -6,8 +6,8 @@
  *       config/equipment.json、config/difficulty_rules.json、config/progression_rules.json
  * 输出：
  *   - 控制台摘要
- *   - docs/26_战力平衡报告.md（人读）
- *   - docs/26_战力平衡报告.json（机器读）
+ *   - docs/27_战力平衡报告.md（人读）
+ *   - docs/27_战力平衡报告.json（机器读）
  *
  * 用法：
  *   node scripts/balance-report.mjs              生成报告（不校验）
@@ -46,8 +46,8 @@ const DIFFICULTIES = ['基础', '困难', '地狱'];
 const TRIALS = 300;
 const ROUND_CAP = 200;
 const TOTAL_LEVELS = 81;
-const REPORT_MD = 'docs/26_战力平衡报告.md';
-const REPORT_JSON = 'docs/26_战力平衡报告.json';
+const REPORT_MD = 'docs/27_战力平衡报告.md';
+const REPORT_JSON = 'docs/27_战力平衡报告.json';
 
 // 目标阈值（issue #5 §5.5 / §10.1；最终以评审冻结为准）
 const TARGETS = {

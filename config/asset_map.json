@@ -540,5 +540,151 @@
     "fx-wukong-t2": "fx/fx-wukong-t2.png",
     "fx-wukong-t3": "fx/fx-wukong-t3.png",
     "fx-wukong-t4": "fx/fx-wukong-t4.png"
+  },
+  "treasureAnimations": {
+    "jingang-zhuo": {
+      "sheet": "treasures/jingang-zhuo_idle_10f.png",
+      "frameWidth": 128,
+      "frameHeight": 128,
+      "frames": 10,
+      "fps": 9,
+      "loop": true
+    },
+    "bajiao-shan": {
+      "sheet": "treasures/bajiao-shan_idle_10f.png",
+      "frameWidth": 128,
+      "frameHeight": 128,
+      "frames": 10,
+      "fps": 9,
+      "loop": true
+    },
+    "zijin-honghulu": {
+      "sheet": "treasures/zijin-honghulu_idle_10f.png",
+      "frameWidth": 128,
+      "frameHeight": 128,
+      "frames": 10,
+      "fps": 9,
+      "loop": true
+    },
+    "yangzhi-yujingping": {
+      "sheet": "treasures/yangzhi-yujingping_idle_10f.png",
+      "frameWidth": 128,
+      "frameHeight": 128,
+      "frames": 10,
+      "fps": 9,
+      "loop": true
+    },
+    "huangjin-sheng": {
+      "sheet": "treasures/huangjin-sheng_idle_10f.png",
+      "frameWidth": 128,
+      "frameHeight": 128,
+      "frames": 10,
+      "fps": 9,
+      "loop": true
+    },
+    "zhaoyao-jing": {
+      "sheet": "treasures/zhaoyao-jing_idle_10f.png",
+      "frameWidth": 128,
+      "frameHeight": 128,
+      "frames": 10,
+      "fps": 9,
+      "loop": true
+    },
+    "zijin-ling": {
+      "sheet": "treasures/zijin-ling_idle_10f.png",
+      "frameWidth": 128,
+      "frameHeight": 128,
+      "frames": 10,
+      "fps": 9,
+      "loop": true
+    },
+    "renzhong-dai": {
+      "sheet": "treasures/renzhong-dai_idle_10f.png",
+      "frameWidth": 128,
+      "frameHeight": 128,
+      "frames": 10,
+      "fps": 9,
+      "loop": true
+    },
+    "jinnao": {
+      "sheet": "treasures/jinnao_idle_10f.png",
+      "frameWidth": 128,
+      "frameHeight": 128,
+      "frames": 10,
+      "fps": 9,
+      "loop": true
+    },
+    "qixing-jian": {
+      "sheet": "treasures/qixing-jian_idle_10f.png",
+      "frameWidth": 128,
+      "frameHeight": 128,
+      "frames": 10,
+      "fps": 9,
+      "loop": true
+    },
+    "heiying-qiang": {
+      "sheet": "treasures/heiying-qiang_idle_10f.png",
+      "frameWidth": 128,
+      "frameHeight": 128,
+      "frames": 10,
+      "fps": 9,
+      "loop": true
+    },
+    "huojian-qiang": {
+      "sheet": "treasures/huojian-qiang_idle_10f.png",
+      "frameWidth": 128,
+      "frameHeight": 128,
+      "frames": 10,
+      "fps": 9,
+      "loop": true
+    },
+    "jiuban-chitong-chui": {
+      "sheet": "treasures/jiuban-chitong-chui_idle_10f.png",
+      "frameWidth": 128,
+      "frameHeight": 128,
+      "frames": 10,
+      "fps": 9,
+      "loop": true
+    },
+    "panlong-guaizhang": {
+      "sheet": "treasures/panlong-guaizhang_idle_10f.png",
+      "frameWidth": 128,
+      "frameHeight": 128,
+      "frames": 10,
+      "fps": 9,
+      "loop": true
+    },
+    "huntie-gun": {
+      "sheet": "treasures/huntie-gun_idle_10f.png",
+      "frameWidth": 128,
+      "frameHeight": 128,
+      "frames": 10,
+      "fps": 9,
+      "loop": true
+    },
+    "yinyang-erqi-ping": {
+      "sheet": "treasures/yinyang-erqi-ping_idle_10f.png",
+      "frameWidth": 128,
+      "frameHeight": 128,
+      "frames": 10,
+      "fps": 9,
+      "loop": true
+    },
+    "daoyao-chu": {
+      "sheet": "treasures/daoyao-chu_idle_10f.png",
+      "frameWidth": 128,
+      "frameHeight": 128,
+      "frames": 10,
+      "fps": 9,
+      "loop": true
+    },
+    "suixin-tieguan-bing": {
+      "sheet": "treasures/suixin-tieguan-bing_idle_10f.png",
+      "frameWidth": 128,
+      "frameHeight": 128,
+      "frames": 10,
+      "fps": 9,
+      "loop": true
+    }
   }
 }
