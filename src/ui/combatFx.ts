@@ -13,9 +13,13 @@
  * - lowEnd 时 count 裁剪为 min(maxParticles ?? 4, count)，并减少非必要的装饰层；
  * - reducedMotion 时只画一个约 80ms 的白色像素闪光（无位移/粒子），或由场景自行处理闪白；
  * - assetKey（或 preset.asset）命中已有纹理时用单张素材图覆盖程序化形状；
+ * - durationMs 可覆盖 preset.duration（调用方传入已缩放好的最终展示时长，例如 lowEnd.durationScale）；
+ *   reducedMotion 仍强制 80ms 短闪；不传时保持旧行为。固定 delay 不参与缩放；
+ * - 运行时统计（run/对象/tween 计数与最后一次运行信息）通过 getCombatFxRuntimeStats() /
+ *   resetCombatFxRuntimeStats() 暴露，返回可 JSON 序列化的快照，供 CombatScene debug 与 E2E 使用；
  * - 本文件只用 `import type Phaser`：Phaser 运行时在 Node 中会因缺少 window 无法导入，
- *   这样纯函数 clampFxRect 可被 vitest（node 环境）直接导入。BlendModes / FilterMode 使用
- *   Phaser 3.90 的数值常量（NORMAL=0、ADD=1、SCREEN=3；FilterMode.NEAREST=1）。
+ *   这样纯函数（clampFxRect / resolveCombatFxPlan / 计数与时长解析等）可被 vitest（node 环境）直接导入。
+ *   BlendModes / FilterMode 使用 Phaser 3.90 的数值常量（NORMAL=0、ADD=1、SCREEN=3；FilterMode.NEAREST=1）。
  */
 import type Phaser from 'phaser';
 import type { FxPreset, FxShape, SafeArea } from '../domain/rpg/presentationTypes';
@@ -36,6 +40,12 @@ export interface FxSpawnOptions {
   lowEnd?: boolean;
   /** 低端机粒子上限；若传入则无论 lowEnd 与否都会作为 count 上限。 */
   maxParticles?: number;
+  /**
+   * 调用方已缩放好的最终展示时长（毫秒；例如已乘 lowEnd.durationScale），用于覆盖 preset.duration。
+   * 仍会钳制在 [90, 4000]；非法/缺省时回退到 preset.duration 的旧行为。
+   * reducedMotion 优先：无论是否传入 durationMs 都只做 80ms 短闪；delay 不参与缩放。
+   */
+  durationMs?: number;
   /** 强度（默认 1，钳制在 0.5–2）：缩放主图元尺寸与数量，保持上限。 */
   intensity?: number;
   /** asset_map.fx 解析后的纹理 key；纹理存在时以单张素材图覆盖程序化形状。 */
@@ -59,6 +69,36 @@ export interface FxRect {
   height: number;
 }
 
+/** 运行时统计中的“最后一次运行”信息（可 JSON 序列化）。 */
+export interface CombatFxLastRunStats {
+  /** 解析后的形状（未知 shape 回退为 impact-star）。 */
+  shape: FxShape;
+  /** 实际使用的素材 key；程序化路径与 reducedMotion 短闪为 null。 */
+  asset: string | null;
+  /** 最终图元/粒子数量（素材路径与 reducedMotion 短闪为 0）。 */
+  count: number;
+  lowEnd: boolean;
+  /** 最终展示时长（已应用 durationMs 覆盖、reduced 80ms 与边界钳制）。 */
+  durationMs: number;
+  /** 本次运行创建过的图元总数（销毁后保留，用于回收核对）。 */
+  objects: number;
+}
+
+/** 战斗特效运行时统计快照（可 JSON 序列化；每次调用返回独立副本）。 */
+export interface CombatFxRuntimeStats {
+  runsStarted: number;
+  runsCompleted: number;
+  runsAborted: number;
+  activeRuns: number;
+  objectsCreated: number;
+  objectsDestroyed: number;
+  objectsActive: number;
+  peakObjects: number;
+  tweensCreated: number;
+  tweensActive: number;
+  lastRun: CombatFxLastRunStats | null;
+}
+
 /** 默认演出安全区：避开顶部 HUD（0–108）与底部行动菜单（640–720）及两侧按钮。 */
 export const DEFAULT_FX_SAFE_AREA: SafeArea = { x: 72, y: 132, width: 1136, height: 472 };
 
@@ -70,7 +110,18 @@ export const FX_MAX_DEPTH = 360;
 /** 所有程序化纹理 key 的统一前缀。 */
 export const COMBAT_FX_TEXTURE_PREFIX = 'cfx-';
 
-type FxBlendName = 'ADD' | 'SCREEN' | 'NORMAL';
+/** preset.duration 钳制下限（毫秒）。 */
+export const FX_MIN_DURATION_MS = 90;
+/** preset.duration / durationMs 钳制上限（毫秒）。 */
+export const FX_MAX_DURATION_MS = 4000;
+/** reducedMotion 的固定展示时长（毫秒；优先于 durationMs）。 */
+export const FX_REDUCED_DURATION_MS = 80;
+/** 默认特效基准 depth。 */
+export const FX_DEFAULT_DEPTH = 320;
+/** lowEnd 未显式传 maxParticles 时的粒子上限。 */
+export const FX_LOW_END_MAX_PARTICLES = 4;
+
+export type FxBlendName = 'ADD' | 'SCREEN' | 'NORMAL';
 
 // Phaser 3.90 枚举数值：见 node_modules/phaser/src/renderer/BlendModes.js 与 src/textures/const.js。
 const BLEND_NORMAL = 0 as Phaser.BlendModes;
@@ -123,6 +174,95 @@ export function clampFxRect(rect: FxRect, safeArea: SafeArea = DEFAULT_FX_SAFE_A
   const x = clampNumber(rawX, safe.x, safe.x + safe.width - width);
   const y = clampNumber(rawY, safe.y, safe.y + safe.height - height);
   return { x, y, width, height };
+}
+
+export interface CombatFxDurationInput {
+  /** preset.duration（任意值；缺省/非法时回退到 fallbackDuration）。 */
+  duration?: unknown;
+  /** 形状默认时长（毫秒）。 */
+  fallbackDuration: number;
+  /** 调用方已缩放好的最终展示时长（毫秒）；非法值忽略，回退到 preset.duration。 */
+  durationMs?: unknown;
+  /** 减弱动效：强制 80ms 短闪（优先级最高，覆盖 durationMs）。 */
+  reducedMotion?: boolean;
+}
+
+export interface CombatFxDurationResolution {
+  /** preset.duration 经 [90, 4000] 钳制后的原时长（未应用 durationMs / reducedMotion）。 */
+  rawDurationMs: number;
+  /** 最终展示时长（已应用 durationMs 覆盖、reduced 80ms 与 [90, 4000] 钳制）。 */
+  durationMs: number;
+  /** 是否由 reducedMotion 强制为 80ms。 */
+  reduced: boolean;
+  /** 最终时长是否来自 durationMs 覆盖（reduced 或非法覆盖时为 false）。 */
+  overridden: boolean;
+}
+
+/**
+ * 纯函数：解析最终展示时长。
+ * - preset.duration 非法时回退 fallbackDuration，再钳制到 [90, 4000]（旧行为）；
+ * - durationMs 为有限数字时覆盖原时长并同样钳制；非法/缺省时保持旧行为；
+ * - reducedMotion 优先：始终 80ms（忽略 durationMs）；
+ * - 不涉及 delay（固定延迟由调用方另行钳制，不随 durationMs 缩放）。
+ */
+export function resolveCombatFxDuration(input: CombatFxDurationInput): CombatFxDurationResolution {
+  const fallback = clampNumber(finiteNumber(input?.fallbackDuration, FX_MIN_DURATION_MS), FX_MIN_DURATION_MS, FX_MAX_DURATION_MS);
+  const rawDurationMs = clampNumber(
+    finiteNumber(input?.duration, fallback),
+    FX_MIN_DURATION_MS,
+    FX_MAX_DURATION_MS,
+  );
+  if (input?.reducedMotion === true) {
+    return { rawDurationMs, durationMs: FX_REDUCED_DURATION_MS, reduced: true, overridden: false };
+  }
+  const override = input?.durationMs;
+  if (typeof override === 'number' && Number.isFinite(override)) {
+    return {
+      rawDurationMs,
+      durationMs: clampNumber(override, FX_MIN_DURATION_MS, FX_MAX_DURATION_MS),
+      reduced: false,
+      overridden: true,
+    };
+  }
+  return { rawDurationMs, durationMs: rawDurationMs, reduced: false, overridden: false };
+}
+
+export interface CombatFxCountInput {
+  /** preset.count（任意值；缺省/非法时回退 fallbackCount）。 */
+  count?: unknown;
+  /** 形状默认数量。 */
+  fallbackCount: number;
+  /** 强度（默认 1，钳制 0.5–2）；影响数量倍率 0.85–1.25。 */
+  intensity?: unknown;
+  /** 额外粒子上限（非法值忽略；负值按 0，小数向下取整）。 */
+  maxParticles?: unknown;
+  /** 低端机：上限为 min(maxParticles ?? 4, count)。 */
+  lowEnd?: boolean;
+}
+
+/**
+ * 纯函数：解析最终粒子/图元数量（与 spawnCombatFx 既有算法一致）。
+ * preset.count 先钳制到 1–18，再乘强度倍率并钳制到 1–24；
+ * 然后应用 maxParticles / lowEnd 上限（lowEnd 未传 maxParticles 时默认 4），最终可为 0。
+ */
+export function resolveCombatFxCount(input: CombatFxCountInput): number {
+  const intensity = clampNumber(finiteNumber(input?.intensity, 1), 0.5, 2);
+  const fallback = clampNumber(Math.round(finiteNumber(input?.fallbackCount, 1)), 1, 18);
+  const baseCount = clampNumber(Math.round(finiteNumber(input?.count, fallback)), 1, 18);
+  const countMul = clampNumber(0.78 + 0.22 * intensity, 0.85, 1.25);
+  let count = clampNumber(Math.round(baseCount * countMul), 1, 24);
+  const maxRaw = finiteNumber(input?.maxParticles, NaN);
+  const maxParticles = Number.isFinite(maxRaw) ? Math.max(0, Math.floor(maxRaw)) : undefined;
+  if (input?.lowEnd === true) count = Math.min(count, maxParticles ?? FX_LOW_END_MAX_PARTICLES);
+  else if (maxParticles !== undefined) count = Math.min(count, maxParticles);
+  return Math.max(0, count);
+}
+
+/** 纯函数：特效基准 depth 解析（非法值回退 320，四舍五入并钳制在 0–360）。 */
+export function clampCombatFxDepth(value: unknown, fallback: number = FX_DEFAULT_DEPTH): number {
+  const depth = clampNumber(Math.round(finiteNumber(value, fallback)), 0, FX_MAX_DEPTH);
+  // 归一化 Math.round(-0.4) 产生的 -0，保证统计/JSON/断言中都是 0。
+  return depth === 0 ? 0 : depth;
 }
 
 function mixColor(a: number, b: number, ratio: number): number {
@@ -1255,7 +1395,7 @@ function ensureGlyphMask(scene: Phaser.Scene, text: string): GlyphMask | null {
 // 43 种 FxShape 的默认参数表（build 时由 Record<FxShape, ShapeMeta> 保证无遗漏）
 // ---------------------------------------------------------------------------
 
-type FxDirection = 'forward' | 'back' | 'up' | 'down' | 'out' | 'in';
+export type FxDirection = 'forward' | 'back' | 'up' | 'down' | 'out' | 'in';
 
 interface ShapeMeta {
   /** 主图元默认尺寸（像素） */
@@ -1323,6 +1463,374 @@ const SHAPE_META: Record<FxShape, ShapeMeta> = {
   barrier: { size: 96, radius: 90, count: 3, duration: 460, extX: 1.08, extY: 1.06, blend: 'ADD', color: 0x8fe8d8 },
 };
 
+/** 单个 FxShape 的缺省参数（由内部 SHAPE_META 导出，每次返回独立副本）。 */
+export interface CombatFxShapeDefaults {
+  /** 主图元默认尺寸（像素）。 */
+  size: number;
+  /** 默认覆盖半径（像素）。 */
+  radius: number;
+  /** 默认粒子/图元数量。 */
+  count: number;
+  /** 默认持续时间（毫秒）。 */
+  duration: number;
+  /** 包围盒半宽 / 半高相对 radius 的倍率。 */
+  extX: number;
+  extY: number;
+  /** 默认混合模式。 */
+  blend: FxBlendName;
+  /** color 缺省/非法时的语义回退色。 */
+  color: number;
+  /** sigil / seal-ring 的缺省字；其余形状为 null。 */
+  glyph: string | null;
+}
+
+/** 纯函数：读取某个 FxShape 的缺省参数（未知 shape 回退为 impact-star，不抛错）。 */
+export function getCombatFxShapeDefaults(shape: FxShape): CombatFxShapeDefaults {
+  const meta = Object.prototype.hasOwnProperty.call(SHAPE_META, shape) ? SHAPE_META[shape] : SHAPE_META['impact-star'];
+  return {
+    size: meta.size,
+    radius: meta.radius,
+    count: meta.count,
+    duration: meta.duration,
+    extX: meta.extX,
+    extY: meta.extY,
+    blend: meta.blend,
+    color: meta.color,
+    glyph: meta.glyph ?? null,
+  };
+}
+
+/** reducedMotion 单闪白的布局（中心 + 半径，均在安全区内）。 */
+export interface CombatFxReducedFlashPlan {
+  cx: number;
+  cy: number;
+  radius: number;
+}
+
+/**
+ * 纯函数：把 preset + 位置 + spawn 选项解析为一次运行的完整计划（不触碰 scene / 纹理 / 定时器）。
+ * - 未知/非法 shape 回退为 impact-star；
+ * - safeArea、尺寸、radius、count、delay、duration（含 durationMs / reduced 80ms）、depth 均做与
+ *   spawnCombatFx 既有行为一致的钳制；
+ * - centerX/centerY 已按包围盒（halfWidth/halfHeight）钳制进安全区；
+ * - skipReason 非 null 表示安全区/包围盒退化，调用方不应创建任何图元（onComplete 仍按旧逻辑处理）。
+ */
+export interface CombatFxPlan {
+  /** 解析后的形状（未知 shape 回退 impact-star）。 */
+  shape: FxShape;
+  /** 对应形状的缺省参数副本。 */
+  defaults: CombatFxShapeDefaults;
+  safe: SafeArea;
+  facing: 1 | -1;
+  lowEnd: boolean;
+  reduced: boolean;
+  intensity: number;
+  /** maxParticles 规范化结果（非法或缺省为 null；非负整数）。 */
+  maxParticles: number | null;
+  sizeMul: number;
+  /** preset.size 钳制到 16–240 后的值。 */
+  baseSize: number;
+  /** (baseSize × sizeMul) / defaults.size，钳制 0.2–1.6。 */
+  sizeScale: number;
+  /** 安全区收缩后的布局半径 R。 */
+  radius: number;
+  /** 包围盒半宽 / 半高（含 sizeScale 与 extX/extY），不超过安全区的一半。 */
+  halfWidth: number;
+  halfHeight: number;
+  /** 钳制进安全区后的特效中心。 */
+  centerX: number;
+  centerY: number;
+  /** 有限化后的原始锚点（非有限 x/y 回退为安全区中心）。 */
+  anchorX: number;
+  anchorY: number;
+  /** 最终粒子/图元数量（已应用 lowEnd / maxParticles）。 */
+  count: number;
+  /** preset.delay 钳制到 0–1200 后的固定延迟（不受 durationMs 影响）。 */
+  delayMs: number;
+  /** preset.duration 钳制后的原时长（未应用 durationMs / reduced）。 */
+  rawDurationMs: number;
+  /** 最终展示时长。 */
+  durationMs: number;
+  c1: number;
+  c2: number;
+  c3: number;
+  blend: Phaser.BlendModes;
+  depth: number;
+  direction: FxDirection | null;
+  /** 规范化后的字形（最多 2 个非空白字符；无缺省字时为空串）。 */
+  glyph: string;
+  /** 非 null 表示不应创建图元（safe-area：安全区任一边 < 16；bounds：包围盒退化）。 */
+  skipReason: 'safe-area' | 'bounds' | null;
+  /** reducedMotion 时的单闪白位置与半径；非 reduced 为 null。 */
+  reducedFlash: CombatFxReducedFlashPlan | null;
+}
+
+export function resolveCombatFxPlan(
+  preset: Partial<FxPreset> | null | undefined,
+  x: number,
+  y: number,
+  options: FxSpawnOptions = {},
+): CombatFxPlan {
+  const raw: Partial<FxPreset> = preset && typeof preset === 'object' ? preset : {};
+  const opts: FxSpawnOptions = options && typeof options === 'object' ? options : {};
+  const rawShape = raw.shape;
+  const shape: FxShape =
+    typeof rawShape === 'string' && Object.prototype.hasOwnProperty.call(SHAPE_META, rawShape)
+      ? (rawShape as FxShape)
+      : 'impact-star';
+  const meta = SHAPE_META[shape];
+  const defaults = getCombatFxShapeDefaults(shape);
+  const safe = readSafeArea(opts.safeArea);
+  const facing: 1 | -1 = opts.facing === -1 ? -1 : 1;
+  const lowEnd = opts.lowEnd === true;
+  const reduced = opts.reducedMotion === true;
+  const intensity = clampNumber(finiteNumber(opts.intensity, 1), 0.5, 2);
+  const maxRaw = finiteNumber(opts.maxParticles, NaN);
+  const maxParticles = Number.isFinite(maxRaw) ? Math.max(0, Math.floor(maxRaw)) : null;
+  const sizeMul = clampNumber(0.82 + 0.18 * intensity, 0.9, 1.35);
+  const baseSize = clampNumber(finiteNumber(raw.size, meta.size), 16, 240);
+  const sizeScale = clampNumber((baseSize * sizeMul) / meta.size, 0.2, 1.6);
+  const radius0 = clampNumber(finiteNumber(raw.radius, meta.radius), 24, 560);
+  const boundsMul = Math.max(1, sizeScale);
+  const fit = Math.min(
+    1,
+    safe.width / 2 / Math.max(1e-6, radius0 * meta.extX * boundsMul),
+    safe.height / 2 / Math.max(1e-6, radius0 * meta.extY * boundsMul),
+  );
+  const radius = radius0 * fit;
+  const halfWidth = radius * meta.extX * boundsMul;
+  const halfHeight = radius * meta.extY * boundsMul;
+  const defaultX = safe.x + safe.width / 2;
+  const defaultY = safe.y + safe.height / 2;
+  const anchorX = finiteNumber(x, defaultX);
+  const anchorY = finiteNumber(y, defaultY);
+  const centerX = clampNumber(anchorX, safe.x + halfWidth, safe.x + safe.width - halfWidth);
+  const centerY = clampNumber(anchorY, safe.y + halfHeight, safe.y + safe.height - halfHeight);
+  const count = resolveCombatFxCount({
+    count: raw.count,
+    fallbackCount: meta.count,
+    intensity,
+    maxParticles: opts.maxParticles,
+    lowEnd,
+  });
+  const delayMs = clampNumber(finiteNumber(raw.delay, 0), 0, 1200);
+  const duration = resolveCombatFxDuration({
+    duration: raw.duration,
+    fallbackDuration: meta.duration,
+    durationMs: opts.durationMs,
+    reducedMotion: reduced,
+  });
+  const c1 = readColor(raw.color, meta.color);
+  const c2 = readColor(raw.color2, mixColor(c1, 0xffffff, 0.62));
+  const c3 = readColor(raw.color3, mixColor(c1, 0xffffff, 0.86));
+  const blend = BLEND_BY_NAME[readBlendName(raw.blend) ?? meta.blend];
+  const depth = clampCombatFxDepth(opts.depth);
+  const direction = readDirection(raw.direction);
+  const glyph = normalizeGlyph(typeof raw.glyph === 'string' ? raw.glyph : '', meta.glyph ?? '');
+  const safeOk = safe.width >= 16 && safe.height >= 16;
+  const boundsOk = halfWidth > 0.5 && halfHeight > 0.5;
+  const skipReason: CombatFxPlan['skipReason'] = !safeOk ? 'safe-area' : !boundsOk ? 'bounds' : null;
+  let reducedFlash: CombatFxReducedFlashPlan | null = null;
+  if (duration.reduced) {
+    const flashR = Math.min(96, safe.width / 2, safe.height / 2);
+    reducedFlash = {
+      cx: clampNumber(anchorX, safe.x + flashR, safe.x + safe.width - flashR),
+      cy: clampNumber(anchorY, safe.y + flashR, safe.y + safe.height - flashR),
+      radius: flashR,
+    };
+  }
+  return {
+    shape,
+    defaults,
+    safe,
+    facing,
+    lowEnd,
+    reduced: duration.reduced,
+    intensity,
+    maxParticles,
+    sizeMul,
+    baseSize,
+    sizeScale,
+    radius,
+    halfWidth,
+    halfHeight,
+    centerX,
+    centerY,
+    anchorX,
+    anchorY,
+    count,
+    delayMs,
+    rawDurationMs: duration.rawDurationMs,
+    durationMs: duration.durationMs,
+    c1,
+    c2,
+    c3,
+    blend,
+    depth,
+    direction,
+    glyph,
+    skipReason,
+    reducedFlash,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 运行时统计（可 JSON 序列化；供 debug / E2E 使用）
+// ---------------------------------------------------------------------------
+
+interface MutableCombatFxStats {
+  epoch: number;
+  runsStarted: number;
+  runsCompleted: number;
+  runsAborted: number;
+  objectsCreated: number;
+  objectsDestroyed: number;
+  peakObjects: number;
+  tweensCreated: number;
+  tweensActive: number;
+  lastRun: CombatFxLastRunStats | null;
+  lastRunId: number;
+}
+
+const fxRuntimeStats: MutableCombatFxStats = {
+  epoch: 0,
+  runsStarted: 0,
+  runsCompleted: 0,
+  runsAborted: 0,
+  objectsCreated: 0,
+  objectsDestroyed: 0,
+  peakObjects: 0,
+  tweensCreated: 0,
+  tweensActive: 0,
+  lastRun: null,
+  lastRunId: 0,
+};
+
+let nextFxRunId = 1;
+
+/**
+ * 单次运行在统计中的归属句柄。
+ * reset 之后，旧运行（epoch 不匹配）的后续事件不再计入新快照，避免污染新计数器。
+ */
+class FxRunStatsHandle {
+  private objects = 0;
+  private releasedObjects = 0;
+  private liveTweens = 0;
+  private finished = false;
+
+  constructor(
+    private readonly id: number,
+    private readonly epoch: number,
+  ) {}
+
+  private current(): boolean {
+    return this.epoch === fxRuntimeStats.epoch;
+  }
+
+  objectCreated(): void {
+    this.objects += 1;
+    if (!this.current()) return;
+    fxRuntimeStats.objectsCreated += 1;
+    const active = fxRuntimeStats.objectsCreated - fxRuntimeStats.objectsDestroyed;
+    if (active > fxRuntimeStats.peakObjects) fxRuntimeStats.peakObjects = active;
+    if (fxRuntimeStats.lastRunId === this.id && fxRuntimeStats.lastRun) {
+      fxRuntimeStats.lastRun.objects = this.objects;
+    }
+  }
+
+  tweenCreated(): void {
+    this.liveTweens += 1;
+    if (!this.current()) return;
+    fxRuntimeStats.tweensCreated += 1;
+    fxRuntimeStats.tweensActive += 1;
+  }
+
+  tweenReleased(): void {
+    if (this.liveTweens <= 0) return;
+    this.liveTweens -= 1;
+    if (!this.current()) return;
+    fxRuntimeStats.tweensActive = Math.max(0, fxRuntimeStats.tweensActive - 1);
+  }
+
+  objectsReleased(count: number): void {
+    const remaining = Math.max(0, this.objects - this.releasedObjects);
+    const released = Math.min(Math.max(0, count), remaining);
+    this.releasedObjects += released;
+    if (!this.current()) return;
+    fxRuntimeStats.objectsDestroyed += released;
+  }
+
+  runFinished(completed: boolean): void {
+    if (this.finished) return;
+    this.finished = true;
+    if (!this.current()) return;
+    if (completed) fxRuntimeStats.runsCompleted += 1;
+    else fxRuntimeStats.runsAborted += 1;
+  }
+}
+
+function beginRunStats(info: Omit<CombatFxLastRunStats, 'objects'>): FxRunStatsHandle {
+  const id = nextFxRunId;
+  nextFxRunId += 1;
+  fxRuntimeStats.runsStarted += 1;
+  fxRuntimeStats.lastRun = {
+    shape: info.shape,
+    asset: info.asset,
+    count: info.count,
+    lowEnd: info.lowEnd,
+    durationMs: info.durationMs,
+    objects: 0,
+  };
+  fxRuntimeStats.lastRunId = id;
+  return new FxRunStatsHandle(id, fxRuntimeStats.epoch);
+}
+
+/** 读取运行时统计快照（新对象；修改返回值不影响内部状态；可 JSON 序列化）。 */
+export function getCombatFxRuntimeStats(): CombatFxRuntimeStats {
+  const last = fxRuntimeStats.lastRun;
+  return {
+    runsStarted: fxRuntimeStats.runsStarted,
+    runsCompleted: fxRuntimeStats.runsCompleted,
+    runsAborted: fxRuntimeStats.runsAborted,
+    activeRuns: Math.max(0, fxRuntimeStats.runsStarted - fxRuntimeStats.runsCompleted - fxRuntimeStats.runsAborted),
+    objectsCreated: fxRuntimeStats.objectsCreated,
+    objectsDestroyed: fxRuntimeStats.objectsDestroyed,
+    objectsActive: Math.max(0, fxRuntimeStats.objectsCreated - fxRuntimeStats.objectsDestroyed),
+    peakObjects: fxRuntimeStats.peakObjects,
+    tweensCreated: fxRuntimeStats.tweensCreated,
+    tweensActive: fxRuntimeStats.tweensActive,
+    lastRun: last
+      ? {
+          shape: last.shape,
+          asset: last.asset,
+          count: last.count,
+          lowEnd: last.lowEnd,
+          durationMs: last.durationMs,
+          objects: last.objects,
+        }
+      : null,
+  };
+}
+
+/**
+ * 清零运行时统计并清空 lastRun。
+ * 若调用时仍有活动运行，它们会被标记为旧 epoch：之后的清理/完成不再计入新快照，
+ * 因此重置后的计数始终自洽（不会出现负数或旧运行的残留对象）。
+ */
+export function resetCombatFxRuntimeStats(): void {
+  fxRuntimeStats.epoch += 1;
+  fxRuntimeStats.runsStarted = 0;
+  fxRuntimeStats.runsCompleted = 0;
+  fxRuntimeStats.runsAborted = 0;
+  fxRuntimeStats.objectsCreated = 0;
+  fxRuntimeStats.objectsDestroyed = 0;
+  fxRuntimeStats.peakObjects = 0;
+  fxRuntimeStats.tweensCreated = 0;
+  fxRuntimeStats.tweensActive = 0;
+  fxRuntimeStats.lastRun = null;
+  fxRuntimeStats.lastRunId = 0;
+}
+
 // ---------------------------------------------------------------------------
 // 单次特效运行器：统一管理图元 depth、tween、容器/定时器、销毁与 onComplete
 // ---------------------------------------------------------------------------
@@ -1371,6 +1879,10 @@ interface GlyphOptions {
 
 interface RunInit {
   scene: Phaser.Scene;
+  /** 统计与 lastRun 用：解析后的形状。 */
+  shape: FxShape;
+  /** 统计与 lastRun 用：素材 key；程序化 / reduced 为 null。 */
+  asset: string | null;
   cx: number;
   cy: number;
   R: number;
@@ -1389,6 +1901,11 @@ interface RunInit {
   direction: FxDirection | null;
   onComplete?: () => void;
   seed: number;
+}
+
+interface TrackedTween {
+  tween: Phaser.Tweens.Tween;
+  released: boolean;
 }
 
 class CombatFxRun {
@@ -1414,8 +1931,9 @@ class CombatFxRun {
   private readonly depthBase: number;
   private depthCursor = 0;
   private readonly objects: FxObject[] = [];
-  private readonly tweens: Phaser.Tweens.Tween[] = [];
+  private readonly trackedTweens: TrackedTween[] = [];
   private readonly onComplete?: () => void;
+  private readonly stats: FxRunStatsHandle;
   private timer: Phaser.Time.TimerEvent | null = null;
   private finished = false;
   private maxEnd = 0;
@@ -1441,6 +1959,13 @@ class CombatFxRun {
     this.onComplete = init.onComplete;
     this.rng = makeRng(init.seed);
     this.maxEnd = init.duration;
+    this.stats = beginRunStats({
+      shape: init.shape,
+      asset: init.asset,
+      count: init.count,
+      lowEnd: init.lowEnd,
+      durationMs: init.duration,
+    });
   }
 
   /** 时间辅助：把 0–1 的进度换算为毫秒（至少 1ms）。 */
@@ -1465,6 +1990,38 @@ class CombatFxRun {
     return depth;
   }
 
+  /** 图元一创建即纳入本 run 的对象清单与统计；后续配置若抛错也会被 finish 清理。 */
+  private trackObject<T extends FxObject>(obj: T): T {
+    this.objects.push(obj);
+    this.stats.objectCreated();
+    return obj;
+  }
+
+  /**
+   * 创建 tween 并纳入统计：
+   * - 正常自然完成时通过 onComplete 释放 tweensActive（不改变原有动画行为）；
+   * - run 结束/销毁时由 finish 统一 stop/remove，并只释放尚未释放的 tween（不重复计数）。
+   */
+  private createTrackedTween(config: Phaser.Types.Tweens.TweenBuilderConfig): Phaser.Tweens.Tween | null {
+    let record: TrackedTween | null = null;
+    const previousOnComplete = config.onComplete;
+    config.onComplete = (...args: unknown[]) => {
+      if (record && !record.released) {
+        record.released = true;
+        this.stats.tweenReleased();
+      }
+      if (typeof previousOnComplete === 'function') {
+        (previousOnComplete as (...cbArgs: unknown[]) => void)(...args);
+      }
+    };
+    const created = this.scene.tweens.add(config);
+    if (!created) return null;
+    record = { tween: created, released: false };
+    this.trackedTweens.push(record);
+    this.stats.tweenCreated();
+    return created;
+  }
+
   private addImage(
     key: string,
     localX: number,
@@ -1481,6 +2038,7 @@ class CombatFxRun {
         ? FX_TEX.pixel
         : '__MISSING';
     const image = this.scene.add.image(this.cx + localX * this.facing, this.cy + localY, usableKey);
+    this.trackObject(image);
     image.setDisplaySize(Math.max(1, width), Math.max(1, height));
     image.setTint(tint & 0xffffff);
     image.setAlpha(clampNumber(alpha, 0, 1));
@@ -1491,7 +2049,6 @@ class CombatFxRun {
     }
     if (opts.flipX) image.setFlipX(true);
     image.setDepth(this.nextDepth());
-    this.objects.push(image);
     return image;
   }
 
@@ -1526,9 +2083,8 @@ class CombatFxRun {
       ease,
       ...props,
     };
-    const created = this.scene.tweens.add(config);
+    const created = this.createTrackedTween(config);
     if (created) {
-      this.tweens.push(created);
       this.maxEnd = Math.max(this.maxEnd, startAt + realDur);
     }
   }
@@ -1567,9 +2123,8 @@ class CombatFxRun {
       ease: opts.ease ?? 'Linear',
       onUpdate: () => assign(state.t),
     };
-    const created = this.scene.tweens.add(config);
+    const created = this.createTrackedTween(config);
     if (created) {
-      this.tweens.push(created);
       this.maxEnd = Math.max(this.maxEnd, startAt + realDur);
     }
   }
@@ -1675,6 +2230,7 @@ class CombatFxRun {
     } catch {
       return;
     }
+    this.trackObject(obj);
     obj.setOrigin(0.5);
     const baseW = Math.max(1, obj.width);
     const baseH = Math.max(1, obj.height);
@@ -1683,7 +2239,6 @@ class CombatFxRun {
     obj.setAlpha(0);
     obj.setBlendMode(this.blend);
     obj.setDepth(this.nextDepth());
-    this.objects.push(obj);
     this.tween(obj, { scaleX: scale, scaleY: scale }, at, popDur, 'Cubic.easeOut');
     this.fadeIn(obj, 1, at, Math.min(80, Math.max(30, popDur * 0.6)));
     if (opts.drift) this.moveBy(obj, 0, opts.drift, at, this.duration * 0.8, 'Sine.easeOut');
@@ -1743,15 +2298,19 @@ class CombatFxRun {
     } catch {
       // scene 已销毁时 events 可能不可用。
     }
-    const tweens = this.tweens.splice(0, this.tweens.length);
-    for (const tween of tweens) {
+    const tweens = this.trackedTweens.splice(0, this.trackedTweens.length);
+    for (const record of tweens) {
       try {
-        if (!tween.isDestroyed()) {
-          tween.stop();
-          tween.remove();
+        if (!record.tween.isDestroyed()) {
+          record.tween.stop();
+          record.tween.remove();
         }
       } catch {
         // 忽略已销毁 tween。
+      }
+      if (!record.released) {
+        record.released = true;
+        this.stats.tweenReleased();
       }
     }
     const objects = this.objects.splice(0, this.objects.length);
@@ -1762,6 +2321,10 @@ class CombatFxRun {
         // 忽略已销毁对象。
       }
     }
+    // 本 run 已释放所有跟踪对象（含已被外部销毁/销毁抛错的图元），确保计数不泄漏。
+    this.stats.objectsReleased(objects.length);
+    // 先落统计再回调：onComplete 内读取统计时本次运行已计为 completed/aborted。
+    this.stats.runFinished(completed);
     if (completed) {
       try {
         this.onComplete?.();
@@ -3670,7 +4233,9 @@ interface AssetFxParams {
   scene: Phaser.Scene;
   assetKey: string;
   raw: Partial<FxPreset>;
-  meta: ShapeMeta;
+  shape: FxShape;
+  /** 形状默认 size（raw.size 非法时的回退值）。 */
+  defaultSize: number;
   safe: SafeArea;
   x: number;
   y: number;
@@ -3690,7 +4255,7 @@ interface AssetFxParams {
 
 /** assetKey 覆盖：单张既有素材图，等比例适配安全区，缩放+淡入+淡出，生命周期同 Run。 */
 function spawnAssetFx(p: AssetFxParams): boolean {
-  const { scene, assetKey, raw, meta, safe, facing, mirrorX, glyph, c1, c2, c3, duration, delay, sizeMul, depth, lowEnd, onComplete } = p;
+  const { scene, assetKey, raw, shape, defaultSize, safe, facing, mirrorX, glyph, c1, c2, c3, duration, delay, sizeMul, depth, lowEnd, onComplete } = p;
   let run: CombatFxRun | null = null;
   try {
     if (!scene.textures.exists(assetKey)) return false;
@@ -3698,7 +4263,7 @@ function spawnAssetFx(p: AssetFxParams): boolean {
     const src = texture.getSourceImage();
     const texW = Math.max(1, Number(src.width) || 1);
     const texH = Math.max(1, Number(src.height) || 1);
-    const nominal = clampNumber(finiteNumber(raw.size, meta.size) * 2, 96, 560) * sizeMul;
+    const nominal = clampNumber(finiteNumber(raw.size, defaultSize) * 2, 96, 560) * sizeMul;
     const fitScale = Math.min(nominal / Math.max(texW, texH), safe.width / texW, safe.height / texH);
     const dispW = Math.max(1, texW * fitScale);
     const dispH = Math.max(1, texH * fitScale);
@@ -3711,6 +4276,8 @@ function spawnAssetFx(p: AssetFxParams): boolean {
     const blend = BLEND_BY_NAME[readBlendName(raw.blend) ?? 'NORMAL'];
     run = new CombatFxRun({
       scene,
+      shape,
+      asset: assetKey,
       cx,
       cy,
       R: Math.max(halfW, halfH),
@@ -3765,6 +4332,9 @@ function spawnAssetFx(p: AssetFxParams): boolean {
  * - 未知/非法 shape 回退为 impact-star，不抛错；
  * - 所有图元深度 300–360，在 safeArea 内；生命周期结束自动销毁并触发 onComplete 一次；
  * - reducedMotion 时只画约 80ms 白色像素闪光；低端机 count 裁剪并减少装饰层；
+ * - durationMs（调用方已缩放好的最终展示时长）覆盖 preset.duration 并仍钳制在 [90, 4000]；
+ *   reducedMotion 仍优先使用 80ms；delay 保持固定；不传时保持旧行为；
+ * - 每次运行/对象/tween 及生命周期结果计入 getCombatFxRuntimeStats()；
  * - scene 非 active / 已 shutdown 时安全退出（不创建对象，不回调 onComplete）。
  */
 export function spawnCombatFx(
@@ -3782,94 +4352,46 @@ export function spawnCombatFx(
   } catch {
     // 纹理创建失败不阻断：addImage 会退回 cfx-pixel / __MISSING，或由外层安全退出。
   }
+  let activeRun: CombatFxRun | null = null;
   try {
     const raw: Partial<FxPreset> = preset && typeof preset === 'object' ? preset : {};
-    const rawShape = raw.shape;
-    const shape: FxShape =
-      typeof rawShape === 'string' && Object.prototype.hasOwnProperty.call(SHAPE_META, rawShape)
-        ? (rawShape as FxShape)
-        : 'impact-star';
-    const meta = SHAPE_META[shape];
-    const safe = readSafeArea(opts.safeArea);
-    if (safe.width < 16 || safe.height < 16) {
+    const plan = resolveCombatFxPlan(raw, x, y, opts);
+    if (plan.skipReason) {
       scheduleEmptyComplete(scene, onComplete);
       return;
     }
 
-    const facing: 1 | -1 = opts.facing === -1 ? -1 : 1;
-    const lowEnd = opts.lowEnd === true;
-    const intensity = clampNumber(finiteNumber(opts.intensity, 1), 0.5, 2);
-    const maxRaw = finiteNumber(opts.maxParticles, NaN);
-    const maxParticles = Number.isFinite(maxRaw) ? Math.max(0, Math.floor(maxRaw)) : undefined;
-    const sizeMul = clampNumber(0.82 + 0.18 * intensity, 0.9, 1.35);
-    const baseSize = clampNumber(finiteNumber(raw.size, meta.size), 16, 240);
-    const sizeScale = clampNumber((baseSize * sizeMul) / meta.size, 0.2, 1.6);
-    const radius0 = clampNumber(finiteNumber(raw.radius, meta.radius), 24, 560);
-    const boundsMul = Math.max(1, sizeScale);
-    const fit = Math.min(
-      1,
-      safe.width / 2 / Math.max(1e-6, radius0 * meta.extX * boundsMul),
-      safe.height / 2 / Math.max(1e-6, radius0 * meta.extY * boundsMul),
-    );
-    const R = radius0 * fit;
-    const halfW = R * meta.extX * boundsMul;
-    const halfH = R * meta.extY * boundsMul;
-    const defaultX = safe.x + safe.width / 2;
-    const defaultY = safe.y + safe.height / 2;
-    const rawX = finiteNumber(x, defaultX);
-    const rawY = finiteNumber(y, defaultY);
-    const cx = clampNumber(rawX, safe.x + halfW, safe.x + safe.width - halfW);
-    const cy = clampNumber(rawY, safe.y + halfH, safe.y + safe.height - halfH);
-    if (!(halfW > 0.5) || !(halfH > 0.5)) {
-      scheduleEmptyComplete(scene, onComplete);
-      return;
-    }
-
-    const baseCount = clampNumber(Math.round(finiteNumber(raw.count, meta.count)), 1, 18);
-    const countMul = clampNumber(0.78 + 0.22 * intensity, 0.85, 1.25);
-    let count = clampNumber(Math.round(baseCount * countMul), 1, 24);
-    if (lowEnd) count = Math.min(count, maxParticles ?? 4);
-    else if (maxParticles !== undefined) count = Math.min(count, maxParticles);
-    count = Math.max(0, count);
-
-    const delay = clampNumber(finiteNumber(raw.delay, 0), 0, 1200);
-    const rawDuration = clampNumber(finiteNumber(raw.duration, meta.duration), 90, 4000);
-    const reduced = opts.reducedMotion === true;
-    const duration = reduced ? 80 : rawDuration;
-    const c1 = readColor(raw.color, meta.color);
-    const c2 = readColor(raw.color2, mixColor(c1, 0xffffff, 0.62));
-    const c3 = readColor(raw.color3, mixColor(c1, 0xffffff, 0.86));
-    const blend = BLEND_BY_NAME[readBlendName(raw.blend) ?? meta.blend];
-    const depth = clampNumber(Math.round(finiteNumber(opts.depth, 320)), 0, FX_MAX_DEPTH);
-    const direction = readDirection(raw.direction);
-    const glyph = normalizeGlyph(typeof raw.glyph === 'string' ? raw.glyph : '', meta.glyph ?? '');
-
-    // 减弱动效：只做一个约 80ms 的白色像素闪光（不读素材、不生成粒子/位移）。
-    if (reduced) {
-      const flashR = Math.min(96, safe.width / 2, safe.height / 2);
-      const fcx = clampNumber(rawX, safe.x + flashR, safe.x + safe.width - flashR);
-      const fcy = clampNumber(rawY, safe.y + flashR, safe.y + safe.height - flashR);
+    // 减弱动效：只做一个约 80ms 的白色像素闪光（优先于素材/字形，不生成粒子/位移）。
+    if (plan.reduced) {
+      const flash = plan.reducedFlash;
+      if (!flash) {
+        scheduleEmptyComplete(scene, onComplete);
+        return;
+      }
       const flashRun = new CombatFxRun({
         scene,
-        cx: fcx,
-        cy: fcy,
-        R: flashR,
+        shape: plan.shape,
+        asset: null,
+        cx: flash.cx,
+        cy: flash.cy,
+        R: flash.radius,
         sizeScale: 0.8,
-        facing,
-        duration: 80,
-        delay,
+        facing: plan.facing,
+        duration: plan.durationMs,
+        delay: plan.delayMs,
         c1: 0xffffff,
         c2: 0xffffff,
         c3: 0xffffff,
-        blend,
-        lowEnd,
+        blend: plan.blend,
+        lowEnd: plan.lowEnd,
         count: 0,
         glyph: '',
-        depth,
+        depth: plan.depth,
         direction: null,
         onComplete,
         seed: 1,
       });
+      activeRun = flashRun;
       flashRun.buildReducedFlash();
       flashRun.launch();
       return;
@@ -3893,21 +4415,22 @@ export function spawnCombatFx(
         scene,
         assetKey,
         raw,
-        meta,
-        safe,
+        shape: plan.shape,
+        defaultSize: plan.defaults.size,
+        safe: plan.safe,
         x,
         y,
-        facing,
+        facing: plan.facing,
         mirrorX: opts.mirrorAssetX === true,
-        glyph,
-        c1,
-        c2,
-        c3,
-        duration,
-        delay,
-        sizeMul,
-        depth,
-        lowEnd,
+        glyph: plan.glyph,
+        c1: plan.c1,
+        c2: plan.c2,
+        c3: plan.c3,
+        duration: plan.durationMs,
+        delay: plan.delayMs,
+        sizeMul: plan.sizeMul,
+        depth: plan.depth,
+        lowEnd: plan.lowEnd,
         onComplete,
       });
       if (used) return;
@@ -3915,27 +4438,32 @@ export function spawnCombatFx(
 
     const run = new CombatFxRun({
       scene,
-      cx,
-      cy,
-      R,
-      sizeScale,
-      facing,
-      duration,
-      delay,
-      c1,
-      c2,
-      c3,
-      blend,
-      lowEnd,
-      count,
-      glyph,
-      depth,
-      direction,
+      shape: plan.shape,
+      asset: null,
+      cx: plan.centerX,
+      cy: plan.centerY,
+      R: plan.radius,
+      sizeScale: plan.sizeScale,
+      facing: plan.facing,
+      duration: plan.durationMs,
+      delay: plan.delayMs,
+      c1: plan.c1,
+      c2: plan.c2,
+      c3: plan.c3,
+      blend: plan.blend,
+      lowEnd: plan.lowEnd,
+      count: plan.count,
+      glyph: plan.glyph,
+      depth: plan.depth,
+      direction: plan.direction,
       onComplete,
-      seed: hashString(`${shape}|${Math.round(rawX)}|${Math.round(rawY)}|${count}|${facing}|${duration}`),
+      seed: hashString(
+        `${plan.shape}|${Math.round(plan.anchorX)}|${Math.round(plan.anchorY)}|${plan.count}|${plan.facing}|${plan.durationMs}`,
+      ),
     });
+    activeRun = run;
     try {
-      buildComposition(run, shape);
+      buildComposition(run, plan.shape);
     } catch (error) {
       console.warn('[combatFx] 构图异常，已安全清理', error);
       run.dispose(true);
@@ -3943,6 +4471,8 @@ export function spawnCombatFx(
     }
     run.launch();
   } catch (error) {
+    // 任何未预期异常：先回滚已创建的运行（计入 aborted、销毁图元/停止 tween），再保证时间轴继续。
+    activeRun?.dispose(false);
     console.warn('[combatFx] 特效生成异常，已安全退出', error);
     safeCallComplete(onComplete);
   }

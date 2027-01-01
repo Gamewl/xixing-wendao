@@ -51,6 +51,7 @@ import {
   planEndSequence,
   planPerformance,
   planPhaseEvents,
+  resolveAfterimageCount,
   resolvePerformanceProfile,
   type AnimConfig,
   type AnimatorState,
@@ -58,10 +59,13 @@ import {
   type EnemyPresentationConfig,
   type PerformanceInput,
   type PerformancePlan,
+  type PerformanceSnapshot,
+  type PassiveCueInput,
   type PlanUnit,
   type PlannedBeat,
+  type PlannedSyncView,
 } from '../domain/rpg/animator';
-import type { FxPreset, ReactionKind, ThemeDef } from '../domain/rpg/presentationTypes';
+import type { EntryPresentationDef, FxPreset, ReactionKind, ThemeDef } from '../domain/rpg/presentationTypes';
 import animsConfig from '../../config/anims.json';
 import combatPresentationConfig from '../../config/combat_presentation.json';
 import enemyPresentationConfig from '../../config/enemy_presentation.json';
@@ -77,7 +81,12 @@ import {
   resolveEffectivePerformancePrefs,
   saveFxSettings,
 } from '../services/fxSettings';
-import { ensureCombatFxTextures, spawnCombatFx } from '../ui/combatFx';
+import {
+  ensureCombatFxTextures,
+  getCombatFxRuntimeStats,
+  resetCombatFxRuntimeStats,
+  spawnCombatFx,
+} from '../ui/combatFx';
 import { spaced, wrapTextByWidth } from '../ui/text';
 import { COLORS, CSS, FONTS } from '../ui/theme';
 
@@ -91,6 +100,20 @@ const ACTIONS: { kind: ActionKind; label: string }[] = [
   { kind: 'flee', label: '逃跑' },
 ];
 const SYSTEM_KINDS: ActionKind[] = ['skill', 'artifact', 'divine', 'item'];
+/**
+ * 规则数值尚未接入的装备/被动：仅做「被动 · 名称」身份展示（不宣称未生效效果）。
+ * 事件归因已真实生效的 5 条（bihuo-bishui/jingubang/jiuhuan-xizhang/jinlan-jiasha/dingfeng-dan）
+ * 由 CombatEvent.passiveTriggers 驱动；jingu-er 在首次施放紧箍儿咒时展示。
+ */
+const STATIC_PASSIVE_ENTRIES = new Set([
+  'jindou-yun',
+  'huoyan-jinjing',
+  'jiuchi-dingpa',
+  'xiangyao-baozhang',
+  'suozi-huangjinjia',
+  'fengchi-zijinguan',
+  'ousi-buyunlv',
+]);
 const ANIMS = animsConfig as unknown as AnimConfig;
 const PRESENTATION = combatPresentationConfig as unknown as CombatPresentationConfig;
 const ENEMY_PRESENTATION = enemyPresentationConfig as unknown as EnemyPresentationConfig;
@@ -186,8 +209,14 @@ interface DebugPresentationPlan {
     tone?: string;
     reaction?: string;
     amount?: number;
+    duration?: number;
     color?: string;
+    source?: string;
+    passiveEntryId?: string;
+    passiveMode?: string;
+    view?: { hp: Record<string, number>; qi?: number; combo?: number; round?: number };
   }[];
+  passiveCues: { entryId: string; holderId: string; mode: string; label: string; at: number; reason?: string; element?: string }[];
   bossName: string | null;
 }
 
@@ -259,7 +288,8 @@ export class CombatScene extends Phaser.Scene {
   private finishing = false;
   private ambientEvent?: Phaser.Time.TimerEvent;
   private loadedFxAssets = new Set<string>();
-  private fxLoadQueue: Promise<void> = Promise.resolve();
+  /** 场景内图片特效与音频预加载共用的串行队列（同一 Phaser Loader 不能并发叠批）。 */
+  private assetQueue: Promise<void> = Promise.resolve();
   private fxRunToken = 0;
   private fxAssetsUsed = new Set<string>();
   private fxGlyphsUsed = new Set<string>();
@@ -267,6 +297,39 @@ export class CombatScene extends Phaser.Scene {
   private lastFxAssetMirrored = false;
   private lastFxAssetGlyph: string | null = null;
   private ambientRand = 20270101;
+  /** 环境层（背景推近/雾带/金尘）tween 注册表：减弱动效/快速战斗时统一暂停，恢复后可继续。 */
+  private ambientTweens: Phaser.Tweens.Tween[] = [];
+  /** 背景异步加载代次：防止旧场景/旧候选在延迟后叠加到新背景上。 */
+  private backdropToken = 0;
+  /** 入场 tween 完成信号：Boss 入场与首次演出要等角色入场到位后再开始，避免抢 x/alpha。 */
+  private rosterEntrance: { startedAt: number; doneAt: number | null; count: number; done: boolean } = {
+    startedAt: 0, doneAt: null, count: 0, done: true,
+  };
+  private rosterEntrancePromise: Promise<void> | null = null;
+  private resolveRosterEntrance: (() => void) | null = null;
+  /** Boss 入场演出时序（调试/验收）。 */
+  private bossEntrance: { planAt: number | null; startedAt: number | null; doneAt: number | null } = {
+    planAt: null, startedAt: null, doneAt: null,
+  };
+  /** 最近一次 fx beat 实际触发时刻（用于验证 Boss 入场特效不会早于入场完成）。 */
+  private lastFxTriggeredAt: number | null = null;
+  /** 残影（afterimages）：active 幽灵图与延迟采样计时器。 */
+  private afterimages: { image: Phaser.GameObjects.Image; actorId: string; motionId: string }[] = [];
+  private afterimageTimers: { timer: Phaser.Time.TimerEvent; actorId: string }[] = [];
+  private afterimageStats = { spawned: 0, lastMotion: null as string | null };
+  /** 最近一次 sync 投影视图（调试与受击闪白收尾判定用）。 */
+  private lastSyncView: PlannedSyncView | null = null;
+  /** 延迟发布的事件文本：避免演出开始前就提前把终态/胜负写进滚动字幕。 */
+  private pendingTicker: string | null = null;
+  /** 本场已真实触发的被动条目（归因展示/调试用）。 */
+  private passiveTriggered = new Set<string>();
+  /** 被动提示条 slot 占用（避免同一时刻多条被动提示重叠）。 */
+  private passiveCueSlots: boolean[] = [];
+  /** 主题环境像素层的延迟启动器（减弱动效关闭后可恢复）。 */
+  private ambientStarter: (() => void) | null = null;
+  /** 场景内图片素材加载计数：音频预加载需等图片加载批次全部结束后再启动 Phaser Loader 音频批次。 */
+  private pendingArtLoads = 0;
+  private artIdleWaiters: (() => void)[] = [];
 
   constructor() {
     super('CombatScene');
@@ -296,7 +359,7 @@ export class CombatScene extends Phaser.Scene {
     this.finishing = false;
     this.ambientEvent = undefined;
     this.loadedFxAssets = new Set<string>();
-    this.fxLoadQueue = Promise.resolve();
+    this.assetQueue = Promise.resolve();
     this.fxRunToken += 1;
     this.fxAssetsUsed = new Set<string>();
     this.fxGlyphsUsed = new Set<string>();
@@ -304,6 +367,24 @@ export class CombatScene extends Phaser.Scene {
     this.lastFxAssetMirrored = false;
     this.lastFxAssetGlyph = null;
     this.ambientRand = 20270101;
+    this.ambientTweens = [];
+    this.backdropToken += 1;
+    this.rosterEntrance = { startedAt: 0, doneAt: null, count: 0, done: true };
+    this.resolveRosterEntrance = null;
+    this.rosterEntrancePromise = null;
+    this.bossEntrance = { planAt: null, startedAt: null, doneAt: null };
+    this.lastFxTriggeredAt = null;
+    this.afterimages = [];
+    this.afterimageTimers = [];
+    this.afterimageStats = { spawned: 0, lastMotion: null };
+    this.lastSyncView = null;
+    this.pendingTicker = null;
+    this.passiveTriggered = new Set<string>();
+    this.passiveCueSlots = [];
+    this.ambientStarter = null;
+    this.pendingArtLoads = 0;
+    this.artIdleWaiters = [];
+    resetCombatFxRuntimeStats();
     this.levelTheme = 'ink';
     this.enemyArchetype = 'demon';
     this.enemyAttackVariant = 0;
@@ -357,6 +438,8 @@ export class CombatScene extends Phaser.Scene {
     });
     this.state.deathSaveEntries = prepared.deathSaves;
     this.state.seeThrough = prepared.seeThrough;
+    this.state.passiveLoadout = prepared.passiveLoadout;
+    this.state.passiveSources = prepared.passiveSources;
     this.state.enemySkills = enemies.skills;
     this.bossName = enemies.bossName;
     this.bossMechanic = enemies.mechanic;
@@ -376,10 +459,21 @@ export class CombatScene extends Phaser.Scene {
       this.input.keyboard?.off('keydown', this.handleKeyDown, this);
       this.ambientEvent?.remove(false);
       this.ambientEvent = undefined;
+      this.ambientStarter = null;
+      this.fxRunToken += 1;
+      this.backdropToken += 1;
+      this.finishRosterEntrance();
+      this.releaseArtIdleWaiters();
+      this.pendingArtLoads = 0;
+      this.pendingTicker = null;
+      this.lastSyncView = null;
+      this.clearAfterimages();
+      this.ambientTweens = [];
     });
     // Boss 入场演出（专属标题/特效/入场与咆哮音效；快速战斗跳过、减弱动效短接）。
     // 延后到下一帧：Phaser 在 create() 执行期间场景尚未切到 ACTIVE，playPerformance 的 isActive 守卫会跳过。
     this.time.delayedCall(0, () => this.playBossEntrance());
+    if (this.rosterEntrance.done) this.time.delayedCall(0, () => void this.warmSfxHotSet());
   }
 
   private buildBackdrop(nan: number): void {
@@ -389,12 +483,13 @@ export class CombatScene extends Phaser.Scene {
     const candidates = battleBackgroundKeysForNan(nan)
       .map((key) => ({ key, path: assetLookup.scenePath(key) }))
       .filter((entry): entry is { key: string; path: string } => Boolean(entry.path));
+    const token = ++this.backdropToken;
     const applyBg = (index: number): void => {
       if (index >= candidates.length) return;
       const { key, path } = candidates[index]!;
       const textureKey = `combat-bg-${nan}-${index}`;
-      void loadAssetsWithFallback(this, [{ key: textureKey, path: resolveAssetUrl(path) }]).then((loaded) => {
-        if (!this.sys.isActive()) return;
+      void this.trackArtLoad([{ key: textureKey, path: resolveAssetUrl(path) }]).then((loaded) => {
+        if (!this.sys.isActive() || token !== this.backdropToken) return;
         if (!loaded.has(textureKey)) {
           applyBg(index + 1);
           return;
@@ -405,7 +500,7 @@ export class CombatScene extends Phaser.Scene {
         image.setAlpha(0);
         // 缓慢推近（Ken Burns）：让静态背景有呼吸感
         this.tweens.add({ targets: image, alpha: 1, duration: 520, ease: 'Sine.easeOut' });
-        this.tweens.add({
+        const pan = this.tweens.add({
           targets: image,
           scale: cover * (key.startsWith('level:') ? 1.05 : 1.07),
           x: GAME_WIDTH / 2 - (key.startsWith('level:') ? 10 : 16),
@@ -414,6 +509,7 @@ export class CombatScene extends Phaser.Scene {
           repeat: -1,
           ease: 'Sine.easeInOut',
         });
+        this.registerAmbientTween(pan);
         fallback.setAlpha(0);
       });
     };
@@ -440,9 +536,9 @@ export class CombatScene extends Phaser.Scene {
       .setTint(mistTint)
       .setBlendMode(Phaser.BlendModes.SCREEN);
     mist1.setDisplaySize(GAME_WIDTH * 1.35, 250);
-    if (ambientOn) {
-      this.tweens.add({ targets: mist1, x: GAME_WIDTH / 2 + 72, duration: 16000, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    }
+    // 减弱动效/快速战斗时暂停而不是不创建：关闭后可直接恢复，不重建场景。
+    const mist1Tween = this.tweens.add({ targets: mist1, x: GAME_WIDTH / 2 + 72, duration: 16000, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    this.registerAmbientTween(mist1Tween);
     const mist2 = this.add
       .image(GAME_WIDTH / 2 - 40, 500, TEX.mist)
       .setDepth(-78)
@@ -450,16 +546,15 @@ export class CombatScene extends Phaser.Scene {
       .setTint(mistTint)
       .setBlendMode(Phaser.BlendModes.SCREEN);
     mist2.setDisplaySize(GAME_WIDTH * 1.55, 280);
-    if (ambientOn) {
-      this.tweens.add({ targets: mist2, x: GAME_WIDTH / 2 - 110, duration: 21000, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    }
+    const mist2Tween = this.tweens.add({ targets: mist2, x: GAME_WIDTH / 2 - 110, duration: 21000, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    this.registerAmbientTween(mist2Tween);
     // 主题尘光/余烬/水光（低端机按 ambientFactor 减少；减弱动效/静态模板不循环）
     let seed = 20261230;
     const rnd = (): number => {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
       return seed / 0x1_0000_0000;
     };
-    const moteCount = ambientOn ? Math.max(2, Math.round(16 * ambientFactor)) : 6;
+    const moteCount = this.reducedMotion ? 6 : Math.max(2, Math.round(16 * ambientFactor));
     for (let i = 0; i < moteCount; i += 1) {
       const x = 40 + rnd() * (GAME_WIDTH - 80);
       const y = 190 + rnd() * 430;
@@ -472,22 +567,21 @@ export class CombatScene extends Phaser.Scene {
         .setAlpha(baseAlpha)
         .setScale(scale)
         .setBlendMode(Phaser.BlendModes.ADD);
-      if (ambientOn) {
-        this.tweens.add({
-          targets: mote,
-          y: y - 40 - rnd() * 90,
-          x: x + (rnd() - 0.5) * 60,
-          alpha: baseAlpha * 0.2,
-          duration: 3200 + rnd() * 3600,
-          delay: rnd() * 2400,
-          yoyo: true,
-          repeat: -1,
-          ease: 'Sine.easeInOut',
-        });
-      }
+      const moteTween = this.tweens.add({
+        targets: mote,
+        y: y - 40 - rnd() * 90,
+        x: x + (rnd() - 0.5) * 60,
+        alpha: baseAlpha * 0.2,
+        duration: 3200 + rnd() * 3600,
+        delay: rnd() * 2400,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
+      this.registerAmbientTween(moteTween);
     }
     // 主题环境像素层：余烬/水光/风线/落叶/云絮等（低端机/减弱动效自动降频或关闭）
-    if (theme.ambientFx && ANIMS.fx[theme.ambientFx] && ambientOn) {
+    if (theme.ambientFx && ANIMS.fx[theme.ambientFx]) {
       const ambientFxId = theme.ambientFx;
       const ambientPreset = ANIMS.fx[ambientFxId]!;
       const spawnAmbient = (): void => {
@@ -520,14 +614,19 @@ export class CombatScene extends Phaser.Scene {
         this.ambientEvent = this.time.addEvent({ delay: interval, loop: true, callback: spawnAmbient });
         spawnAmbient();
       };
-      if (ambientPreset.asset) {
-        void this.ensureFxAssets([ambientFxId], token).then(() => {
-          if (!this.sys.isActive() || token !== this.fxRunToken) return;
+      const startAmbientLayer = (): void => {
+        if (!this.sys.isActive() || this.reducedMotion || this.fastCombat || this.resultUi || this.ambientEvent) return;
+        if (ambientPreset.asset) {
+          void this.ensureFxAssets([ambientFxId], token).then(() => {
+            if (!this.sys.isActive() || this.reducedMotion || this.fastCombat || token !== this.fxRunToken) return;
+            startAmbient();
+          });
+        } else {
           startAmbient();
-        });
-      } else {
-        startAmbient();
-      }
+        }
+      };
+      this.ambientStarter = startAmbientLayer;
+      if (ambientOn) startAmbientLayer();
     }
     // 上下暗角
     this.add.rectangle(GAME_WIDTH / 2, 54, GAME_WIDTH, 108, 0x040d16, 0.5).setDepth(-60);
@@ -594,11 +693,33 @@ export class CombatScene extends Phaser.Scene {
     this.updateHud();
   }
 
+  /** 注册背景/雾带/金尘循环 tween：减弱动效或快速战斗时创建即暂停，恢复后统一继续。 */
+  private registerAmbientTween(tween: Phaser.Tweens.Tween): void {
+    this.ambientTweens.push(tween);
+    if (this.reducedMotion || this.fastCombat) {
+      try {
+        tween.pause();
+      } catch {
+        // 已销毁/不可暂停
+      }
+    }
+  }
+
   /** 切换「减弱动效 / 快速战斗」时同步暂停/恢复待机与环境层（不改当前已开始的演出）。 */
   private applyPresentationToggles(): void {
-    if (this.ambientEvent) this.ambientEvent.paused = this.reducedMotion || this.fastCombat;
+    const freezeAmbient = this.reducedMotion || this.fastCombat;
+    if (this.ambientEvent) this.ambientEvent.paused = freezeAmbient;
+    for (const tween of this.ambientTweens) {
+      try {
+        if (freezeAmbient) tween.pause();
+        else tween.resume();
+      } catch {
+        // 已结束/已销毁的 tween 忽略
+      }
+    }
+    if (!freezeAmbient) this.ambientStarter?.();
     for (const view of this.unitViews.values()) {
-      if (this.reducedMotion || this.fastCombat) {
+      if (freezeAmbient) {
         view.idleTween?.pause();
         view.idleSwayTween?.pause();
       } else if (view.unit.hp > 0 && !this.presentationBusy) {
@@ -642,23 +763,63 @@ export class CombatScene extends Phaser.Scene {
       void this.loadUnitPortrait(unit, view, index + party.length);
     });
     // 入场动效：我方自左滑入、敌方自右滑入（快速战斗跳过；减弱动效仅淡入）
-    if (!this.fastCombat) {
-      for (const view of this.unitViews.values()) {
-        const isEnemy = view.unit.isEnemy;
-        const baseX = view.baseX;
-        const startX = this.reducedMotion ? baseX : baseX + (isEnemy ? 110 : -110);
-        view.container.setX(startX).setAlpha(0);
-        view.ui.setX(startX).setAlpha(0);
-        this.tweens.add({
-          targets: [view.container, view.ui],
-          x: baseX,
-          alpha: 1,
-          duration: this.reducedMotion ? 160 : 420,
-          delay: isEnemy ? 220 : 70,
-          ease: 'Cubic.easeOut',
-        });
-      }
+    if (this.fastCombat || this.unitViews.size === 0) {
+      this.rosterEntrance = { startedAt: this.time.now, doneAt: this.time.now, count: 0, done: true };
+      return;
     }
+    // 入场 tween 完成信号：Boss 入场演出/首次演出必须等全部角色到位后再开始，避免动作 tween 与入场 tween 抢 x/alpha。
+    const count = this.unitViews.size;
+    this.rosterEntrance = { startedAt: this.time.now, doneAt: null, count, done: false };
+    this.rosterEntrancePromise = new Promise<void>((resolve) => {
+      this.resolveRosterEntrance = resolve;
+    });
+    let remaining = count;
+    const finishOne = (): void => {
+      remaining -= 1;
+      this.rosterEntrance.count = Math.max(0, remaining);
+      if (remaining > 0) return;
+      this.rosterEntrance.done = true;
+      this.rosterEntrance.doneAt = this.time.now;
+      this.resolveRosterEntrance?.();
+      this.resolveRosterEntrance = null;
+      this.updateDebug();
+      void this.warmSfxHotSet();
+    };
+    for (const view of this.unitViews.values()) {
+      const isEnemy = view.unit.isEnemy;
+      const baseX = view.baseX;
+      const startX = this.reducedMotion ? baseX : baseX + (isEnemy ? 110 : -110);
+      view.container.setX(startX).setAlpha(0);
+      view.ui.setX(startX).setAlpha(0);
+      this.tweens.add({
+        targets: [view.container, view.ui],
+        x: baseX,
+        alpha: 1,
+        duration: this.reducedMotion ? 160 : 420,
+        delay: isEnemy ? 220 : 70,
+        ease: 'Cubic.easeOut',
+        onComplete: () => {
+          // 入场结束显式还原位置/透明度，防止后续动作 tween 或重开会话遗留偏移。
+          view.container.setPosition(baseX, view.baseY).setAlpha(1);
+          view.ui.setX(baseX).setAlpha(1);
+          finishOne();
+        },
+      });
+    }
+  }
+
+  /** 结束/中断入场等待（场景关闭或外部兜底），避免 async 演出永久挂起。 */
+  private finishRosterEntrance(): void {
+    if (this.rosterEntrance.done) {
+      this.resolveRosterEntrance?.();
+      this.resolveRosterEntrance = null;
+      return;
+    }
+    this.rosterEntrance.done = true;
+    this.rosterEntrance.doneAt = this.rosterEntrance.doneAt ?? this.time.now;
+    this.rosterEntrance.count = 0;
+    this.resolveRosterEntrance?.();
+    this.resolveRosterEntrance = null;
   }
 
   /** 抠图立绘直接悬浮站位（无卡牌框）：地面影子 + 立绘 + 名字/血条；素材缺失回退名字牌剪影。 */
@@ -719,7 +880,7 @@ export class CombatScene extends Phaser.Scene {
       return;
     }
     const key = `combat-portrait-${unit.id}`;
-    const loaded = await loadAssetsWithFallback(this, [{ key, path: urls[0] }]);
+    const loaded = await this.trackArtLoad([{ key, path: urls[0] }]);
     if (!this.sys.isActive() || !loaded.has(key)) {
       this.startIdle(view, index);
       return;
@@ -787,30 +948,35 @@ export class CombatScene extends Phaser.Scene {
     );
   }
 
-  private updateHud(): void {
+  private updateHud(syncView?: PlannedSyncView | null): void {
     const g = this.qiBar;
     g.clear();
     g.fillStyle(0x0a1a2a, 0.9);
     g.fillRoundedRect(170, 24, 320, 16, 8);
     g.lineStyle(1, 0xd4a017, 0.7);
     g.strokeRoundedRect(170, 24, 320, 16, 8);
-    const ratio = this.state ? Math.min(1, this.state.qi / this.state.maxQi) : 0;
+    const shownQi = syncView?.qi !== undefined ? syncView.qi : this.state?.qi ?? 0;
+    const ratio = this.state ? Math.min(1, shownQi / this.state.maxQi) : 0;
     if (ratio > 0) {
       g.fillStyle(0xffd76b, 0.95);
       g.fillRoundedRect(172, 26, 316 * ratio, 12, 6);
     }
     if (this.state) {
-      this.roundText.setText(`第 ${this.state.round} 回合`);
-      this.comboText.setText(this.state.combo > 0 ? `连对 ×${this.state.combo}` : '');
+      const shownRound = syncView?.round !== undefined ? syncView.round : this.state.round;
+      const shownCombo = syncView?.combo !== undefined ? syncView.combo : this.state.combo;
+      this.roundText.setText(`第 ${shownRound} 回合`);
+      this.comboText.setText(shownCombo > 0 ? `连对 ×${shownCombo}` : '');
     }
   }
 
-  private updateRoster(): void {
+  private updateRoster(syncView?: PlannedSyncView | null): void {
     for (const [id, view] of this.unitViews) {
       const unit = this.state.party.find((u) => u.id === id) ?? this.state.enemies.find((u) => u.id === id);
       if (!unit) continue;
+      // 有投影视图时按时间轴此刻应显示的气血渲染；无视图时直接读真实状态。
+      const shownHp = syncView?.hp && id in syncView.hp ? syncView.hp[id]! : unit.hp;
       view.hpBar.clear();
-      const ratio = Math.max(0, unit.hp / unit.maxHp);
+      const ratio = Math.max(0, shownHp / unit.maxHp);
       const w = view.unit.isEnemy ? 92 : 84;
       view.hpBar.fillStyle(0x0a1a2a, 0.88);
       view.hpBar.fillRoundedRect(-w / 2, 35, w, 8, 4);
@@ -821,8 +987,8 @@ export class CombatScene extends Phaser.Scene {
         view.hpBar.fillStyle(color, 1);
         view.hpBar.fillRoundedRect(-w / 2 + 1, 36, (w - 2) * ratio, 6, 3);
       }
-      view.hpText.setText(`${Math.max(0, unit.hp)} / ${unit.maxHp}`);
-      const down = unit.hp <= 0;
+      view.hpText.setText(`${Math.max(0, Math.round(shownHp))} / ${unit.maxHp}`);
+      const down = shownHp <= 0;
       view.container.setAlpha(down ? 0.4 : 1);
       if (view.art) {
         if (down) {
@@ -1205,6 +1371,8 @@ export class CombatScene extends Phaser.Scene {
     const eventsStart = this.playedEventCount;
     const shieldedIds = this.collectShieldedIds();
     const defendingIds = [...this.state.defendingIds];
+    // 结算前捕获显示快照：animator 用它把延迟事件（反击/灼烧/免死）投影到各自 sync 时刻。
+    const snapshot = this.capturePerformanceSnapshot();
     const intent = ui.kind === 'action' && ui.pending && 'intent' in ui.pending ? ui.pending.intent : null;
     const defense = ui.kind === 'defense' && ui.pending && 'defense' in ui.pending ? ui.pending.defense : null;
     const actorId = intent?.actorId ?? defense?.enemyId ?? '';
@@ -1227,6 +1395,8 @@ export class CombatScene extends Phaser.Scene {
     const newEvents = this.state.events.slice(eventsStart);
     this.playedEventCount = this.state.events.length;
     const units = this.buildUnits();
+    const passiveCues = intent ? this.staticPassiveCuesFor(actorId, actionKind, entryId) : [];
+    const triggeredPassives = [...this.passiveTriggered];
     const input: PerformanceInput = intent
       ? {
           kind: 'party-action',
@@ -1243,6 +1413,9 @@ export class CombatScene extends Phaser.Scene {
           shieldedIds,
           defendingIds,
           eligibleTargetIds: aliveIdsOf(units, 'enemy'),
+          snapshot,
+          triggeredPassives,
+          passiveCues,
         }
       : {
           kind: defense?.skill ? 'enemy-skill' : 'enemy-action',
@@ -1258,13 +1431,18 @@ export class CombatScene extends Phaser.Scene {
           shieldedIds,
           defendingIds,
           eligibleTargetIds: aliveIdsOf(units, 'party'),
+          snapshot,
+          triggeredPassives,
         };
     const latest = this.state.events[this.state.events.length - 1];
-    if (latest?.text) this.setTicker(latest.text);
+    // 事件文本推迟到演出结束再滚动，避免开局就把终态/胜负写进字幕。
+    this.pendingTicker = latest?.text ?? null;
     this.animator.fastCombat = this.fastCombat;
     this.animator.reducedMotion = this.reducedMotion;
     this.animator.lowEnd = this.lowEnd;
     const plan = planPerformance(this.animator, input, ANIMS, PRESENTATION);
+    this.notePlanPassiveCues(plan);
+    this.lastSyncView = this.snapshotSyncView(snapshot);
     this.playPerformance(plan, () => this.afterPerformance());
   }
 
@@ -1298,6 +1476,63 @@ export class CombatScene extends Phaser.Scene {
       .map((u) => u.id);
   }
 
+  /** 规则结算前的显示快照（气血/气/连对/回合）：仅用于时间轴投影，不改规则状态。 */
+  private capturePerformanceSnapshot(): PerformanceSnapshot {
+    const units: PerformanceSnapshot['units'] = {};
+    for (const unit of [...this.state.party, ...this.state.enemies]) {
+      units[unit.id] = { hp: unit.hp, maxHp: unit.maxHp };
+    }
+    return { units, qi: this.state.qi, maxQi: this.state.maxQi, combo: this.state.combo, round: this.state.round };
+  }
+
+  /** 结算前快照 → 首次 sync 之前屏幕上应显示的视图（准备/等待预加载期间不提前显示终态）。 */
+  private snapshotSyncView(snapshot: PerformanceSnapshot): PlannedSyncView {
+    const hp: Record<string, number> = {};
+    for (const [id, unit] of Object.entries(snapshot.units)) hp[id] = unit.hp;
+    return { hp, qi: snapshot.qi, combo: snapshot.combo, round: snapshot.round };
+  }
+
+  /** 演出结束后发布延迟的事件文本（滚动字幕不再提前剧透）。 */
+  private flushPendingTicker(): void {
+    if (!this.pendingTicker) return;
+    const text = this.pendingTicker;
+    this.pendingTicker = null;
+    this.setTicker(text);
+  }
+
+  /**
+   * 静态被动身份展示候选：只在持有者首次行动（或首次施放紧箍儿咒）时给出，
+   * 且已展示过的条目不再重复；实际是否排入由 animator 结合 presentation.entries.*.trigger 判定。
+   */
+  private staticPassiveCuesFor(actorId: string, actionKind: ActionKind | undefined, entryId: string | null): PassiveCueInput[] {
+    if (!actionKind || actionKind === 'flee') return [];
+    const cues: PassiveCueInput[] = [];
+    for (const entry of this.state.passiveLoadout ?? []) {
+      if (this.passiveTriggered.has(entry.entryId)) continue;
+      const def = PRESENTATION.entries?.[entry.entryId];
+      const trigger = def?.trigger;
+      if (!def || !trigger) continue;
+      const shortName = def.name.replace(/（[^）]*）/g, '').trim() || def.name;
+      const label = `被动 · ${shortName}`;
+      if (entry.entryId === 'jingu-er') {
+        // 紧箍儿（剧情绑定）：首次施放「紧箍儿咒 / 定心真言」时联动展示（不虚构规则数值）。
+        if (actionKind === 'divine' && entryId === 'jinguzhou') {
+          cues.push({ entryId: entry.entryId, holderId: entry.holderId, label });
+        }
+        continue;
+      }
+      if (!STATIC_PASSIVE_ENTRIES.has(entry.entryId)) continue;
+      if (entry.holderId === actorId) cues.push({ entryId: entry.entryId, holderId: entry.holderId, label });
+    }
+    return cues;
+  }
+
+  /** 记录本次计划实际播出的被动 trigger 条目（每场一次去重/调试）。 */
+  private notePlanPassiveCues(plan: PerformancePlan | null): void {
+    if (!plan) return;
+    for (const cue of plan.passiveCues ?? []) this.passiveTriggered.add(cue.entryId);
+  }
+
   private entryNameFor(kind: ActionKind, entryId: string | null): string {
     if (!entryId) return '';
     if (kind === 'skill') return getSkillEntries().find((s) => s.id === entryId)?.name ?? '';
@@ -1310,6 +1545,8 @@ export class CombatScene extends Phaser.Scene {
   /** 一次演出结束后的流程推进：结算/敌方回合/回到我方行动。 */
   private afterPerformance(): void {
     if (!this.sys.isActive()) return;
+    this.flushPendingTicker();
+    this.lastSyncView = null;
     this.updateRoster();
     this.updateHud();
     this.paintActiveActor();
@@ -1339,23 +1576,32 @@ export class CombatScene extends Phaser.Scene {
     const actor = this.state.party[this.state.activePartyIndex];
     if (!actor || !this.isIncapacitated(actor)) return false;
     const eventsStart = this.state.events.length;
+    const snapshot = this.capturePerformanceSnapshot();
     // 规则层在定身/封禁分支会忽略具体 intent；这里只用于触发让位与状态消耗。
     this.state = resolvePartyAction(this.state, { kind: 'defend', actorId: actor.id, targetId: null }, false);
     const newEvents = this.state.events.slice(eventsStart);
     this.playedEventCount = this.state.events.length;
     const latest = this.state.events[this.state.events.length - 1];
-    if (latest?.text) this.setTicker(latest.text);
+    this.pendingTicker = latest?.text ?? null;
     this.animator.fastCombat = this.fastCombat;
     this.animator.reducedMotion = this.reducedMotion;
     this.animator.lowEnd = this.lowEnd;
-    const phasePlan = planPhaseEvents(this.animator, { events: newEvents, units: this.buildUnits() }, ANIMS, PRESENTATION);
+    const phasePlan = planPhaseEvents(
+      this.animator,
+      { events: newEvents, units: this.buildUnits(), snapshot, triggeredPassives: [...this.passiveTriggered] },
+      ANIMS,
+      PRESENTATION,
+    );
+    this.notePlanPassiveCues(phasePlan);
     if (phasePlan) {
+      this.lastSyncView = this.snapshotSyncView(snapshot);
       this.playPerformance(phasePlan, () => this.afterPerformance());
       return true;
     }
     this.updateRoster();
     this.updateHud();
     this.paintActiveActor();
+    this.flushPendingTicker();
     if (this.state.result) {
       this.finishBattle();
       return true;
@@ -1371,18 +1617,32 @@ export class CombatScene extends Phaser.Scene {
 
   private runNextEnemyStep(): void {
     if (this.state.phase !== 'enemy' || this.state.result || this.presentationBusy) return;
+    const prePhaseSnapshot = this.capturePerformanceSnapshot();
     const pending = beginEnemyStep(this.state);
     if (!pending) {
       const newEvents = this.state.events.slice(this.playedEventCount);
       this.playedEventCount = this.state.events.length;
-      if (this.state.result) {
-        this.updateRoster();
-        this.finishBattle();
-        return;
-      }
-      const phasePlan = planPhaseEvents(this.animator, { events: newEvents, units: this.buildUnits() }, ANIMS, PRESENTATION);
+      const latestText = this.state.events[this.state.events.length - 1]?.text ?? null;
+      // 先规划阶段事件（灼烧/定身/免死/倒地）再判断胜负：即使本回合结算已置 result，
+      // 也要先播完阶段事件（如灼烧致死、倒地/被擒），再进入收束演出。
+      const phasePlan = planPhaseEvents(
+        this.animator,
+        {
+          events: newEvents,
+          units: this.buildUnits(),
+          snapshot: prePhaseSnapshot,
+          triggeredPassives: [...this.passiveTriggered],
+        },
+        ANIMS,
+        PRESENTATION,
+      );
+      this.notePlanPassiveCues(phasePlan);
       if (phasePlan && (phasePlan.beats.length > 0 || phasePlan.fast)) {
+        this.pendingTicker = latestText;
+        this.lastSyncView = this.snapshotSyncView(prePhaseSnapshot);
         this.playPerformance(phasePlan, () => {
+          this.flushPendingTicker();
+          this.lastSyncView = null;
           this.updateRoster();
           this.updateHud();
           this.paintActiveActor();
@@ -1390,6 +1650,14 @@ export class CombatScene extends Phaser.Scene {
           else if (this.resolveIncapacitatedPartyTurn()) return;
           else this.updateDebug();
         });
+        return;
+      }
+      this.pendingTicker = latestText;
+      this.flushPendingTicker();
+      if (this.state.result) {
+        this.updateRoster();
+        this.updateHud();
+        this.finishBattle();
         return;
       }
       this.updateRoster();
@@ -1425,6 +1693,127 @@ export class CombatScene extends Phaser.Scene {
     return [...ids];
   }
 
+  // ---------------------------------------------------------------------------
+  // 素材 / 音效加载协调（图片与音频共用 Phaser Loader：串行，避免 COMPLETE 串批）
+  // ---------------------------------------------------------------------------
+
+  /** 记录一次图片素材加载；用于音频预加载前等待图片批次全部结束。 */
+  private trackArtLoad(entries: { key: string; path: string }[]): Promise<Set<string>> {
+    this.pendingArtLoads += 1;
+    return loadAssetsWithFallback(this, entries).finally(() => {
+      this.pendingArtLoads = Math.max(0, this.pendingArtLoads - 1);
+      if (this.pendingArtLoads === 0) this.releaseArtIdleWaiters();
+    });
+  }
+
+  private releaseArtIdleWaiters(): void {
+    const waiters = this.artIdleWaiters;
+    this.artIdleWaiters = [];
+    for (const resolve of waiters) resolve();
+  }
+
+  private waitForArtLoadsIdle(): Promise<void> {
+    if (this.pendingArtLoads <= 0) return Promise.resolve();
+    return new Promise<void>((resolve) => {
+      this.artIdleWaiters.push(resolve);
+    });
+  }
+
+  /** 把一次 Phaser Loader 批次（特效图或音频）排入场景串行队列。 */
+  private enqueueAssetTask<T>(task: () => Promise<T>): Promise<T> {
+    const run = this.assetQueue.then(task, task);
+    this.assetQueue = run.then(() => undefined, () => undefined);
+    return run;
+  }
+
+  /** 限时等待（异常/超时不阻塞战斗；超时后音频仍以 allowLazyPlay=false 播放，不迟到补播）。 */
+  private withTimeout(promise: Promise<unknown>, ms: number): Promise<void> {
+    return Promise.race([
+      promise.then(() => undefined, () => undefined),
+      new Promise<void>((resolve) => {
+        window.setTimeout(resolve, ms);
+      }),
+    ]);
+  }
+
+  /**
+   * 演出前预加载计划内全部音效（含起手/招式/反应/受击/关键音效）。
+   * 队列串行 + 等待图片加载空闲，防止多个 Loader 批次互相触发 COMPLETE；
+   * 音频缺失/失败/超时都会 resolve，调用方随后用 allowLazyPlay=false 播放，绝不迟到补播。
+   */
+  private ensureSfxPreloaded(ids: readonly string[], token: number): Promise<void> {
+    const unique = [...new Set(ids.filter((id) => typeof id === 'string' && id.length > 0))];
+    if (unique.length === 0) return Promise.resolve();
+    const run = this.enqueueAssetTask(async () => {
+      if (!this.sys.isActive() || token !== this.fxRunToken) return;
+      await this.waitForArtLoadsIdle();
+      if (!this.sys.isActive() || token !== this.fxRunToken) return;
+      await this.withTimeout(audio.preloadSfx(unique), 1200);
+      if (this.sys.isActive() && token === this.fxRunToken) this.updateDebug();
+    });
+    return run;
+  }
+
+  /** 本场战斗的“热音效”集合：开战后预加载，覆盖首轮最常用的起手/招式/受击/反应。 */
+  private hotSfxIds(): string[] {
+    const ids = new Set<string>();
+    const add = (value: string | undefined | null): void => {
+      if (typeof value === 'string' && value) ids.add(value);
+    };
+    const addProfile = (profile: { sfx?: string; sfx2?: string; windupSfx?: string } | undefined): void => {
+      if (!profile) return;
+      add(profile.sfx);
+      add(profile.sfx2);
+      add(profile.windupSfx);
+    };
+    const addEntry = (def: EntryPresentationDef | undefined): void => {
+      if (!def) return;
+      addProfile(def.windup);
+      addProfile(def.burst);
+      addProfile(def.recover);
+    };
+    for (const id of ANIMS.fastCombat?.keepSfx ?? []) add(id);
+    for (const unit of this.state.party) {
+      const def = ANIMS.actors.party[unit.id];
+      if (!def) continue;
+      for (const atk of Object.values(def.attacks ?? {})) addProfile(atk);
+      for (const action of ['defend', 'cast', 'hurt', 'guard', 'dodge', 'victory', 'down', 'revive'] as const) {
+        addProfile(def[action]);
+      }
+    }
+    const arch = ANIMS.actors.enemyArchetypes[this.enemyArchetype];
+    if (arch) {
+      for (const atk of arch.attacks ?? []) addProfile(atk);
+      for (const action of ['cast', 'hurt', 'guard', 'dodge', 'death'] as const) addProfile(arch[action]);
+    }
+    for (const def of Object.values(ANIMS.reactions ?? {})) addProfile(def as { sfx?: string; sfx2?: string });
+    for (const skills of Object.values(this.state.enemySkills ?? {})) {
+      for (const skill of skills ?? []) addEntry(PRESENTATION.enemySkills?.[skill.name]);
+    }
+    if (this.bossName) {
+      const def = PRESENTATION.bosses?.[this.bossName];
+      if (def) {
+        add(def.sfx);
+        add(def.roarSfx);
+      }
+    }
+    for (const unit of this.state.party) {
+      for (const entry of activeSkillsFor(unit.id)) addEntry(PRESENTATION.entries?.[entry.id]);
+      for (const art of activeDivineArtsFor(unit.id)) addEntry(PRESENTATION.entries?.[art.id]);
+      for (const item of activeItemsFor(unit.id)) addEntry(PRESENTATION.entries?.[item.id]);
+    }
+    for (const treasure of activeTreasures()) addEntry(PRESENTATION.entries?.[treasure.id]);
+    return [...ids];
+  }
+
+  /** 开战预热热音效（不阻塞战斗流程；失败静默降级）。 */
+  private warmSfxHotSet(): Promise<void> {
+    const ids = this.hotSfxIds();
+    if (ids.length === 0) return Promise.resolve();
+    const token = this.fxRunToken;
+    return this.ensureSfxPreloaded(ids, token);
+  }
+
   /**
    * 按需加载独立特效图（V2.3.0 后续）：
    * 只加载当前演出实际用到的 fx，不一次预载 170 张；缺图/失败继续回退程序化。
@@ -1449,11 +1838,12 @@ export class CombatScene extends Phaser.Scene {
       entries.push({ key: textureKey, path: resolveAssetUrl(path), assetId });
     }
     if (entries.length === 0) return;
-    const batch = this.fxLoadQueue.then(() => {
+    const batch = this.enqueueAssetTask(async () => {
       if (token !== this.fxRunToken || !this.sys.isActive()) return new Set<string>();
-      return loadAssetsWithFallback(this, entries.map(({ key, path }) => ({ key, path })));
+      await this.waitForArtLoadsIdle();
+      if (token !== this.fxRunToken || !this.sys.isActive()) return new Set<string>();
+      return this.trackArtLoad(entries.map(({ key, path }) => ({ key, path })));
     });
-    this.fxLoadQueue = batch.then(() => undefined, () => undefined);
     try {
       const loaded = await batch;
       if (!this.sys.isActive() || token !== this.fxRunToken) return;
@@ -1485,10 +1875,14 @@ export class CombatScene extends Phaser.Scene {
       this.updateDebug();
       return;
     }
+    this.bossEntrance = { planAt: this.time.now, startedAt: null, doneAt: null };
     this.playPerformance(plan, () => {
+      this.bossEntrance.doneAt = this.time.now;
       this.updateRoster();
+      this.updateHud();
       this.paintActiveActor();
       this.updateDebug();
+      this.flushPendingTicker();
     });
   }
 
@@ -1533,7 +1927,21 @@ export class CombatScene extends Phaser.Scene {
         ...(b.tone ? { tone: b.tone } : {}),
         ...(b.reaction ? { reaction: b.reaction } : {}),
         ...(b.amount !== undefined ? { amount: b.amount } : {}),
+        ...(b.duration !== undefined ? { duration: b.duration } : {}),
         ...(b.color ? { color: b.color } : {}),
+        ...(b.source ? { source: b.source } : {}),
+        ...(b.passiveEntryId ? { passiveEntryId: b.passiveEntryId } : {}),
+        ...(b.passiveMode ? { passiveMode: b.passiveMode } : {}),
+        ...(b.view ? { view: { hp: { ...b.view.hp }, ...(b.view.qi !== undefined ? { qi: b.view.qi } : {}), ...(b.view.combo !== undefined ? { combo: b.view.combo } : {}), ...(b.view.round !== undefined ? { round: b.view.round } : {}) } } : {}),
+      })),
+      passiveCues: (plan.passiveCues ?? []).map((cue) => ({
+        entryId: cue.entryId,
+        holderId: cue.holderId,
+        mode: cue.mode,
+        label: cue.label,
+        at: cue.at,
+        ...(cue.reason ? { reason: cue.reason } : {}),
+        ...(cue.element ? { element: cue.element } : {}),
       })),
       bossName: plan.bossName,
     };
@@ -1551,7 +1959,8 @@ export class CombatScene extends Phaser.Scene {
 
   private playSfxTracked(id: string, source: string): void {
     void source;
-    audio.playSfx(id);
+    // 演出前已预加载本计划音效；此处禁止懒加载补播，避免加载完成后在错误节拍迟到响。
+    audio.playSfx(id, { allowLazyPlay: false });
   }
 
   /**
@@ -1565,21 +1974,28 @@ export class CombatScene extends Phaser.Scene {
       onDone();
       return;
     }
-    // V2.3.0 后续：独立特效图按演出按需预加载；加载期间维持演出占用，
-    // 加载完成后再正式开始时间轴（lastPlan/hitFrame 从正式开始起算，E2E 时序不变）。
-    // 若加载失败仍会进入下一步，由 spawnCombatFx 回退程序化形状。
-    if (!assetsPrepared && !plan.fast && !plan.reduced) {
-      const fxIds = this.fxIdsForPlan(plan);
-      const needsAssets = fxIds.some((fxId) => {
+    // V2.3.0 定稿：非快速演出开始前统一等待「角色入场完成 + 特效图按需加载 + 本计划音效预加载」。
+    // 等待期间维持演出占用（presentationBusy），完成后才正式开始时间轴——
+    // lastPlan/hitFrame 从正式开始起算，入场、特效图与命中音都先于/同步于首个 beat。
+    // 加载失败/超时仍会进入下一步：特效回退程序化形状，音效以 allowLazyPlay=false 静默跳过、不迟到补播。
+    if (!assetsPrepared && !plan.fast) {
+      const token = this.fxRunToken;
+      const fxIds = plan.reduced ? [] : this.fxIdsForPlan(plan);
+      const needsFx = fxIds.some((fxId) => {
         const assetId = FX_CATALOG[fxId]?.asset;
         return Boolean(assetId && !this.loadedFxAssets.has(assetId) && assetLookup.fxPath(assetId));
       });
-      if (needsAssets) {
-        const token = this.fxRunToken;
+      const needsSfx = plan.sfx.length > 0;
+      const needsEntrance = !this.rosterEntrance.done;
+      if (needsFx || needsSfx || needsEntrance) {
         this.presentationBusy = true;
         this.updateDebug();
-        void this.ensureFxAssets(fxIds, token).then(() => {
+        const waits: Promise<unknown>[] = [this.rosterEntrancePromise ?? Promise.resolve()];
+        if (needsFx) waits.push(this.ensureFxAssets(fxIds, token));
+        if (needsSfx) waits.push(this.ensureSfxPreloaded(plan.sfx, token));
+        void Promise.all(waits).then(() => {
           if (!this.sys.isActive() || token !== this.fxRunToken) return;
+          this.presentationBusy = false;
           this.playPerformance(plan, onDone, true);
         });
         return;
@@ -1597,9 +2013,11 @@ export class CombatScene extends Phaser.Scene {
     }
     this.presentationBusy = true;
     this.recordPlanDebug(plan);
+    if (plan.kind === 'boss-entrance') this.bossEntrance.startedAt = this.time.now;
     this.updateDebug();
     if (plan.beats.length === 0 || plan.fast || plan.duration <= 0) {
       for (const id of plan.sfx) this.playSfxTracked(id, 'fast');
+      this.lastSyncView = null;
       this.updateRoster();
       this.updateHud();
       completePerformance(this.animator, plan.id);
@@ -1624,7 +2042,10 @@ export class CombatScene extends Phaser.Scene {
   private executeBeat(beat: PlannedBeat, plan: PerformancePlan): void {
     switch (beat.channel) {
       case 'label':
-        if (beat.actorId) this.showActionLabel(beat.actorId, beat.text ?? '');
+        if (beat.actorId) {
+          if (beat.source === 'passive') this.showPassiveCue(beat);
+          else this.showActionLabel(beat.actorId, beat.text ?? '');
+        }
         break;
       case 'motion':
         if (beat.actorId && beat.motion && beat.phase) {
@@ -1647,8 +2068,17 @@ export class CombatScene extends Phaser.Scene {
         this.showBeatPopup(beat);
         break;
       case 'sync':
-        this.updateRoster();
-        this.updateHud();
+        // 预结算 + 时间轴投影：按该时刻应显示的气血/气/连对/回合刷新，避免提前剧透延迟事件终态；
+        // 演出结束后的 afterPerformance 再对齐真实 state。
+        if (beat.view) {
+          this.lastSyncView = beat.view;
+          this.updateRoster(beat.view);
+          this.updateHud(beat.view);
+        } else {
+          this.lastSyncView = null;
+          this.updateRoster();
+          this.updateHud();
+        }
         this.updateDebug();
         break;
     }
@@ -1660,6 +2090,7 @@ export class CombatScene extends Phaser.Scene {
       if (beat.fx) this.warnFxOnce(`fx:${beat.fx}`);
       return;
     }
+    this.lastFxTriggeredAt = this.time.now;
     const anchorId = beat.targetId ?? beat.actorId ?? plan.actorId ?? undefined;
     const view = anchorId ? this.unitViews.get(anchorId) : undefined;
     let x = view ? view.baseX : GAME_WIDTH / 2;
@@ -1674,7 +2105,8 @@ export class CombatScene extends Phaser.Scene {
     }
     const profile = resolvePerformanceProfile(this.animator, ANIMS);
     // 素材基准统一朝右；敌方出手/Boss 入场时水平翻转，程序化形状仍由 facing 控制。
-    const mirrorAssetX = plan.kind === 'enemy-action' || plan.kind === 'enemy-skill' || plan.kind === 'boss-entrance';
+    const mirrorAssetX =
+      beat.mirrorAssetX ?? (plan.kind === 'enemy-action' || plan.kind === 'enemy-skill' || plan.kind === 'boss-entrance');
     let assetKey: string | undefined;
     if (preset.asset && this.loadedFxAssets.has(preset.asset)) {
       const textureKey = `fx-asset-${preset.asset}`;
@@ -1696,6 +2128,8 @@ export class CombatScene extends Phaser.Scene {
       assetKey,
       mirrorAssetX,
       depth: 300,
+      // 传入已缩放好的最终展示时长（lowEnd.durationScale / full 原时长），避免执行器二次缩放。
+      durationMs: beat.duration,
     });
   }
 
@@ -1750,6 +2184,13 @@ export class CombatScene extends Phaser.Scene {
       view.idleTween?.pause();
       view.idleSwayTween?.pause();
     }
+    if (phase === 'strike') {
+      // 残影：仅配置了 afterimages 的 motion（悟空/白龙马/部分敌种族重击）在常规演出生效；
+      // 低端机（lowEnd.afterimages=false）、减弱动效、快速战斗均为 0。
+      const profile = resolvePerformanceProfile(this.animator, ANIMS);
+      const count = resolveAfterimageCount(preset, profile);
+      if (count > 0) this.spawnAfterimages(view, motionId, count, dur);
+    }
     const tweens: Phaser.Tweens.Tween[] = [];
     tweens.push(
       this.tweens.add({
@@ -1790,6 +2231,88 @@ export class CombatScene extends Phaser.Scene {
     view.motionTweens = tweens;
   }
 
+  /** 清理残影延迟采样计时器（可按角色过滤）。 */
+  private clearAfterimageTimers(actorId?: string): void {
+    const keep: { timer: Phaser.Time.TimerEvent; actorId: string }[] = [];
+    for (const entry of this.afterimageTimers) {
+      if (actorId && entry.actorId !== actorId) {
+        keep.push(entry);
+        continue;
+      }
+      try {
+        entry.timer.remove(false);
+      } catch {
+        // 已结束
+      }
+    }
+    this.afterimageTimers = keep;
+  }
+
+  /** 清理全部残影与计时器（新动作/战斗结束/场景关闭）。 */
+  private clearAfterimages(actorId?: string): void {
+    this.clearAfterimageTimers(actorId);
+    const keep: typeof this.afterimages = [];
+    for (const entry of this.afterimages) {
+      if (actorId && entry.actorId !== actorId) {
+        keep.push(entry);
+        continue;
+      }
+      try {
+        entry.image.destroy();
+      } catch {
+        // 已销毁
+      }
+    }
+    this.afterimages = keep;
+  }
+
+  /**
+   * 在 strike 阶段按 motion.afterimages 采样克隆立绘生成残影（半透明叠加、短促淡出）：
+   * 位置/缩放/角度跟随动作中的当前姿态，depth 在角色之后、特效之前；不参与规则与命中判定。
+   */
+  private spawnAfterimages(view: UnitView, motionId: string, count: number, strikeDur: number): void {
+    const art = view.art;
+    if (!art || count <= 0) return;
+    this.clearAfterimages(view.unit.id);
+    const ratios = count === 1 ? [0.4] : count === 2 ? [0.28, 0.55] : [0.2, 0.4, 0.6];
+    ratios.slice(0, count).forEach((ratio, index) => {
+      const at = Math.max(18, Math.round(strikeDur * ratio));
+      const timer = this.time.delayedCall(at, () => {
+        if (!this.sys.isActive() || this.fastCombat || this.reducedMotion) return;
+        const currentArt = view.art;
+        if (!currentArt) return;
+        const ghost = this.add
+          .image(view.container.x + currentArt.x, view.container.y + currentArt.y, currentArt.texture.key, currentArt.frame.name)
+          .setOrigin(currentArt.originX, currentArt.originY)
+          .setScale(currentArt.scaleX, currentArt.scaleY)
+          .setAngle(currentArt.angle)
+          .setAlpha(0.34 - index * 0.06)
+          .setDepth(-1)
+          .setBlendMode(Phaser.BlendModes.ADD);
+        this.afterimages.push({ image: ghost, actorId: view.unit.id, motionId });
+        this.afterimageStats.spawned += 1;
+        this.afterimageStats.lastMotion = motionId;
+        this.tweens.add({
+          targets: ghost,
+          alpha: 0,
+          duration: 210,
+          ease: 'Sine.easeOut',
+          onComplete: () => {
+            this.afterimages = this.afterimages.filter((entry) => entry.image !== ghost);
+            try {
+              ghost.destroy();
+            } catch {
+              // 已完成
+            }
+            this.updateDebug();
+          },
+        });
+        this.updateDebug();
+      });
+      this.afterimageTimers.push({ timer, actorId: view.unit.id });
+    });
+  }
+
   private safeEase(ease: string | undefined): string {
     const name = ease || 'Sine.easeOut';
     return /^[A-Za-z][A-Za-z0-9]*\.ease(In|Out|InOut)$/.test(name) || name === 'Linear' ? name : 'Sine.easeOut';
@@ -1818,7 +2341,9 @@ export class CombatScene extends Phaser.Scene {
           body.clearTint();
           body.setAlpha(1);
           const unit = this.state.party.find((u) => u.id === id) ?? this.state.enemies.find((u) => u.id === id);
-          if (unit && unit.hp <= 0) body.setTint(0x6a6a6a);
+          // 用当前显示投影判定是否应保持倒地灰化（避免预结算终态提前灰化/复活后仍灰化）。
+          const shownHp = this.lastSyncView?.hp && id in this.lastSyncView.hp ? this.lastSyncView.hp[id]! : unit?.hp ?? 0;
+          if (unit && shownHp <= 0) body.setTint(0x6a6a6a);
         },
       });
     } else {
@@ -1901,9 +2426,50 @@ export class CombatScene extends Phaser.Scene {
     });
   }
 
+  /** 被动 trigger 提示（独立青蓝条，按 slot 向上错层，避免与行动标签/多条被动提示重叠）。 */
+  private showPassiveCue(beat: PlannedBeat): void {
+    if (this.fastCombat || !beat.text) return;
+    const view = beat.actorId ? this.unitViews.get(beat.actorId) : undefined;
+    let slot = this.passiveCueSlots.findIndex((busy) => !busy);
+    if (slot < 0) {
+      slot = this.passiveCueSlots.length;
+      if (slot > 5) slot = slot % 6;
+    }
+    this.passiveCueSlots[slot] = true;
+    const x = Math.max(180, Math.min(GAME_WIDTH - 180, view ? view.baseX : GAME_WIDTH / 2));
+    // 位于行动标签上方（行动标签在 -52 处并上浮 26px），避免两类文字重叠。
+    const baseY = view ? view.baseY - view.artHeight - 104 : 300;
+    const y = Math.max(ANIMS.safeArea.y + 24, baseY - slot * 30);
+    const label = this.add
+      .text(x, y, beat.text, {
+        fontFamily: FONTS.kai,
+        fontSize: '18px',
+        fontStyle: 'bold',
+        color: '#a8ecff',
+        stroke: '#06121f',
+        strokeThickness: 4,
+        backgroundColor: 'rgba(7, 24, 40, 0.78)',
+        padding: { left: 10, right: 10, top: 3, bottom: 4 },
+      })
+      .setOrigin(0.5)
+      .setDepth(352);
+    this.tweens.add({
+      targets: label,
+      y: y - 18,
+      alpha: 0,
+      duration: 820,
+      ease: 'Cubic.easeOut',
+      onComplete: () => {
+        this.passiveCueSlots[slot] = false;
+        label.destroy();
+      },
+    });
+  }
+
   private finishBattle(fled = false): void {
     if (this.finishing) return;
     this.finishing = true;
+    this.clearAfterimages();
     this.ambientEvent?.remove(false);
     this.ambientEvent = undefined;
     const outcome = this.state.result === 'victory' ? 'victory' : 'defeat';
@@ -2150,15 +2716,22 @@ export class CombatScene extends Phaser.Scene {
 
   private updateDebug(): void {
     if (!this.state) return;
+    const displayTransform = (id: string): { x?: number; y?: number; alpha?: number } => {
+      const view = this.unitViews.get(id);
+      if (!view) return {};
+      return { x: view.container.x, y: view.container.y, alpha: view.container.alpha };
+    };
     const party: DebugCombatUnit[] = this.state.party.map((u) => ({
       id: u.id, name: u.name, level: u.level, hp: u.hp, maxHp: u.maxHp,
       isCore: u.isCore, isEnemy: false, defending: this.state.defendingIds.has(u.id),
       statuses: u.statuses.map((s) => s.kind),
+      ...displayTransform(u.id),
     }));
     const enemies: DebugCombatUnit[] = this.state.enemies.map((u) => ({
       id: u.id, name: u.name, level: u.level, hp: u.hp, maxHp: u.maxHp,
       isCore: false, isEnemy: true, defending: false,
       statuses: u.statuses.map((s) => s.kind),
+      ...displayTransform(u.id),
     }));
     let question: DebugCombatQuestion | null = null;
     if (this.questionUi) {
@@ -2227,6 +2800,38 @@ export class CombatScene extends Phaser.Scene {
       lastFxAsset: this.lastFxAsset,
       lastFxAssetMirrored: this.lastFxAssetMirrored,
       lastFxAssetGlyph: this.lastFxAssetGlyph,
+      rosterEntrance: { ...this.rosterEntrance },
+      bossEntrance: { ...this.bossEntrance },
+      lastFxTriggeredAt: this.lastFxTriggeredAt,
+      displayedHp: Object.fromEntries(
+        [...this.state.party, ...this.state.enemies].map((unit) => [
+          unit.id,
+          this.lastSyncView?.hp && unit.id in this.lastSyncView.hp ? this.lastSyncView.hp[unit.id]! : unit.hp,
+        ]),
+      ),
+      lastSyncView: this.lastSyncView
+        ? {
+            hp: { ...this.lastSyncView.hp },
+            ...(this.lastSyncView.qi !== undefined ? { qi: this.lastSyncView.qi } : {}),
+            ...(this.lastSyncView.combo !== undefined ? { combo: this.lastSyncView.combo } : {}),
+            ...(this.lastSyncView.round !== undefined ? { round: this.lastSyncView.round } : {}),
+          }
+        : null,
+      afterimages: {
+        spawned: this.afterimageStats.spawned,
+        active: this.afterimages.length,
+        lastMotion: this.afterimageStats.lastMotion,
+      },
+      ambient: {
+        tweens: this.ambientTweens.length,
+        paused: this.ambientTweens.filter((tween) => (tween as unknown as { paused?: boolean }).paused === true).length,
+        eventActive: Boolean(this.ambientEvent),
+        eventPaused: Boolean(this.ambientEvent?.paused),
+      },
+      combatFx: getCombatFxRuntimeStats(),
+      sfxTrace: audio.getSfxTrace().slice(-60),
+      passiveLoadout: (this.state.passiveLoadout ?? []).map((entry) => ({ ...entry })),
+      passiveTriggered: [...this.passiveTriggered].sort(),
     };
     const buttons: Record<string, DebugButton> = {};
     buttons.back = { ...this.backButton.rect, enabled: true };

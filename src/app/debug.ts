@@ -1,6 +1,8 @@
 import { GAME_VERSION } from '../config/gameConfig';
 import type { Difficulty } from '../data/types';
 import type { SaveDataV3 } from '../domain/rpg/progress';
+import type { SfxTraceEntry } from '../services/audio';
+import type { CombatFxRuntimeStats } from '../ui/combatFx';
 import { runtime } from './runtime';
 
 /** 所有坐标均为 720×1280 设计坐标，x/y 表示矩形中心点。 */
@@ -327,6 +329,10 @@ export interface DebugCombatUnit {
   isEnemy: boolean;
   defending: boolean;
   statuses: string[];
+  /** 当前容器显示变换（验证入场/动作落位/透明度） */
+  x?: number;
+  y?: number;
+  alpha?: number;
 }
 
 export interface DebugCombatOption {
@@ -374,7 +380,13 @@ export interface DebugCombatPlanBeat {
   tone?: string;
   reaction?: string;
   amount?: number;
+  duration?: number;
   color?: string;
+  source?: string;
+  passiveEntryId?: string;
+  passiveMode?: string;
+  /** V2.3 定稿：sync beat 的投影视图（该时刻应显示的气血/气/连对/回合） */
+  view?: { hp: Record<string, number>; qi?: number; combo?: number; round?: number };
 }
 
 export interface DebugCombatPlan {
@@ -402,6 +414,7 @@ export interface DebugCombatPlan {
   sfx: string[];
   hitSfx: string[];
   reactions: { at: number; targetId: string; kind: string; amount?: number }[];
+  passiveCues: { entryId: string; holderId: string; mode: string; label: string; at: number; reason?: string; element?: string }[];
   beats: DebugCombatPlanBeat[];
   bossName: string | null;
 }
@@ -447,6 +460,19 @@ export interface DebugCombat {
   lastFxAsset: string | null;
   lastFxAssetMirrored: boolean;
   lastFxAssetGlyph: string | null;
+  /** V2.3 定稿：入场/预加载/投影/残影/音效时序与运行指标（验收用） */
+  rosterEntrance: { startedAt: number; doneAt: number | null; count: number; done: boolean };
+  bossEntrance: { planAt: number | null; startedAt: number | null; doneAt: number | null };
+  lastFxTriggeredAt: number | null;
+  displayedHp: Record<string, number>;
+  lastSyncView: { hp: Record<string, number>; qi?: number; combo?: number; round?: number } | null;
+  afterimages: { spawned: number; active: number; lastMotion: string | null };
+  ambient: { tweens: number; paused: number; eventActive: boolean; eventPaused: boolean };
+  combatFx: CombatFxRuntimeStats;
+  sfxTrace: SfxTraceEntry[];
+  /** 被动 loadout 与已触发（真实归因）的条目 */
+  passiveLoadout: { entryId: string; holderId: string; group: string }[];
+  passiveTriggered: string[];
 }
 
 export interface DebugSnapshot {

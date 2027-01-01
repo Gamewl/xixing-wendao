@@ -4868,6 +4868,58 @@
         "duration": 320,
         "ease": "Sine.easeOut"
       }
+    },
+    "react-heal": {
+      "windup": {
+        "advance": 0,
+        "lift": 2,
+        "lean": 0,
+        "scale": 0.99,
+        "duration": 120,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": 0,
+        "lift": 8,
+        "lean": 0,
+        "scale": 1.04,
+        "duration": 150,
+        "ease": "Sine.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 220,
+        "ease": "Sine.easeInOut"
+      }
+    },
+    "react-burn": {
+      "windup": {
+        "advance": -4,
+        "lift": 2,
+        "lean": -4,
+        "scale": 1,
+        "duration": 90,
+        "ease": "Sine.easeOut"
+      },
+      "strike": {
+        "advance": -12,
+        "lift": -2,
+        "lean": 6,
+        "scale": 0.97,
+        "duration": 120,
+        "ease": "Cubic.easeOut"
+      },
+      "recover": {
+        "advance": 0,
+        "lift": 0,
+        "lean": 0,
+        "scale": 1,
+        "duration": 200,
+        "ease": "Sine.easeInOut"
+      }
     }
   },
   "actors": {
@@ -6045,6 +6097,7 @@
       "popup": "shield"
     },
     "heal": {
+      "motion": "react-heal",
       "fx": "fx-heal-aura",
       "sfx": "combat2-heal",
       "popup": "heal"
@@ -6058,6 +6111,7 @@
       "popup": "revive"
     },
     "burn": {
+      "motion": "react-burn",
       "fx": "fx-burn-flames",
       "sfx": "combat2-burn",
       "popup": "damage"
@@ -6075,16 +6129,19 @@
       "popup": "status"
     },
     "attackUp": {
+      "motion": "cast",
       "fx": "fx-buff-aura",
       "sfx": "combat2-buff",
       "popup": "status"
     },
     "attackDown": {
+      "motion": "hurt",
       "fx": "fx-debuff-aura",
       "sfx": "combat2-debuff",
       "popup": "status"
     },
     "defenseUp": {
+      "motion": "guard",
       "fx": "fx-buff-aura",
       "sfx": "combat2-buff",
       "popup": "status"
@@ -6127,47 +6184,56 @@
       "popup": "miss"
     },
     "countered": {
+      "motion": "hurt",
       "fx": "fx-counter",
       "sfx": "combat2-counter",
       "camera": "hit",
       "popup": "damage"
     },
     "immune": {
+      "motion": "guard",
       "fx": "fx-immune",
       "sfx": "combat2-hit",
       "popup": "status"
     },
     "buff": {
+      "motion": "cast",
       "fx": "fx-buff-aura",
       "sfx": "combat2-buff",
       "popup": "status"
     },
     "debuff": {
+      "motion": "hurt",
       "fx": "fx-debuff-aura",
       "sfx": "combat2-debuff",
       "popup": "status"
     },
     "reveal": {
+      "motion": "cast",
       "fx": "fx-reveal",
       "sfx": "combat2-buff",
       "popup": "status"
     },
     "purify": {
+      "motion": "hurt",
       "fx": "fx-purify",
       "sfx": "combat2-debuff",
       "popup": "status"
     },
     "victory": {
+      "motion": "victory",
       "fx": "fx-victory-aura",
       "sfx": "sys-victory",
       "popup": "status"
     },
     "defeat": {
+      "motion": "down",
       "fx": "fx-defeat",
       "sfx": "sys-fail",
       "popup": "status"
     },
     "fled": {
+      "motion": "dodge",
       "fx": "fx-dust",
       "sfx": "combat2-miss",
       "popup": "miss"

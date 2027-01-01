@@ -122,7 +122,29 @@ export interface PlannedBeat {
   duration?: number;
   /** 闪白/染色（flash） */
   color?: string;
-  source?: 'action' | 'reaction' | 'status' | 'end' | 'info';
+  source?: 'action' | 'reaction' | 'status' | 'end' | 'info' | 'passive';
+  /** 被动 trigger 演出的条目与触发模式（仅 source=passive 的 beat） */
+  passiveEntryId?: string;
+  passiveMode?: 'event' | 'static';
+  /** 覆盖素材镜像策略（被动特效始终按我方基准朝右，不随敌方演出翻转） */
+  mirrorAssetX?: boolean;
+  /**
+   * 同步帧（sync）的投影视图：按该时刻之前已发生的伤害/治疗事件推算，
+   * 避免预结算规则的延迟事件（反击/灼烧/免死）在首个命中帧提前剧透终态。
+   * 仅当 PerformanceInput.snapshot 提供时生成。
+   */
+  view?: PlannedSyncView;
+}
+
+export interface PlannedSyncView {
+  /** 该时刻各单位应显示的气血（含 0 血倒地） */
+  hp: Record<string, number>;
+  /** 该时刻应显示的气（未提供快照时缺省） */
+  qi?: number;
+  /** 该时刻应显示的连对层数 */
+  combo?: number;
+  /** 该时刻应显示的回合数（回合推进延后到演出结束同步） */
+  round?: number;
 }
 
 export interface PlanReactionSummary {
@@ -130,6 +152,25 @@ export interface PlanReactionSummary {
   targetId: string;
   kind: ReactionKind;
   amount?: number;
+}
+
+/** 被动 trigger 的一次实际播出记录（事件归因或装备/被动身份展示）。 */
+export interface PlanPassiveCue {
+  entryId: string;
+  holderId: string;
+  mode: 'event' | 'static';
+  label: string;
+  at: number;
+  reason?: string;
+  element?: string;
+}
+
+/** 场景决定的被动身份展示输入（仅经 loadout/条件筛选后的候选，是否播出仍由 animator 去重判定）。 */
+export interface PassiveCueInput {
+  entryId: string;
+  holderId: string;
+  /** 覆盖展示文案（静态身份展示用「被动 · 名称」避免宣称未生效数值） */
+  label?: string;
 }
 
 export interface PerformancePlan {
@@ -160,6 +201,8 @@ export interface PerformancePlan {
   burstFx: string | null;
   signatureSfx: string | null;
   reactions: PlanReactionSummary[];
+  /** 本次演出实际播出的被动 trigger 条目（场景据此做每场一次去重/调试） */
+  passiveCues: PlanPassiveCue[];
   bossName: string | null;
 }
 
@@ -269,12 +312,14 @@ export function resolvePerformanceProfile(animator: AnimatorState, config: AnimC
   }
   if (animator.lowEnd) {
     const low = degrade?.lowEnd;
+    const rawScale = low?.durationScale ?? 0.9;
+    const durationScale = Math.min(1, Math.max(0.5, rawScale));
     return {
       mode: 'full',
       fast: false,
       reduced: false,
       lowEnd: true,
-      durationScale: 1,
+      durationScale,
       minHitFrame: 0,
       maxParticles: low?.maxParticles ?? 4,
       camera: low?.camera ?? false,
@@ -298,6 +343,18 @@ export function resolvePerformanceProfile(animator: AnimatorState, config: AnimC
     ambientFactor: 1,
     keepSfx,
   };
+}
+
+/**
+ * 残影数量解析（纯逻辑，供场景与单测共用）：
+ * - 仅常规/非减弱/非快速且 profile.afterimages 允许时生效（低端机默认关闭，配置可改）；
+ * - 读取 motion.afterimages（1–3），缺失为 0；越界钳制到 0–3，避免异常配置拖垮表现层。
+ */
+export function resolveAfterimageCount(preset: MotionPreset | undefined, profile: PerformanceProfile): number {
+  if (!preset || !profile.afterimages || profile.reduced || profile.fast) return 0;
+  const configured = preset.afterimages ?? 0;
+  if (!Number.isFinite(configured) || configured <= 0) return 0;
+  return Math.max(0, Math.min(3, Math.round(configured)));
 }
 
 export function resolveComboTier(combo: number, config: AnimConfig): ComboTierDef {
@@ -340,11 +397,36 @@ export interface PerformanceInput {
   shieldedIds?: readonly string[];
   defendingIds?: readonly string[];
   eligibleTargetIds?: readonly string[];
+  /**
+   * 结算前捕获的显示快照（气血/气/连对/回合）。提供后 animator 会把每个 sync beat 的
+   * 投影视图写进 PlannedBeat.view；不提供则保持旧行为（无 view）。
+   */
+  snapshot?: PerformanceSnapshot;
+  /** 本场已播出过的被动条目（每场首次触发/身份展示一次） */
+  triggeredPassives?: readonly string[];
+  /** 场景筛选出的静态被动身份展示候选（只会在本次演出播出尚未触发过的条目） */
+  passiveCues?: readonly PassiveCueInput[];
 }
 
 export interface PhaseEventsInput {
   events: readonly CombatEvent[];
   units: Record<string, PlanUnit>;
+  snapshot?: PerformanceSnapshot;
+  triggeredPassives?: readonly string[];
+}
+
+export interface PerformanceSnapshotUnit {
+  hp: number;
+  maxHp: number;
+}
+
+/** 规则结算前的显示快照（仅用于可见层投影，不改规则状态）。 */
+export interface PerformanceSnapshot {
+  units: Record<string, PerformanceSnapshotUnit>;
+  qi: number;
+  maxQi: number;
+  combo: number;
+  round: number;
 }
 
 export interface EndSequenceInput {
@@ -505,7 +587,9 @@ const REACTION_DEFAULT_MOTION: Partial<Record<ReactionKind, string>> = {
   'perfect-block': 'guard',
   dodge: 'dodge',
   shield: 'guard',
+  heal: 'react-heal',
   revive: 'revive',
+  burn: 'react-burn',
   stun: 'hurt',
   seal: 'guard',
   guard: 'guard',
@@ -516,7 +600,12 @@ const REACTION_DEFAULT_MOTION: Partial<Record<ReactionKind, string>> = {
   countered: 'hurt',
   buff: 'cast',
   attackUp: 'cast',
-  defenseUp: 'cast',
+  attackDown: 'hurt',
+  defenseUp: 'guard',
+  immune: 'guard',
+  debuff: 'hurt',
+  purify: 'hurt',
+  fled: 'dodge',
   reveal: 'cast',
   victory: 'victory',
   defeat: 'down',
@@ -589,6 +678,18 @@ interface ReactionOptions {
   hurtSfx?: boolean;
 }
 
+interface HpOp {
+  at: number;
+  targetId: string;
+  amount: number;
+  kind: 'damage' | 'heal';
+}
+
+interface QiOp {
+  at: number;
+  amount: number;
+}
+
 interface Builder {
   config: AnimConfig;
   presentation: CombatPresentationConfig;
@@ -606,6 +707,14 @@ interface Builder {
   /** 每个反应目标最后一次动作，用于追加统一收势 */
   reactionMotionLast: Map<string, { at: number; motionId: string; dead: boolean }>;
   actorTeam: 'party' | 'enemy';
+  /** 时间轴上实际发生的气血变化（用于 sync 投影视图；不改规则状态） */
+  hpOps: HpOp[];
+  /** 时间轴上实际发生的气变化（用于 sync 投影视图） */
+  qiOps: QiOp[];
+  /** 本场已播出过的被动条目 + 本次演出内已排入的被动条目 */
+  seenPassives: Set<string>;
+  /** 本次演出实际排入的被动 trigger 记录 */
+  passiveCues: PlanPassiveCue[];
 }
 
 function pushBeat(builder: Builder, beat: PlannedBeat): void {
@@ -819,8 +928,150 @@ function addReaction(
   addSync(builder, at);
 }
 
+/**
+ * 带盾且防守正确（partial-block + shielded）时的护盾副层：
+ * 主反应仍按防守成功表现（partial-block：格挡动作/特效/音效/闪白/合并飘字），
+ * 再追加护盾受击特效与音效，不再叠 motion/sync/flash，避免与主反应抢动作或双飘字。
+ */
+function addShieldSubLayer(builder: Builder, at: number, targetId: string): void {
+  const def: ReactionDef | undefined = builder.catalog.reactions.shield;
+  addFx(builder, at, def?.fx, { targetId, source: 'reaction', reaction: 'shield' });
+  addSfx(builder, at, def?.sfx, { targetId, source: 'reaction', reaction: 'shield' });
+}
+
+/**
+ * 被动 trigger 演出：把配置的 label/fx/sfx 挂到时间轴，并对同一场战斗去重（每场一次）。
+ * - event 模式：由 CombatEvent.passiveTriggers 的真实归因驱动（元素减伤/免疫、连对加成、回气、免死）；
+ * - static 模式：仅用于规则数值未接入的装备/被动身份展示，文案由场景提供「被动 · 名称」，不宣称未生效效果。
+ * 不新增事件类型、不改 reactions 摘要与数值，只追加 source='passive' 的 label/fx/sfx beat。
+ */
+function addPassiveCue(
+  builder: Builder,
+  at: number,
+  entryId: string,
+  holderId: string,
+  mode: 'event' | 'static',
+  opts: { label?: string; reason?: string; element?: string } = {},
+): boolean {
+  if (builder.seenPassives.has(entryId)) return false;
+  const entry = builder.presentation.entries?.[entryId];
+  const trigger = entry?.trigger;
+  if (!trigger) return false;
+  builder.seenPassives.add(entryId);
+  const label = opts.label ?? trigger.label ?? entry.name ?? entryId;
+  const cueAt = Math.max(0, Math.round(at));
+  pushBeat(builder, {
+    at: cueAt,
+    channel: 'label',
+    actorId: holderId,
+    text: label,
+    tone: 'info',
+    source: 'passive',
+    passiveEntryId: entryId,
+    passiveMode: mode,
+  });
+  let fxDuration = 0;
+  if (trigger.fx) {
+    const resolved = resolveFx(builder.catalog, trigger.fx);
+    if (resolved.fallback) builder.fallback = true;
+    const duration = resolved.preset.duration ?? 320;
+    fxDuration = duration;
+    pushBeat(builder, {
+      at: cueAt,
+      channel: 'fx',
+      fx: resolved.id,
+      actorId: holderId,
+      targetId: holderId,
+      duration,
+      source: 'passive',
+      passiveEntryId: entryId,
+      passiveMode: mode,
+      mirrorAssetX: false,
+    });
+  }
+  if (trigger.sfx) {
+    pushBeat(builder, {
+      at: cueAt,
+      channel: 'sfx',
+      sfx: trigger.sfx,
+      actorId: holderId,
+      source: 'passive',
+      passiveEntryId: entryId,
+      passiveMode: mode,
+    });
+  }
+  // 被动提示演出计入总时长：最后一条 beat 后仍留出收势余量。
+  builder.lastImpactAt = Math.max(builder.lastImpactAt, cueAt + Math.max(fxDuration, 720));
+  builder.passiveCues.push({
+    entryId,
+    holderId,
+    mode,
+    label,
+    at: cueAt,
+    ...(opts.reason ? { reason: opts.reason } : {}),
+    ...(opts.element ? { element: opts.element } : {}),
+  });
+  return true;
+}
+
+/**
+ * 把「结算前快照 + 时间轴上的 HP/气变化」投影到每个 sync beat：
+ * - 伤害/治疗事件在其反应时刻生效（反击/灼烧/免死等延迟事件不会提前显示）；
+ * - 气的判定回复在命中帧生效；回合结束的回气/回合数推进延后到演出结束对齐；
+ * - 连对层数在命中帧更新；未提供快照时不生成视图（旧行为完全不变）。
+ */
+function attachSyncViews(plan: PerformancePlan, builder: Builder): void {
+  const snap = builder.input.snapshot;
+  if (!snap) return;
+  const hpOps = [...builder.hpOps].sort((a, b) => a.at - b.at);
+  const qiOps = [...builder.qiOps].sort((a, b) => a.at - b.at);
+  const current: Record<string, number> = {};
+  const maxHp: Record<string, number> = {};
+  for (const [id, unit] of Object.entries(snap.units)) {
+    current[id] = unit.hp;
+    maxHp[id] = unit.maxHp;
+  }
+  let qi = snap.qi;
+  let hpIdx = 0;
+  let qiIdx = 0;
+  const syncBeats = plan.beats.filter((b) => b.channel === 'sync').sort((a, b) => a.at - b.at);
+  const usesCombo = plan.kind === 'party-action' || plan.kind === 'enemy-action' || plan.kind === 'enemy-skill';
+  for (const beat of syncBeats) {
+    while (hpIdx < hpOps.length && hpOps[hpIdx]!.at <= beat.at) {
+      const op = hpOps[hpIdx]!;
+      hpIdx += 1;
+      if (!(op.targetId in current)) continue;
+      if (op.kind === 'damage') {
+        current[op.targetId] = Math.max(0, (current[op.targetId] ?? 0) - op.amount);
+      } else {
+        current[op.targetId] = Math.min(maxHp[op.targetId] ?? Number.MAX_SAFE_INTEGER, (current[op.targetId] ?? 0) + op.amount);
+      }
+    }
+    while (qiIdx < qiOps.length && qiOps[qiIdx]!.at <= beat.at) {
+      qi = Math.min(snap.maxQi, qi + qiOps[qiIdx]!.amount);
+      qiIdx += 1;
+    }
+    beat.view = {
+      hp: { ...current },
+      qi,
+      combo: usesCombo ? (beat.at >= plan.hitFrame ? plan.combo : snap.combo) : snap.combo,
+      round: snap.round,
+    };
+  }
+}
+
 function teamOf(input: PerformanceInput, id: string): 'party' | 'enemy' {
   return input.units[id]?.team ?? (input.kind === 'party-action' ? 'party' : 'enemy');
+}
+
+/** 目标在事件序列中最后一次复活/免死的位置（-1 表示没有）；用于区分「先倒地后复活」与「复活后又被击杀」。 */
+function lastReviveIndexOf(events: readonly CombatEvent[], targetId: string): number {
+  let index = -1;
+  for (let i = 0; i < events.length; i += 1) {
+    const ev = events[i]!;
+    if (ev.type === 'heal' && ev.targetId === targetId && (ev.revive || ev.deathSave)) index = i;
+  }
+  return index;
 }
 
 function resolveEntryTargets(
@@ -1179,9 +1430,33 @@ function applyModeTransform(builder: Builder, plan: PerformancePlan, opts: { win
     return;
   }
   if (profile.lowEnd) {
-    plan.beats = plan.beats.filter((b) => b.channel !== 'camera');
-    plan.beats = dedupeSfxBeats(plan.beats);
     plan.lowEnd = true;
+    const scale = Math.min(1, Math.max(0.5, profile.durationScale || 0.9));
+    const withoutCamera = plan.beats.filter((b) => b.channel !== 'camera');
+    if (scale < 1) {
+      // 低端机：时间轴与动作/特效展示时长按低端倍率整体压缩（镜头已在裁剪中移除）；
+      // 投影视图挂在 beat 对象上，随 beat 一起平移，不受缩放影响。
+      const newHit = Math.round(opts.windupDur * scale);
+      const mapAt = (at: number): number => {
+        if (at <= 0) return 0;
+        if (opts.windupDur > 0 && at < opts.windupDur) return Math.round(at * scale);
+        return newHit + Math.round(Math.max(0, at - opts.windupDur) * scale);
+      };
+      const scaledBeats: PlannedBeat[] = withoutCamera.map((beat) => {
+        const next: PlannedBeat = { ...beat, at: mapAt(beat.at) };
+        if ((beat.channel === 'motion' || beat.channel === 'fx') && beat.duration !== undefined) {
+          next.duration = Math.max(beat.channel === 'motion' ? 20 : 40, Math.round(beat.duration * scale));
+        }
+        return next;
+      });
+      plan.beats = dedupeSfxBeats(scaledBeats);
+      plan.hitFrame = newHit;
+      const tail = Math.max(60, Math.round((plan.duration - opts.windupDur) * scale));
+      plan.duration = newHit + tail;
+      plan.reactions = plan.reactions.map((reaction) => ({ ...reaction, at: mapAt(reaction.at) }));
+    } else {
+      plan.beats = dedupeSfxBeats(withoutCamera);
+    }
   }
   if (plan.beats.length === 0) {
     plan.duration = 0;
@@ -1303,6 +1578,7 @@ function basePlan(
     burstFx: null,
     signatureSfx: null,
     reactions: [],
+    passiveCues: [],
     bossName: null,
   };
 }
@@ -1333,6 +1609,10 @@ export function planPerformance(
     otherRecoverEnd: 0,
     reactionMotionLast: new Map(),
     actorTeam,
+    hpOps: [],
+    qiOps: [],
+    seenPassives: new Set(input.triggeredPassives ?? []),
+    passiveCues: [],
   };
   const events = input.events;
   const blueprint = buildBlueprint(builder, events);
@@ -1400,7 +1680,6 @@ export function planPerformance(
   const staggerMs = Math.max(30, Math.round(entry?.burst?.staggerMs ?? 90));
   const eventsList = [...events];
   const isCritical = eventsList.some((e) => e.type === 'critical') || (actionKind === 'attack' && input.combo >= 4);
-  const revivedTargets = new Set(eventsList.filter((e) => e.type === 'heal' && e.revive && e.targetId).map((e) => e.targetId!));
   const perfectBlockedTargets = new Set(eventsList.filter((e) => e.type === 'blocked' && e.actorId).map((e) => e.actorId!));
   const partialBlockedTargets = new Set(eventsList.filter((e) => e.type === 'partial-block' && e.actorId).map((e) => e.actorId!));
   const counteredEvents = eventsList.filter((e) => e.type === 'countered');
@@ -1417,6 +1696,19 @@ export function planPerformance(
   }
   for (const [targetId, counter] of counterTargets) {
     addCounterAttack(builder, counter.at, counter.attackerId, targetId, counter.amount, counter.text, counter.kind);
+  }
+  // 反击/倒打一耙造成的实际气血变化发生在延迟反应时刻（若带盾则记录事件实际扣血值）。
+  for (const ev of eventsList) {
+    if (ev.type !== 'damage' || !ev.targetId || !counterTargets.has(ev.targetId)) continue;
+    if (ev.amount === undefined || ev.amount <= 0) continue;
+    const counter = counterTargets.get(ev.targetId)!;
+    builder.hpOps.push({ at: counter.at, targetId: ev.targetId, amount: ev.amount, kind: 'damage' });
+    for (const trigger of ev.passiveTriggers ?? []) {
+      addPassiveCue(builder, counter.at, trigger.entryId, trigger.holderId, 'event', {
+        reason: trigger.reason,
+        element: trigger.element,
+      });
+    }
   }
 
   const lastReactionAt = new Map<string, number>();
@@ -1444,14 +1736,33 @@ export function planPerformance(
     } else {
       at = hitFrame + 200;
     }
+    if (ev.amount !== undefined && ev.amount > 0) {
+      builder.hpOps.push({ at, targetId, amount: ev.amount, kind: 'damage' });
+    }
+    for (const trigger of ev.passiveTriggers ?? []) {
+      addPassiveCue(builder, at, trigger.entryId, trigger.holderId, 'event', {
+        reason: trigger.reason,
+        element: trigger.element,
+      });
+    }
     let kind: ReactionKind = 'hit';
-    if (ev.shielded) kind = 'shield';
-    else if (perfectBlockedTargets.has(targetId)) kind = 'perfect-block';
+    // 优先级：完美格挡 → 格挡（防守成功）→ 护盾 → 反击/暴击/普通受击。
+    // 带盾且防守正确时主反应为 partial-block，再叠加护盾副层（只加护盾特效/音效），
+    // 这样与无盾格挡 / 带盾失败都能从动作、音效与飘字上区分。
+    if (perfectBlockedTargets.has(targetId)) kind = 'perfect-block';
     else if (partialBlockedTargets.has(targetId)) kind = 'partial-block';
+    else if (ev.shielded) kind = 'shield';
     else if (!isMainHit) kind = 'countered';
     else if (isCritical && actionKind === 'attack') kind = 'critical';
     if (kind === 'critical') addSfx(builder, at, 'combat-crit', { targetId, source: 'reaction' });
-    addReaction(builder, at, targetId, kind, { amount: ev.amount, source: 'reaction', hurtSfx: kind === 'hit' || kind === 'critical' });
+    const blockWithShield = kind === 'partial-block' && ev.shielded === true;
+    addReaction(builder, at, targetId, kind, {
+      amount: ev.amount,
+      source: 'reaction',
+      hurtSfx: kind === 'hit' || kind === 'critical',
+      ...(blockWithShield ? { text: `格挡 -${ev.amount ?? 0} · 护盾` } : {}),
+    });
+    if (blockWithShield) addShieldSubLayer(builder, at, targetId);
     markReaction(targetId, at);
   }
 
@@ -1478,6 +1789,15 @@ export function planPerformance(
   for (const ev of eventsList) {
     if (ev.type !== 'damage' || ev.cause !== 'burn' || !ev.targetId) continue;
     const at = input.kind === 'party-action' ? hitFrame + 320 + burnIdx * 140 : hitFrame + 380 + burnIdx * 140;
+    if (ev.amount !== undefined && ev.amount > 0) {
+      builder.hpOps.push({ at, targetId: ev.targetId, amount: ev.amount, kind: 'damage' });
+    }
+    for (const trigger of ev.passiveTriggers ?? []) {
+      addPassiveCue(builder, at, trigger.entryId, trigger.holderId, 'event', {
+        reason: trigger.reason,
+        element: trigger.element,
+      });
+    }
     addReaction(builder, at, ev.targetId, 'burn', { amount: ev.amount, source: 'status' });
     markReaction(ev.targetId, at);
     burnIdx += 1;
@@ -1491,16 +1811,27 @@ export function planPerformance(
     const at = revive
       ? Math.max(hitFrame + (input.kind === 'party-action' ? 160 : 320), (lastReactionAt.get(ev.targetId) ?? hitFrame) + 120)
       : hitFrame + 86 + healIdx * 46;
+    if (ev.amount !== undefined && ev.amount > 0) {
+      builder.hpOps.push({ at, targetId: ev.targetId, amount: ev.amount, kind: 'heal' });
+    }
+    for (const trigger of ev.passiveTriggers ?? []) {
+      addPassiveCue(builder, at, trigger.entryId, trigger.holderId, 'event', {
+        reason: trigger.reason,
+        element: trigger.element,
+      });
+    }
     addReaction(builder, at, ev.targetId, revive ? 'revive' : 'heal', { amount: ev.amount, source: revive ? 'status' : 'action' });
     markReaction(ev.targetId, at);
     if (!revive) healIdx += 1;
   }
 
-  // 阵亡 / 被擒
-  for (const ev of eventsList) {
+  // 阵亡 / 被擒：若目标之后还有复活/免死则跳过该次倒地（避免与复活叠播）；
+  // 若先免死复活、随后又被灼烧等击杀，则后面的 ko 事件仍需正常播放倒地。
+  for (let koIndex = 0; koIndex < eventsList.length; koIndex += 1) {
+    const ev = eventsList[koIndex]!;
     if (ev.type !== 'ko' || !ev.targetId) continue;
     const targetId = ev.targetId;
-    if (revivedTargets.has(targetId)) continue;
+    if (lastReviveIndexOf(eventsList, targetId) > koIndex) continue;
     const unit = builder.units[targetId];
     const targetTeam = teamOf(input, targetId);
     let kind: ReactionKind;
@@ -1522,6 +1853,12 @@ export function planPerformance(
         markReaction(ev.targetId, hitFrame);
       } else if (ev.infoKind === 'immune' && ev.targetId) {
         addReaction(builder, hitFrame, ev.targetId, 'immune', { text: ev.text ?? '免疫', source: 'reaction', hurtSfx: false });
+        for (const trigger of ev.passiveTriggers ?? []) {
+          addPassiveCue(builder, hitFrame, trigger.entryId, trigger.holderId, 'event', {
+            reason: trigger.reason,
+            element: trigger.element,
+          });
+        }
         markReaction(ev.targetId, hitFrame);
       } else if (ev.infoKind === 'guard-intercept' && ev.actorId) {
         addPopup(builder, hitFrame, ev.actorId, ev.text ?? '护法挡伤', 'info', { actorId: ev.actorId, source: 'info' });
@@ -1591,6 +1928,50 @@ export function planPerformance(
     addPopup(builder, hitFrame, input.actorId, text.replace(/^.*?防御失败.*$/, '防御失败'), 'miss', { source: 'action' });
   }
 
+  // 气的投影：判定回复在命中帧显示；回合结束的回气（qi-regen）延后到演出结束对齐真实状态。
+  for (const ev of eventsList) {
+    if (ev.type !== 'qi' || ev.amount === undefined || ev.amount <= 0) continue;
+    if (ev.passiveTriggers?.some((trigger) => trigger.reason === 'qi-regen')) continue;
+    builder.qiOps.push({ at: hitFrame, amount: ev.amount });
+  }
+
+  // 被动 trigger：回气（九环锡杖）发生在回合结束，排在灼烧/免死之后；每场只提示首次真实生效。
+  let qiCueIdx = 0;
+  for (const ev of eventsList) {
+    if (ev.type !== 'qi' || !(ev.passiveTriggers?.length)) continue;
+    const at = Math.max(hitFrame + 460, builder.lastImpactAt + 80) + qiCueIdx * 140;
+    let added = false;
+    for (const trigger of ev.passiveTriggers) {
+      if (
+        addPassiveCue(builder, at, trigger.entryId, trigger.holderId, 'event', {
+          reason: trigger.reason,
+          element: trigger.element,
+        })
+      ) {
+        added = true;
+      }
+    }
+    if (added) qiCueIdx += 1;
+  }
+
+  // 静态身份展示（规则数值尚未接入的装备/被动）：仅在持有者首次行动（或首次紧箍咒）时展示一次，
+  // 文案由场景给为「被动 · 名称」；不伪造已生效数值。
+  if (isPartyAction && input.actionKind !== 'flee' && input.passiveCues?.length) {
+    let staticIdx = 0;
+    for (const cue of input.passiveCues) {
+      if (cue.entryId === 'jingu-er') {
+        // 紧箍儿联动只在首次施放「紧箍儿咒 / 定心真言」时展示（即使调用方误传也不会提前/错误播出）。
+        if (!(input.actionKind === 'divine' && input.entryId === 'jinguzhou')) continue;
+      } else if (cue.holderId !== input.actorId) {
+        continue;
+      }
+      const at = hitFrame + 40 + staticIdx * 280;
+      if (addPassiveCue(builder, at, cue.entryId, cue.holderId, 'static', cue.label ? { label: cue.label } : {})) {
+        staticIdx += 1;
+      }
+    }
+  }
+
   // 收势与总时长
   const reactionRecoverEnd = finalizeReactionRecoveries(builder, hitFrame, strikeDur);
   let lastAt = builder.lastImpactAt;
@@ -1606,11 +1987,13 @@ export function planPerformance(
   plan.duration = Math.round(duration);
   plan.targetIds = [...new Set([...builder.reactions.map((r) => r.targetId), ...resolveEntryTargets(builder, entry?.target, entry, eventsList)])];
   plan.reactions = builder.reactions.sort((a, b) => a.at - b.at);
+  plan.passiveCues = builder.passiveCues.sort((a, b) => a.at - b.at);
   plan.fallback = plan.fallback || builder.fallback;
   plan.beats = dedupeSfxBeats(builder.beats.sort(compareBeats));
   plan.sfx = sfxListOf(plan.beats);
   plan.hitSfx = [...new Set(plan.beats.filter((b) => b.channel === 'sfx' && b.at === hitFrame && b.sfx).map((b) => b.sfx!))];
   plan.hitFrame = hitFrame;
+  attachSyncViews(plan, builder);
   applyModeTransform(builder, plan, { windupDur, strikeDur, recoverDur });
   // 由 buildBlueprint 重新确认 id 中的 action
   plan.action = blueprint.action;
@@ -1643,6 +2026,7 @@ export function planPhaseEvents(
       combo: 0,
       events,
       units: input.units,
+      snapshot: input.snapshot,
     },
     units: input.units,
     beats: [],
@@ -1652,16 +2036,48 @@ export function planPhaseEvents(
     otherRecoverEnd: 0,
     reactionMotionLast: new Map(),
     actorTeam: 'enemy',
+    hpOps: [],
+    qiOps: [],
+    seenPassives: new Set(input.triggeredPassives ?? []),
+    passiveCues: [],
   };
-  const revivedTargets = new Set(events.filter((e) => e.type === 'heal' && e.revive && e.targetId).map((e) => e.targetId!));
   let idx = 0;
   for (const ev of events) {
     if (ev.type === 'damage' && ev.cause === 'burn' && ev.targetId) {
-      addReaction(builder, 90 + idx * 150, ev.targetId, 'burn', { amount: ev.amount, source: 'status' });
+      const at = 90 + idx * 150;
+      if (ev.amount !== undefined && ev.amount > 0) {
+        builder.hpOps.push({ at, targetId: ev.targetId, amount: ev.amount, kind: 'damage' });
+      }
+      for (const trigger of ev.passiveTriggers ?? []) {
+        addPassiveCue(builder, at, trigger.entryId, trigger.holderId, 'event', {
+          reason: trigger.reason,
+          element: trigger.element,
+        });
+      }
+      addReaction(builder, at, ev.targetId, 'burn', { amount: ev.amount, source: 'status' });
       idx += 1;
     } else if (ev.type === 'heal' && ev.targetId) {
       const revive = Boolean(ev.revive || ev.deathSave);
-      addReaction(builder, 90 + idx * 150, ev.targetId, revive ? 'revive' : 'heal', { amount: ev.amount, source: 'status' });
+      const at = 90 + idx * 150;
+      if (ev.amount !== undefined && ev.amount > 0) {
+        builder.hpOps.push({ at, targetId: ev.targetId, amount: ev.amount, kind: 'heal' });
+      }
+      for (const trigger of ev.passiveTriggers ?? []) {
+        addPassiveCue(builder, at, trigger.entryId, trigger.holderId, 'event', {
+          reason: trigger.reason,
+          element: trigger.element,
+        });
+      }
+      addReaction(builder, at, ev.targetId, revive ? 'revive' : 'heal', { amount: ev.amount, source: 'status' });
+      idx += 1;
+    } else if (ev.type === 'qi' && ev.passiveTriggers?.length) {
+      const at = 90 + idx * 150;
+      for (const trigger of ev.passiveTriggers) {
+        addPassiveCue(builder, at, trigger.entryId, trigger.holderId, 'event', {
+          reason: trigger.reason,
+          element: trigger.element,
+        });
+      }
       idx += 1;
     } else if (ev.type === 'status' && !ev.skillName && (ev.targetId || ev.actorId)) {
       // 回合阶段/行动让位时的定身、封禁：事件可能只有 actorId（自身无法行动）。
@@ -1676,24 +2092,28 @@ export function planPhaseEvents(
       idx += 1;
     }
   }
-  for (const ev of events) {
-    if (ev.type !== 'ko' || !ev.targetId || revivedTargets.has(ev.targetId)) continue;
+  for (let koIndex = 0; koIndex < events.length; koIndex += 1) {
+    const ev = events[koIndex]!;
+    if (ev.type !== 'ko' || !ev.targetId) continue;
+    if (lastReviveIndexOf(events, ev.targetId) > koIndex) continue;
     const unit = input.units[ev.targetId];
     const kind: ReactionKind = unit?.team === 'enemy' ? 'ko-enemy' : unit?.isCore ? 'captured' : 'ko-party';
     addReaction(builder, 220 + idx * 100, ev.targetId, kind, { source: 'reaction', hurtSfx: false });
     idx += 1;
   }
-  if (builder.reactions.length === 0) return null;
+  if (builder.reactions.length === 0 && builder.passiveCues.length === 0) return null;
   const end = finalizeReactionRecoveries(builder, 90, 120);
   builder.lastImpactAt = Math.max(builder.lastImpactAt, 90);
   plan.duration = Math.round(Math.max(end, builder.lastImpactAt + 260));
   plan.targetIds = [...new Set(builder.reactions.map((r) => r.targetId))];
   plan.reactions = builder.reactions.sort((a, b) => a.at - b.at);
+  plan.passiveCues = builder.passiveCues.sort((a, b) => a.at - b.at);
   plan.fallback = builder.fallback;
   plan.beats = dedupeSfxBeats(builder.beats.sort(compareBeats));
   plan.sfx = sfxListOf(plan.beats);
   plan.hitFrame = 90;
   plan.hitSfx = [...new Set(plan.beats.filter((b) => b.channel === 'sfx' && b.at === 90 && b.sfx).map((b) => b.sfx!))];
+  attachSyncViews(plan, builder);
   applyModeTransform(builder, plan, { windupDur: 90, strikeDur: 120, recoverDur: 120 });
   plan.kind = 'phase-events';
   plan.action = 'phase-events';
@@ -1734,6 +2154,10 @@ export function planBossEntrance(
     otherRecoverEnd: 0,
     reactionMotionLast: new Map(),
     actorTeam: 'enemy',
+    hpOps: [],
+    qiOps: [],
+    seenPassives: new Set(),
+    passiveCues: [],
   };
   const motionId = def.motion ?? view?.cast.motion ?? 'fallback';
   const motion = resolveMotion(catalog, motionId);
@@ -1795,6 +2219,10 @@ export function planEndSequence(
     otherRecoverEnd: 0,
     reactionMotionLast: new Map(),
     actorTeam: 'party',
+    hpOps: [],
+    qiOps: [],
+    seenPassives: new Set(),
+    passiveCues: [],
   };
   const party = Object.values(units).filter((u) => u.team === 'party');
   if (input.outcome === 'victory') {
@@ -1978,6 +2406,15 @@ export function validateAnimConfig(config: unknown, fail: FailFn, knownSfx?: Rea
   const low = raw.degrade?.lowEnd;
   if (!isObj(low) || !isNum(low.maxParticles) || low.maxParticles < 0 || !isObj(low.thresholds)) {
     fail('anims.degrade.lowEnd 非法');
+  }
+  if (!isNum(low.durationScale) || low.durationScale <= 0 || low.durationScale > 1) {
+    fail('anims.degrade.lowEnd.durationScale 必须为 (0,1]');
+  }
+  if (typeof low.camera !== 'boolean' || typeof low.afterimages !== 'boolean') {
+    fail('anims.degrade.lowEnd.camera/afterimages 必须为布尔值');
+  }
+  if (!isNum(low.ambientFactor) || low.ambientFactor < 0 || low.ambientFactor > 1) {
+    fail('anims.degrade.lowEnd.ambientFactor 必须为 [0,1]');
   }
   if (!Array.isArray(raw.comboTiers) || raw.comboTiers.length < 4) fail('anims.comboTiers 至少 4 档');
   const tiers = (raw.comboTiers ?? []) as ComboTierDef[];

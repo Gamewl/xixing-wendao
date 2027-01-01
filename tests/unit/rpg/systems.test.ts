@@ -295,6 +295,86 @@ describe('四大体系：装备被动与免死/识破', () => {
   });
 });
 
+describe('被动 loadout 与来源归因（仅元数据）', () => {
+  it('prepareParty 返回完整 13 条 loadout（entryId/holderId/group）', () => {
+    const prepared = prepareParty(partyUnitsForNan(17, 1));
+    expect(prepared.passiveLoadout).toHaveLength(13);
+    expect(
+      prepared.passiveLoadout.map((entry) => `${entry.entryId}|${entry.holderId}|${entry.group}`),
+    ).toEqual([
+      'jiuhuan-xizhang|tang-sanzang|equipment',
+      'jinlan-jiasha|tang-sanzang|equipment',
+      'jingubang|sun-wukong|equipment',
+      'suozi-huangjinjia|sun-wukong|equipment',
+      'fengchi-zijinguan|sun-wukong|equipment',
+      'ousi-buyunlv|sun-wukong|equipment',
+      'jingu-er|sun-wukong|equipment',
+      'dingfeng-dan|sun-wukong|equipment',
+      'jindou-yun|sun-wukong|divine',
+      'bihuo-bishui|sun-wukong|divine',
+      'huoyan-jinjing|sun-wukong|divine',
+      'jiuchi-dingpa|zhu-bajie|equipment',
+      'xiangyao-baozhang|sha-wujing|equipment',
+    ]);
+    expect(new Set(prepared.passiveLoadout.map((entry) => entry.entryId)).size).toBe(13);
+    // 候选目录不应进入 loadout
+    expect(prepareParty(partyUnitsForNan(17, 1), candidateCatalogs()).passiveLoadout).toHaveLength(0);
+  });
+
+  it('passiveSources 按持有人记录 elementReduce/immuneTo/comboDamagePct/qiRegenPct 等来源', () => {
+    const prepared = prepareParty(partyUnitsForNan(17, 1));
+    const wukong = prepared.passiveSources['sun-wukong']!;
+    expect(wukong.atkFlat).toEqual([{ entryId: 'jingubang', value: 10 }]);
+    expect(wukong.defFlat).toEqual([{ entryId: 'suozi-huangjinjia', value: 8 }]);
+    expect(wukong.hpPct).toEqual([{ entryId: 'fengchi-zijinguan', value: 0.12 }]);
+    expect(wukong.hitFlat).toEqual([{ entryId: 'ousi-buyunlv', value: 3 }]);
+    expect(wukong.comboDamagePct).toEqual([{ entryId: 'jingubang', value: 0.15 }]);
+    expect(wukong.ignoreDefPct).toEqual([]);
+    expect(wukong.dmgVsDemonPct).toEqual([]);
+    expect(wukong.qiRegenPct).toEqual([]);
+    expect(wukong.elementReduce).toEqual({
+      fire: [{ entryId: 'bihuo-bishui', value: 0.5 }],
+      water: [{ entryId: 'bihuo-bishui', value: 0.5 }],
+    });
+    expect(wukong.immuneTo).toEqual({ wind: ['dingfeng-dan'] });
+    expect(wukong.firstStrike).toBe('jindou-yun');
+    expect(wukong.seeThrough).toBe('huoyan-jinjing');
+    expect(wukong.bindJinguzhou).toBe('jingu-er');
+    expect(wukong.deathSave).toBeUndefined();
+
+    const tang = prepared.passiveSources['tang-sanzang']!;
+    expect(tang.qiRegenPct).toEqual([{ entryId: 'jiuhuan-xizhang', value: 0.1 }]);
+    expect(tang.deathSave).toBe('jinlan-jiasha');
+    expect(tang.elementReduce).toEqual({});
+    expect(tang.immuneTo).toEqual({});
+
+    expect(prepared.passiveSources['zhu-bajie']!.ignoreDefPct).toEqual([{ entryId: 'jiuchi-dingpa', value: 0.15 }]);
+    expect(prepared.passiveSources['sha-wujing']!.dmgVsDemonPct).toEqual([{ entryId: 'xiangyao-baozhang', value: 0.15 }]);
+
+    const bailongma = prepared.passiveSources['bailongma']!;
+    expect(bailongma).toBeTruthy();
+    expect(bailongma.atkFlat).toEqual([]);
+    expect(bailongma.elementReduce).toEqual({});
+    expect(bailongma.immuneTo).toEqual({});
+
+    // 候选目录：每个 prepared 单位仍返回来源映射，但全部为空
+    const candidate = prepareParty(partyUnitsForNan(17, 1), candidateCatalogs());
+    expect(Object.keys(candidate.passiveSources).sort()).toEqual([
+      'bailongma',
+      'sha-wujing',
+      'sun-wukong',
+      'tang-sanzang',
+      'zhu-bajie',
+    ]);
+    for (const sources of Object.values(candidate.passiveSources)) {
+      expect(sources.comboDamagePct).toEqual([]);
+      expect(sources.elementReduce).toEqual({});
+      expect(sources.immuneTo).toEqual({});
+      expect(sources.deathSave).toBeUndefined();
+    }
+  });
+});
+
 describe('四大体系：战斗状态交互（守护/反击/规避/减伤）', () => {
   it('护法挡伤：攻击转移到守护者', () => {
     const s = battle({ rng: () => 0 });

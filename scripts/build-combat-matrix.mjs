@@ -70,7 +70,7 @@ const EXPECTED_ENEMY_TARGETS = {
   双翅席卷: ['enemy', 'all-enemies'],
   九口擒人: ['enemy', 'all-enemies'],
 };
-const REACTION_ALIASES = new Set(['hurt', 'guard', 'dodge', 'down', 'death', 'revive', 'cast']);
+const REACTION_ALIASES = new Set(['hurt', 'guard', 'dodge', 'down', 'death', 'revive', 'cast', 'victory', 'attack', 'defend']);
 const POPUP_KINDS = ['damage', 'heal', 'crit', 'miss', 'block', 'perfect', 'dodge', 'shield', 'revive', 'status'];
 const CAMERA_KEYS = ['hit', 'crit', 'boss', 'guard'];
 const REACTION_MEANING = {
@@ -1220,7 +1220,7 @@ function main() {
     if (!isNum(w.duration)) return '—';
     let text = `${w.duration}ms`;
     if (isInt(entry.hits) && entry.hits > 1) {
-      text += `<br>源配置 hits=${entry.hits}（现行引擎按单段结算）`;
+      text += `<br>表现配置 hits=${entry.hits}（预留语义；现行引擎按单段结算）`;
     }
     return text;
   };
@@ -1272,7 +1272,7 @@ function main() {
     '> - 生成：`node scripts/build-combat-matrix.mjs`；仅校验：`node scripts/build-combat-matrix.mjs --check`（退出码 0=全部通过，1=缺失/引用/唯一性错误）。',
     `> - 配置版本：anims v${a.version} · combat_presentation v${cp.version} · enemy_presentation v${ep.version}；实效枚举：FX_SHAPES ${SHAPES.length} 种、motion ${Object.keys(motions).length} 个、anims.fx ${animsFxCount} 个、combat_presentation.fx ${cpFxCount} 个、ReactionKind ${REACTIONS.length} 种、场景主题 ${THEMES.length} 个。`,
     '> - 命中帧：我方 active 条目 = `entry.windup.duration`；我方普攻/角色动作 = `anims.motions[motion].windup.duration`。',
-    '> - 配置口径说明：`target=all-enemies`、`hits>1` 等来自四体系/敌方源配置语义；截至 V2.3.0，战斗引擎实际按单体、单段结算，运行时不会产生多目标/多段伤害或对应多目标反应（见 docs/19 §5.4）。',
+    '> - 配置口径说明：`target=all-enemies`、`hits>1` 仅存在于 `combat_presentation.enemySkills` 表现配置（按语义预留）；`enemies.json` 的敌方技能没有结构化 `target`/`hits` 字段（描述文字只含“群伤/三连/多段”意图）。截至 V2.3.0，战斗引擎实际按单体、单段结算，运行时不会产生多目标/多段伤害或对应多目标反应（见 docs/19 §5.4）。',
     '> - 音效顺序：`windupSfx`（前摇）→ `sfx`（命中/主体）→ 目标反应；`reactions[kind].sfx2` 见 §7。运行时时间轴另会自动叠加：命中/暴击等伤害类反应叠阵营受击音 `combat2-hurt-ally` / `combat2-hurt-enemy`，敌方技能爆发帧叠 `combat2-boss-ult`（animator `extraHitSfx`）。',
     '> - 章节导航：§1 覆盖总览 · §2 我方 5 人动作 · §3 81 难敌人 · §4 四体系 41 条 · §5 敌方技能 · §6 Boss 入场 · §7 受击/状态反应 · §8 场景主题 · §9 音效素材 · §10 覆盖结论。',
     ''
@@ -1475,6 +1475,7 @@ function main() {
   }
   push(table(['id', '名称', 'group', '类型', '元素', '目标', 'windup / 触发', 'burst', '命中帧', 'recover', '状态 → 反应（目标）', '备注'], entryRows), '');
   push(`> 说明：共 ${entryRows.length} 行 = active ${activeCount} + passive ${passiveCount}（技能 9、法宝 9、神通 10、装备/道具 13）。所有 active 条目均有 windup/burst/recover；windup ${allRange(allActiveDurations.windup)}、recover ${allRange(allActiveDurations.recover)}，均在规范 160–260ms 内；intensity ${allRange(allActiveDurations.intensity, '')}，在 1.0–1.8 内；burst.sfx 为唯一 \`sig-<entryId>\`，burst.fx 为专属 preset，不在其它条目/Boss 间共用。`, '');
+  push('> 被动 trigger 运行时口径（V2.3 定稿）：13 条均已接入运行时播放（每场首次触发/展示一次，label/fx/sfx 来自 `combat_presentation.entries.<id>.trigger`）。其中 5 条由真实规则事件 `CombatEvent.passiveTriggers` 驱动：避火避水（元素减伤）、定风免疫（元素免疫）、神珍显威（连对加成）、九环聚气（回合回气）、袈裟免死（免死复活）；7 条装备/被动仅作「被动 · 名称」身份展示（觔斗云、火眼金睛、九齿钉钯、降妖宝杖、锁子黄金甲、凤翅紫金冠、藕丝步云履——对应数值机制尚未接入规则，不宣称生效）；紧箍儿在首次施放「紧箍儿咒 / 定心真言」时联动展示。', '');
 
   // §5 敌方技能
   push('## 5. 敌方技能矩阵（11 条）', '');
@@ -1499,7 +1500,7 @@ function main() {
     ]);
   }
   push(table(['技能名', 'slug', '施放者（关号）', '元素', '目标', 'hits', 'windup', 'burst', '命中帧', 'recover', '状态 → 反应（目标）', '备注'], enemyRows), '');
-  push('> 说明：敌方技能 `target`/`hits` 按敌方源配置语义登记：`enemy` = 打向我方单体、`all-enemies` = 源配置指向我方全体、`hits>1` = 源配置多段；控制类（`stun`/`seal`）统一 `target=enemy`。**截至 V2.3.0，战斗引擎实际为单体、单段结算**（见 docs/19 §5.4），矩阵列不代表运行时会产生群体/多段伤害。`windup.sfx` 统一 `combat2-enemy-cast`，`burst.sfx` 为唯一 `sig-enemy-<slug>`。源配置 `status: "sealed"` 映射到反应 `seal`（`anims.reactions.seal`）。', '');
+  push('> 说明：敌方技能 `target`/`hits` 是 `combat_presentation.enemySkills` 的表现配置预留语义（`enemy` = 打向我方单体、`all-enemies` = 指向我方全体、`hits>1` = 多段预留）；`enemies.json` 无这些结构化字段。控制类（`stun`/`seal`）统一 `target=enemy`。**截至 V2.3.0，战斗引擎实际为单体、单段结算**（见 docs/19 §5.4），矩阵列不代表运行时会产生群体/多段伤害。`windup.sfx` 统一 `combat2-enemy-cast`，`burst.sfx` 为唯一 `sig-enemy-<slug>`。源配置 `status: "sealed"` 映射到反应 `seal`（`anims.reactions.seal`）。', '');
 
   // §6 Boss 入场
   push('## 6. Boss 入场演出与招牌技能（12 条）', '');
@@ -1550,7 +1551,7 @@ function main() {
     ];
   });
   push(table(['#', 'ReactionKind', '语义', 'motion', 'fx', 'fx2', 'sfx', 'sfx2', 'camera', 'flash', 'popup', 'duration'], reactionRows), '');
-  push('> 说明：`motion` 可为动作别名（`hurt`/`guard`/`dodge`/`down`/`death`/`revive`/`cast`，由场景映射到角色对应动作）或 `anims.motions` 显式 motion id；`sfx2` 为第二层音效（如命中冲击 + 暴击音）；`flash` 为闪白/染色，`popup` 为飘字类型（`damage|heal|crit|miss|block|perfect|dodge|shield|revive|status`）。`hit`/`critical` 等伤害类反应还会叠加阵营受击音（`combat2-hurt-ally` / `combat2-hurt-enemy`）；阵亡类使用 `combat2-death-ally` / `combat2-death-enemy`。', '');
+  push('> 说明：`motion` 可为动作别名（`hurt`/`guard`/`dodge`/`down`/`death`/`revive`/`cast`/`victory`/`attack`/`defend`，由场景映射到角色对应动作）或 `anims.motions` 显式 motion id（如短动作 `react-heal`/`react-burn`）；`miss` 不叠加独立动作，沿攻击者挥空收招 + 落空特效/飘字表现。`sfx2` 为第二层音效（如命中冲击 + 暴击音）；`flash` 为闪白/染色，`popup` 为飘字类型（`damage|heal|crit|miss|block|perfect|dodge|shield|revive|status`）。`hit`/`critical` 等伤害类反应还会叠加阵营受击音（`combat2-hurt-ally` / `combat2-hurt-enemy`）；阵亡类使用 `combat2-death-ally` / `combat2-death-enemy`。', '');
 
   // §8 场景主题
   push('## 8. 场景主题矩阵（8 主题 × 关卡 × 环境层参数）', '');

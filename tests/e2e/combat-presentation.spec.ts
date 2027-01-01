@@ -17,8 +17,12 @@ const ANIMS = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'config/ani
   actors: {
     party: Record<string, { name: string; attacks: Record<string, { motion: string; fx: string; sfx: string }> }>;
   };
+  motions: Record<string, { windup: { duration: number }; strike: { duration: number }; recover: { duration: number } }>;
   comboTiers: { tier: number; label: string; intensity: number }[];
-  degrade: { lowEnd: { thresholds: { maxHardwareConcurrency: number; maxDeviceMemory: number; saveData: boolean } }; reducedMotion: { minHitFrame: number } };
+  degrade: {
+    lowEnd: { durationScale: number; thresholds: { maxHardwareConcurrency: number; maxDeviceMemory: number; saveData: boolean } };
+    reducedMotion: { minHitFrame: number };
+  };
 };
 const ASSET_MAP = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'config/asset_map.json'), 'utf8')) as {
   fx?: Record<string, string>;
@@ -129,6 +133,8 @@ test.describe('打斗表现体系（issue #1）', () => {
         expect(atHit.some((b) => b.channel === 'popup' && b.tone === 'damage')).toBe(true);
       }
       expect(plan.reactions.some((r) => r.kind === 'hit' || r.kind === 'critical')).toBe(true);
+      // V2.3 定稿：每个 sync beat 都带投影视图（命中帧按该时刻显示，不提前显示终态）。
+      expect(plan.beats.filter((b) => b.channel === 'sync').every((b) => Boolean(b.view))).toBe(true);
       expect(plan.hitFrame).toBeGreaterThan(0);
       expect(plan.duration).toBeGreaterThan(plan.hitFrame);
       if (tier === 4) {
@@ -157,6 +163,14 @@ test.describe('打斗表现体系（issue #1）', () => {
     for (const id of ['combat2-whoosh', 'combat2-hit', 'combat2-hurt-enemy', 'combat-combo', 'combat-crit']) {
       expect(snap.combat!.sfxLog, `sfxLog 缺少 ${id}`).toContain(id);
     }
+    // V2.3 定稿：音效预加载先于时间轴；实际播放 trace 无 lazy 排队/迟到补播。
+    expect(snap.combat!.sfxTrace.length).toBeGreaterThan(0);
+    // 界面点击音（ui-*）不属于战斗演出；战斗音效一律在时间轴开始前预加载，不应出现懒加载排队。
+    const combatTrace = snap.combat!.sfxTrace.filter((entry) => !entry.id.startsWith('ui-'));
+    expect(combatTrace.length).toBeGreaterThan(0);
+    expect(combatTrace.every((entry) => entry.lazy === false), '不应出现懒加载排队音效').toBe(true);
+    const playedTrace = snap.combat!.sfxTrace.filter((entry) => entry.status === 'played');
+    expect(playedTrace.some((entry) => entry.id === 'atk-tang-t1' && entry.lateMs !== null && entry.lateMs < 150)).toBe(true);
     // 命中帧日志（最近 4 次普攻均记录招式签名音）
     const attackMarkers = snap.combat!.hitMarkers.slice(-4);
     expect(attackMarkers).toHaveLength(4);
@@ -187,6 +201,8 @@ test.describe('打斗表现体系（issue #1）', () => {
     expect(plan.beats.some((b) => b.channel === 'fx')).toBe(true);
     expect(plan.beats.some((b) => b.channel === 'camera' && b.camera === 'boss')).toBe(true);
     expect(plan.duration).toBeGreaterThan(400);
+    expect(snap.combat!.rosterEntrance.done).toBe(true);
+    expect(snap.combat!.bossEntrance.startedAt).not.toBeNull();
     await saveScreenshot(page, testInfo, '21-boss-entrance-honghai');
     await waitForPresentationIdle(page);
     await page.waitForTimeout(200);
@@ -198,6 +214,18 @@ test.describe('打斗表现体系（issue #1）', () => {
     expect(snap.combat!.fxAssetsUsed).toContain('fx-boss-entrance-honghai');
     expect(snap.combat!.lastFxAsset).toBe('fx-boss-entrance-honghai');
     expect(snap.combat!.lastFxAssetMirrored).toBe(true);
+    // V2.3 定稿：Boss 入场演出等待角色入场 tween 完成后再开始（特效不早于入场完成），入场后落位/透明度正确。
+    const entranceDoneAt = snap.combat!.rosterEntrance.doneAt;
+    expect(entranceDoneAt).not.toBeNull();
+    expect(snap.combat!.bossEntrance.startedAt!).toBeGreaterThanOrEqual(entranceDoneAt!);
+    expect(snap.combat!.lastFxTriggeredAt).not.toBeNull();
+    expect(snap.combat!.lastFxTriggeredAt!).toBeGreaterThanOrEqual(entranceDoneAt!);
+    const enemyCount = snap.combat!.enemies.length;
+    snap.combat!.enemies.forEach((enemy, index) => {
+      const baseX = 960 - ((enemyCount - 1) * 156) / 2 + index * 156;
+      expect(Math.abs((enemy.x ?? 0) - baseX), `敌人 ${index} 入场后 x 应回到站位`).toBeLessThan(1);
+      expect(enemy.alpha ?? 0, `敌人 ${index} 入场后应完全显现`).toBeGreaterThan(0.99);
+    });
     expectNoErrors(collector);
   });
 
@@ -300,10 +328,14 @@ test.describe('打斗表现体系（issue #1）', () => {
     let snap = await snapshot(page);
     expect(snap.combat?.reducedMotion).toBe(false);
     expect(snap.buttons['motion-toggle']?.label).toBe('减弱动效');
+    expect(snap.combat!.ambient.tweens).toBeGreaterThan(0);
+    expect(snap.combat!.ambient.paused).toBe(0);
     await clickButton(page, snap.buttons['motion-toggle']!, 200);
     snap = await snapshot(page);
     expect(snap.combat?.reducedMotion).toBe(true);
     expect(snap.buttons['motion-toggle']?.label).toBe('减弱动效 · 开');
+    // 减弱动效开启：已在运行的背景推近/雾带/金尘循环全部暂停。
+    expect(snap.combat!.ambient.paused).toBe(snap.combat!.ambient.tweens);
     const stored = await page.evaluate((key) => window.localStorage.getItem(key), FX_SETTINGS_KEY);
     expect(stored).toBeTruthy();
     expect(JSON.parse(stored!).reducedMotion).toBe(true);
@@ -346,6 +378,11 @@ test.describe('打斗表现体系（issue #1）', () => {
     await page.waitForTimeout(plan.hitFrame + 30);
     await saveScreenshot(page, testInfo, '23-reduced-motion');
     await waitForPresentationIdle(page);
+    // 关闭减弱动效：环境层 tween 恢复运行（不是永久丢失）。
+    await clickButton(page, snap.buttons['motion-toggle']!, 200);
+    snap = await snapshot(page);
+    expect(snap.combat?.reducedMotion).toBe(false);
+    expect(snap.combat!.ambient.paused).toBe(0);
     expectNoErrors(collector);
   });
 
@@ -357,7 +394,18 @@ test.describe('打斗表现体系（issue #1）', () => {
     expect(snap.combat?.reducedMotion).toBe(true);
     expect(snap.combat?.lowEnd).toBe(false);
     expect(snap.buttons['motion-toggle']?.label).toBe('减弱动效 · 开');
+    // 初始即为减弱动效：环境循环已创建但全部暂停；关闭后可恢复。
+    expect(snap.combat!.ambient.tweens).toBeGreaterThan(0);
+    expect(snap.combat!.ambient.paused).toBe(snap.combat!.ambient.tweens);
     await page.waitForFunction(() => window.__XIXING__?.getSnapshot().combat?.presentationBusy === false, null, { timeout: 8000 });
+    await clickButton(page, snap.buttons['motion-toggle']!, 220);
+    let resumed = await snapshot(page);
+    expect(resumed.combat?.reducedMotion).toBe(false);
+    expect(resumed.combat!.ambient.paused).toBe(0);
+    await clickButton(page, resumed.buttons['motion-toggle']!, 220);
+    resumed = await snapshot(page);
+    expect(resumed.combat?.reducedMotion).toBe(true);
+    expect(resumed.combat!.ambient.paused).toBe(resumed.combat!.ambient.tweens);
     expectNoErrors(collector);
   });
 
@@ -375,7 +423,7 @@ test.describe('打斗表现体系（issue #1）', () => {
     let snap = await snapshot(page);
     expect(snap.combat?.lowEnd).toBe(true);
     expect(snap.combat?.reducedMotion).toBe(false);
-    const { plan } = await performAttackCapture(page, testInfo, '24-low-end');
+    const { actorId, plan } = await performAttackCapture(page, testInfo, '24-low-end');
     expect(plan.lowEnd).toBe(true);
     expect(plan.mode).toBe('full');
     expect(plan.fallback).toBe(false);
@@ -383,8 +431,23 @@ test.describe('打斗表现体系（issue #1）', () => {
     expect(plan.beats.some((b) => b.channel === 'motion')).toBe(true);
     expect(plan.beats.some((b) => b.channel === 'fx')).toBe(true);
     expect(plan.sfx).toContain(plan.signatureSfx);
+    // V2.3 定稿：lowEnd.durationScale 实际生效（hitFrame 与动作/特效时长按 0.9 缩放）。
+    const lowScale = ANIMS.degrade.lowEnd.durationScale;
+    const lowMotion = ANIMS.motions[plan.actorMotion!]!;
+    expect(plan.hitFrame).toBe(Math.round(lowMotion.windup.duration * lowScale));
+    expect(plan.beats.find((b) => b.channel === 'motion' && b.phase === 'windup')?.duration).toBe(Math.round(lowMotion.windup.duration * lowScale));
+    expect(plan.beats.find((b) => b.channel === 'motion' && b.phase === 'strike')?.duration).toBe(Math.round(lowMotion.strike.duration * lowScale));
+    expect(actorId).toBe('tang-sanzang');
     snap = await snapshot(page);
     expect(snap.combat?.presentationBusy).toBe(false);
+    expect(snap.combat?.afterimages.spawned).toBe(0);
+    // 下一位悟空（motion 配置 afterimages>0）在低端机下仍不得生成残影；静态被动身份提示仍保留。
+    const second = await performAttackCapture(page, testInfo, '24b-low-end-wukong');
+    expect(second.actorId).toBe('sun-wukong');
+    expect(second.plan.lowEnd).toBe(true);
+    expect(second.plan.passiveCues.some((cue) => cue.entryId === 'jindou-yun' && cue.mode === 'static')).toBe(true);
+    snap = await snapshot(page);
+    expect(snap.combat?.afterimages.spawned).toBe(0);
     expectNoErrors(collector);
   });
 
@@ -396,6 +459,7 @@ test.describe('打斗表现体系（issue #1）', () => {
     await clickButton(page, snap.buttons['fast-toggle']!, 180);
     snap = await snapshot(page);
     expect(snap.combat?.fastCombat).toBe(true);
+    expect(snap.combat!.ambient.paused).toBe(snap.combat!.ambient.tweens);
     await waitForAttackReady(page);
     const before = await snapshot(page);
     const prevPlanId = before.combat!.lastPlan?.id ?? null;
@@ -427,6 +491,8 @@ test.describe('打斗表现体系（issue #1）', () => {
     expect(plan.sfx).not.toContain('combat2-whoosh');
     expect(plan.sfx).not.toContain('atk-tang-t1');
     expect(plan.hitSfx).toEqual(expect.arrayContaining(['combat2-hit', 'combat2-hurt-enemy']));
+    expect(snap.combat!.afterimages.spawned).toBe(0);
+    expect(snap.combat!.sfxTrace.filter((entry) => !entry.id.startsWith('ui-')).every((entry) => entry.lazy === false)).toBe(true);
     await saveScreenshot(page, testInfo, '25-fast-mode');
     expectNoErrors(collector);
   });

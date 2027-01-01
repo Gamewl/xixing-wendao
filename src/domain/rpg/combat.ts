@@ -1,5 +1,16 @@
 import { COMBAT_RULES } from '../../config/gameConfig';
 import type { Difficulty } from '../../data/types';
+import type { PassiveLoadoutEntry, PassiveSourceMap, PassiveTriggerRef } from './passiveTriggers';
+
+export type {
+  PassiveGroup,
+  PassiveLoadoutEntry,
+  PassiveSourceMap,
+  PassiveSourceRef,
+  PassiveTriggerOn,
+  PassiveTriggerReason,
+  PassiveTriggerRef,
+} from './passiveTriggers';
 
 /**
  * 横屏回合制战斗纯逻辑（v0.3.0）：
@@ -134,6 +145,11 @@ export interface CombatEvent {
   revive?: boolean;
   deathSave?: boolean;
   infoKind?: 'dodge' | 'guard-intercept' | 'immune' | 'skill-cast' | 'reveal' | 'other';
+  /**
+   * 被动触发归因（仅表现层使用，不参与规则/数值/事件数量的计算）：
+   * 只在对应被动确实生效的事件上出现；没有归因时保持 undefined。
+   */
+  passiveTriggers?: PassiveTriggerRef[];
 }
 
 export interface CombatState {
@@ -181,6 +197,10 @@ export interface CombatState {
   revealActive: boolean;
   /** 敌方技能表（enemyId → 技能，由 enemies 配置经审核后注入） */
   enemySkills: Record<string, EnemySkillSpec[]>;
+  /** 本场 approved 被动 loadout（由 systems.prepareParty 生成，场景注入；仅元数据） */
+  passiveLoadout: PassiveLoadoutEntry[];
+  /** holderId → 被动来源归因（由 systems.prepareParty 生成，场景注入；仅元数据） */
+  passiveSources: Record<string, PassiveSourceMap>;
 }
 
 export interface EnemySkillSpec {
@@ -269,6 +289,8 @@ export function createCombat(options: {
     seeThrough: { usesLeft: 0, maxPerBattle: 0 },
     revealActive: false,
     enemySkills: {},
+    passiveLoadout: [],
+    passiveSources: {},
   };
 }
 
@@ -324,12 +346,30 @@ export function rhythmicDamage(
   target: UnitStats,
   power = 1,
   comboMult = 1,
+  /**
+   * 可选归因出口（纯元数据）：当连对 ≥2 且 comboDamagePct 实际参与倍率时，
+   * 把对应被动来源追加进来；不传或来源为空时不产生任何副作用。
+   */
+  outPassiveTriggers?: PassiveTriggerRef[],
 ): number {
   let mult = Math.max(1, comboMult) * Math.max(0.1, power);
   if (actor) {
     const up = actor.statuses.find((s) => s.kind === 'attackUp');
     if (up) mult *= 1 + up.magnitude;
-    if (state.combo >= 2 && actor.mods.comboDamagePct > 0) mult *= 1 + actor.mods.comboDamagePct;
+    if (state.combo >= 2 && actor.mods.comboDamagePct > 0) {
+      mult *= 1 + actor.mods.comboDamagePct;
+      if (outPassiveTriggers) {
+        for (const source of state.passiveSources?.[actor.id]?.comboDamagePct ?? []) {
+          outPassiveTriggers.push({
+            entryId: source.entryId,
+            on: 'onHit',
+            holderId: actor.id,
+            reason: 'combo-bonus',
+            amount: source.value,
+          });
+        }
+      }
+    }
   }
   return Math.max(1, Math.ceil(target.maxHp * state.damagePerQuestionPct * mult));
 }
@@ -398,16 +438,50 @@ export function damageUnit(
   rawAmount: number,
   source: UnitStats | null,
   element?: string,
+  /**
+   * 调用方已确认实际生效的被动归因（如连对 comboDamagePct）；
+   * 元素减免/免疫的归因由本函数从 state.passiveSources 读取。
+   */
+  extraPassiveTriggers?: readonly PassiveTriggerRef[],
 ): void {
   if (target.hp <= 0) return;
   let raw = rawAmount;
+  const elementPassiveTriggers: PassiveTriggerRef[] = [];
   if (element) {
     if (target.mods.immuneTo.includes(element)) {
-      push(state, { type: 'info', targetId: target.id, element, infoKind: 'immune', text: `${target.name} 免疫${element === 'fire' ? '火' : element === 'water' ? '水' : '风'}系伤害` });
+      for (const entryId of state.passiveSources?.[target.id]?.immuneTo?.[element] ?? []) {
+        elementPassiveTriggers.push({
+          entryId,
+          on: 'elementReduce',
+          holderId: target.id,
+          reason: 'element-immune',
+          element,
+        });
+      }
+      push(state, {
+        type: 'info',
+        targetId: target.id,
+        element,
+        infoKind: 'immune',
+        text: `${target.name} 免疫${element === 'fire' ? '火' : element === 'water' ? '水' : '风'}系伤害`,
+        ...(elementPassiveTriggers.length > 0 ? { passiveTriggers: elementPassiveTriggers } : {}),
+      });
       return;
     }
     const reduce = target.mods.elementReduce[element] ?? 0;
-    if (reduce > 0) raw *= 1 - Math.min(1, reduce);
+    if (reduce > 0) {
+      raw *= 1 - Math.min(1, reduce);
+      for (const sourceRef of state.passiveSources?.[target.id]?.elementReduce?.[element] ?? []) {
+        elementPassiveTriggers.push({
+          entryId: sourceRef.entryId,
+          on: 'elementReduce',
+          holderId: target.id,
+          reason: 'element-reduce',
+          element,
+          amount: sourceRef.value,
+        });
+      }
+    }
   }
   const shield = target.statuses.find((s) => s.kind === 'shield');
   if (shield) raw *= 1 - Math.min(1, shield.magnitude);
@@ -416,6 +490,7 @@ export function damageUnit(
   if (target.mods.dmgTakenPct > 0) raw *= 1 - Math.min(1, target.mods.dmgTakenPct);
   const amount = Math.max(1, Math.ceil(raw));
   target.hp = Math.max(0, target.hp - amount);
+  const passiveTriggers = [...elementPassiveTriggers, ...(extraPassiveTriggers ?? [])];
   push(state, {
     type: 'damage',
     actorId: source?.id,
@@ -424,6 +499,7 @@ export function damageUnit(
     element,
     shielded: shield !== undefined,
     text: `${target.name} 受到 ${amount} 点伤害`,
+    ...(passiveTriggers.length > 0 ? { passiveTriggers } : {}),
   });
   if (target.hp === 0) push(state, { type: 'ko', targetId: target.id, text: `${target.name} 被击败` });
 }
@@ -519,8 +595,9 @@ export function resolvePartyAction(
       if (checkEnd(state)) return state;
     } else {
       const mult = comboMultiplier(combo);
-      const raw = rhythmicDamage(state, actor, enemy, 1, mult);
-      damageUnit(state, enemy, raw, actor);
+      const passiveTriggers: PassiveTriggerRef[] = [];
+      const raw = rhythmicDamage(state, actor, enemy, 1, mult, passiveTriggers);
+      damageUnit(state, enemy, raw, actor, undefined, passiveTriggers);
       if (mult >= 2) push(state, { type: 'critical', actorId: actor.id, targetId: enemy.id, text: '暴击！' });
       else push(state, { type: 'hit', actorId: actor.id, targetId: enemy.id, amount: raw });
     }
@@ -541,8 +618,9 @@ export function resolvePartyAction(
   }
   const enemy = target ?? alive(state.enemies)[0];
   if (enemy && correct) {
-    const raw = rhythmicDamage(state, actor, enemy, 1, comboMultiplier(combo));
-    damageUnit(state, enemy, raw, actor);
+    const passiveTriggers: PassiveTriggerRef[] = [];
+    const raw = rhythmicDamage(state, actor, enemy, 1, comboMultiplier(combo), passiveTriggers);
+    damageUnit(state, enemy, raw, actor, undefined, passiveTriggers);
     push(state, { type: 'hit', actorId: actor.id, targetId: enemy.id, amount: raw, text: `${actor.name} 行动奏效` });
   } else if (enemy) {
     push(state, { type: 'miss', actorId: actor.id, targetId: enemy.id, text: `${actor.name} 行动失败` });
@@ -713,8 +791,9 @@ export function applyEnemyStep(
   // 受击反击（倒打一耙）：每受击一次反击一次。
   const counterStatus = hitTarget.statuses.find((s) => s.kind === 'counter');
   if (counterStatus && hitTarget.hp > 0 && enemy.hp > 0) {
-    const counter = rhythmicDamage(state, hitTarget, enemy, counterStatus.magnitude, 1);
-    damageUnit(state, enemy, counter, hitTarget);
+    const passiveTriggers: PassiveTriggerRef[] = [];
+    const counter = rhythmicDamage(state, hitTarget, enemy, counterStatus.magnitude, 1, passiveTriggers);
+    damageUnit(state, enemy, counter, hitTarget, undefined, passiveTriggers);
     push(state, { type: 'countered', actorId: hitTarget.id, targetId: enemy.id, amount: counter, text: `${hitTarget.name} 倒打一耙` });
     if (checkEnd(state)) return state;
   }
@@ -733,7 +812,24 @@ function endEnemyTurn(state: CombatState): void {
   if (qiRegenPct > 0) {
     const gain = Math.ceil(state.maxQi * Math.min(1, qiRegenPct));
     state.qi = Math.min(state.maxQi, state.qi + gain);
-    push(state, { type: 'qi', amount: gain, text: `锡杖安禅 · 气 +${gain}` });
+    const passiveTriggers: PassiveTriggerRef[] = [];
+    for (const unit of alive(state.party)) {
+      for (const source of state.passiveSources?.[unit.id]?.qiRegenPct ?? []) {
+        passiveTriggers.push({
+          entryId: source.entryId,
+          on: 'passive',
+          holderId: unit.id,
+          reason: 'qi-regen',
+          amount: gain,
+        });
+      }
+    }
+    push(state, {
+      type: 'qi',
+      amount: gain,
+      text: `锡杖安禅 · 气 +${gain}`,
+      ...(passiveTriggers.length > 0 ? { passiveTriggers } : {}),
+    });
   }
   state.defendingIds.clear();
   state.phase = 'party';
@@ -784,6 +880,16 @@ function applyDeathSaves(state: CombatState): void {
     if (last && last.type === 'heal') {
       last.deathSave = true;
       last.cause = 'death-save';
+      last.passiveTriggers = [
+        ...(last.passiveTriggers ?? []),
+        {
+          entryId: entry.entryId,
+          on: 'deathSave',
+          holderId: unit.id,
+          reason: 'death-save',
+          ...(last.amount !== undefined ? { amount: last.amount } : {}),
+        },
+      ];
     }
   }
 }

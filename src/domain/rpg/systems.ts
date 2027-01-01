@@ -27,6 +27,22 @@ import {
   unitById,
 } from './combat';
 import type { ActionIntent, CombatState, StatusEffect, StatusKind, UnitMods, UnitStats } from './combat';
+import { createEmptyPassiveSourceMap } from './passiveTriggers';
+import type {
+  PassiveLoadoutEntry,
+  PassiveSourceMap,
+  PassiveTriggerRef,
+} from './passiveTriggers';
+
+export type {
+  PassiveGroup,
+  PassiveLoadoutEntry,
+  PassiveSourceMap,
+  PassiveSourceRef,
+  PassiveTriggerOn,
+  PassiveTriggerReason,
+  PassiveTriggerRef,
+} from './passiveTriggers';
 
 /**
  * 四大体系纯逻辑（v0.3.0）：
@@ -123,6 +139,10 @@ export interface PassiveTotals {
   hitFlat: number;
   mods: UnitMods;
   deathSave: { entryId: string; healPct: number } | null;
+  /** 该 holder 实际装备/生效的 approved 被动条目（仅元数据；不含候选） */
+  passiveLoadout: PassiveLoadoutEntry[];
+  /** 数值来源归因（与 mods 同源，仅元数据） */
+  passiveSources: PassiveSourceMap;
 }
 
 export function passiveTotalsFor(holderId: string, catalogs: SystemCatalogs = DEFAULT_CATALOGS): PassiveTotals {
@@ -133,6 +153,8 @@ export function passiveTotalsFor(holderId: string, catalogs: SystemCatalogs = DE
     hitFlat: 0,
     mods: emptyMods(),
     deathSave: null,
+    passiveLoadout: [],
+    passiveSources: createEmptyPassiveSourceMap(),
   };
   const mergePassive = (passive: EquipmentPassive | undefined, entryId: string): void => {
     if (!passive) return;
@@ -140,34 +162,80 @@ export function passiveTotalsFor(holderId: string, catalogs: SystemCatalogs = DE
     totals.defFlat += passive.defFlat ?? 0;
     totals.hpPct += passive.hpPct ?? 0;
     totals.hitFlat += passive.hitFlat ?? 0;
+    if (passive.atkFlat) totals.passiveSources.atkFlat.push({ entryId, value: passive.atkFlat });
+    if (passive.defFlat) totals.passiveSources.defFlat.push({ entryId, value: passive.defFlat });
+    if (passive.hpPct) totals.passiveSources.hpPct.push({ entryId, value: passive.hpPct });
+    if (passive.hitFlat) totals.passiveSources.hitFlat.push({ entryId, value: passive.hitFlat });
     totals.mods.ignoreDefPct = Math.min(1, totals.mods.ignoreDefPct + (passive.ignoreDefPct ?? 0));
     totals.mods.comboDamagePct += passive.comboDamagePct ?? 0;
     totals.mods.dmgVsDemonPct += passive.dmgVsDemonPct ?? 0;
     totals.mods.qiRegenPct += passive.qiRegenPct ?? 0;
+    if (passive.ignoreDefPct) totals.passiveSources.ignoreDefPct.push({ entryId, value: passive.ignoreDefPct });
+    if (passive.comboDamagePct) totals.passiveSources.comboDamagePct.push({ entryId, value: passive.comboDamagePct });
+    if (passive.dmgVsDemonPct) totals.passiveSources.dmgVsDemonPct.push({ entryId, value: passive.dmgVsDemonPct });
+    if (passive.qiRegenPct) totals.passiveSources.qiRegenPct.push({ entryId, value: passive.qiRegenPct });
     for (const element of passive.immuneTo ?? []) {
       if (!totals.mods.immuneTo.includes(element)) totals.mods.immuneTo.push(element);
+      const list = (totals.passiveSources.immuneTo[element] ??= []);
+      if (!list.includes(entryId)) list.push(entryId);
     }
     if (passive.deathSave && !totals.deathSave) {
       totals.deathSave = { entryId, healPct: passive.deathSaveHealPct ?? 0.5 };
+      totals.passiveSources.deathSave = entryId;
+    }
+    if (passive.bindJinguzhou && !totals.passiveSources.bindJinguzhou) {
+      totals.passiveSources.bindJinguzhou = entryId;
     }
   };
   for (const equipment of catalogs.equipment) {
-    if (equipment.holder === holderId && isApproved(equipment)) mergePassive(equipment.passive, equipment.id);
+    if (equipment.holder !== holderId || !isApproved(equipment)) continue;
+    if (equipment.passive) {
+      totals.passiveLoadout.push({ entryId: equipment.id, holderId, group: 'equipment' });
+    }
+    mergePassive(equipment.passive, equipment.id);
   }
   for (const art of catalogs.divineArts) {
     if (art.holder !== holderId || art.mode !== 'passive' || !isApproved(art) || !art.passive) continue;
+    totals.passiveLoadout.push({ entryId: art.id, holderId, group: 'divine' });
+    if (art.passive.firstStrike && !totals.passiveSources.firstStrike) {
+      totals.passiveSources.firstStrike = art.id;
+    }
+    if (art.passive.seeThrough && !totals.passiveSources.seeThrough) {
+      totals.passiveSources.seeThrough = art.id;
+    }
     for (const [element, reduce] of Object.entries(art.passive.elementReduce ?? {})) {
-      totals.mods.elementReduce[element] = Math.max(totals.mods.elementReduce[element] ?? 0, reduce);
+      const previous = totals.mods.elementReduce[element] ?? 0;
+      totals.mods.elementReduce[element] = Math.max(previous, reduce);
+      if (reduce <= 0) continue;
+      if (reduce > previous) {
+        totals.passiveSources.elementReduce[element] = [{ entryId: art.id, value: reduce }];
+      } else if (reduce === previous) {
+        const list = totals.passiveSources.elementReduce[element] ?? [];
+        if (!list.some((source) => source.entryId === art.id)) {
+          list.push({ entryId: art.id, value: reduce });
+          totals.passiveSources.elementReduce[element] = list;
+        }
+      }
     }
   }
   return totals;
+}
+
+export interface PreparedParty {
+  units: UnitStats[];
+  deathSaves: DeathSaveEntry[];
+  seeThrough: { usesLeft: number; maxPerBattle: number };
+  /** 本场已装备/生效的被动条目（按队伍顺序、每人装备配置顺序再神通配置顺序；仅元数据） */
+  passiveLoadout: PassiveLoadoutEntry[];
+  /** holderId → 被动来源归因（每个 prepared 单位都有条目；仅元数据） */
+  passiveSources: Record<string, PassiveSourceMap>;
 }
 
 /** 上阵准备：装备/被动神通落盘到单位属性与 mods，并收集免死与识破能力。 */
 export function prepareParty(
   units: UnitStats[],
   catalogs: SystemCatalogs = DEFAULT_CATALOGS,
-): { units: UnitStats[]; deathSaves: DeathSaveEntry[]; seeThrough: { usesLeft: number; maxPerBattle: number } } {
+): PreparedParty {
   const prepared = units.map((unit) => {
     const totals = passiveTotalsFor(unit.id, catalogs);
     const clone: UnitStats = {
@@ -186,8 +254,12 @@ export function prepareParty(
     return clone;
   });
   const deathSaves: DeathSaveEntry[] = [];
+  const passiveLoadout: PassiveLoadoutEntry[] = [];
+  const passiveSources: Record<string, PassiveSourceMap> = {};
   for (const unit of prepared) {
     const totals = passiveTotalsFor(unit.id, catalogs);
+    passiveLoadout.push(...totals.passiveLoadout);
+    passiveSources[unit.id] = totals.passiveSources;
     if (totals.deathSave) {
       deathSaves.push({ entryId: totals.deathSave.entryId, holderId: unit.id, healPct: totals.deathSave.healPct });
     }
@@ -199,7 +271,7 @@ export function prepareParty(
       seeThrough = { usesLeft: art.passive.seeThrough, maxPerBattle: art.passive.seeThrough };
     }
   }
-  return { units: prepared, deathSaves, seeThrough };
+  return { units: prepared, deathSaves, seeThrough, passiveLoadout, passiveSources };
 }
 
 /** 识破消耗（火眼金睛）：场景对「识破」类题出题前调用。 */
@@ -354,8 +426,9 @@ function applyEffect(
         if (enemy.hp <= 0) continue;
         for (let hit = 0; hit < hits; hit += 1) {
           if (enemy.hp <= 0) break;
-          const raw = rhythmicDamage(state, actor, enemy, (effect.power ?? 1) * skillBonus, 1);
-          damageUnit(state, enemy, raw, actor, effect.element);
+          const passiveTriggers: PassiveTriggerRef[] = [];
+          const raw = rhythmicDamage(state, actor, enemy, (effect.power ?? 1) * skillBonus, 1, passiveTriggers);
+          damageUnit(state, enemy, raw, actor, effect.element, passiveTriggers);
         }
       }
       break;
