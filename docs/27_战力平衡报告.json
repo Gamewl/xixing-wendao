@@ -18,7 +18,7 @@
     "minAllCorrectRounds": 2,
     "roundsOnlyOnBaseDifficulty": true
   },
-  "thresholdPolicyNote": "阈值口径（待 issue #5 确认）：回合目标只校验「基础」难度（单敌 3 回合 / 多敌 3–4 回合 / Boss 4–5 回合）；困难/地狱只校验三档难度单调（全对回合不下降、85% 胜率不上升超 5%）与 70% 胜率区间（5%–98%）；困难/地狱的全对回合高于基础属预期（如当前地狱 Boss 5 回合），不卡回合目标。已按 issue #5 评论 https://github.com/Gamewl/xixing-wendao/issues/5#issuecomment-8285029815 的现行口径（方案 A）执行，待 @Gamewl 回复确认（若回复改为 B/C 口径再按回复重标）。",
+  "thresholdPolicyNote": "阈值口径（issue #5 维护者已确认 · 方案 A · https://github.com/Gamewl/xixing-wendao/issues/5#issuecomment-8285359291）：§5.5 回合目标只作为**基础难度**的验收标准（单敌 3 回合 / 多敌 3–4 回合 / Boss 4–5 回合，全对）；困难/地狱不套用回合硬上限，只校验：① 全对回合单调（基础 ≤ 困难 ≤ 地狱）；② 85% 正确率胜率单调不升（允许 ±5 个百分点蒙特卡洛容差）；③ 三档 70% 正确率胜率均在 5%–98% 内。地狱 Boss 全对回合高于基础属预期现象（基础 Boss 4–5 回合、地狱敌人数值 ×2.0），不是缺陷；若未来地狱 Boss 超过 7 回合需回 issue #5 重新说明，不得在脚本里静默放宽。",
   "modelScope": {
     "systemsModeled": [
       "skills",

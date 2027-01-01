@@ -40,8 +40,8 @@
  *   - 建模范围（四体系）：仅「技能」体系（skills_rpg.json 9 条）与敌方技能入模；法宝（宝物）/神通/道具
  *     暂不建模（需要携带/拥有/每场次数等存档假设；P1 退出条件为「先用现有技能」）；
  *     当前技能配置无主动治疗技能（治疗类效果已实现并在出现时启用；蟠桃/人参果属道具，暂不建模）。
- *   - 阈值口径：回合目标只在「基础」难度校验，困难/地狱只校验三档单调 + 70% 胜率区间；
- *     该口径已发 issue #5 评论待确认（见 THRESHOLD_POLICY_NOTE 链接），确认后按回复回写。
+ *   - 阈值口径（issue #5 维护者已确认 · 方案 A）：回合目标只在「基础」难度校验，困难/地狱只校验
+ *     三档单调 + 70% 胜率区间；见 THRESHOLD_POLICY_NOTE 与 issue #5 评论 8285359291。
  */
 
 import fs from 'node:fs';
@@ -65,16 +65,26 @@ const TOTAL_LEVELS = 81;
 const REPORT_MD = 'docs/27_战力平衡报告.md';
 const REPORT_JSON = 'docs/27_战力平衡报告.json';
 
-// 目标阈值（issue #5 §5.5 / §10.1；最终以评审冻结为准）
-// 阈值口径（待确认）：回合目标只卡「基础」难度；困难/地狱只查三档单调 + 70% 胜率区间。
-// 已发 issue #5 评论请 @Gamewl 确认（https://github.com/Gamewl/xixing-wendao/issues/5#issuecomment-8285029815）；
-// 截至本次生成尚未收到回复，按现行口径（评论中的方案 A）执行；收到回复后按回复口径回写本文件与报告。
+// 目标阈值（issue #5 §5.5 / §10.1；阈值口径经 issue #5 维护者确认，方案 A）
+// 确认记录：https://github.com/Gamewl/xixing-wendao/issues/5#issuecomment-8285359291
+// 口径（已确认）：
+//   1) §5.5 回合目标只作为「基础」难度的验收标准：单敌 3 回合 / 多敌 3–4 回合 / Boss 4–5 回合（全对）；
+//      困难/地狱不套用回合硬上限（§9.3 难度只缩放敌人数值，基础 1.0 / 困难 1.4 / 地狱 2.0）。
+//   2) 困难/地狱逐关、三档之间校验：全对回合单调（基础 ≤ 困难 ≤ 地狱）；
+//      85% 正确率胜率单调不升（允许 ±5 个百分点蒙特卡洛容差）；
+//      三档 70% 正确率胜率均在 5%–98% 内（无必败关、无一键通关）。
+//   3) 地狱 Boss 全对 6–7 回合是该口径下的预期现象（不是缺陷）；若未来超 7 回合需回 #5 重
+//      新说明，不得在脚本里静默放宽。
+const WIN_RATE85_TOLERANCE = 0.05; // 蒙特卡洛 ±5 个百分点容差（已确认口径）
 const THRESHOLD_POLICY_NOTE =
-  '阈值口径（待 issue #5 确认）：回合目标只校验「基础」难度（单敌 3 回合 / 多敌 3–4 回合 / Boss 4–5 回合）；' +
-  '困难/地狱只校验三档难度单调（全对回合不下降、85% 胜率不上升超 5%）与 70% 胜率区间（5%–98%）；' +
-  '困难/地狱的全对回合高于基础属预期（如当前地狱 Boss 5 回合），不卡回合目标。已按 issue #5 评论 ' +
-  'https://github.com/Gamewl/xixing-wendao/issues/5#issuecomment-8285029815 的现行口径（方案 A）执行，' +
-  '待 @Gamewl 回复确认（若回复改为 B/C 口径再按回复重标）。';
+  '阈值口径（issue #5 维护者已确认 · 方案 A · ' +
+  'https://github.com/Gamewl/xixing-wendao/issues/5#issuecomment-8285359291）：' +
+  '§5.5 回合目标只作为**基础难度**的验收标准（单敌 3 回合 / 多敌 3–4 回合 / Boss 4–5 回合，全对）；' +
+  '困难/地狱不套用回合硬上限，只校验：① 全对回合单调（基础 ≤ 困难 ≤ 地狱）；' +
+  '② 85% 正确率胜率单调不升（允许 ±5 个百分点蒙特卡洛容差）；' +
+  '③ 三档 70% 正确率胜率均在 5%–98% 内。' +
+  '地狱 Boss 全对回合高于基础属预期现象（基础 Boss 4–5 回合、地狱敌人数值 ×2.0），不是缺陷；' +
+  '若未来地狱 Boss 超过 7 回合需回 issue #5 重新说明，不得在脚本里静默放宽。';
 const TARGETS = {
   normalSingleRounds: [3, 3],   // 单敌普通关：全对约 3 回合
   normalMultiRounds: [3, 4],    // 多敌普通关：全对 3–4 回合
@@ -719,8 +729,8 @@ function check(rows) {
       if (rs[i].allCorrectRounds < rs[i - 1].allCorrectRounds) {
         problems.push(`第 ${nan} 难：${DIFFICULTIES[i]} 全对 ${rs[i].allCorrectRounds} 回合 < ${DIFFICULTIES[i - 1]} ${rs[i - 1].allCorrectRounds} 回合（难度不单调）`);
       }
-      if (rs[i].winRate85 > rs[i - 1].winRate85 + 0.05) {
-        problems.push(`第 ${nan} 难：${DIFFICULTIES[i]} 85% 胜率 ${(rs[i].winRate85 * 100).toFixed(1)}% > ${DIFFICULTIES[i - 1]} ${(rs[i - 1].winRate85 * 100).toFixed(1)}%（难度不单调）`);
+      if (rs[i].winRate85 > rs[i - 1].winRate85 + WIN_RATE85_TOLERANCE) {
+        problems.push(`第 ${nan} 难：${DIFFICULTIES[i]} 85% 胜率 ${(rs[i].winRate85 * 100).toFixed(1)}% > ${DIFFICULTIES[i - 1]} ${(rs[i - 1].winRate85 * 100).toFixed(1)}%（难度不单调，容差 ${WIN_RATE85_TOLERANCE * 100}pp）`);
       }
     }
   }
@@ -757,14 +767,44 @@ function renderMarkdown(rows, summary, problems) {
   lines.push('');
   lines.push(`> ${THRESHOLD_POLICY_NOTE}`);
   lines.push('');
-  if (problems.length === 0) {
-    lines.push('校验通过：无问题。');
+  const baseProblems = problems.filter((p) => p.includes('目标'));
+  const otherProblems = problems.filter((p) => !p.includes('目标'));
+  lines.push('### 2.1 基础难度 · 回合目标校验（§5.5：单敌 3 / 多敌 3–4 / Boss 4–5，全对）');
+  lines.push('');
+  lines.push('> 回合目标**仅适用于基础难度**（维护者确认 · 方案 A）；困难/地狱不套回合硬上限。');
+  lines.push('');
+  if (baseProblems.length === 0) {
+    lines.push('基础难度回合目标：**通过**（81 关 × 全对 全部落在目标区间）。');
   } else {
-    lines.push(`**未通过：共 ${problems.length} 条。**`);
+    lines.push(`基础难度回合目标：**未通过 ${baseProblems.length} 条**`);
     lines.push('');
-    for (const p of problems.slice(0, 60)) lines.push(`- ${p}`);
-    if (problems.length > 60) lines.push(`- …（其余 ${problems.length - 60} 条见 JSON）`);
+    for (const p of baseProblems.slice(0, 60)) lines.push(`- ${p}`);
+    if (baseProblems.length > 60) lines.push(`- …（其余 ${baseProblems.length - 60} 条见 JSON）`);
   }
+  lines.push('');
+  lines.push('### 2.2 困难/地狱 · 单调与胜率区间校验');
+  lines.push('');
+  lines.push(`> ① 全对回合单调：基础 ≤ 困难 ≤ 地狱；② 85% 正确率胜率单调不升（容差 ±${Math.round(WIN_RATE85_TOLERANCE * 100)} 个百分点，300 次蒙特卡洛抽样误差，报告中注明）；③ 三档 70% 正确率胜率均在 ${Math.round(TARGETS.minWinRate70 * 100)}%–${Math.round(TARGETS.maxWinRate70 * 100)}% 内；④ 全对回合 ≥ ${TARGETS.minAllCorrectRounds}（杜绝一键通关）。`);
+  lines.push('');
+  if (otherProblems.length === 0) {
+    lines.push('困难/地狱单调与胜率区间：**通过**（81 关 × 三档 无违规）。');
+  } else {
+    lines.push(`困难/地狱单调与胜率区间：**未通过 ${otherProblems.length} 条**`);
+    lines.push('');
+    for (const p of otherProblems.slice(0, 60)) lines.push(`- ${p}`);
+    if (otherProblems.length > 60) lines.push(`- …（其余 ${otherProblems.length - 60} 条见 JSON）`);
+  }
+  lines.push('');
+  lines.push('### 2.3 口径与已知现象');
+  lines.push('');
+  lines.push('- **回合目标只适用基础难度**：§9.3 已确认难度只缩放敌人数值（基础 1.0 / 困难 1.4 / 地狱 2.0）；若三档都卡 4–5 回合，基础 Boss 必须压到 2–3 回合，反与 §5.5 冲突。');
+  const abyssBoss = rows.filter((r) => r.difficulty === '地狱' && r.kind === 'boss').map((r) => r.allCorrectRounds);
+  const abyssBossRange = `${Math.min(...abyssBoss)}–${Math.max(...abyssBoss)}`;
+  const hardBoss = rows.filter((r) => r.difficulty === '困难' && r.kind === 'boss').map((r) => r.allCorrectRounds);
+  const baseBoss = rows.filter((r) => r.difficulty === '基础' && r.kind === 'boss').map((r) => r.allCorrectRounds);
+  lines.push(`- **地狱 Boss 全对回合高于基础属预期现象，不是缺陷**：当前包 基础 Boss ${Math.min(...baseBoss)}–${Math.max(...baseBoss)} 回合 / 困难 ${Math.min(...hardBoss)}–${Math.max(...hardBoss)} / **地狱 Boss ${abyssBossRange} 回合**（维护者确认时点为 6–7；技能入模＋按基础目标重标后回落）。地狱难度来自更长回合、更高数值与更低容错，不靠纯加血拖时长。若未来调整使地狱 Boss 超过 7 回合，需回到 issue #5 重新说明，不得在脚本里静默放宽。`);
+  lines.push(`- **85% 胜率单调容差 ±${Math.round(WIN_RATE85_TOLERANCE * 100)} 个百分点**：每格 300 次蒙特卡洛抽样（二项标准差 ≤ 2.9 个百分点），容差覆盖抽样误差；严格单调要求见 2.2 的检查项。`);
+  lines.push('- 确认记录：issue #5 评论 https://github.com/Gamewl/xixing-wendao/issues/5#issuecomment-8285359291 （方案 A）。');
   lines.push('');
   lines.push('## 3. 逐关明细（81 关 × 3 难度）');
   lines.push('');
