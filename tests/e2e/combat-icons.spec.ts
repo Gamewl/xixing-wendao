@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import type { DebugCombatPlan, DebugCombatPlanBeat, DebugCombatQuestion, DebugSnapshot, Rect } from '../../src/app/debug';
+import type { DebugCombatPlan, DebugCombatPlanBeat, DebugCombatPopup, DebugCombatQuestion, DebugSnapshot, Rect } from '../../src/app/debug';
 import {
   chooseCombatOption,
   clickButton,
@@ -167,24 +167,67 @@ async function answerAndGetRunningPlan(
   page: Page,
   entryId: string,
 ): Promise<{ plan: DebugCombatPlan; snap: DebugSnapshot }> {
-  const before = await snapshot(page);
-  const q = before.combat!.question!;
-  const prevPlanId = before.combat!.lastPlan?.id ?? null;
-  const correct = q.options.find((o) => o.isCorrect)!;
-  expect(correct, '应有正确选项').toBeTruthy();
-  await clickRect(page, correct.rect, 0);
-  await page.waitForFunction(
-    (prev) => {
-      const c = window.__XIXING__?.getSnapshot().combat;
-      return Boolean(c) && c!.presentationBusy === true && Boolean(c!.lastPlan) && c!.lastPlan!.id !== prev;
-    },
-    prevPlanId,
-    { timeout: 9000 },
-  );
-  const snap = await snapshot(page);
-  expect(snap.combat!.lastPlan, '演出计划应已写入').toBeTruthy();
-  expect(snap.combat!.lastPlan!.entryId, `本次演出应为 ${entryId}`).toBe(entryId);
-  return { plan: snap.combat!.lastPlan!, snap };
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const cur = await snapshot(page);
+    const c = cur.combat!;
+    if (c.presentationBusy && c.lastPlan && c.lastPlan.entryId === entryId) {
+      return { plan: c.lastPlan, snap: cur };
+    }
+    const q = c.question;
+    expect(q, '应有判定题').toBeTruthy();
+    const prevPlanId = c.lastPlan?.id ?? null;
+    // 题卷打开有入场动画窗口；稍等后再取一次快照，保证点击坐标与可交互状态已稳定。
+    await page.waitForTimeout(attempt === 0 ? 150 : 260);
+    const settled = await snapshot(page);
+    const settledQ = settled.combat!.question;
+    if (!settledQ) continue;
+    const correct = settledQ.options.find((o) => o.isCorrect)!;
+    expect(correct, '应有正确选项').toBeTruthy();
+    await clickRect(page, correct.rect, 0);
+    try {
+      await page.waitForFunction(
+        ({ prev, id }) => {
+          const cc = window.__XIXING__?.getSnapshot().combat;
+          return (
+            Boolean(cc) &&
+            cc!.presentationBusy === true &&
+            Boolean(cc!.lastPlan) &&
+            cc!.lastPlan!.id !== prev &&
+            cc!.lastPlan!.entryId === id
+          );
+        },
+        { prev: prevPlanId, id: entryId },
+        { timeout: 4_000 },
+      );
+      const snap = await snapshot(page);
+      expect(snap.combat!.lastPlan, '演出计划应已写入').toBeTruthy();
+      expect(snap.combat!.lastPlan!.entryId, `本次演出应为 ${entryId}`).toBe(entryId);
+      return { plan: snap.combat!.lastPlan!, snap };
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error(`未能进入演出：${entryId}`);
+}
+
+/** 等待指定飘字出现（轮询快照，替代固定 sleep，避免命中帧时序差异）。 */
+async function waitPopup(
+  page: Page,
+  match: (popups: DebugCombatPopup[]) => boolean,
+  label: string,
+): Promise<DebugSnapshot> {
+  await expect
+    .poll(
+      async () => {
+        const s = await snapshot(page);
+        const popups = s.combat?.popups ?? [];
+        return match(popups);
+      },
+      { timeout: 9_000, message: `应出现飘字：${label}` },
+    )
+    .toBe(true);
+  return snapshot(page);
 }
 
 /** 等待指定附加效果提示卡可见（轮询，不固定 sleep）。 */
@@ -564,23 +607,15 @@ test.describe('V2.4.1 战斗图标与附加效果演出（E2E）', () => {
     assertQuestionBase(q, '火尖枪题卷');
     await saveScreenshot(page, testInfo, 'v241-05-question-header');
 
-    // 答对 → 先抓「命中帧后」的动作标签（带图标）+ 灼烧飘字 + 火焰 + 提示卡同框，再等提示卡稳定态。
-    const prevPlanId = snap.combat!.lastPlan?.id ?? null;
-    const correctOption = q.options.find((o) => o.isCorrect)!;
-    await clickRect(page, correctOption.rect, 0);
-    await page.waitForFunction(
-      (prev) => {
-        const c = window.__XIXING__?.getSnapshot().combat;
-        return Boolean(c) && c!.presentationBusy === true && Boolean(c!.lastPlan) && c!.lastPlan!.id !== prev;
-      },
-      prevPlanId,
-      { timeout: 9000 },
-    );
-    const running = await snapshot(page);
+    // 答对 → 轮询等到命中帧后的辅助效果飘字出现（「灼烧 12/回合」+ 主伤害），替代固定 sleep。
+    const { snap: running } = await answerAndGetRunningPlan(page, FIRE);
     expect(running.combat!.lastPlan!.entryId).toBe(FIRE);
     expect(running.combat!.lastPlan!.mode).toBe('full');
-    await page.waitForTimeout(running.combat!.lastPlan!.hitFrame + 110);
-    const popupSnap = await snapshot(page);
+    const popupSnap = await waitPopup(
+      page,
+      (popups) => popups.some((p) => p.reaction === 'burn' && p.targetId === enemyId && p.text === '灼烧 12/回合'),
+      '灼烧 12/回合',
+    );
     const burnPopupNow = popupSnap.combat!.popups.find((p) => p.reaction === 'burn' && p.targetId === enemyId);
     expect(burnPopupNow, '命中帧后应有「灼烧 12/回合」药丸').toBeTruthy();
     expect(burnPopupNow!.text).toBe('灼烧 12/回合');
@@ -681,23 +716,17 @@ test.describe('V2.4.1 战斗图标与附加效果演出（E2E）', () => {
     expect(q.headerIcon).toEqual({ kind: 'artifact', id: YINYANG, name: '阴阳二气瓶' });
     assertQuestionBase(q, '阴阳二气瓶题卷');
 
-    // 答对 → 在附加伤害命中帧（hitFrame+220）之后抓「附加火伤 -N」飘字 + 提示卡同框。
-    const prevPlanId = snap.combat!.lastPlan?.id ?? null;
-    const correctOption = q.options.find((o) => o.isCorrect)!;
-    await clickRect(page, correctOption.rect, 0);
-    await page.waitForFunction(
-      (prev) => {
-        const c = window.__XIXING__?.getSnapshot().combat;
-        return Boolean(c) && c!.presentationBusy === true && Boolean(c!.lastPlan) && c!.lastPlan!.id !== prev;
-      },
-      prevPlanId,
-      { timeout: 9000 },
-    );
-    const running = await snapshot(page);
+    // 答对 → 轮询等到附加火伤命中帧（hitFrame+220）后的「附加火伤 -N」飘字与定身药丸同框，替代固定 sleep。
+    const { snap: running } = await answerAndGetRunningPlan(page, YINYANG);
     expect(running.combat!.lastPlan!.entryId).toBe(YINYANG);
     expect(running.combat!.lastPlan!.mode).toBe('full');
-    await page.waitForTimeout(running.combat!.lastPlan!.hitFrame + 300);
-    const popupSnap = await snapshot(page);
+    const popupSnap = await waitPopup(
+      page,
+      (popups) =>
+        popups.some((p) => p.reaction === 'stun' && p.targetId === enemyId && p.text === '定身 2 回合') &&
+        popups.some((p) => p.reaction === 'hit' && p.targetId === enemyId && p.text === `附加火伤 -${expectedExtra}`),
+      `定身 2 回合 + 附加火伤 -${expectedExtra}`,
+    );
     const stunPopupNow = popupSnap.combat!.popups.find((p) => p.reaction === 'stun' && p.targetId === enemyId);
     const firePopupNow = popupSnap.combat!.popups.find((p) => p.reaction === 'hit' && p.targetId === enemyId && p.text === `附加火伤 -${expectedExtra}`);
     expect(stunPopupNow, '此刻应仍有「定身 2 回合」药丸').toBeTruthy();
@@ -795,9 +824,12 @@ test.describe('V2.4.1 战斗图标与附加效果演出（E2E）', () => {
     assertQuestionBase(q, '蟠龙拐杖题卷');
 
     // 护法飘字瞬间截图（「护法 2 回合」+ 招式名图标 + cue 同框）。
-    const { plan: guardRunningPlan } = await answerAndGetRunningPlan(page, PANLONG);
-    await page.waitForTimeout(guardRunningPlan.hitFrame + 130);
-    const popupSnap = await snapshot(page);
+    await answerAndGetRunningPlan(page, PANLONG);
+    const popupSnap = await waitPopup(
+      page,
+      (popups) => popups.some((p) => p.reaction === 'guard' && p.targetId === ACTOR && p.text === '护法 2 回合'),
+      '护法 2 回合',
+    );
     const guardPopupNow = popupSnap.combat!.popups.find((p) => p.reaction === 'guard' && p.targetId === ACTOR);
     expect(guardPopupNow, '此刻应有「护法 2 回合」药丸').toBeTruthy();
     expect(guardPopupNow!.text).toBe('护法 2 回合');

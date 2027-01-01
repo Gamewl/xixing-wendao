@@ -522,7 +522,10 @@ export function enemyHitDamage(
   return Math.max(1, Math.round(raw));
 }
 
-/** 答错遭反击：max(1, round(敌将 ATK × counterPower × (1 − r物)))（§5.3）。 */
+/**
+ * 答错遭反击：max(1, round(敌将 ATK_eff × counterPower × (1 − r物)))（§5.2 / §5.3）。
+ * 攻击方走 effectiveAtk（含 attackUp/attackDown），与敌方普攻同一口径。
+ */
 export function counterDamage(
   state: CombatState,
   enemy: UnitStats,
@@ -530,7 +533,7 @@ export function counterDamage(
 ): number {
   void state;
   const resistance = mitigation(target.def, target.level, 0);
-  return Math.max(1, Math.round(enemy.atk * COMBAT_RULES.counterPower * (1 - resistance)));
+  return Math.max(1, Math.round(effectiveAtk(enemy) * COMBAT_RULES.counterPower * (1 - resistance)));
 }
 
 function tickStatuses(units: UnitStats[], state: CombatState): void {

@@ -182,6 +182,15 @@ describe('四大体系：目录与候选语义', () => {
       skills: [{ ...skillsRpgConfig.skills[0], holder: 'unknown-hero' }],
     };
     expect(() => validateSkillsRpg(badHolder as never)).toThrow(/holder/);
+
+    // hit 残留拦截（§13.1 / §13.5）：装备 passive.hitFlat 与 party/enemies 的 hit 同样被 Boot 校验拒绝。
+    const legacyHit = {
+      version: 1,
+      equipment: [
+        { ...equipmentConfig.equipment[0], passive: { ...equipmentConfig.equipment[0].passive, hitFlat: 3 } },
+      ],
+    };
+    expect(() => validateEquipment(legacyHit as never)).toThrow(/hitFlat/);
   });
 });
 

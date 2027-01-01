@@ -569,6 +569,10 @@ export function validateEquipment(config: { version: number; equipment: Equipmen
     }
     const passive = item.passive;
     if (passive) {
+      // hit 已删除（改为 spd）：配置残留 hitFlat 必须拦截，避免静默忽略（§13.1 / §13.5）。
+      if ('hitFlat' in (passive as unknown as Record<string, unknown>)) {
+        fail(`equipment.${item.id}.passive 不应再包含 hitFlat 字段（已删除，改为 spdFlat）`);
+      }
       for (const key of ['ignoreDefPct', 'comboDamagePct', 'dmgVsDemonPct', 'qiRegenPct', 'mpRegenPct'] as const) {
         const value = passive[key];
         if (value !== undefined && (typeof value !== 'number' || value < 0 || value > 1)) {

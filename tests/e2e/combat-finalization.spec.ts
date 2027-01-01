@@ -1,12 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   clickButton,
-  clickRect,
   collectErrors,
   expectNoErrors,
   gotoCombat,
   saveScreenshot,
   snapshot,
+  startBasicAttack,
   waitForPresentationIdle,
 } from './helpers';
 import type { DebugSnapshot } from '../../src/app/debug';
@@ -25,19 +25,6 @@ async function forceFullPerformanceEnv(page: Page): Promise<void> {
   });
 }
 
-async function waitForAttackReady(page: Page): Promise<void> {
-  await page.waitForFunction(
-    () => {
-      const c = window.__XIXING__?.getSnapshot().combat;
-      if (!c || c.presentationBusy || c.question || c.result) return false;
-      return Boolean(c.actions.find((a) => a.kind === 'attack')?.enabled);
-    },
-    null,
-    { timeout: 12_000 },
-  );
-  await page.waitForTimeout(160);
-}
-
 interface StartedAttack {
   actorId: string;
   plan: Plan;
@@ -47,28 +34,7 @@ interface StartedAttack {
 
 /** 发起一次普攻并作答，等到本次演出计划正式记录（presentationBusy=true 且 lastPlan 已更新）。 */
 async function startAttack(page: Page, correct: boolean): Promise<StartedAttack> {
-  await waitForAttackReady(page);
-  const before = await snapshot(page);
-  const actorId = before.combat!.activeActorId!;
-  const prevPlanId = before.combat!.lastPlan?.id ?? null;
-  await clickButton(page, before.buttons['action-attack']!, 80);
-  await page.waitForFunction(() => window.__XIXING__?.getSnapshot().combat?.question !== null, null, { timeout: 8000 });
-  await page.waitForTimeout(70);
-  const qSnap = await snapshot(page);
-  const question = qSnap.combat!.question!;
-  const option = question.options.find((entry) => entry.isCorrect === correct);
-  expect(option, `应有${correct ? '正确' : '错误'}选项`).toBeTruthy();
-  await clickRect(page, option!.rect, 0);
-  await page.waitForFunction(
-    (prev) => {
-      const c = window.__XIXING__?.getSnapshot().combat;
-      return Boolean(c) && c!.presentationBusy === true && Boolean(c!.lastPlan) && c!.lastPlan!.id !== prev;
-    },
-    prevPlanId,
-    { timeout: 8000 },
-  );
-  const running = await snapshot(page);
-  return { actorId, before, running, plan: running.combat!.lastPlan! };
+  return startBasicAttack(page, { correct });
 }
 
 async function finishAttack(page: Page): Promise<DebugSnapshot> {

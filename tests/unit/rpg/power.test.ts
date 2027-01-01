@@ -124,20 +124,41 @@ describe('CP 公式与五人锚点（§6.1 / §6.2）', () => {
     expect(breakdown.initiative).toBe(90);
     expect(breakdown.mana).toBe(Math.round(0.3 * 100));
     expect(breakdown.total).toBe(computeCombatPower(u));
-    expect(breakdown.total).toBe(Math.round(3 * 70 + ehp + 90 + 30));
+    // 口径（PR #7 复审统一）：total = 已舍入分项之和，分项相加严格等于总分。
+    expect(breakdown.total).toBe(
+      breakdown.offense + breakdown.survival + breakdown.initiative + breakdown.mana,
+    );
+    expect(breakdown.total).toBe(210 + Math.round(ehp) + 90 + 30);
   });
 
   it('五人 CP 锚点：Lv.1 / 7 / 20 / 50（含装备/被动）', () => {
+    // 锚点按「分项之和（total = 已舍入分项之和）」口径微调：沙僧 Lv.20 665→664
+    // （分项 213+301+92+58=664）；其余 Lv.1/7/20/50 锚点不变（如悟空 Lv.4 为 507，非锚点等级）。
     const anchors: Record<string, Record<number, number>> = {
       'sun-wukong': { 1: 421, 7: 595, 20: 974, 50: 1847 },
       'zhu-bajie': { 1: 345, 7: 514, 20: 878, 50: 1716 },
       'tang-sanzang': { 1: 321, 7: 473, 20: 801, 50: 1559 },
-      'sha-wujing': { 1: 295, 7: 410, 20: 665, 50: 1246 },
+      'sha-wujing': { 1: 295, 7: 410, 20: 664, 50: 1246 },
       bailongma: { 1: 279, 7: 383, 20: 599, 50: 1107 },
     };
     for (const [id, byLevel] of Object.entries(anchors)) {
       for (const level of LEVELS) {
         expect(computeCombatPower(preparedUnit(id, level)), `${id} Lv.${level}`).toBe(byLevel[level]);
+      }
+    }
+  });
+
+  it('五人 Lv.1–50 全等级：sum(parts) === total（§10.2 分项相加等于总分）', () => {
+    for (const id of ['sun-wukong', 'zhu-bajie', 'tang-sanzang', 'sha-wujing', 'bailongma']) {
+      for (let level = 1; level <= 50; level += 1) {
+        const breakdown = combatPowerBreakdown(preparedUnit(id, level));
+        expect(
+          breakdown.offense + breakdown.survival + breakdown.initiative + breakdown.mana,
+          `${id} Lv.${level} 分项之和应等于总分`,
+        ).toBe(breakdown.total);
+        expect(computeCombatPower(preparedUnit(id, level)), `${id} Lv.${level} computeCombatPower=breakdown.total`).toBe(
+          breakdown.total,
+        );
       }
     }
   });
@@ -288,7 +309,7 @@ describe('敌方伤害/反击与唐僧诵经（§5.3 / §7.4）', () => {
     expect(resolveEnemySkillDamageType({ element: 'fire', damageType: 'physical' })).toBe('physical');
   });
 
-  it('答错反击 = max(1, round(敌将 ATK × 0.6 × (1 − r物)))；高 DEF 承受更少', () => {
+  it('答错反击 = max(1, round(敌将 ATK_eff × 0.6 × (1 − r物)))；高 DEF 承受更少', () => {
     const s = stateWith([unit()], [enemyUnit({ atk: 100 })]);
     const enemy = enemyUnit({ atk: 100 });
     const squishy = unit({ level: 7, def: 10 });
@@ -298,6 +319,23 @@ describe('敌方伤害/反击与唐僧诵经（§5.3 / §7.4）', () => {
     // 反击不再看目标最大气血
     const bigHp = unit({ level: 7, def: 10, maxHp: 5000 });
     expect(counterDamage(s, enemy, bigHp)).toBe(counterDamage(s, enemy, squishy));
+  });
+
+  it('反击使用有效攻击力 effectiveAtk：敌方 attackDown 后反击随之下降（§5.2 / §5.4）', () => {
+    const s = stateWith([unit()], [enemyUnit({ atk: 100 })]);
+    const target = unit({ level: 7, def: 10 });
+    const enemy = enemyUnit({ atk: 100 });
+    const before = counterDamage(s, enemy, target);
+    // 50% attackDown：反击与普攻同口径下降（57 → 29）
+    const debuffed = enemyUnit({ atk: 100 });
+    addStatus(debuffed, { kind: 'attackDown', turnsLeft: 2, magnitude: 0.5 });
+    const after = counterDamage(s, debuffed, target);
+    expect(after).toBeLessThan(before);
+    expect(after).toBe(Math.round(50 * 0.6 * (1 - mitigation(10, 7))));
+    // attackUp 同样生效
+    const buffed = enemyUnit({ atk: 100 });
+    addStatus(buffed, { kind: 'attackUp', turnsLeft: 1, magnitude: 0.5 });
+    expect(counterDamage(s, buffed, target)).toBe(Math.round(150 * 0.6 * (1 - mitigation(10, 7))));
   });
 
   it('唐僧基础动作诵经：0.7×MAG 法术、0 MP、不吃 ATK', () => {

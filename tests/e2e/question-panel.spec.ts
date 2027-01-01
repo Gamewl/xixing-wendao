@@ -120,9 +120,20 @@ async function waitNextReady(page: Page): Promise<DebugSnapshot> {
 async function openAttackQuestion(page: Page): Promise<DebugSnapshot> {
   const before = await waitCombatReady(page);
   expect(before.combat!.actions.find((a) => a.kind === 'attack')!.enabled, '普攻行动应可用').toBe(true);
-  await clickButton(page, before.buttons['action-attack']!, 160);
-  await page.waitForFunction(() => window.__XIXING__?.getSnapshot().combat?.question !== null, null, { timeout: 9000 });
-  await page.waitForTimeout(140);
+  let opened = false;
+  for (let attempt = 0; attempt < 4 && !opened; attempt += 1) {
+    await page.waitForTimeout(attempt === 0 ? 120 : 220);
+    const cur = await waitCombatReady(page);
+    await clickButton(page, cur.buttons['action-attack']!, 0);
+    try {
+      await page.waitForFunction(() => window.__XIXING__?.getSnapshot().combat?.question !== null, null, { timeout: 2_500 });
+      opened = true;
+    } catch {
+      // 点击落在入场/动画窗口时重试
+    }
+  }
+  expect(opened, '普攻题卷应打开').toBe(true);
+  await page.waitForTimeout(160);
   return snapshot(page);
 }
 

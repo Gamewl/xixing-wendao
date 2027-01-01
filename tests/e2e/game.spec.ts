@@ -288,11 +288,19 @@ test.describe('西行问道 v0.3.0 · 横屏回合制 E2E', () => {
 
     // 第 1 回合：4 名队员依次普攻答对（攒气：+20/+30/+40/+50 → 封顶 100）。
     for (let i = 0; i < 4; i += 1) {
-      const cur = await snapshot(page);
-      await clickButton(page, cur.buttons['action-attack']!, 200);
-      await page.waitForFunction(() => window.__XIXING__?.getSnapshot().combat?.question !== null, null, {
-        timeout: 6_000,
-      });
+      let opened = false;
+      for (let attempt = 0; attempt < 4 && !opened; attempt += 1) {
+        await page.waitForTimeout(attempt === 0 ? 120 : 220);
+        const cur = await snapshot(page);
+        await clickButton(page, cur.buttons['action-attack']!, 0);
+        try {
+          await page.waitForFunction(() => window.__XIXING__?.getSnapshot().combat?.question !== null, null, { timeout: 2_500 });
+          opened = true;
+        } catch {
+          // 题卷入场的动画窗口吞掉点击时重试
+        }
+      }
+      expect(opened, '普攻题卷应打开').toBe(true);
       await chooseCombatOption(page, true);
     }
     // 敌方回合：防守题 → 跳过

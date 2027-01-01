@@ -1309,6 +1309,7 @@ function main() {
         ['81 难敌人', 'enemies.levels 1–81 逐关 + enemy_presentation 1–81 逐关', `${enemyLevelRows}/${EXPECTED_LEVEL_COUNT} 行；种族模板 ${Object.keys(enemyArchetypes).length}/11；主题 ${themesCovered}/8`, '✅'],
         ['Boss 入场', '12 个 kind=boss 敌方', `${Object.keys(bosses).length}/12；入场 sfx 唯一 ${new Set(bossEnterSfxList).size}/12；专属 fx ${bossFxList.length}+${bossFx2List.length}`, '✅'],
         ['四体系条目', 'skills 9 + treasures 18 + divine 10 + equipment 14 = 51（active 37 / passive 14；宝物 = 17 可掉落 + 旧版照妖镜）', `${sources.length}/51；active ${activeCount}；passive ${passiveCount}`, '✅'],
+        ['属性 / CP / 资源（P1）', 'party v2 七维 + enemies base 六维；computeCombatPower 单一口径；技能 cost 气 / 道具 usesPerBattle', `§4.4 覆盖技能 ${data.skillsRpg.skills.length} + 装备/道具 ${data.equipment.equipment.length} + 宝物 ${data.treasures.treasures.length} + 神通 ${data.divineArts.divineArts.length} 条数值/资源字段`, '✅'],
         ['敌方技能', 'enemies.json 全部技能名 11 条', `${enemyMeta.length}/11；均由 Boss 关施放`, '✅'],
         ['受击 / 状态反应', 'REACTION_KINDS 29 种', `${REACTIONS.filter((k) => isRecord(reactions[k])).length}/${REACTIONS.length}`, '✅'],
         ['场景主题', 'ink / river / forest / fire / wind / gold / cloud / spirit', `${themesCovered}/8`, '✅'],
@@ -1495,7 +1496,7 @@ function main() {
   }
   push(table(['id', '名称', 'group', '类型', '元素', '目标', 'windup / 触发', 'burst', '命中帧', 'recover', '状态 → 反应（目标）', '备注'], entryRows), '');
   push(`> 说明：共 ${entryRows.length} 行 = active ${activeCount} + passive ${passiveCount}（技能 9、宝物 18、神通 10、装备/道具 14）。所有 active 条目均有 windup/burst/recover；windup ${allRange(allActiveDurations.windup)}、recover ${allRange(allActiveDurations.recover)}，均在规范 160–260ms 内；intensity ${allRange(allActiveDurations.intensity, '')}，在 1.0–1.8 内；burst.sfx 为唯一 \`sig-<entryId>\`，burst.fx 为专属 preset，不在其它条目/Boss 间共用。`, '');
-  push('> 被动 trigger 运行时口径（V2.3 定稿）：14 条均已接入运行时播放（每场首次触发/展示一次，label/fx/sfx 来自 `combat_presentation.entries.<id>.trigger`）。其中 5 条由真实规则事件 `CombatEvent.passiveTriggers` 驱动：避火避水（元素减伤）、定风免疫（元素免疫）、神珍显威（连对加成）、九环聚气（回合回气）、袈裟免死（免死复活）；7 条装备/被动仅作「被动 · 名称」身份展示（觔斗云、火眼金睛、九齿钉钯、降妖宝杖、锁子黄金甲、凤翅紫金冠、藕丝步云履——对应数值机制尚未接入规则，不宣称生效）；紧箍儿在首次施放「紧箍儿咒 / 定心真言」时联动展示。', '');
+  push('> 被动 trigger 运行时口径（V2.3 定稿 + issue #5 P1 补注）：14 条均已接入运行时播放（每场首次触发/展示一次，label/fx/sfx 来自 `combat_presentation.entries.<id>.trigger`）。其中 5 条由真实规则事件 `CombatEvent.passiveTriggers` 驱动：避火避水（元素减伤）、定风免疫（元素免疫）、神珍显威（连对加成）、九环聚气（回合回气）、袈裟免死（免死复活）；**issue #5 P1 起以下 5 条装备被动已接入规则数值**（属性/CP/伤害公式真实生效）：九齿钉钯（破防 ignoreDefPct 15%）、降妖宝杖（对妖/妖王增伤 dmgVsDemonPct 15%）、锁子黄金甲（defFlat +6）、凤翅紫金冠（hpPct +12%）、藕丝步云履（spdFlat +6，命中属性已删除）；仍为「被动 · 名称」身份展示：觔斗云（先手 firstStrike 未接线）、火眼金睛（识破题触发未接线）；紧箍儿在首次施放「紧箍儿咒 / 定心真言」时联动展示。', '');
 
   // §4.3 宝物 18 件逐条映射（V2.4 / issue #3）
   push('### 4.3 宝物 18 件逐条映射（含旧版珍藏照妖镜）', '');
@@ -1550,6 +1551,60 @@ function main() {
   push(table(['id', '名称', '稀有度', '获取口径（锚点 / 旧版）', '招式 label', '目标 / 状态 / hits', '动作与时长（windup → burst → recover）', '专属 burst.fx', '特效来源', 'fx2（符印 sigil）', '签名音', '说明'], treasureRows), '');
   const droppableRarityText = Object.entries(droppableRarityCounts).map(([rarity, n]) => `${RARITY_LABELS[rarity] ?? rarity} ${n}`).join(' / ') || '—';
   push(`> 说明：宝物 ${treasureMeta.length} 件 = ${treasureMeta.length - legacyTreasureCount} 件可掉落（${droppableRarityText}）+ ${legacyTreasureCount} 件旧版珍藏（zhaoyao-jing 照妖镜，legacy、不入掉落池，但保留表现条目、专属特效/签名音与 attackDown 效果——自 V2.4 最终修订起由未接线的 reveal 改为已实现的「敌方全体攻击下降 35%、持续 2 回合」，旧档仍可携带使用）。旧 ${treasureMeta.length - proceduralBurstNames.length} 件的专属 burst.fx 沿用 #1 已交付的独立 PNG 特效（\`asset\`=自身 ID）；**V2.4 新增 ${proceduralBurstNames.length} 件宝物的专属 burst.fx 为程序化像素特效（复用 #1 的 43 种 \`FX_SHAPES\` 程序化回退，不设 asset、不新增外部图，\`asset_map.fx\` 保持 170 项）**：${proceduralBurstNames.join('、')}。${proceduralBurstNames.length} 个新 sigil 与既有 ${allSigilCount - proceduralBurstNames.length} 个 sigil（合计 ${allSigilCount} 个）一样保持程序化（仅 glyph/配色区分）；每件宝物的 \`burst.fx\`、\`fx2\`、签名音 \`sig-<id>\` 逐条唯一；9 条新宝物条目的 windup/recover 在既有宝物 180–240ms / 200–250ms 风格上错开为 170–245ms / 190–255ms（轻刺 170/190、中段 185–225ms、重击 235–245ms、极品收势 255ms），camera/intensity 与稀有度、定位相称（凡品偏 hit、珍品/重击偏 crit、极品偏 boss、护身招架用 guard），label 与 37 条 active 条目均不重复。`, '');
+
+  // §4.4 四体系数值 / 资源字段（issue #5 P1 属性公式）
+  push('### 4.4 四体系数值 / 资源字段（issue #5 P1 属性公式）', '');
+  push('> 属性与战力口径：`config/party.json` v2 七维 `{hp,mp,atk,mag,def,mdef,spd}`（`hit` 已删除）；`config/enemies.json` 关卡 `base` 为 `{hp,atk,def,mag,mdef,spd}`（mag/mdef 缺省派生）；战力统一走 `src/domain/rpg/power.ts` `computeCombatPower`：`CP = round(3×(ATK+MAG)) + round(EHP) + SPD + round(0.3×MP)`（`total` = 已舍入分项之和；`EHP = HP×0.5×(1/(1−r物)+1/(1−r法))`，`r = min(0.75, DEF/(DEF+K(L)))`，`K(L)=120+10L`）。战斗伤害同源：`ATK/MAG × power × 连对/技能连对加成 × (1+增伤) × (1−r)`；反击 `敌 ATK_eff × 0.6 × (1−r物)`；装备/被动在 `systems.prepareParty` 叠加到面板/mods。', '');
+  const resourceSummaryRows = [
+    ['技能', C('skills_rpg.json'), data.skillsRpg.skills.length, '`cost`（共享气，1–100）；`effect{kind,power,hits,ignoreDefPct,element,status,magnitude,turns,scope}`；答错按 `skillFailQiFactor=0.2` 折耗气、不生效不遭反击；MP/冷却/前摇（issue #5 P3）暂未配置', 'P1 平衡模拟已入模（伤害/多段/破防/护盾/护法/反击/治疗）'],
+    ['宝物', C('treasures.json'), data.treasures.treasures.length, '`usesPerBattle`（每场次数）+ `effect`/`extraEffects`（战斗系统执行）；不含属性面板字段', '未入平衡模拟（需携带/拥有/次数假设）'],
+    ['神通', C('divine_arts.json'), data.divineArts.divineArts.length, '`mode` active/passive；主动 `cost`（气）+ `usesPerBattle` + `effect`；被动 `firstStrike`/`seeThrough`/`elementReduce`/', '未入平衡模拟'],
+    ['装备/道具', C('equipment.json'), data.equipment.equipment.length, '`passive` 常驻聚合（atkFlat/magFlat/defFlat/mdefFlat/spdFlat/mpFlat/hpPct/ignoreDefPct/comboDamagePct/dmgVsDemonPct/qiRegenPct/mpRegenPct/deathSave/deathSaveHealPct/immuneTo/bindJinguzhou）；`active` 道具 `usesPerBattle`', '被动已入模；主动道具未入模'],
+  ];
+  push(table(['体系', '源文件', '条目', '数值 / 资源字段（P1 现状）', '平衡模拟建模范围'], resourceSummaryRows), '');
+  push('#### 4.4.1 技能数值 / 资源字段（9 条）', '');
+  const skillFieldRows = data.skillsRpg.skills.map((s) => {
+    const e = isRecord(s.effect) ? s.effect : {};
+    return [
+      C(s.id),
+      s.name,
+      C(s.holder),
+      raw(s.cost),
+      raw(e.kind),
+      raw(e.power),
+      raw(e.hits ?? 1),
+      raw(e.ignoreDefPct ?? 0),
+      raw(e.element),
+      raw(e.status),
+      raw(e.magnitude),
+      raw(e.turns),
+      raw(e.scope),
+      isStr(s.description) ? s.description : '—',
+    ];
+  });
+  push(table(['id', '名称', 'holder', 'cost（气）', 'kind', 'power', 'hits', 'ignoreDefPct', 'element', 'status', 'magnitude', 'turns', 'scope', '说明'], skillFieldRows), '');
+  push('#### 4.4.2 装备 / 道具被动与主动字段（14 条）', '');
+  const equipmentFieldRows = data.equipment.equipment.map((item) => {
+    const passive = isRecord(item.passive) ? item.passive : {};
+    const passiveText = Object.entries(passive)
+      .map(([k, v]) => `${k}=${Array.isArray(v) ? v.join('/') : String(v)}`)
+      .join(' ') || '—';
+    const active = isRecord(item.active) ? item.active : null;
+    const activeText = active
+      ? Object.entries(active).map(([k, v]) => `${k}=${Array.isArray(v) ? v.join('/') : String(v)}`).join(' ')
+      : '—';
+    return [
+      C(item.id),
+      item.name,
+      C(item.type),
+      C(item.holder),
+      item.usesPerBattle !== undefined ? item.usesPerBattle : '—',
+      passiveText,
+      activeText,
+      isStr(item.description) ? item.description : '—',
+    ];
+  });
+  push(table(['id', '名称', 'type', 'holder', 'usesPerBattle', 'passive 字段', 'active 字段', '说明'], equipmentFieldRows), '');
 
   // §5 敌方技能
   push('## 5. 敌方技能矩阵（11 条）', '');

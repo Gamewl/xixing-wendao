@@ -55,19 +55,29 @@ export interface CombatPowerBreakdown {
   total: number;
 }
 
-/** 分项展示（修行页/详情）：分项相加后按总分四舍五入（§6.1）。 */
+/**
+ * 分项展示（修行页/详情）：§6.1 / §10.2「分项相加等于总分」。
+ * 口径（PR #7 复审统一）：先各分项四舍五入，再 total = offense + survival + initiative + mana，
+ * 保证 UI 展示的分项之和与总分严格一致（原「未舍入分项求和后再 round」在 Lv.1–50 会出现 53/250 处分项和≠总分）。
+ * 锚点表因此有少量微调（以实际计算为准）：沙僧 Lv.20 665→664、悟空 Lv.4 508→507 等；
+ * Lv.1/7/20/50 五人锚点中仅沙僧 Lv.20 受影响（其余锚点值不变）。
+ */
 export function combatPowerBreakdown(
   unit: Pick<UnitStats, 'maxHp' | 'atk' | 'mag' | 'def' | 'mdef' | 'spd' | 'maxMp' | 'level'>,
 ): CombatPowerBreakdown {
   const offenseRaw = 3 * (unit.atk + unit.mag);
   const ehp = effectiveHp(unit);
   const manaRaw = 0.3 * unit.maxMp;
+  const offense = Math.round(offenseRaw);
+  const survival = Math.round(ehp);
+  const initiative = unit.spd;
+  const mana = Math.round(manaRaw);
   return {
-    offense: Math.round(offenseRaw),
-    survival: Math.round(ehp),
-    initiative: unit.spd,
-    mana: Math.round(manaRaw),
-    total: Math.round(offenseRaw + ehp + unit.spd + manaRaw),
+    offense,
+    survival,
+    initiative,
+    mana,
+    total: offense + survival + initiative + mana,
   };
 }
 

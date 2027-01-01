@@ -180,32 +180,161 @@ export async function saveScreenshot(page: Page, testInfo: TestInfo, name: strin
 // 战斗（CombatScene）操作
 // ---------------------------------------------------------------------------
 
-/** 点击判定题中「正确/错误」的某个选项（按 isCorrect 查找），并等待题目翻篇。 */
-export async function chooseCombatOption(page: Page, correct: boolean): Promise<DebugSnapshot> {
-  const snap = await snapshot(page);
-  const question = snap.combat?.question;
-  expect(question, '应有战斗判定题').toBeTruthy();
-  const option = question!.options.find((entry) => entry.isCorrect === correct);
-  expect(option, `应有${correct ? '正确' : '错误'}选项可点`).toBeTruthy();
-  await clickRect(page, option!.rect, 180);
-  await waitQuestionResolved(page, question!.id);
-  return snapshot(page);
+/** 发起一次普攻并作答，等到演出计划开始（或 fast 模式计划更新）；点击落空/题卷入场的动画窗口自动重试。 */
+export interface StartedBasicAttack {
+  actorId: string;
+  before: DebugSnapshot;
+  running: DebugSnapshot;
+  plan: NonNullable<NonNullable<DebugSnapshot['combat']>['lastPlan']>;
 }
 
-/** 防守判定「跳过防守」（全额受击）。 */
+export async function startBasicAttack(
+  page: Page,
+  options: { correct?: boolean; fast?: boolean } = {},
+): Promise<StartedBasicAttack> {
+  const { correct = true, fast = false } = options;
+  await page.waitForFunction(
+    () => {
+      const c = window.__XIXING__?.getSnapshot().combat;
+      if (!c || c.presentationBusy || c.question || c.menu || c.result) return false;
+      if (!c.rosterEntrance?.done) return false;
+      return Boolean(c.actions.find((a) => a.kind === 'attack')?.enabled);
+    },
+    null,
+    { timeout: 12_000 },
+  );
+  await page.waitForTimeout(150);
+  const before = await snapshot(page);
+  const actorId = before.combat!.activeActorId!;
+  const prevPlanId = before.combat!.lastPlan?.id ?? null;
+
+  let questionOpen = Boolean(before.combat!.question);
+  for (let attempt = 0; attempt < 4 && !questionOpen; attempt += 1) {
+    await page.waitForTimeout(attempt === 0 ? 120 : 220);
+    const cur = await snapshot(page);
+    if (cur.combat!.question) {
+      questionOpen = true;
+      break;
+    }
+    const button = cur.buttons['action-attack'];
+    expect(button?.enabled, '攻击按钮应可用').toBe(true);
+    await clickButton(page, button!, 0);
+    try {
+      await page.waitForFunction(() => window.__XIXING__?.getSnapshot().combat?.question !== null, null, { timeout: 2_500 });
+      questionOpen = true;
+    } catch {
+      // 点击被入场/动画窗口吞掉时重试
+    }
+  }
+  expect(questionOpen, '普攻题卷应打开').toBe(true);
+
+  let running: DebugSnapshot | null = null;
+  for (let attempt = 0; attempt < 4 && !running; attempt += 1) {
+    await page.waitForTimeout(attempt === 0 ? 160 : 260);
+    const cur = await snapshot(page);
+    const c = cur.combat!;
+    if (c.lastPlan && c.lastPlan.id !== prevPlanId && (fast ? c.lastPlan.mode === 'fast' : c.presentationBusy === true)) {
+      running = cur;
+      break;
+    }
+    const question = c.question;
+    if (!question) continue;
+    const option = question.options.find((entry) => entry.isCorrect === correct);
+    expect(option, `应有${correct ? '正确' : '错误'}选项可点`).toBeTruthy();
+    await clickRect(page, option!.rect, 0);
+    try {
+      await page.waitForFunction(
+        ({ prev, fastMode }) => {
+          const cc = window.__XIXING__?.getSnapshot().combat;
+          if (!cc?.lastPlan || cc.lastPlan.id === prev) return false;
+          return fastMode ? cc.lastPlan.mode === 'fast' : cc.presentationBusy === true;
+        },
+        { prev: prevPlanId, fastMode: fast },
+        { timeout: 3_500 },
+      );
+      running = await snapshot(page);
+    } catch {
+      // 题卷入场动画期间点击未生效时重试
+    }
+  }
+  expect(running, '普攻演出应开始').toBeTruthy();
+  return { actorId, before, running: running!, plan: running!.combat!.lastPlan! };
+}
+
+/** 点击判定题中「正确/错误」的某个选项（按 isCorrect 查找），并等待题目翻篇。 */
+export async function chooseCombatOption(page: Page, correct: boolean): Promise<DebugSnapshot> {
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const snap = await snapshot(page);
+    const question = snap.combat?.question;
+    expect(question, '应有战斗判定题').toBeTruthy();
+    // 题卷打开时有入场动画窗口；稍等后重新取坐标，点击被吞时重试。
+    await page.waitForTimeout(attempt === 0 ? 140 : 280);
+    const settled = await snapshot(page);
+    const settledQuestion = settled.combat?.question;
+    if (!settledQuestion) {
+      await waitForPresentationIdle(page);
+      return snapshot(page);
+    }
+    const option = settledQuestion.options.find((entry) => entry.isCorrect === correct);
+    expect(option, `应有${correct ? '正确' : '错误'}选项可点`).toBeTruthy();
+    await clickRect(page, option!.rect, 0);
+    try {
+      await waitQuestionResolved(page, settledQuestion.id, 6_000);
+      return snapshot(page);
+    } catch (error) {
+      lastError = error;
+      const after = await snapshot(page);
+      if (after.combat?.question?.id !== settledQuestion.id) {
+        await waitForPresentationIdle(page).catch(() => undefined);
+        return snapshot(page);
+      }
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error('选项点击未能生效');
+}
+
+/** 防守判定「跳过防守」（全额受击）。题卷/按钮可能仍在入场动画，轮询到可用并重试点击。 */
 export async function skipDefense(page: Page): Promise<DebugSnapshot> {
-  const snap = await snapshot(page);
-  const question = snap.combat?.question;
-  expect(question?.kind, '当前应是防守判定题').toBe('defense');
-  const skip = snap.combat!.skipButton;
-  expect(skip?.enabled, '跳过防守按钮应可用').toBe(true);
-  await clickButton(page, skip!, 180);
-  await waitQuestionResolved(page, question!.id);
-  return snapshot(page);
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    await page.waitForFunction(
+      () => {
+        const s = window.__XIXING__?.getSnapshot();
+        return (
+          s?.combat?.presentationBusy === false &&
+          s?.combat?.question?.kind === 'defense' &&
+          s?.combat?.skipButton?.enabled === true
+        );
+      },
+      null,
+      { timeout: 12_000 },
+    );
+    await page.waitForTimeout(attempt === 0 ? 200 : 320);
+    const snap = await snapshot(page);
+    const question = snap.combat?.question;
+    expect(question?.kind, '当前应是防守判定题').toBe('defense');
+    const skip = snap.combat!.skipButton;
+    expect(skip?.enabled, '跳过防守按钮应可用').toBe(true);
+    await clickButton(page, skip!, 0);
+    try {
+      await waitQuestionResolved(page, question!.id, 6_000);
+      return snapshot(page);
+    } catch (error) {
+      lastError = error;
+      // 点击已生效（题卷已关闭/换题）但等待窗口超时：等演出空闲后返回，避免误以为题卷仍在而重等。
+      const after = await snapshot(page);
+      if (after.combat?.question?.id !== question!.id) {
+        await waitForPresentationIdle(page).catch(() => undefined);
+        return snapshot(page);
+      }
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error('跳过防守点击未能生效');
 }
 
 /** 等待当前判定题被处理（题目消失 / 换题 / 战斗结束）。 */
-async function waitQuestionResolved(page: Page, prevId: string): Promise<void> {
+async function waitQuestionResolved(page: Page, prevId: string, timeout = 12_000): Promise<void> {
   await page.waitForFunction(
     (id) => {
       const s = window.__XIXING__?.getSnapshot();
@@ -216,7 +345,7 @@ async function waitQuestionResolved(page: Page, prevId: string): Promise<void> {
       return s?.combat?.result !== null || q === null || q?.id !== id;
     },
     prevId,
-    { timeout: 12_000 },
+    { timeout },
   );
   await page.waitForTimeout(160);
 }

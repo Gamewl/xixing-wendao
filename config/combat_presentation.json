@@ -2677,7 +2677,7 @@
         "sfx": "combat2-buff",
         "label": "九环聚气"
       },
-      "note": "每回合开始全队气 +10%。"
+      "note": "唐僧法器：法强 +6；每回合全队回蓝 +8%（P1 过渡期共享气池按回气结算）。"
     },
     "suozi-huangjinjia": {
       "name": "锁子黄金甲",
@@ -2690,7 +2690,7 @@
         "sfx": "combat2-guard",
         "label": "金甲护身"
       },
-      "note": "悟空防御 +8。"
+      "note": "悟空防御 +6。"
     },
     "fengchi-zijinguan": {
       "name": "凤翅紫金冠",
@@ -2716,7 +2716,7 @@
         "sfx": "combat2-whoosh",
         "label": "步云提准"
       },
-      "note": "悟空命中 +3。"
+      "note": "悟空速度 +6（命中属性已删除）。"
     },
     "jinlan-jiasha": {
       "name": "锦襕袈裟",
