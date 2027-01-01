@@ -4,15 +4,16 @@
  *
  * 职责：
  *  - 把 dist/ 中的生产构建以 0.0.0.0 绑定到局域网，手机与电脑同 Wi-Fi 即可访问；
- *  - 提供 /test 真机测试台（v0.3.0 横屏回合制：v3 预设进度、清档、音频设置状态、真机验收清单、反馈模板）；
+ *  - 提供 /test 真机测试台（V2.4 横屏回合制：v4 预设进度与 v3 旧档预设、清档、音频设置状态、真机验收清单、反馈模板）；
  *  - 提供 /qr.png、/qr-portal.png 二维码与 /health 健康检查（保留原有全部 /health 字段）；
  *  - 对文本资源做 gzip，全部资源 no-store 便于重建后真机立即刷新；
  *  - 与正式服务（server/index.mjs）共用同一套账号 / 云存档 / 全服榜 API 与 SQLite 数据库：
  *    /api/auth/*、/api/me/*、/api/save、/api/rankings/overall、/api/rankings/level；
  *    默认数据库 server-data/xixing.sqlite（可用 --db 或环境变量 XIXING_DB_PATH 覆盖）。
  *  - 测试台 HTML 在服务启动时读取一次；修改 scripts/device-portal.html 后需重启服务。
- *  - 存档 schema 以 config/project.config.json 为准（key xixing_wendao_save_v1 / schemaVersion 3；
- *    旧 v1/v2 由游戏读取时经 v1→v2→v3 迁移链迁移，旧 10 分制评价 ÷2 折算为 1–5★）。
+ *  - 存档 schema 以 config/project.config.json 为准（key xixing_wendao_save_v1 / schemaVersion 4；
+ *    旧 v1/v2/v3 由游戏读取时经 v1→v2→v3→v4 迁移链迁移，保留进度并迁移旧 9 件宝物 + 默认前 3 件携带；
+ *    旧 10 分制评价 ÷2 折算为 1–5★）。
  *  - 音频三轨开关独立持久化于 localStorage `xixing_wendao_audio_settings_v1`，不属于存档；
  *    测试台「清档」只删存档 key，不清音频设置与清单勾选。
  *  - 测试台预设写入与存档读取口径见 docs/15_横屏回合制真机测试指南.md。
@@ -40,11 +41,11 @@ const PROJECT_CONFIG = fs.existsSync(PROJECT_CONFIG_FILE)
   ? JSON.parse(fs.readFileSync(PROJECT_CONFIG_FILE, 'utf8'))
   : {};
 const SAVE_KEY = PROJECT_CONFIG.saveKey ?? 'xixing_wendao_save_v1';
-const SAVE_SCHEMA_VERSION = PROJECT_CONFIG.saveSchemaVersion ?? 3;
+const SAVE_SCHEMA_VERSION = PROJECT_CONFIG.saveSchemaVersion ?? 4;
 const AUDIO_SETTINGS_KEY = 'xixing_wendao_audio_settings_v1';
 const GUIDE_FILE = 'docs/15_横屏回合制真机测试指南.md';
-const PORTAL_PRESET_COUNT = 6;
-const PORTAL_CHECKLIST_COUNT = 18;
+const PORTAL_PRESET_COUNT = 8;
+const PORTAL_CHECKLIST_COUNT = 22;
 
 const USAGE = `真机测试服务器
 
@@ -208,9 +209,9 @@ async function main() {
     `  真机测试台（手机）：${portalUrl}`,
     `  健康检查：          http://127.0.0.1:${port}/health`,
     `  构建时间：          ${buildTime.toLocaleString('zh-CN', { hour12: false })}  ·  Node ${process.version}`,
-    `  存档：              schemaVersion ${SAVE_SCHEMA_VERSION} · key ${SAVE_KEY}（旧 v1/v2 读取时自动迁移为 v3）`,
+    `  存档：              schemaVersion ${SAVE_SCHEMA_VERSION} · key ${SAVE_KEY}（旧 v1/v2/v3 读取时自动迁移为 v4）`,
     `  音频设置：          独立 key ${AUDIO_SETTINGS_KEY}（主菜单「音」面板；不随清档清除）`,
-    `  测试台：            ${PORTAL_PRESET_COUNT} 个 v3 预设 · ${PORTAL_CHECKLIST_COUNT} 项真机清单 · 启动时读取（修改后需重启）`,
+    `  测试台：            ${PORTAL_PRESET_COUNT} 个预设（2 个 v4 + 6 个 v3 旧档）· ${PORTAL_CHECKLIST_COUNT} 项真机清单 · 启动时读取（修改后需重启）`,
     `  账号与云存档：      已启用（SQLite：${app.dbPath}）`,
     '  账号 API：          /api/auth/register · /api/auth/login · /api/auth/session · /api/auth/logout',
     '                      /api/me · /api/me/password · /api/me/delete · /api/save',

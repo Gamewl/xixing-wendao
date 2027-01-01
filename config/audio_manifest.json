@@ -526,7 +526,7 @@
       "wav": "audio/combat/sig-jingang-zhuo.wav"
     },
     "sig-bajiao-shan": {
-      "name": "芭蕉扇",
+      "name": "芭蕉扇（铁扇公主）",
       "role": "signature",
       "wav": "audio/combat/sig-bajiao-shan.wav"
     },
@@ -564,6 +564,51 @@
       "name": "金铙",
       "role": "signature",
       "wav": "audio/combat/sig-jinnao.wav"
+    },
+    "sig-qixing-jian": {
+      "name": "七星剑",
+      "role": "signature",
+      "wav": "audio/combat/sig-qixing-jian.wav"
+    },
+    "sig-heiying-qiang": {
+      "name": "黑缨枪",
+      "role": "signature",
+      "wav": "audio/combat/sig-heiying-qiang.wav"
+    },
+    "sig-huojian-qiang": {
+      "name": "火尖枪",
+      "role": "signature",
+      "wav": "audio/combat/sig-huojian-qiang.wav"
+    },
+    "sig-jiuban-chitong-chui": {
+      "name": "九瓣赤铜锤",
+      "role": "signature",
+      "wav": "audio/combat/sig-jiuban-chitong-chui.wav"
+    },
+    "sig-panlong-guaizhang": {
+      "name": "蟠龙拐杖",
+      "role": "signature",
+      "wav": "audio/combat/sig-panlong-guaizhang.wav"
+    },
+    "sig-huntie-gun": {
+      "name": "混铁棍",
+      "role": "signature",
+      "wav": "audio/combat/sig-huntie-gun.wav"
+    },
+    "sig-yinyang-erqi-ping": {
+      "name": "阴阳二气瓶",
+      "role": "signature",
+      "wav": "audio/combat/sig-yinyang-erqi-ping.wav"
+    },
+    "sig-daoyao-chu": {
+      "name": "捣药杵",
+      "role": "signature",
+      "wav": "audio/combat/sig-daoyao-chu.wav"
+    },
+    "sig-suixin-tieguan-bing": {
+      "name": "随心铁杆兵",
+      "role": "signature",
+      "wav": "audio/combat/sig-suixin-tieguan-bing.wav"
     },
     "sig-qishier-bian": {
       "name": "七十二变",
@@ -819,6 +864,6 @@
   "combatLicense": {
     "status": "原创（程序化合成）",
     "source": "scripts/generate-combat-sfx.mjs",
-    "note": "无外部采样/无第三方版权素材"
+    "note": "无外部采样/无第三方版权素材；全部 108 条由 scripts/generate-combat-sfx.mjs 确定性程序化合成（V2.4 新增 9 件宝物签名音：七星剑/黑缨枪/火尖枪/九瓣赤铜锤/蟠龙拐杖/混铁棍/阴阳二气瓶/捣药杵/随心铁杆兵）"
   }
 }

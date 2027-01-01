@@ -2,10 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getDebugState } from '../../src/app/debug';
 import { SAVE_KEY } from '../../src/config/gameConfig';
 import {
-  createInitialSaveV3,
-  normalizeSaveV3,
-  type SaveDataV3,
+  createInitialSaveV4,
+  normalizeSaveV4,
+  type SaveDataV4,
 } from '../../src/domain/rpg/progress';
+import { defaultLegacyLoadout, legacyOwnedTreasureIds } from '../../src/domain/rpg/treasureDrop';
 import {
   ACCOUNT_MESSAGES,
   AccountError,
@@ -164,9 +165,9 @@ function clearedSave(
   exp: number,
   cleared: ClearedMap = {},
   updatedAt = '2026-01-01T00:00:00.000Z',
-): SaveDataV3 {
-  return normalizeSaveV3({
-    ...createInitialSaveV3(),
+): SaveDataV4 {
+  return normalizeSaveV4({
+    ...createInitialSaveV4(),
     exp,
     cleared,
     inventory: { lingshi: exp, jingwen: 0 },
@@ -174,11 +175,45 @@ function clearedSave(
   });
 }
 
+/** 真实目录中的旧版宝物（用于 v4 宝物夹具；前 3 件也是旧档默认 loadout）。 */
+const TEST_TREASURES = legacyOwnedTreasureIds();
+const T_A = TEST_TREASURES[0]!;
+const T_B = TEST_TREASURES[1]!;
+const T_C = TEST_TREASURES[2]!;
+
+/** 在 v4 存档上写入指定 owned/loadout（规范化后返回）。 */
+function withTreasures(
+  base: SaveDataV4,
+  owned: string[],
+  loadout: (string | null)[] = [],
+): SaveDataV4 {
+  return normalizeSaveV4({
+    ...base,
+    treasures: {
+      owned,
+      loadout: [loadout[0] ?? null, loadout[1] ?? null, loadout[2] ?? null],
+    },
+  });
+}
+
+/** 旧服务端可能返回的降级 v3 响应存档（无 treasures、schemaVersion 3）。 */
+function legacyV3ResponseSave(base: SaveDataV4): Record<string, unknown> {
+  return {
+    schemaVersion: 3,
+    exp: base.exp,
+    cleared: base.cleared,
+    bestEval: base.bestEval,
+    inventory: base.inventory,
+    finaleSeen: base.finaleSeen,
+    updatedAt: base.updatedAt,
+  };
+}
+
 function sessionPayload(
   user: AccountUser,
-  save: SaveDataV3,
+  save: SaveDataV4,
   syncedAt = SESSION_SYNCED_AT,
-): { user: AccountUser; save: SaveDataV3; revision: number; syncedAt: string } {
+): { user: AccountUser; save: SaveDataV4; revision: number; syncedAt: string } {
   return { user, save, revision: 1, syncedAt };
 }
 
@@ -279,7 +314,7 @@ async function catchAccountError(promise: Promise<unknown>): Promise<AccountErro
 async function loginSynced(
   h: ReturnType<typeof harness>,
   user: AccountUser = USER_A,
-  serverSave: SaveDataV3 = clearedSave(30, { '1': ['基础'] }),
+  serverSave: SaveDataV4 = clearedSave(30, { '1': ['基础'] }),
 ): Promise<void> {
   h.backend.on('POST', '/auth/login', () => ok(sessionPayload(user, serverSave)));
   await h.service.login({ username: user.username, password: 'password123' });
@@ -352,10 +387,10 @@ describe('AccountService · initialize 会话恢复', () => {
 
     expect(h.saveStore.activeSlotKind).toBe('account');
     expect(h.saveStore.activeUserId).toBe('u1');
-    expect(h.saveStore.loadV3()).toEqual(normalizeSaveV3(serverSave));
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(serverSave));
     expect(h.storage.map.has(SAVE_KEY)).toBe(false);
     expect(JSON.parse(h.storage.map.get(`${SAVE_KEY}:user:u1`)!)).toEqual(
-      normalizeSaveV3(serverSave),
+      normalizeSaveV4(serverSave),
     );
     expect(h.service.lastRevision).toBe(1);
     expectDebugMatches(h.service);
@@ -385,7 +420,7 @@ describe('AccountService · initialize 会话恢复', () => {
       lastSyncedAt: null,
     });
     expect(h.saveStore.activeSlotKind).toBe('guest');
-    expect(h.saveStore.loadV3()).toEqual(normalizeSaveV3(guestSave));
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(guestSave));
     // 未验证的账号缓存保持原样，既未加载也未删除。
     expect(h.storage.map.get(`${SAVE_KEY}:user:u1`)).toBe(JSON.stringify(accountCache));
     expect(h.backend.callsTo('PUT', '/save')).toHaveLength(0);
@@ -425,7 +460,7 @@ describe('AccountService · initialize 会话恢复', () => {
         lastSyncedAt: null,
       });
       expect(h.saveStore.activeSlotKind).toBe('guest');
-      expect(h.saveStore.loadV3()).toEqual(normalizeSaveV3(guestSave));
+      expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(guestSave));
       expect(h.storage.map.get(`${SAVE_KEY}:user:u1`)).toBe(JSON.stringify(accountCache));
       expect(h.backend.callsTo('PUT', '/save')).toHaveLength(0);
       expect(h.service.lastRevision).toBeNull();
@@ -484,7 +519,7 @@ describe('AccountService · initialize 会话恢复', () => {
       error: ACCOUNT_MESSAGES.syncOffline,
     });
     expect(h.saveStore.activeSlotKind).toBe('account');
-    expect(h.saveStore.loadV3()).toEqual(normalizeSaveV3(localCache));
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(localCache));
     expect(h.timers).toHaveLength(0); // retryDelays=[]：不自动重试，但保留待上传进度
   });
 
@@ -499,7 +534,7 @@ describe('AccountService · initialize 会话恢复', () => {
     const h = harness({ storage });
     h.backend.on('GET', '/auth/session', () => ok(sessionPayload(USER_A, serverSave)));
     h.backend.on('PUT', '/save', (call) => {
-      expect((call.body as { save: SaveDataV3 }).save).toEqual(normalizeSaveV3(localCache));
+      expect((call.body as { save: SaveDataV4 }).save).toEqual(normalizeSaveV4(localCache));
       return ok({ save: canonical, revision: 3, syncedAt: '2026-03-01T00:00:05.000Z' });
     });
 
@@ -523,11 +558,11 @@ describe('AccountService · initialize 会话恢复', () => {
 
     expect(h.saveStore.activeSlotKind).toBe('account');
     expect(h.saveStore.activeUserId).toBe('u1');
-    expect(h.saveStore.loadV3()).toEqual(normalizeSaveV3(canonical));
-    expect(JSON.parse(storage.map.get(`${SAVE_KEY}:user:u1`)!)).toEqual(normalizeSaveV3(canonical));
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(canonical));
+    expect(JSON.parse(storage.map.get(`${SAVE_KEY}:user:u1`)!)).toEqual(normalizeSaveV4(canonical));
     expect(h.service.lastRevision).toBe(3);
     // 游客档原样保留。
-    expect(JSON.parse(storage.map.get(SAVE_KEY)!)).toEqual(normalizeSaveV3(guestSave));
+    expect(JSON.parse(storage.map.get(SAVE_KEY)!)).toEqual(normalizeSaveV4(guestSave));
   });
 
   it('200 有缓存但 PUT 合并失败（网络）：登录仍成功、采用本地缓存为活动存档、标记 offline 并退避重试，恢复后采用 canonical', async () => {
@@ -555,7 +590,7 @@ describe('AccountService · initialize 会话恢复', () => {
     });
     expect(h.service.state.user).toEqual(USER_A);
     expect(h.saveStore.activeSlotKind).toBe('account');
-    expect(h.saveStore.loadV3()).toEqual(normalizeSaveV3(localCache));
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(localCache));
     expect(h.service.lastRevision).toBe(1); // 合并未成功时保留 Session 的 revision
     expect(h.timers).toHaveLength(1);
     expect(h.timers[0]!.ms).toBe(25);
@@ -573,8 +608,8 @@ describe('AccountService · initialize 会话恢复', () => {
       error: null,
       lastSyncedAt: '2026-03-01T00:00:09.000Z',
     });
-    expect(h.saveStore.loadV3()).toEqual(normalizeSaveV3(canonical));
-    expect(JSON.parse(storage.map.get(`${SAVE_KEY}:user:u1`)!)).toEqual(normalizeSaveV3(canonical));
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(canonical));
+    expect(JSON.parse(storage.map.get(`${SAVE_KEY}:user:u1`)!)).toEqual(normalizeSaveV4(canonical));
   });
 
   it('200 有缓存但 PUT 返回 5xx：登录成功、采用本地缓存、sync=error、serviceAvailable=false 并可重试', async () => {
@@ -594,7 +629,7 @@ describe('AccountService · initialize 会话恢复', () => {
     });
     expect(h.service.state.user).toEqual(USER_A);
     expect(h.saveStore.activeSlotKind).toBe('account');
-    expect(h.saveStore.loadV3()).toEqual(normalizeSaveV3(localCache));
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(localCache));
     expect(h.timers).toHaveLength(1);
     expect(h.timers[0]!.ms).toBe(10);
   });
@@ -661,13 +696,13 @@ describe('AccountService · 注册与登录', () => {
     expect(h.service.state.user).toEqual(normalizedUser);
     expect(h.saveStore.activeSlotKind).toBe('account');
     expect(h.saveStore.activeUserId).toBe('u1');
-    expect(h.saveStore.loadV3()).toEqual(normalizeSaveV3(serverSave));
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(serverSave));
     expect(h.backend.callsTo('PUT', '/save')).toHaveLength(0);
     // 不自动导入游客：游客档保持原样且仍被 hasGuestProgress 识别。
-    expect(JSON.parse(storage.map.get(SAVE_KEY)!)).toEqual(normalizeSaveV3(guestSave));
+    expect(JSON.parse(storage.map.get(SAVE_KEY)!)).toEqual(normalizeSaveV4(guestSave));
     expect(h.service.hasGuestProgress()).toBe(true);
     expect(JSON.parse(storage.map.get(`${SAVE_KEY}:user:u1`)!)).toEqual(
-      normalizeSaveV3(serverSave),
+      normalizeSaveV4(serverSave),
     );
     expectDebugMatches(h.service);
   });
@@ -709,7 +744,7 @@ describe('AccountService · 注册与登录', () => {
       error: null,
     });
     expect(h.saveStore.activeSlotKind).toBe('guest');
-    expect(h.saveStore.loadV3()).toEqual(normalizeSaveV3(guestSave));
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(guestSave));
     expect(storage.map.get(`${SAVE_KEY}:user:u1`)).toBe(JSON.stringify(accountCache));
 
     const invalid = await catchAccountError(
@@ -763,12 +798,12 @@ describe('AccountService · 注册与登录', () => {
     expect(h.service.state.user).toEqual(USER_B);
     expect(h.saveStore.activeSlotKind).toBe('account');
     expect(h.saveStore.activeUserId).toBe('u2');
-    expect(h.saveStore.loadV3()).toEqual(normalizeSaveV3(serverSave));
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(serverSave));
     expect(JSON.parse(storage.map.get(`${SAVE_KEY}:user:u2`)!)).toEqual(
-      normalizeSaveV3(serverSave),
+      normalizeSaveV4(serverSave),
     );
     expect(h.backend.callsTo('PUT', '/save')).toHaveLength(0);
-    expect(JSON.parse(storage.map.get(SAVE_KEY)!)).toEqual(normalizeSaveV3(guestSave));
+    expect(JSON.parse(storage.map.get(SAVE_KEY)!)).toEqual(normalizeSaveV4(guestSave));
   });
 
   it('register 失败（409 重名）：抛 AccountError 保留中文提示，仍为游客且不切换活动槽', async () => {
@@ -865,30 +900,30 @@ describe('AccountService · 账号槽保存与同步队列', () => {
     const canonicalB = clearedSave(260, { '1': ['基础', '困难', '地狱'] });
 
     // 本地保存 A → 立即入队，先落本地再上传；状态 syncing。
-    expect(h.saveStore.saveV3(saveA)).toBe(true);
-    expect(h.saveStore.loadV3()).toEqual(normalizeSaveV3(saveA));
+    expect(h.saveStore.saveV4(saveA)).toBe(true);
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(saveA));
     await waitUntil(() => putDeferred.length === 1);
     expect(h.service.state.sync).toBe('syncing');
     expect(h.service.state.error).toBeNull();
-    expect((h.backend.callsTo('PUT', '/save')[0]!.body as { save: SaveDataV3 }).save).toEqual(
-      normalizeSaveV3(saveA),
+    expect((h.backend.callsTo('PUT', '/save')[0]!.body as { save: SaveDataV4 }).save).toEqual(
+      normalizeSaveV4(saveA),
     );
 
     // 上传进行中又保存 B：最新状态优先，旧响应不得覆盖 B；串行不并发 PUT。
-    expect(h.saveStore.saveV3(saveB)).toBe(true);
+    expect(h.saveStore.saveV4(saveB)).toBe(true);
     expect(h.service.state.sync).toBe('pending');
     expect(putDeferred).toHaveLength(1);
-    expect(h.saveStore.loadV3()).toEqual(normalizeSaveV3(saveB));
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(saveB));
 
     // 旧请求返回 canonical A（与本地 B 不同）：不得覆盖本地 B，继续上传 B。
     putDeferred[0]!.resolve(
       ok({ save: canonicalA, revision: 2, syncedAt: '2026-05-01T00:00:01.000Z' }),
     );
     await waitUntil(() => putDeferred.length === 2);
-    expect(h.saveStore.loadV3()).toEqual(normalizeSaveV3(saveB));
-    expect(JSON.parse(h.storage.map.get(`${SAVE_KEY}:user:u1`)!)).toEqual(normalizeSaveV3(saveB));
-    expect((h.backend.callsTo('PUT', '/save')[1]!.body as { save: SaveDataV3 }).save).toEqual(
-      normalizeSaveV3(saveB),
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(saveB));
+    expect(JSON.parse(h.storage.map.get(`${SAVE_KEY}:user:u1`)!)).toEqual(normalizeSaveV4(saveB));
+    expect((h.backend.callsTo('PUT', '/save')[1]!.body as { save: SaveDataV4 }).save).toEqual(
+      normalizeSaveV4(saveB),
     );
     expect(h.service.state.sync).toBe('syncing');
     expect(h.service.state.lastSyncedAt).toBe('2026-05-01T00:00:01.000Z');
@@ -899,9 +934,9 @@ describe('AccountService · 账号槽保存与同步队列', () => {
       ok({ save: canonicalB, revision: 3, syncedAt: '2026-05-01T00:00:05.000Z' }),
     );
     await waitUntil(() => h.service.state.sync === 'synced');
-    expect(h.saveStore.loadV3()).toEqual(normalizeSaveV3(canonicalB));
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(canonicalB));
     expect(JSON.parse(h.storage.map.get(`${SAVE_KEY}:user:u1`)!)).toEqual(
-      normalizeSaveV3(canonicalB),
+      normalizeSaveV4(canonicalB),
     );
     expect(h.service.state).toMatchObject({
       phase: 'authenticated',
@@ -916,7 +951,7 @@ describe('AccountService · 账号槽保存与同步队列', () => {
     // canonical 回写（直接写缓存）不触发再次上传；游客档不受影响。
     await tick();
     expect(h.backend.callsTo('PUT', '/save')).toHaveLength(2);
-    expect(h.saveStore.loadGuestSaveV3()).toEqual(createInitialSaveV3());
+    expect(h.saveStore.loadGuestSaveV4()).toEqual(createInitialSaveV4());
   });
 
   it('默认退避序列 2000/5000/15000/30000 后持续 30000；网络失败 offline 后重试成功采用 canonical', async () => {
@@ -932,7 +967,7 @@ describe('AccountService · 账号槽保存与同步队列', () => {
       return ok({ save: canonical, revision: 2, syncedAt: '2026-06-01T00:00:00.000Z' });
     });
 
-    h.saveStore.saveV3(localSave);
+    h.saveStore.saveV4(localSave);
     await waitUntil(() => h.service.state.sync === 'offline');
     expect(h.service.state).toMatchObject({
       phase: 'authenticated',
@@ -941,7 +976,7 @@ describe('AccountService · 账号槽保存与同步队列', () => {
       serviceAvailable: false,
       error: ACCOUNT_MESSAGES.syncOffline,
     });
-    expect(h.saveStore.loadV3()).toEqual(normalizeSaveV3(localSave));
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(localSave));
     expect(puts).toBe(1);
     expect(h.timers.map((timer) => timer.ms)).toEqual([2000]);
 
@@ -961,9 +996,9 @@ describe('AccountService · 账号槽保存与同步队列', () => {
       error: null,
       lastSyncedAt: '2026-06-01T00:00:00.000Z',
     });
-    expect(h.saveStore.loadV3()).toEqual(normalizeSaveV3(canonical));
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(canonical));
     expect(JSON.parse(h.storage.map.get(`${SAVE_KEY}:user:u1`)!)).toEqual(
-      normalizeSaveV3(canonical),
+      normalizeSaveV4(canonical),
     );
   });
 
@@ -979,23 +1014,23 @@ describe('AccountService · 账号槽保存与同步队列', () => {
       return ok({ save: canonical, revision: 4, syncedAt: '2026-06-02T00:00:00.000Z' });
     });
 
-    h.saveStore.saveV3(clearedSave(40, { '1': ['基础'] }));
+    h.saveStore.saveV4(clearedSave(40, { '1': ['基础'] }));
     await waitUntil(() => h.service.state.sync === 'offline');
     expect(h.timers).toHaveLength(1);
     expect(h.timers[0]!.ms).toBe(10);
 
     // 新保存到达：立即上传并取消旧定时器（不等 10ms）。
     willFail = false;
-    h.saveStore.saveV3(clearedSave(60, { '1': ['基础', '困难'] }));
+    h.saveStore.saveV4(clearedSave(60, { '1': ['基础', '困难'] }));
     await waitUntil(() => h.service.state.sync === 'synced');
     expect(h.timers[0]!.cancelled).toBe(true);
     expect(puts).toBe(2);
-    expect(h.saveStore.loadV3()).toEqual(normalizeSaveV3(canonical));
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(canonical));
     expect(h.service.state.lastSyncedAt).toBe('2026-06-02T00:00:00.000Z');
 
     // flush 在待重试时立即重试（再次离线），取消等待中的定时器。
     willFail = true;
-    h.saveStore.saveV3(clearedSave(70, { '1': ['基础'] }));
+    h.saveStore.saveV4(clearedSave(70, { '1': ['基础'] }));
     await waitUntil(() => h.service.state.sync === 'offline');
     const timersBefore = h.timers.length;
     expect(h.timers[timersBefore - 1]!.ms).toBe(10);
@@ -1034,7 +1069,7 @@ describe('AccountService · 账号槽保存与同步队列', () => {
       if (willFail) throw new TypeError('Failed to fetch');
       return ok({ save: canonical, revision: 3, syncedAt: '2026-06-03T00:00:00.000Z' });
     });
-    h.saveStore.saveV3(clearedSave(60, { '1': ['基础'] }));
+    h.saveStore.saveV4(clearedSave(60, { '1': ['基础'] }));
     await waitUntil(() => h.service.state.sync === 'offline');
     expect(h.timers[0]!.ms).toBe(5000);
 
@@ -1048,7 +1083,7 @@ describe('AccountService · 账号槽保存与同步队列', () => {
     for (const listener of [...(windowListeners.get('focus') ?? [])]) listener();
     await waitUntil(() => h.service.state.sync === 'synced');
     expect(puts).toBe(3);
-    expect(h.saveStore.loadV3()).toEqual(normalizeSaveV3(canonical));
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(canonical));
     expect(h.service.state.lastSyncedAt).toBe('2026-06-03T00:00:00.000Z');
 
     h.service.dispose();
@@ -1067,7 +1102,7 @@ describe('AccountService · 账号槽保存与同步队列', () => {
       return apiError(422, 'VALIDATION_ERROR', '存档数据不合法');
     });
 
-    h.saveStore.saveV3(clearedSave(40, { '1': ['基础'] }));
+    h.saveStore.saveV4(clearedSave(40, { '1': ['基础'] }));
     await waitUntil(() => h.service.state.sync === 'offline');
     expect(h.service.state).toMatchObject({
       serviceAvailable: false,
@@ -1082,7 +1117,7 @@ describe('AccountService · 账号槽保存与同步队列', () => {
       error: ACCOUNT_MESSAGES.syncError,
     });
     // 服务器 5xx 也保留待上传进度，可继续退避重试。
-    expect(h.saveStore.loadV3()).toEqual(normalizeSaveV3(clearedSave(40, { '1': ['基础'] })));
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(clearedSave(40, { '1': ['基础'] })));
 
     mode = '422';
     fireTimer(h.timers[h.timers.length - 1]);
@@ -1106,7 +1141,7 @@ describe('AccountService · 登录过期（expired）', () => {
     const saveA = clearedSave(70, { '1': ['基础', '困难'] });
     const saveB = clearedSave(130, { '1': ['基础', '困难', '地狱'] });
 
-    h.saveStore.saveV3(saveA);
+    h.saveStore.saveV4(saveA);
     await waitUntil(() => h.service.state.phase === 'expired');
     expect(h.service.state).toMatchObject({
       phase: 'expired',
@@ -1118,22 +1153,22 @@ describe('AccountService · 登录过期（expired）', () => {
     expect(h.service.state.user).toEqual(USER_A);
     expect(h.saveStore.activeSlotKind).toBe('account');
     expect(h.saveStore.activeUserId).toBe('u1');
-    expect(h.saveStore.loadV3()).toEqual(normalizeSaveV3(saveA));
-    expect(JSON.parse(h.storage.map.get(`${SAVE_KEY}:user:u1`)!)).toEqual(normalizeSaveV3(saveA));
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(saveA));
+    expect(JSON.parse(h.storage.map.get(`${SAVE_KEY}:user:u1`)!)).toEqual(normalizeSaveV4(saveA));
     expect(h.timers).toHaveLength(0); // 401 停止重试
     expect(h.service.lastRevision).toBe(1);
     expectDebugMatches(h.service);
 
     // 过期后继续离线游玩：写入账号缓存、保持 expired、不发起 PUT、不排重试。
     const putsBefore = h.backend.callsTo('PUT', '/save').length;
-    h.saveStore.saveV3(saveB);
+    h.saveStore.saveV4(saveB);
     await tick();
     expect(h.service.state.phase).toBe('expired');
     expect(h.service.state.sync).toBe('auth-expired');
     expect(h.service.state.error).toBe(ACCOUNT_MESSAGES.authExpired);
     expect(h.backend.callsTo('PUT', '/save')).toHaveLength(putsBefore);
     expect(h.timers).toHaveLength(0);
-    expect(h.saveStore.loadV3()).toEqual(normalizeSaveV3(saveB));
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(saveB));
     await expect(h.service.flush()).resolves.toBe(false);
     expect(h.backend.callsTo('PUT', '/save')).toHaveLength(putsBefore);
 
@@ -1142,13 +1177,13 @@ describe('AccountService · 登录过期（expired）', () => {
     h.backend.on('POST', '/auth/login', () =>
       ok(sessionPayload(USER_A, clearedSave(30), '2026-07-01T00:00:00.000Z')),
     );
-    let putBody: SaveDataV3 | null = null;
+    let putBody: SaveDataV4 | null = null;
     h.backend.on('PUT', '/save', (call) => {
-      putBody = (call.body as { save: SaveDataV3 }).save;
+      putBody = (call.body as { save: SaveDataV4 }).save;
       return ok({ save: canonical, revision: 9, syncedAt: '2026-07-01T00:00:09.000Z' });
     });
     await h.service.login({ username: 'wukong', password: 'password123' });
-    expect(putBody).toEqual(normalizeSaveV3(saveB));
+    expect(putBody).toEqual(normalizeSaveV4(saveB));
     expect(h.service.state).toMatchObject({
       phase: 'authenticated',
       sync: 'synced',
@@ -1158,9 +1193,9 @@ describe('AccountService · 登录过期（expired）', () => {
     });
     expect(h.service.state.user).toEqual(USER_A);
     expect(h.saveStore.activeSlotKind).toBe('account');
-    expect(h.saveStore.loadV3()).toEqual(normalizeSaveV3(canonical));
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(canonical));
     expect(JSON.parse(h.storage.map.get(`${SAVE_KEY}:user:u1`)!)).toEqual(
-      normalizeSaveV3(canonical),
+      normalizeSaveV4(canonical),
     );
     expect(h.service.lastRevision).toBe(9);
   });
@@ -1173,7 +1208,7 @@ describe('AccountService · 登录过期（expired）', () => {
     await loginSynced(h);
     h.backend.on('PUT', '/save', () => apiError(401, 'UNAUTHENTICATED', '登录已过期'));
     const offlineSave = clearedSave(75, { '1': ['基础', '困难'] });
-    h.saveStore.saveV3(offlineSave);
+    h.saveStore.saveV4(offlineSave);
     await waitUntil(() => h.service.state.phase === 'expired');
 
     h.backend.on('POST', '/auth/logout', () => apiError(401, 'UNAUTHENTICATED', '登录已过期'));
@@ -1188,9 +1223,9 @@ describe('AccountService · 登录过期（expired）', () => {
     });
     expect(h.service.lastRevision).toBeNull();
     expect(h.saveStore.activeSlotKind).toBe('guest');
-    expect(h.saveStore.loadV3()).toEqual(normalizeSaveV3(guestSave));
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(guestSave));
     expect(JSON.parse(storage.map.get(`${SAVE_KEY}:user:u1`)!)).toEqual(
-      normalizeSaveV3(offlineSave),
+      normalizeSaveV4(offlineSave),
     );
     expect(h.backend.callsTo('POST', '/auth/logout')).toHaveLength(1);
   });
@@ -1203,7 +1238,7 @@ describe('AccountService · 登录过期（expired）', () => {
     await loginSynced(h);
     h.backend.on('PUT', '/save', () => apiError(401, 'UNAUTHENTICATED', '登录已过期'));
     const offlineSave = clearedSave(76, { '1': ['基础', '困难'] });
-    h.saveStore.saveV3(offlineSave);
+    h.saveStore.saveV4(offlineSave);
     await waitUntil(() => h.service.state.phase === 'expired');
     h.backend.on('POST', '/auth/logout', () => {
       throw new TypeError('Failed to fetch');
@@ -1212,9 +1247,9 @@ describe('AccountService · 登录过期（expired）', () => {
     await expect(h.service.logout()).resolves.toEqual({ loggedOut: true, pending: false });
     expect(h.service.state).toMatchObject({ phase: 'guest', user: null, sync: 'guest' });
     expect(h.saveStore.activeSlotKind).toBe('guest');
-    expect(h.saveStore.loadV3()).toEqual(normalizeSaveV3(guestSave));
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(guestSave));
     expect(JSON.parse(storage.map.get(`${SAVE_KEY}:user:u1`)!)).toEqual(
-      normalizeSaveV3(offlineSave),
+      normalizeSaveV4(offlineSave),
     );
   });
 });
@@ -1239,7 +1274,7 @@ describe('AccountService · 退出登录', () => {
       return noContent();
     });
     const offlineSave = clearedSave(85, { '1': ['基础', '困难'] });
-    h.saveStore.saveV3(offlineSave);
+    h.saveStore.saveV4(offlineSave);
     await waitUntil(() => h.service.state.sync === 'offline');
 
     const stateBefore = h.service.state;
@@ -1270,9 +1305,9 @@ describe('AccountService · 退出登录', () => {
     });
     expect(h.service.lastRevision).toBeNull();
     expect(h.saveStore.activeSlotKind).toBe('guest');
-    expect(h.saveStore.loadV3()).toEqual(normalizeSaveV3(guestSave));
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(guestSave));
     expect(JSON.parse(storage.map.get(`${SAVE_KEY}:user:u1`)!)).toEqual(
-      normalizeSaveV3(offlineSave),
+      normalizeSaveV4(offlineSave),
     );
     expect(h.timers.every((timer) => timer.cancelled || timer.fired)).toBe(true);
     expectDebugMatches(h.service);
@@ -1292,7 +1327,7 @@ describe('AccountService · 退出登录', () => {
       return ok({ save: canonical, revision: 4, syncedAt: '2026-08-02T00:00:00.000Z' });
     });
     h.backend.on('POST', '/auth/logout', () => noContent());
-    h.saveStore.saveV3(offlineSave);
+    h.saveStore.saveV4(offlineSave);
     await waitUntil(() => h.service.state.sync === 'offline');
     fail = false;
 
@@ -1307,10 +1342,10 @@ describe('AccountService · 退出登录', () => {
     ]);
     expect(h.service.state).toMatchObject({ phase: 'guest', user: null, sync: 'guest' });
     expect(h.saveStore.activeSlotKind).toBe('guest');
-    expect(h.saveStore.loadV3()).toEqual(normalizeSaveV3(guestSave));
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(guestSave));
     // 上传成功后的 canonical 保留在账号缓存，供下次登录继续合并。
     expect(JSON.parse(storage.map.get(`${SAVE_KEY}:user:u1`)!)).toEqual(
-      normalizeSaveV3(canonical),
+      normalizeSaveV4(canonical),
     );
   });
 
@@ -1328,7 +1363,7 @@ describe('AccountService · 退出登录', () => {
     });
     h.backend.on('POST', '/auth/logout', () => apiError(401, 'UNAUTHENTICATED', '登录已过期'));
     const offlineSave = clearedSave(87, { '1': ['基础', '困难'] });
-    h.saveStore.saveV3(offlineSave);
+    h.saveStore.saveV4(offlineSave);
     await waitUntil(() => putDeferred.length === 1);
 
     const phases: string[] = [];
@@ -1341,9 +1376,9 @@ describe('AccountService · 退出登录', () => {
     expect(h.backend.callsTo('POST', '/auth/logout')).toHaveLength(1);
     expect(h.service.state).toMatchObject({ phase: 'guest', user: null, sync: 'guest' });
     expect(h.saveStore.activeSlotKind).toBe('guest');
-    expect(h.saveStore.loadV3()).toEqual(normalizeSaveV3(guestSave));
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(guestSave));
     expect(JSON.parse(storage.map.get(`${SAVE_KEY}:user:u1`)!)).toEqual(
-      normalizeSaveV3(offlineSave),
+      normalizeSaveV4(offlineSave),
     );
   });
 
@@ -1371,9 +1406,9 @@ describe('AccountService · 退出登录', () => {
       lastSyncedAt: null,
     });
     expect(h.saveStore.activeSlotKind).toBe('guest');
-    expect(h.saveStore.loadV3()).toEqual(normalizeSaveV3(guestSave));
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(guestSave));
     expect(JSON.parse(storage.map.get(`${SAVE_KEY}:user:u1`)!)).toEqual(
-      normalizeSaveV3(serverSave),
+      normalizeSaveV4(serverSave),
     );
     // 不删账号缓存。
     expect(storage.map.has(`${SAVE_KEY}:user:u1`)).toBe(true);
@@ -1398,7 +1433,7 @@ describe('AccountService · 退出登录', () => {
       sync: 'synced',
     });
     expect(h.saveStore.activeSlotKind).toBe('account');
-    expect(h.saveStore.loadV3()).toEqual(normalizeSaveV3(serverSave));
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(serverSave));
     expect(h.backend.callsTo('POST', '/auth/logout')).toHaveLength(1);
   });
 
@@ -1413,7 +1448,7 @@ describe('AccountService · 退出登录', () => {
       apiError(503, 'SERVICE_UNAVAILABLE', '账号服务暂不可用，请稍后再试'),
     );
     const offlineSave = clearedSave(88, { '1': ['基础', '困难'] });
-    h.saveStore.saveV3(offlineSave);
+    h.saveStore.saveV4(offlineSave);
     await waitUntil(() => h.service.state.sync === 'offline');
 
     const error = await catchAccountError(h.service.logout({ force: true }));
@@ -1431,7 +1466,7 @@ describe('AccountService · 退出登录', () => {
       error: ACCOUNT_MESSAGES.syncOffline,
     });
     expect(h.saveStore.activeSlotKind).toBe('account');
-    expect(h.saveStore.loadV3()).toEqual(normalizeSaveV3(offlineSave));
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(offlineSave));
     expect(h.timers).toHaveLength(0);
 
     // 之后手动 flush 仍可成功并恢复 synced。
@@ -1459,7 +1494,7 @@ describe('AccountService · 资料、密码与删除账号', () => {
   it('updateProfile：只更新 user（采用服务器规范化值），不影响存档与同步状态；422 字段错误/网络失败抛错且保持原状态', async () => {
     const h = harness();
     await loginSynced(h);
-    const saveBefore = h.saveStore.loadV3();
+    const saveBefore = h.saveStore.loadV4();
     const lastSyncedBefore = h.service.state.lastSyncedAt;
     const updatedUser = makeUser({
       nickname: '斗战胜佛',
@@ -1483,7 +1518,7 @@ describe('AccountService · 资料、密码与删除账号', () => {
       error: null,
       lastSyncedAt: lastSyncedBefore,
     });
-    expect(h.saveStore.loadV3()).toEqual(saveBefore);
+    expect(h.saveStore.loadV4()).toEqual(saveBefore);
     expect(h.backend.callsTo('PUT', '/save')).toHaveLength(0);
     expectDebugMatches(h.service);
 
@@ -1586,13 +1621,13 @@ describe('AccountService · 资料、密码与删除账号', () => {
       lastSyncedAt: null,
     });
     expect(h.saveStore.activeSlotKind).toBe('guest');
-    expect(h.saveStore.loadV3()).toEqual(normalizeSaveV3(guestSave));
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(guestSave));
     expect(storage.map.has(`${SAVE_KEY}:user:u1`)).toBe(false);
     expect(storage.map.has(`${SAVE_KEY}:user:u2`)).toBe(true);
     expect(JSON.parse(storage.map.get(`${SAVE_KEY}:user:u2`)!)).toEqual(
-      normalizeSaveV3(otherCache),
+      normalizeSaveV4(otherCache),
     );
-    expect(JSON.parse(storage.map.get(SAVE_KEY)!)).toEqual(normalizeSaveV3(guestSave));
+    expect(JSON.parse(storage.map.get(SAVE_KEY)!)).toEqual(normalizeSaveV4(guestSave));
     expect(h.service.hasGuestProgress()).toBe(true);
     expectDebugMatches(h.service);
   });
@@ -1612,7 +1647,7 @@ describe('AccountService · 资料、密码与删除账号', () => {
     expect(h.service.state).toBe(stateBefore);
     expect(h.saveStore.activeSlotKind).toBe('account');
     expect(h.storage.map.get(`${SAVE_KEY}:user:u1`)).toBe(cacheBefore);
-    expect(h.saveStore.loadV3()).toEqual(normalizeSaveV3(serverSave));
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(serverSave));
 
     h.backend.on('POST', '/me/delete', () =>
       apiError(503, 'SERVICE_UNAVAILABLE', '账号服务暂不可用，请稍后再试'),
@@ -1638,15 +1673,21 @@ describe('AccountService · 游客进度与导入', () => {
     expect(h.service.hasGuestProgress()).toBe(false);
 
     // 仅 updatedAt 变化不算进度。
-    h.saveStore.saveV3({ ...createInitialSaveV3(), updatedAt: '2026-10-01T00:00:00.000Z' });
+    h.saveStore.saveV4({ ...createInitialSaveV4(), updatedAt: '2026-10-01T00:00:00.000Z' });
     expect(h.service.hasGuestProgress()).toBe(false);
 
     // 至少一次通关 → true。
-    h.saveStore.saveV3(clearedSave(0, { '1': ['基础'] }));
+    h.saveStore.saveV4(clearedSave(0, { '1': ['基础'] }));
     expect(h.service.hasGuestProgress()).toBe(true);
 
     // exp>0 → true。
-    h.saveStore.saveV3({ ...createInitialSaveV3(), exp: 10, updatedAt: '2026-10-01T00:00:00.000Z' });
+    h.saveStore.saveV4({ ...createInitialSaveV4(), exp: 10, updatedAt: '2026-10-01T00:00:00.000Z' });
+    expect(h.service.hasGuestProgress()).toBe(true);
+
+    // v4：仅 owned 非空（无通关/exp）也算有意义进度（宝物逐出进度判断）。
+    h.saveStore.saveV4(
+      withTreasures({ ...createInitialSaveV4(), updatedAt: '2026-10-01T00:00:00.000Z' }, [T_A], [T_A]),
+    );
     expect(h.service.hasGuestProgress()).toBe(true);
 
     // 清空游客档后，即便账号槽有大量进度也不影响游客进度判断（仍只看游客 key）。
@@ -1658,7 +1699,7 @@ describe('AccountService · 游客进度与导入', () => {
 
     // 切回游客槽有进度但活动槽为账号时，仍能正确识别游客档。
     h.saveStore.useGuest();
-    h.saveStore.saveV3(clearedSave(65, { '1': ['基础'] }));
+    h.saveStore.saveV4(clearedSave(65, { '1': ['基础'] }));
     h.saveStore.useAccount('u1');
     expect(h.service.hasGuestProgress()).toBe(true);
   });
@@ -1673,7 +1714,7 @@ describe('AccountService · 游客进度与导入', () => {
 
     h.storage.map.set(
       SAVE_KEY,
-      JSON.stringify({ ...createInitialSaveV3(), updatedAt: '2026-10-01T00:00:00.000Z' }),
+      JSON.stringify({ ...createInitialSaveV4(), updatedAt: '2026-10-01T00:00:00.000Z' }),
     );
     await loginSynced(h);
     const callsBefore = h.backend.calls.length;
@@ -1693,7 +1734,7 @@ describe('AccountService · 游客进度与导入', () => {
     await loginSynced(h, USER_A, accountServerSave);
     const mergedCanonical = clearedSave(200, { '1': ['基础', '困难'] });
     h.backend.on('PUT', '/save', (call) => {
-      expect((call.body as { save: SaveDataV3 }).save).toEqual(normalizeSaveV3(guestSave));
+      expect((call.body as { save: SaveDataV4 }).save).toEqual(normalizeSaveV4(guestSave));
       return ok({ save: mergedCanonical, revision: 6, syncedAt: '2026-11-01T00:00:00.000Z' });
     });
 
@@ -1707,14 +1748,14 @@ describe('AccountService · 游客进度与导入', () => {
     });
     expect(h.service.state.user).toEqual(USER_A);
     expect(h.saveStore.activeSlotKind).toBe('account');
-    expect(h.saveStore.loadV3()).toEqual(normalizeSaveV3(mergedCanonical));
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(mergedCanonical));
     expect(JSON.parse(storage.map.get(`${SAVE_KEY}:user:u1`)!)).toEqual(
-      normalizeSaveV3(mergedCanonical),
+      normalizeSaveV4(mergedCanonical),
     );
     // 游客档原样保留：不删除、不修改。
     expect(storage.map.has(SAVE_KEY)).toBe(true);
-    expect(JSON.parse(storage.map.get(SAVE_KEY)!)).toEqual(normalizeSaveV3(guestSave));
-    expect(h.saveStore.loadGuestSaveV3()).toEqual(normalizeSaveV3(guestSave));
+    expect(JSON.parse(storage.map.get(SAVE_KEY)!)).toEqual(normalizeSaveV4(guestSave));
+    expect(h.saveStore.loadGuestSaveV4()).toEqual(normalizeSaveV4(guestSave));
     expect(h.service.hasGuestProgress()).toBe(true);
     expect(h.backend.callsTo('PUT', '/save')).toHaveLength(1);
     expect(h.backend.calls.filter((call) => call.method === 'DELETE')).toHaveLength(0);
@@ -1743,11 +1784,11 @@ describe('AccountService · 游客进度与导入', () => {
     });
     expect(h.service.state.user).toEqual(USER_A);
     expect(h.saveStore.activeSlotKind).toBe('account');
-    expect(h.saveStore.loadV3()).toEqual(normalizeSaveV3(accountServerSave));
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(accountServerSave));
     expect(JSON.parse(storage.map.get(`${SAVE_KEY}:user:u1`)!)).toEqual(
-      normalizeSaveV3(accountServerSave),
+      normalizeSaveV4(accountServerSave),
     );
-    expect(JSON.parse(storage.map.get(SAVE_KEY)!)).toEqual(normalizeSaveV3(guestSave));
+    expect(JSON.parse(storage.map.get(SAVE_KEY)!)).toEqual(normalizeSaveV4(guestSave));
 
     // Case B：账号有离线待同步进度，flush 仍失败 → 不导入、保留本地账号进度与游客档。
     const h2 = harness({ retryDelays: [] });
@@ -1757,7 +1798,7 @@ describe('AccountService · 游客进度与导入', () => {
     h2.backend.on('PUT', '/save', () => {
       throw new TypeError('Failed to fetch');
     });
-    h2.saveStore.saveV3(pendingLocal);
+    h2.saveStore.saveV4(pendingLocal);
     await waitUntil(() => h2.service.state.sync === 'offline');
     const putsBefore = h2.backend.callsTo('PUT', '/save').length;
 
@@ -1769,8 +1810,8 @@ describe('AccountService · 游客进度与导入', () => {
     expect(h2.service.state.phase).toBe('authenticated');
     expect(h2.service.state.sync).toBe('offline');
     expect(h2.saveStore.activeSlotKind).toBe('account');
-    expect(h2.saveStore.loadV3()).toEqual(normalizeSaveV3(pendingLocal));
-    expect(JSON.parse(h2.storage.map.get(SAVE_KEY)!)).toEqual(normalizeSaveV3(guestSave));
+    expect(h2.saveStore.loadV4()).toEqual(normalizeSaveV4(pendingLocal));
+    expect(JSON.parse(h2.storage.map.get(SAVE_KEY)!)).toEqual(normalizeSaveV4(guestSave));
     expect(h2.storage.map.has(`${SAVE_KEY}:user:u1`)).toBe(true);
   });
 
@@ -1793,11 +1834,11 @@ describe('AccountService · 游客进度与导入', () => {
     });
     expect(h.service.state.user).toEqual(USER_A);
     expect(h.saveStore.activeSlotKind).toBe('account');
-    expect(h.saveStore.loadV3()).toEqual(normalizeSaveV3(accountServerSave));
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(accountServerSave));
     expect(JSON.parse(storage.map.get(`${SAVE_KEY}:user:u1`)!)).toEqual(
-      normalizeSaveV3(accountServerSave),
+      normalizeSaveV4(accountServerSave),
     );
-    expect(JSON.parse(storage.map.get(SAVE_KEY)!)).toEqual(normalizeSaveV3(guestSave));
+    expect(JSON.parse(storage.map.get(SAVE_KEY)!)).toEqual(normalizeSaveV4(guestSave));
     expect(h.timers).toHaveLength(0);
   });
 
@@ -1818,7 +1859,7 @@ describe('AccountService · 游客进度与导入', () => {
     await waitUntil(() => putDeferred.length === 1);
     // 导入 PUT 尚未返回时，玩家又完成一场战斗（本地新进度）。
     const newerLocal = clearedSave(110, { '1': ['基础', '困难'] });
-    expect(h.saveStore.saveV3(newerLocal)).toBe(true);
+    expect(h.saveStore.saveV4(newerLocal)).toBe(true);
     expect(h.service.state.sync).toBe('pending');
     expect(putDeferred).toHaveLength(1); // 导入期间挂起自动上传，不并发 PUT
 
@@ -1829,10 +1870,10 @@ describe('AccountService · 游客进度与导入', () => {
     );
     await expect(importPromise).resolves.toEqual({ imported: true });
     // 不用较旧 canonical 覆盖最新本地存档；立即上传最新本地（服务器会与含游客档的 canonical 再合并）。
-    expect(h.saveStore.loadV3()).toEqual(normalizeSaveV3(newerLocal));
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(newerLocal));
     await waitUntil(() => putDeferred.length === 2);
-    expect((h.backend.callsTo('PUT', '/save')[1]!.body as { save: SaveDataV3 }).save).toEqual(
-      normalizeSaveV3(newerLocal),
+    expect((h.backend.callsTo('PUT', '/save')[1]!.body as { save: SaveDataV4 }).save).toEqual(
+      normalizeSaveV4(newerLocal),
     );
 
     const finalCanonical = clearedSave(320, { '1': ['基础', '困难', '地狱'] });
@@ -1840,11 +1881,11 @@ describe('AccountService · 游客进度与导入', () => {
       ok({ save: finalCanonical, revision: 4, syncedAt: '2026-11-02T00:00:05.000Z' }),
     );
     await waitUntil(() => h.service.state.sync === 'synced');
-    expect(h.saveStore.loadV3()).toEqual(normalizeSaveV3(finalCanonical));
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(finalCanonical));
     expect(JSON.parse(storage.map.get(`${SAVE_KEY}:user:u1`)!)).toEqual(
-      normalizeSaveV3(finalCanonical),
+      normalizeSaveV4(finalCanonical),
     );
-    expect(JSON.parse(storage.map.get(SAVE_KEY)!)).toEqual(normalizeSaveV3(guestSave));
+    expect(JSON.parse(storage.map.get(SAVE_KEY)!)).toEqual(normalizeSaveV4(guestSave));
     expect(h.service.state.lastSyncedAt).toBe('2026-11-02T00:00:05.000Z');
   });
 });
@@ -1854,7 +1895,7 @@ describe('AccountService · 游客进度与导入', () => {
 // ---------------------------------------------------------------------------
 
 describe('AccountService · 存储异常与 dispose', () => {
-  it('localStorage 写入失败不阻塞云同步：saveV3 返回 false 但账号保存仍上传并最终 synced', async () => {
+  it('localStorage 写入失败不阻塞云同步：saveV4 返回 false 但账号保存仍上传并最终 synced', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const storage = new FakeStorage();
     const h = harness({ storage });
@@ -1864,11 +1905,11 @@ describe('AccountService · 存储异常与 dispose', () => {
 
     storage.failWrites = true;
     const localSave = clearedSave(95, { '1': ['基础', '困难'] });
-    expect(h.saveStore.saveV3(localSave)).toBe(false);
+    expect(h.saveStore.saveV4(localSave)).toBe(false);
     await waitUntil(() => h.service.state.sync === 'synced');
     expect(h.backend.callsTo('PUT', '/save')).toHaveLength(1);
-    expect((h.backend.callsTo('PUT', '/save')[0]!.body as { save: SaveDataV3 }).save).toEqual(
-      normalizeSaveV3(localSave),
+    expect((h.backend.callsTo('PUT', '/save')[0]!.body as { save: SaveDataV4 }).save).toEqual(
+      normalizeSaveV4(localSave),
     );
     // 写入失败期间 canonical 也写不进 localStorage，但请求已完成且状态同步。
     expect(h.service.state.lastSyncedAt).toBe('2026-12-01T00:00:00.000Z');
@@ -1877,7 +1918,7 @@ describe('AccountService · 存储异常与 dispose', () => {
     // 存储恢复后，下一次保存正常落盘并同步。
     storage.failWrites = false;
     const localSave2 = clearedSave(120, { '1': ['基础', '困难', '地狱'] });
-    expect(h.saveStore.saveV3(localSave2)).toBe(true);
+    expect(h.saveStore.saveV4(localSave2)).toBe(true);
     await waitUntil(() => h.service.state.sync === 'synced');
     expect(h.backend.callsTo('PUT', '/save')).toHaveLength(2);
   });
@@ -1890,7 +1931,7 @@ describe('AccountService · 存储异常与 dispose', () => {
       puts += 1;
       throw new TypeError('Failed to fetch');
     });
-    h.saveStore.saveV3(clearedSave(50, { '1': ['基础'] }));
+    h.saveStore.saveV4(clearedSave(50, { '1': ['基础'] }));
     await waitUntil(() => h.service.state.sync === 'offline');
     expect(h.timers).toHaveLength(1);
 
@@ -1899,7 +1940,7 @@ describe('AccountService · 存储异常与 dispose', () => {
     const stateAfterDispose = h.service.state;
 
     // 已解绑保存监听：后续本地保存不再入队、不再请求、不改状态。
-    h.saveStore.saveV3(clearedSave(70, { '1': ['基础', '困难'] }));
+    h.saveStore.saveV4(clearedSave(70, { '1': ['基础', '困难'] }));
     await tick();
     expect(puts).toBe(1);
     expect(h.service.state).toBe(stateAfterDispose);
@@ -1920,7 +1961,7 @@ describe('AccountService · 存储异常与 dispose', () => {
       return pending.promise;
     });
     const localSave = clearedSave(50, { '1': ['基础'] });
-    h.saveStore.saveV3(localSave);
+    h.saveStore.saveV4(localSave);
     await waitUntil(() => putDeferred.length === 1);
     const stateBefore = h.service.state;
     const cacheBefore = h.storage.map.get(`${SAVE_KEY}:user:u1`);
@@ -1959,5 +2000,326 @@ describe('AccountService · 存储异常与 dispose', () => {
     expect(h.saveStore.activeSlotKind).toBe('guest');
     expect(storage.map.get(`${SAVE_KEY}:user:u1`)).toBe(cacheBefore);
     expect(h.timers).toHaveLength(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// V2.4 存档 v4 + 账号/云合并（宝物 owned/loadout 语义）
+// ---------------------------------------------------------------------------
+
+describe('AccountService · 存档 v4 与云合并（宝物）', () => {
+  it('会话恢复采用服务器 v4 存档（含宝物）并写账号缓存，不触发 PUT', async () => {
+    const h = harness();
+    const serverSave = withTreasures(clearedSave(30, { '1': ['基础'] }), [T_A, T_B], [T_B, T_A]);
+    h.backend.on('GET', '/auth/session', () => ok(sessionPayload(USER_A, serverSave)));
+
+    await h.service.initialize();
+    expect(h.service.state).toMatchObject({ phase: 'authenticated', sync: 'synced', error: null });
+    expect(h.saveStore.activeSlotKind).toBe('account');
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(serverSave));
+    expect(h.saveStore.loadV4().schemaVersion).toBe(4);
+    expect(h.saveStore.loadV4().treasures).toEqual(serverSave.treasures);
+    expect(JSON.parse(h.storage.map.get(`${SAVE_KEY}:user:u1`)!)).toEqual(normalizeSaveV4(serverSave));
+    expect(JSON.parse(h.storage.map.get(`${SAVE_KEY}:user:u1`)!).treasures).toEqual(serverSave.treasures);
+    expect(h.backend.callsTo('PUT', '/save')).toHaveLength(0);
+  });
+
+  it('旧服务端会话返回 v3 存档：客户端迁移为 v4（旧 9 件 + 默认 loadout）后写缓存，绝不写回 v3', async () => {
+    const h = harness();
+    const v3Save = {
+      schemaVersion: 3,
+      exp: 40,
+      cleared: { '1': ['基础'] },
+      bestEval: { '1': { 基础: 4 } },
+      inventory: { lingshi: 3, jingwen: 1 },
+      finaleSeen: false,
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    };
+    h.backend.on('GET', '/auth/session', () =>
+      ok(sessionPayload(USER_A, v3Save as unknown as SaveDataV4, '2026-01-02T00:00:00.000Z')),
+    );
+
+    await h.service.initialize();
+    expect(h.service.state).toMatchObject({ phase: 'authenticated', sync: 'synced', error: null });
+    const loaded = h.saveStore.loadV4();
+    expect(loaded.schemaVersion).toBe(4);
+    expect(loaded.exp).toBe(40);
+    expect(loaded.cleared).toEqual({ '1': ['基础'] });
+    expect(loaded.bestEval).toEqual({ '1': { 基础: 4 } });
+    const expectedOwned = legacyOwnedTreasureIds();
+    expect(loaded.treasures).toEqual({ owned: expectedOwned, loadout: defaultLegacyLoadout(expectedOwned) });
+    expect(loaded.treasures.owned).toHaveLength(9);
+
+    const cached = JSON.parse(h.storage.map.get(`${SAVE_KEY}:user:u1`)!) as SaveDataV4;
+    expect(cached.schemaVersion).toBe(4);
+    expect(cached.treasures).toEqual(loaded.treasures);
+    expect(h.backend.callsTo('PUT', '/save')).toHaveLength(0);
+  });
+
+  it('v4 合并：PUT 发送本地 v4（含宝物），服务器 canonical（宝物并集/较新 loadout）写回缓存且不触发再次上传', async () => {
+    const storage = new FakeStorage();
+    const localCache = withTreasures(clearedSave(90, { '1': ['基础', '困难'] }), [T_A], [T_A]);
+    const serverSave = withTreasures(clearedSave(30, { '1': ['基础'] }), [T_B, T_C], [T_C, T_B]);
+    const canonical = withTreasures(clearedSave(200, { '1': ['基础', '困难', '地狱'] }), [T_A, T_B, T_C], [T_C, T_A]);
+    storage.map.set(`${SAVE_KEY}:user:u1`, JSON.stringify(localCache));
+    const h = harness({ storage });
+    h.backend.on('GET', '/auth/session', () => ok(sessionPayload(USER_A, serverSave)));
+    h.backend.on('PUT', '/save', (call) => {
+      const body = call.body as { save: SaveDataV4 };
+      expect(body.save.schemaVersion).toBe(4);
+      expect(body.save.treasures).toEqual(localCache.treasures);
+      expect(body.save).toEqual(normalizeSaveV4(localCache));
+      return ok({ save: canonical, revision: 5, syncedAt: '2026-03-01T00:00:05.000Z' });
+    });
+
+    await h.service.initialize();
+    expect(h.service.state).toMatchObject({
+      phase: 'authenticated',
+      sync: 'synced',
+      serviceAvailable: true,
+      error: null,
+      lastSyncedAt: '2026-03-01T00:00:05.000Z',
+    });
+    expect(h.backend.callsTo('PUT', '/save')).toHaveLength(1);
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(canonical));
+    expect(h.saveStore.loadV4().treasures).toEqual(canonical.treasures);
+    expect(h.saveStore.loadV4().treasures.owned).toEqual([T_A, T_B, T_C]); // 并集（目录顺序）
+    expect(h.saveStore.loadV4().treasures.loadout).toEqual([T_C, T_A, null]); // canonical 较新 loadout
+    expect(JSON.parse(storage.map.get(`${SAVE_KEY}:user:u1`)!)).toEqual(normalizeSaveV4(canonical));
+    expect(h.service.lastRevision).toBe(5);
+    // canonical 回写不触发再次上传。
+    await tick();
+    expect(h.backend.callsTo('PUT', '/save')).toHaveLength(1);
+  });
+
+  it('旧服务端 422 拒绝 v4 PUT（登录带本地缓存）：登录成功、采用本地缓存并保留 pending；重试成功采用 canonical', async () => {
+    const storage = new FakeStorage();
+    const localCache = withTreasures(clearedSave(90, { '1': ['基础', '困难'] }), [T_A], [T_A]);
+    const serverSave = withTreasures(clearedSave(30, { '1': ['基础'] }), [T_B], [T_B]);
+    const canonical = withTreasures(clearedSave(200, { '1': ['基础', '困难', '地狱'] }), [T_A, T_B], [T_A, T_B]);
+    storage.map.set(`${SAVE_KEY}:user:u1`, JSON.stringify(localCache));
+    const h = harness({ storage, retryDelays: [25, 50] });
+    h.backend.on('GET', '/auth/session', () => ok(sessionPayload(USER_A, serverSave)));
+    let puts = 0;
+    h.backend.on('PUT', '/save', (call) => {
+      puts += 1;
+      const body = call.body as { save: SaveDataV4 };
+      // 客户端始终只发 v4，不因旧服务端拒绝而降级为 v3。
+      expect(body.save.schemaVersion).toBe(4);
+      expect(body.save.treasures).toEqual(localCache.treasures);
+      if (puts === 1) return apiError(422, 'VALIDATION_ERROR', '仅支持 schemaVersion 为 3 的 v3 存档');
+      return ok({ save: canonical, revision: 4, syncedAt: '2026-03-02T00:00:09.000Z' });
+    });
+
+    await h.service.initialize();
+    expect(h.service.state).toMatchObject({
+      phase: 'authenticated',
+      sync: 'error',
+      serviceAvailable: true,
+      error: ACCOUNT_MESSAGES.syncError,
+      lastSyncedAt: SESSION_SYNCED_AT,
+    });
+    expect(h.service.state.user).toEqual(USER_A);
+    // 本地 v4（含宝物）未被降级/失败写回覆盖；pending 保留。
+    expect(h.saveStore.activeSlotKind).toBe('account');
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(localCache));
+    expect(h.saveStore.loadV4().treasures).toEqual(localCache.treasures);
+    expect(JSON.parse(storage.map.get(`${SAVE_KEY}:user:u1`)!)).toEqual(normalizeSaveV4(localCache));
+    expect(h.timers).toHaveLength(1);
+    expect(h.timers[0]!.ms).toBe(25);
+
+    // 退避重试成功 → 采用服务器 canonical（含并集宝物）。
+    fireTimer(h.timers[0]);
+    await waitUntil(() => h.service.state.sync === 'synced');
+    expect(puts).toBe(2);
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(canonical));
+    expect(h.saveStore.loadV4().treasures).toEqual(canonical.treasures);
+    expect(JSON.parse(storage.map.get(`${SAVE_KEY}:user:u1`)!)).toEqual(normalizeSaveV4(canonical));
+    expect(h.service.lastRevision).toBe(4);
+  });
+
+  it('adopt 合并 PUT 返回降级响应（schemaVersion 3）：登录成功但采用本地缓存、保留 pending；重试成功采用 canonical', async () => {
+    const storage = new FakeStorage();
+    const localCache = withTreasures(clearedSave(90, { '1': ['基础', '困难'] }), [T_A, T_B], [T_B]);
+    const serverSave = withTreasures(clearedSave(30, { '1': ['基础'] }), [T_C], [T_C]);
+    const canonical = withTreasures(
+      clearedSave(200, { '1': ['基础', '困难'] }),
+      [T_A, T_B, T_C],
+      [T_B, T_C],
+    );
+    const degradedBase = clearedSave(200, { '1': ['基础', '困难'] });
+    storage.map.set(`${SAVE_KEY}:user:u1`, JSON.stringify(localCache));
+    const h = harness({ storage, retryDelays: [10] });
+    h.backend.on('GET', '/auth/session', () => ok(sessionPayload(USER_A, serverSave)));
+    let puts = 0;
+    h.backend.on('PUT', '/save', () => {
+      puts += 1;
+      if (puts === 1) {
+        // 旧服务端/降级响应：v3 存档（无 treasures）。
+        return ok({ save: legacyV3ResponseSave(degradedBase), revision: 3, syncedAt: '2026-03-03T00:00:00.000Z' });
+      }
+      return ok({ save: canonical, revision: 4, syncedAt: '2026-03-03T00:00:09.000Z' });
+    });
+
+    await h.service.initialize();
+    expect(h.service.state).toMatchObject({
+      phase: 'authenticated',
+      sync: 'error',
+      serviceAvailable: true,
+      error: ACCOUNT_MESSAGES.syncError,
+      lastSyncedAt: SESSION_SYNCED_AT,
+    });
+    // 降级响应绝不写回缓存/覆盖本地。
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(localCache));
+    expect(h.saveStore.loadV4().schemaVersion).toBe(4);
+    expect(h.saveStore.loadV4().treasures).toEqual(localCache.treasures);
+    expect(JSON.parse(storage.map.get(`${SAVE_KEY}:user:u1`)!)).toEqual(normalizeSaveV4(localCache));
+    expect(h.timers).toHaveLength(1);
+
+    fireTimer(h.timers[0]);
+    await waitUntil(() => h.service.state.sync === 'synced');
+    expect(puts).toBe(2);
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(canonical));
+    expect(h.saveStore.loadV4().treasures).toEqual(canonical.treasures);
+    expect(JSON.parse(storage.map.get(`${SAVE_KEY}:user:u1`)!)).toEqual(normalizeSaveV4(canonical));
+  });
+
+  const degradedPutVariants: [string, (canonical: SaveDataV4) => unknown][] = [
+    [
+      'schemaVersion 3 旧格式',
+      (canonical) => ({ save: legacyV3ResponseSave(canonical), revision: 2, syncedAt: '2026-12-03T00:00:00.000Z' }),
+    ],
+    [
+      '缺少 schemaVersion',
+      (canonical) => {
+        const rest: Record<string, unknown> = { ...canonical };
+        delete rest.schemaVersion;
+        return { save: rest, revision: 2, syncedAt: '2026-12-03T00:00:00.000Z' };
+      },
+    ],
+    [
+      'schemaVersion 为字符串',
+      (canonical) => ({
+        save: { ...canonical, schemaVersion: '4' },
+        revision: 2,
+        syncedAt: '2026-12-03T00:00:00.000Z',
+      }),
+    ],
+    [
+      'schemaVersion 4 但缺 treasures 结构',
+      (canonical) => {
+        const rest: Record<string, unknown> = { ...canonical };
+        delete rest.treasures;
+        return { save: rest, revision: 2, syncedAt: '2026-12-03T00:00:00.000Z' };
+      },
+    ],
+  ];
+
+  it.each(degradedPutVariants)(
+    'PUT 降级响应（%s）视为同步错误：不覆盖本地 v4/宝物/缓存、保留 pending；随后成功响应恢复 synced',
+    async (_label, makeDegraded) => {
+      const h = harness({ retryDelays: [] });
+      await loginSynced(h);
+      const localSave = withTreasures(clearedSave(95, { '1': ['基础', '困难'] }), [T_A, T_B], [T_B, T_A]);
+      const canonical = withTreasures(clearedSave(250, { '1': ['基础', '困难', '地狱'] }), [T_A, T_B, T_C], [T_C]);
+      let degraded = true;
+      h.backend.on('PUT', '/save', (call) => {
+        const body = call.body as { save: SaveDataV4 };
+        expect(body.save.schemaVersion).toBe(4);
+        expect(body.save.treasures).toEqual(localSave.treasures);
+        if (degraded) return ok(makeDegraded(canonical));
+        return ok({ save: canonical, revision: 9, syncedAt: '2026-12-03T00:00:05.000Z' });
+      });
+
+      expect(h.saveStore.saveV4(localSave)).toBe(true);
+      await waitUntil(() => h.service.state.sync === 'error');
+      expect(h.service.state).toMatchObject({
+        phase: 'authenticated',
+        sync: 'error',
+        serviceAvailable: true,
+        error: ACCOUNT_MESSAGES.syncError,
+      });
+      // 本地 v4（含宝物）未被降级响应覆盖；pending 保留。
+      expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(localSave));
+      expect(h.saveStore.loadV4().schemaVersion).toBe(4);
+      expect(h.saveStore.loadV4().treasures).toEqual(localSave.treasures);
+      const cached = JSON.parse(h.storage.map.get(`${SAVE_KEY}:user:u1`)!) as SaveDataV4;
+      expect(cached).toEqual(normalizeSaveV4(localSave));
+      expect(cached.treasures).toEqual(localSave.treasures);
+      expect(h.backend.callsTo('PUT', '/save')).toHaveLength(1);
+
+      // 服务端恢复后再次 flush：采用 canonical（含并集宝物），cache 同步更新。
+      degraded = false;
+      await expect(h.service.flush()).resolves.toBe(true);
+      expect(h.service.state).toMatchObject({ phase: 'authenticated', sync: 'synced', error: null });
+      expect(h.backend.callsTo('PUT', '/save')).toHaveLength(2);
+      expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(canonical));
+      expect(h.saveStore.loadV4().treasures).toEqual(canonical.treasures);
+      expect(JSON.parse(h.storage.map.get(`${SAVE_KEY}:user:u1`)!)).toEqual(normalizeSaveV4(canonical));
+    },
+  );
+
+  it('importGuestSave（v4 宝物）：PUT 游客 v4 存档；canonical 宝物并集/loadout 写回；游客档不删不改', async () => {
+    const storage = new FakeStorage();
+    const guestSave = withTreasures(clearedSave(65, { '1': ['基础'] }), [T_A], [T_A]);
+    storage.map.set(SAVE_KEY, JSON.stringify(guestSave));
+    const h = harness({ storage });
+    const accountServerSave = withTreasures(clearedSave(30, { '1': ['基础'] }), [T_B], [T_B]);
+    const canonical = withTreasures(clearedSave(200, { '1': ['基础', '困难'] }), [T_A, T_B], [T_A, T_B]);
+    await loginSynced(h, USER_A, accountServerSave);
+    h.backend.on('PUT', '/save', (call) => {
+      const body = call.body as { save: SaveDataV4 };
+      expect(body.save.schemaVersion).toBe(4);
+      expect(body.save.treasures).toEqual(guestSave.treasures);
+      expect(body.save).toEqual(normalizeSaveV4(guestSave));
+      return ok({ save: canonical, revision: 6, syncedAt: '2026-11-01T00:00:00.000Z' });
+    });
+
+    await expect(h.service.importGuestSave()).resolves.toEqual({ imported: true });
+    expect(h.service.state).toMatchObject({ sync: 'synced', error: null });
+    expect(h.backend.callsTo('PUT', '/save')).toHaveLength(1);
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(canonical));
+    expect(h.saveStore.loadV4().treasures).toEqual(canonical.treasures);
+    expect(JSON.parse(storage.map.get(`${SAVE_KEY}:user:u1`)!)).toEqual(normalizeSaveV4(canonical));
+    // 游客档原样保留：不删除、不修改（宝物也不动）。
+    expect(JSON.parse(storage.map.get(SAVE_KEY)!)).toEqual(normalizeSaveV4(guestSave));
+    expect(JSON.parse(storage.map.get(SAVE_KEY)!).treasures).toEqual(guestSave.treasures);
+    expect(h.saveStore.loadGuestSaveV4().treasures).toEqual(guestSave.treasures);
+  });
+
+  it('importGuestSave 遇旧服务端 422：抛错且不破坏现有活动存档/账号缓存/游客档（宝物保持原样）', async () => {
+    const storage = new FakeStorage();
+    const guestSave = withTreasures(clearedSave(65, { '1': ['基础'] }), [T_A], [T_A]);
+    storage.map.set(SAVE_KEY, JSON.stringify(guestSave));
+    const h = harness({ storage });
+    const accountServerSave = withTreasures(clearedSave(30, { '1': ['基础'] }), [T_B], [T_B]);
+    await loginSynced(h, USER_A, accountServerSave);
+    h.backend.on('PUT', '/save', () => apiError(422, 'VALIDATION_ERROR', '仅支持 schemaVersion 为 3 的 v3 存档'));
+
+    const error = await catchAccountError(h.service.importGuestSave());
+    expect(error.code).toBe('VALIDATION_ERROR');
+    expect(error.status).toBe(422);
+    expect(h.service.state).toMatchObject({ phase: 'authenticated', sync: 'synced', error: null });
+    expect(h.saveStore.activeSlotKind).toBe('account');
+    expect(h.saveStore.loadV4()).toEqual(normalizeSaveV4(accountServerSave));
+    expect(h.saveStore.loadV4().treasures).toEqual(accountServerSave.treasures);
+    expect(JSON.parse(storage.map.get(`${SAVE_KEY}:user:u1`)!)).toEqual(normalizeSaveV4(accountServerSave));
+    expect(JSON.parse(storage.map.get(SAVE_KEY)!)).toEqual(normalizeSaveV4(guestSave));
+  });
+
+  it('退出登录后账号缓存保留 v4 宝物，游客档仍为空宝物（下次登录继续合并）', async () => {
+    const serverSave = withTreasures(clearedSave(30, { '1': ['基础'] }), [T_A, T_B], [T_B, T_A]);
+    const h = harness();
+    await loginSynced(h, USER_A, serverSave);
+    h.backend.on('POST', '/auth/logout', () => noContent());
+
+    await expect(h.service.logout()).resolves.toEqual({ loggedOut: true, pending: false });
+    expect(h.saveStore.activeSlotKind).toBe('guest');
+    expect(h.service.state).toMatchObject({ phase: 'guest', sync: 'guest', user: null });
+    const cached = JSON.parse(h.storage.map.get(`${SAVE_KEY}:user:u1`)!) as SaveDataV4;
+    expect(cached).toEqual(normalizeSaveV4(serverSave));
+    expect(cached.treasures).toEqual(serverSave.treasures);
+    expect(h.saveStore.loadGuestSaveV4()).toEqual(createInitialSaveV4());
+    expect(h.saveStore.loadGuestSaveV4().treasures).toEqual({ owned: [], loadout: [null, null, null] });
   });
 });

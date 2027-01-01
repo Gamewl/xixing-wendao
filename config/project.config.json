@@ -1,7 +1,7 @@
 {
   "name": "西行问道",
   "nameEn": "XixingWenDao",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "engine": "Phaser3 + TypeScript + Vite",
   "orientation": "landscape",
   "designResolution": {
@@ -19,5 +19,5 @@
     "地狱": 15
   },
   "saveKey": "xixing_wendao_save_v1",
-  "saveSchemaVersion": 3
+  "saveSchemaVersion": 4
 }

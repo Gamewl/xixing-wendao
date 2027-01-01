@@ -77,7 +77,7 @@ describe('音频清单与落盘对账', () => {
 });
 
 // ---------------------------------------------------------------------------
-// issue #1 战斗音效（combatSfx）：99 条原创程序化 WAV（22050Hz / 单声道 / 16-bit PCM）
+// issue #1 + V2.4（issue #3）战斗音效（combatSfx）：108 条原创程序化 WAV（22050Hz / 单声道 / 16-bit PCM）
 // 断言只依赖清单、磁盘文件与 WAV 头/样本统计，不依赖听感。
 // ---------------------------------------------------------------------------
 
@@ -99,6 +99,8 @@ const LOCKED_COMBAT_SFX_IDS: Record<string, string[]> = {
     'sig-juanlian-hufa', 'sig-jiasha-huti', 'sig-yinzong-chongzhen', 'sig-hualong-huzhu',
     'sig-jingang-zhuo', 'sig-bajiao-shan', 'sig-zijin-honghulu', 'sig-yangzhi-yujingping', 'sig-huangjin-sheng',
     'sig-zhaoyao-jing', 'sig-zijin-ling', 'sig-renzhong-dai', 'sig-jinnao',
+    'sig-qixing-jian', 'sig-heiying-qiang', 'sig-huojian-qiang', 'sig-jiuban-chitong-chui', 'sig-panlong-guaizhang',
+    'sig-huntie-gun', 'sig-yinyang-erqi-ping', 'sig-daoyao-chu', 'sig-suixin-tieguan-bing',
     'sig-qishier-bian', 'sig-shenwai-shenfa', 'sig-dingshen-fa', 'sig-fatian-xiangdi', 'sig-santou-liubi',
     'sig-sanshiliu-bian', 'sig-jinguzhou', 'sig-jiuming-haomao', 'sig-pantao', 'sig-renshen-guo',
   ],
@@ -121,7 +123,7 @@ const LOCKED_COMBAT_SFX_IDS: Record<string, string[]> = {
 const GROUP_EXPECTED_COUNTS: Record<string, number> = {
   'party-attack': 20,
   'enemy-attack': 11,
-  'ally-signature': 28,
+  'ally-signature': 37,
   'enemy-signature': 11,
   common: 25,
   'boss-entrance': 4,
@@ -206,25 +208,25 @@ function readWav(id: string): Buffer {
 }
 
 describe('战斗音效 combatSfx（issue #1）', () => {
-  it('combatSfx 恰好 99 条，ID 集合与 spec §3 锁定清单一致，各分组数量与签名唯一', () => {
+  it('combatSfx 恰好 108 条，ID 集合与锁定清单一致，各分组数量与签名唯一', () => {
     expect(combatSfx, 'manifest.combatSfx 缺失').toBeTruthy();
     const actualIds = Object.keys(combatSfx);
-    expect(actualIds).toHaveLength(99);
+    expect(actualIds).toHaveLength(108);
 
     const expectedIds = Object.values(LOCKED_COMBAT_SFX_IDS).flat();
-    expect(expectedIds).toHaveLength(99);
-    expect(new Set(expectedIds).size, '锁定 ID 自身必须唯一').toBe(99);
+    expect(expectedIds).toHaveLength(108);
+    expect(new Set(expectedIds).size, '锁定 ID 自身必须唯一').toBe(108);
     expect([...actualIds].sort()).toEqual([...expectedIds].sort());
     expect(actualIds, '清单顺序应与锁定清单一致').toEqual(expectedIds);
 
-    // 分组数量：20 + 11 + 28 + 11 + 25 + 4 = 99
+    // 分组数量：20 + 11 + 37 + 11 + 25 + 4 = 108（V2.4：宝物签名 18 件 → 我方签名 28 + 9 = 37）
     let total = 0;
     for (const [group, ids] of Object.entries(LOCKED_COMBAT_SFX_IDS)) {
       expect(ids, `${group} 数量`).toHaveLength(GROUP_EXPECTED_COUNTS[group]);
       expect(new Set(ids).size, `${group} 内 ID 重复`).toBe(ids.length);
       total += ids.length;
     }
-    expect(total).toBe(99);
+    expect(total).toBe(108);
     expect(
       {
         'party-attack': LOCKED_COMBAT_SFX_IDS['party-attack']!.length,
@@ -234,16 +236,36 @@ describe('战斗音效 combatSfx（issue #1）', () => {
         common: LOCKED_COMBAT_SFX_IDS.common!.length,
         'boss-entrance': LOCKED_COMBAT_SFX_IDS['boss-entrance']!.length,
       },
-    ).toEqual({ 'party-attack': 20, 'enemy-attack': 11, 'ally-signature': 28, 'enemy-signature': 11, common: 25, 'boss-entrance': 4 });
+    ).toEqual({ 'party-attack': 20, 'enemy-attack': 11, 'ally-signature': 37, 'enemy-signature': 11, common: 25, 'boss-entrance': 4 });
 
-    // 我方 5 人 × 4 段位；签名 28 + 11 = 39 条且互不重复
+    // 我方 5 人 × 4 段位；签名 37 + 11 = 48 条且互不重复
     for (const actor of ['tang', 'wukong', 'bailongma', 'bajie', 'shaseng']) {
       const tiers = LOCKED_COMBAT_SFX_IDS['party-attack']!.filter((id) => id.startsWith(`atk-${actor}-t`));
       expect(tiers, `${actor} 应有 4 个连对段位`).toEqual([1, 2, 3, 4].map((tier) => `atk-${actor}-t${tier}`));
     }
     const signatures = [...LOCKED_COMBAT_SFX_IDS['ally-signature']!, ...LOCKED_COMBAT_SFX_IDS['enemy-signature']!];
-    expect(signatures).toHaveLength(39);
-    expect(new Set(signatures).size, '签名 ID 必须唯一').toBe(39);
+    expect(signatures).toHaveLength(48);
+    expect(new Set(signatures).size, '签名 ID 必须唯一').toBe(48);
+
+    // V2.4 新增 9 条宝物签名：ID 为 sig-<宝物 id>，名称与宝物正式名一致。
+    const newTreasureSignatures: Record<string, string> = {
+      'sig-qixing-jian': '七星剑',
+      'sig-heiying-qiang': '黑缨枪',
+      'sig-huojian-qiang': '火尖枪',
+      'sig-jiuban-chitong-chui': '九瓣赤铜锤',
+      'sig-panlong-guaizhang': '蟠龙拐杖',
+      'sig-huntie-gun': '混铁棍',
+      'sig-yinyang-erqi-ping': '阴阳二气瓶',
+      'sig-daoyao-chu': '捣药杵',
+      'sig-suixin-tieguan-bing': '随心铁杆兵',
+    };
+    for (const [id, name] of Object.entries(newTreasureSignatures)) {
+      expect(LOCKED_COMBAT_SFX_IDS['ally-signature'], `${id} 应在锁定清单`).toContain(id);
+      expect(combatSfx[id], `${id} 未在 manifest 注册`).toBeTruthy();
+      expect(combatSfx[id]!.name, `${id}.name`).toBe(name);
+      expect(combatSfx[id]!.role, `${id}.role`).toBe('signature');
+      expect(combatSfx[id]!.wav, `${id}.wav`).toBe(`audio/combat/${id}.wav`);
+    }
 
     // 与既有 BGM / 精灵帧 / Boss 独立音效不得重名（保证 playSfx 解析顺序无歧义）。
     const existingIds = new Set([
@@ -284,12 +306,12 @@ describe('战斗音效 combatSfx（issue #1）', () => {
     expect(new Set(Object.values(combatSfx).map((entry) => entry.role))).toEqual(new Set(ALLOWED_ROLES));
   });
 
-  it('99 条 wav 全部落盘、目录无多余文件，且文件内容两两不同（SHA-256 唯一）', () => {
+  it('108 条 wav 全部落盘、目录无多余文件，且文件内容两两不同（SHA-256 唯一）', () => {
     expect(fs.existsSync(combatWavDir), 'assets/audio/combat 目录缺失').toBe(true);
     const onDisk = fs.readdirSync(combatWavDir).filter((name) => name.toLowerCase().endsWith('.wav')).sort();
     const expectedFiles = Object.keys(combatSfx).map((id) => `${id}.wav`).sort();
     expect(onDisk).toEqual(expectedFiles);
-    expect(onDisk).toHaveLength(99);
+    expect(onDisk).toHaveLength(108);
 
     const hashes = new Set<string>();
     for (const [id, entry] of Object.entries(combatSfx)) {
@@ -298,7 +320,7 @@ describe('战斗音效 combatSfx（issue #1）', () => {
       expect(buf.length, `${id}.wav 文件过短`).toBeGreaterThan(44);
       hashes.add(createHash('sha256').update(buf).digest('hex'));
     }
-    expect(hashes.size, '99 条音效必须两两不同').toBe(99);
+    expect(hashes.size, '108 条音效必须两两不同').toBe(108);
   });
 
   it('WAV 前 44 字节为 RIFF/WAVE + fmt(16)/PCM + 22050Hz/单声道/16-bit，时长合规且无削波', () => {
@@ -357,6 +379,37 @@ describe('战斗音效 combatSfx（issue #1）', () => {
     expect(fs.existsSync(path.join(root, combatLicense.source)), '合成脚本不存在').toBe(true);
     expect(combatLicense.note).toContain('无外部采样');
     expect(combatLicense.note).toContain('无第三方版权素材');
+  });
+
+  it('V2.4 新增 9 条宝物签名音：时长 0.6–0.9s、峰值归一 0.84、无削波、内容两两不同', () => {
+    const ids = [
+      'sig-qixing-jian', 'sig-heiying-qiang', 'sig-huojian-qiang', 'sig-jiuban-chitong-chui',
+      'sig-panlong-guaizhang', 'sig-huntie-gun', 'sig-yinyang-erqi-ping', 'sig-daoyao-chu', 'sig-suixin-tieguan-bing',
+    ];
+    const hashes = new Set<string>();
+    for (const id of ids) {
+      const buf = readWav(id);
+      const frames = buf.readUInt32LE(40) / 2;
+      const duration = frames / 22050;
+      expect(duration, `${id} 时长下限`).toBeGreaterThanOrEqual(0.6 - 1e-9);
+      expect(duration, `${id} 时长上限`).toBeLessThanOrEqual(0.9 + 1e-9);
+      let peak = 0;
+      let clipped = 0;
+      let sumSq = 0;
+      for (let i = 0; i < frames; i += 1) {
+        const value = buf.readInt16LE(44 + i * 2);
+        const abs = Math.abs(value);
+        if (abs > peak) peak = abs;
+        if (abs >= 32767) clipped += 1;
+        sumSq += value * value;
+      }
+      expect(clipped, `${id} 削波样本数`).toBe(0);
+      expect(peak / 32767, `${id} 归一化峰值`).toBeGreaterThanOrEqual(0.83);
+      expect(peak / 32767, `${id} 归一化峰值`).toBeLessThanOrEqual(0.841);
+      expect(Math.sqrt(sumSq / frames) / 32767, `${id} RMS（非静音）`).toBeGreaterThan(0.02);
+      hashes.add(createHash('sha256').update(buf).digest('hex'));
+    }
+    expect(hashes.size, '9 条新签名音必须两两不同').toBe(9);
   });
 
   it('启动校验拒绝缺失/非法的 combatSfx 与 combatLicense，原清单保持通过', () => {

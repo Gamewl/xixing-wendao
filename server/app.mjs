@@ -39,9 +39,9 @@ import {
 import {
   SAVE_KEY,
   SAVE_SCHEMA_VERSION,
-  createEmptySaveV3,
-  parseSaveV3,
-  mergeSavesV3,
+  createEmptySaveV4,
+  parseSaveV4,
+  mergeSavesV4,
   computeDerived,
   getEffectiveCombos,
 } from './progress.mjs';
@@ -378,10 +378,10 @@ export function createApp(options = {}) {
     };
   }
 
-  /** 读取用户存档（不存在时返回空 v3、revision 0）；派生字段按当前规则重算。 */
+  /** 读取用户存档（不存在时返回空 v4、revision 0）；旧 v3 存储读入时迁移为 v4（旧 9 件 + 默认 loadout）；派生字段按当前规则重算。 */
   function readStoredSave(userId) {
     const row = readSaveRow(db, userId);
-    if (!row) return { save: createEmptySaveV3(), revision: 0 };
+    if (!row) return { save: createEmptySaveV4(), revision: 0 };
     let parsed;
     try {
       parsed = JSON.parse(row.save_json);
@@ -391,9 +391,9 @@ export function createApp(options = {}) {
     }
     let save;
     try {
-      save = parsed ? computeDerived(parsed) : createEmptySaveV3();
+      save = parsed ? computeDerived(parsed) : createEmptySaveV4();
     } catch {
-      save = createEmptySaveV3();
+      save = createEmptySaveV4();
     }
     return { save, revision: Number.isInteger(row.revision) ? row.revision : 0 };
   }
@@ -486,7 +486,7 @@ export function createApp(options = {}) {
     const userId = crypto.randomUUID();
     const token = generateSessionToken();
     const tokenHash = hashSessionToken(token);
-    const emptySave = createEmptySaveV3();
+    const emptySave = createEmptySaveV4();
     const createdAtIso = toIso(nowMs);
     const user = {
       id: userId,
@@ -691,7 +691,8 @@ export function createApp(options = {}) {
     const session = requireSession(req, nowMs);
     const body = requireJsonObject(rawBody);
     if (!hasOwn(body, 'save')) throw validationError({ save: '缺少 save 字段' });
-    const parsed = parseSaveV3(body.save);
+    // 接受 v4 新客户端与 v3 旧客户端；treasuresProvided=false 表示旧客户端/缺 treasures，合并时保留云端宝物。
+    const parsed = parseSaveV4(body.save);
     if (!parsed.ok) throw validationError({ save: parsed.error }, parsed.error);
 
     const userId = session.row.id;
@@ -706,14 +707,16 @@ export function createApp(options = {}) {
         try {
           currentSave = computeDerived(JSON.parse(row.save_json));
         } catch {
-          currentSave = createEmptySaveV3();
+          currentSave = createEmptySaveV4();
         }
       } else {
         revision = 0;
-        currentSave = createEmptySaveV3();
+        currentSave = createEmptySaveV4();
       }
 
-      const { save: merged, changed } = mergeSavesV3(currentSave, parsed.save);
+      const { save: merged, changed } = mergeSavesV4(currentSave, parsed.save, {
+        incomingHasTreasures: parsed.treasuresProvided,
+      });
       let finalSave;
       let finalRevision = revision;
       if (changed) {

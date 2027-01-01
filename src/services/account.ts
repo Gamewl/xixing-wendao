@@ -1,7 +1,7 @@
 import { patchDebug } from '../app/debug';
-import { normalizeSaveV3, type SaveDataV3 } from '../domain/rpg/progress';
+import { normalizeSaveV4, type SaveDataV4 } from '../domain/rpg/progress';
 import { isRecord } from '../utils/guards';
-import type { SaveStore, SaveV3ChangeEvent } from './saveStore';
+import type { SaveStore, SaveV4ChangeEvent } from './saveStore';
 
 // ---------------------------------------------------------------------------
 // 对外类型（账号弹层 / 排行场景 / 调试快照共用）
@@ -74,6 +74,7 @@ export const ACCOUNT_MESSAGES = {
   authExpired: '登录已过期，请重新登录',
   syncOffline: '网络不可用，进度已保存在本机，恢复后会自动同步',
   syncError: '云端同步失败，进度已保存在本机，稍后会自动重试',
+  saveSchemaTooOld: '云端存档版本过旧，已保留本机进度，请稍后重试',
   network: '网络连接失败，请检查网络后重试',
   timeout: '请求超时，请稍后重试',
   badResponse: '账号服务返回异常，请稍后重试',
@@ -127,6 +128,14 @@ function badResponseError(): AccountError {
   return new AccountError('BAD_RESPONSE', ACCOUNT_MESSAGES.badResponse, 0);
 }
 
+/**
+ * 服务器返回了降级/过旧的存档（schemaVersion 缺失或 < 4，或 v4 响应缺少 treasures 结构）。
+ * 必须视为同步错误：保留本机 pending，绝不把降级格式写回缓存或覆盖本地。
+ */
+function saveSchemaTooOldError(): AccountError {
+  return new AccountError('UNSUPPORTED_SAVE_SCHEMA', ACCOUNT_MESSAGES.saveSchemaTooOld, 0);
+}
+
 function asAccountError(error: unknown): AccountError {
   if (error instanceof AccountError) return error;
   return new AccountError('NETWORK', ACCOUNT_MESSAGES.network, 0);
@@ -161,13 +170,13 @@ function freezeState(state: AccountState): Readonly<AccountState> {
 
 interface SessionPayload {
   user: AccountUser;
-  save: SaveDataV3;
+  save: SaveDataV4;
   syncedAt: string;
   revision: number | null;
 }
 
 interface SavePutResult {
-  save: SaveDataV3;
+  save: SaveDataV4;
   syncedAt: string;
   revision: number | null;
 }
@@ -178,10 +187,11 @@ interface RequestOptions {
   fallbackMessages?: Record<number, string>;
 }
 
-/** 游客档是否有意义进度：至少一次通关或 exp>0（不看 updatedAt）。 */
-function hasMeaningfulProgress(save: SaveDataV3): boolean {
+/** 游客档是否有意义进度：至少一次通关、exp>0 或已拥有宝物（不看 updatedAt）。 */
+function hasMeaningfulProgress(save: SaveDataV4): boolean {
   if (save.exp > 0) return true;
-  return Object.values(save.cleared).some((difficulties) => difficulties.length > 0);
+  if (Object.values(save.cleared).some((difficulties) => difficulties.length > 0)) return true;
+  return Array.isArray(save.treasures?.owned) && save.treasures.owned.length > 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -213,7 +223,7 @@ export class AccountService {
   private currentState: Readonly<AccountState>;
   private currentUser: AccountUser | null = null;
   /** 最新待上传的账号存档（本地改动或 adopt 合并失败的缓存）。 */
-  private pendingSave: SaveDataV3 | null = null;
+  private pendingSave: SaveDataV4 | null = null;
   /** 本地改动版本号：每次本地保存/待合并替换递增，用于丢弃过期响应。 */
   private localVersion = 0;
   private retryAttempt = 0;
@@ -240,12 +250,12 @@ export class AccountService {
   };
 
   /** SaveStore 活动槽保存监听：只有当前登录账号的活动槽保存才进入上传队列。 */
-  private readonly handleSaveEvent = (event: SaveV3ChangeEvent): void => {
+  private readonly handleSaveEvent = (event: SaveV4ChangeEvent): void => {
     if (this.disposed) return;
     const userId = this.currentUser?.id ?? null;
     if (userId === null) return;
     if (event.slot !== 'account' || event.userId !== userId) return;
-    // 云同步不依赖本机存储是否写入成功：即使 saveV3 因 localStorage 异常返回 false，这里仍入队。
+    // 云同步不依赖本机存储是否写入成功：即使 saveV4 因 localStorage 异常返回 false，这里仍入队。
     this.pendingSave = event.save;
     this.localVersion += 1;
     if (this.currentState.phase === 'expired') return; // 保留离线进度，待重新登录后合并；保持 auth-expired
@@ -296,7 +306,7 @@ export class AccountService {
       error: null,
       lastSyncedAt: null,
     });
-    this.unsubscribeSave = this.saveStore.onSaveV3(this.handleSaveEvent);
+    this.unsubscribeSave = this.saveStore.onSaveV4(this.handleSaveEvent);
     this.syncDebug();
     if (typeof window !== 'undefined') {
       window.addEventListener('online', this.handleOnline);
@@ -475,7 +485,7 @@ export class AccountService {
     this.queuedWhileSuspended = false;
     this.lastKnownRevision = session.revision;
 
-    const cached = this.saveStore.loadAccountSaveV3(userId);
+    const cached = this.saveStore.loadAccountSaveV4(userId);
     const localSave = previousPending ?? cached;
 
     if (localSave) {
@@ -703,9 +713,9 @@ export class AccountService {
   // 游客档案
   // -------------------------------------------------------------------------
 
-  /** 游客档是否有意义进度：至少一次通关或 exp>0（不看 updatedAt）。始终读取游客 key，与当前活动槽无关。 */
+  /** 游客档是否有意义进度：至少一次通关、exp>0 或已拥有宝物（不看 updatedAt）。始终读取游客 key，与当前活动槽无关。 */
   hasGuestProgress(): boolean {
-    return hasMeaningfulProgress(this.saveStore.loadGuestSaveV3());
+    return hasMeaningfulProgress(this.saveStore.loadGuestSaveV4());
   }
 
   /**
@@ -718,7 +728,7 @@ export class AccountService {
    */
   async importGuestSave(): Promise<{ imported: boolean }> {
     const user = this.assertAuthenticated();
-    const guestSave = this.saveStore.loadGuestSaveV3();
+    const guestSave = this.saveStore.loadGuestSaveV4();
     if (!hasMeaningfulProgress(guestSave)) return { imported: false };
 
     if (this.hasPendingChanges()) {
@@ -1088,7 +1098,9 @@ export class AccountService {
     if (!isRecord(body)) throw badResponseError();
     const user = parseUser(body.user);
     if (!isRecord(body.save)) throw badResponseError();
-    const save = normalizeSaveV3(body.save);
+    // 会话恢复对旧服务端保持宽容：v3 存档可迁移为 v4（旧 9 件 + 默认 loadout）。
+    // 写回路径（putSave）则严格要求 v4，绝不把降级响应写回缓存。
+    const save = normalizeSaveV4(body.save);
     const syncedAt =
       typeof body.syncedAt === 'string' && body.syncedAt.length > 0
         ? body.syncedAt
@@ -1098,13 +1110,23 @@ export class AccountService {
     return { user, save, syncedAt, revision };
   }
 
-  private async putSave(save: SaveDataV3, timeoutMs?: number): Promise<SavePutResult> {
+  private async putSave(save: SaveDataV4, timeoutMs?: number): Promise<SavePutResult> {
     const body = await this.request<unknown>('PUT', '/save', {
       body: { save },
       ...(timeoutMs !== undefined ? { timeoutMs } : {}),
     });
     if (!isRecord(body) || !isRecord(body.save)) throw badResponseError();
-    const merged = normalizeSaveV3(body.save);
+    const rawSave = body.save;
+    // 旧服务端/降级响应保护：schemaVersion 缺失或 < 4，或 v4 响应缺少 treasures 结构 → 同步错误。
+    // 调用方（adoptSession / runUploadLoop / importGuestSave）会保留本地 pending 并重试，
+    // 不会把降级格式写入账号缓存或覆盖本地较新存档。
+    const schemaOk = typeof rawSave.schemaVersion === 'number' && rawSave.schemaVersion >= 4;
+    const treasuresOk =
+      isRecord(rawSave.treasures) &&
+      Array.isArray(rawSave.treasures.owned) &&
+      Array.isArray(rawSave.treasures.loadout);
+    if (!schemaOk || !treasuresOk) throw saveSchemaTooOldError();
+    const merged = normalizeSaveV4(rawSave);
     const syncedAt =
       typeof body.syncedAt === 'string' && body.syncedAt.length > 0
         ? body.syncedAt

@@ -3,7 +3,7 @@
  * 《西行问道》战斗音效程序化合成器（issue #1 · 打斗表现体系 §3）
  * ============================================================================
  * 用途：
- *   不依赖任何外部采样、第三方素材或 npm 依赖，纯 Node.js 用参数化 DSP 合成 99 条
+ *   不依赖任何外部采样、第三方素材或 npm 依赖，纯 Node.js 用参数化 DSP 合成 108 条
  *   原创战斗音效，落盘为 22050Hz / 单声道 / 16-bit PCM WAV：
  *     assets/audio/combat/<id>.wav
  *
@@ -26,7 +26,7 @@
  *      - 我方普攻 20：唐僧（九环锡杖）/ 孙悟空（金箍棒）/ 白龙马（银鬃冲阵）/ 猪八戒（九齿钉钯）/ 沙僧（降妖宝杖），
  *        每人 1→4 段位由轻到重、更亮也更沉；
  *      - 敌方普攻 11：human/demon/beast/dragon/bird/tree/insect/snake/undead/celestial/spirit；
- *      - 我方签名 28：9 技能 + 9 法宝 + 7 主动神通 + 3 主动道具；
+ *      - 我方签名 37：9 技能 + 18 宝物（旧 9 + V2.4 新增 9）+ 7 主动神通 + 3 主动道具；
  *      - 敌方技能签名 11；
  *      - 通用分工音 25（起手/命中/受击/格挡/闪避/护盾/治疗/复活/灼烧/眩晕/封印/增益/减益/守护/防御/反击/落空/阵亡/被擒/绝技）；
  *      - Boss 入场补充 4：红孩儿 / 黄眉怪 / 赛太岁 / 九灵元圣。
@@ -63,7 +63,7 @@ const MANIFEST_PATH = path.join(ROOT, 'config', 'audio_manifest.json');
 export const COMBAT_LICENSE = {
   status: '原创（程序化合成）',
   source: 'scripts/generate-combat-sfx.mjs',
-  note: '无外部采样/无第三方版权素材',
+  note: '无外部采样/无第三方版权素材；全部 108 条由 scripts/generate-combat-sfx.mjs 确定性程序化合成（V2.4 新增 9 件宝物签名音：七星剑/黑缨枪/火尖枪/九瓣赤铜锤/蟠龙拐杖/混铁棍/阴阳二气瓶/捣药杵/随心铁杆兵）',
 };
 
 /** manifest role 允许集合（与 configValidation.validateAudioManifest 同步）。 */
@@ -791,7 +791,7 @@ function buildEnemySpirit(m, dur) {
 }
 
 // ---------------------------------------------------------------------------
-// 我方招式签名（28 active：9 技能 + 9 法宝 + 7 主动神通 + 3 主动道具）
+// 我方招式签名（37 active：9 技能 + 18 宝物 + 7 主动神通 + 3 主动道具）
 // ---------------------------------------------------------------------------
 
 /** 如意金箍棒法：金箍棒起势 → 横扫破风 → 重击落点 + 金铁长鸣 + 金光铃串。 */
@@ -985,6 +985,132 @@ function buildJinnao(m) {
   gong(m, { start: 0.04, freq: 104, dur: 0.78, gain: 0.44, decay: 2.2 });
   thump(m, { start: 0.05, dur: 0.34, gain: 0.8, freq: 116, freqEnd: 38, curve: 2.8, click: 0.5, clickFreq: 1700 });
   m.tone({ wave: 'noise', start: 0.04, dur: 0.22, gain: 0.55, env: 'perc', attack: 0.002, curve: 5, filter: { type: 'bandpass', freq: [1800, 5200], q: 0.8 } });
+}
+
+// ── V2.4（issue #3）新增 9 件宝物签名：七星剑 / 黑缨枪 / 火尖枪 / 九瓣赤铜锤 / 蟠龙拐杖 /
+//    混铁棍 / 阴阳二气瓶 / 捣药杵 / 随心铁杆兵（与旧 9 件法宝签名合计 18 件宝物） ──
+
+/** 七星剑：七点星铃次第亮起 → 星蓝剑弧斜斩 → 冷铁剑鸣与星屑散落。 */
+function buildQixingJian(m) {
+  const stars = [783.99, 880, 987.77, 1046.5, 1174.66, 1318.5, 1568];
+  stars.forEach((f, i) => {
+    ping(m, { start: 0.02 + i * 0.04, freq: f, dur: 0.14, gain: 0.16 + i * 0.012, decay: 6.2, ratio: 2.4, index: 1.6 });
+  });
+  whoosh(m, { start: 0.1, dur: 0.28, gain: 0.68, from: 1300, to: 3600, q: 1.6 });
+  m.tone({ wave: 'triangle', start: 0.14, dur: 0.24, gain: 0.34, freq: [1700, 5000], env: 'rise', power: 1.5, vibrato: { rate: 13, depth: 0.04 } });
+  whoosh(m, { start: 0.28, dur: 0.24, gain: 0.82, from: 3400, to: 520, q: 1.1 });
+  thump(m, { start: 0.34, dur: 0.2, gain: 0.58, freq: 152, freqEnd: 58, curve: 3.6, click: 0.35, clickFreq: 2200 });
+  metal(m, { start: 0.34, freq: 1320, dur: 0.4, gain: 0.34, decay: 4.4, partials: [1, 2.03, 2.96, 4.37, 5.8], strike: 0.65, spread: 0.0012 });
+  bell(m, { start: 0.34, freq: 1046.5, dur: 0.36, gain: 0.3, decay: 4.6, partials: [[1, 1, 1], [2.0, 0.4, 1.2], [2.76, 0.26, 1.5], [5.4, 0.12, 2.1]] });
+  ping(m, { start: 0.4, freq: 2637, dur: 0.26, gain: 0.2, decay: 5.8, ratio: 3.01, index: 2.4 });
+  [2093, 1976, 1760, 1568, 1318.5, 1174.66, 1046.5].forEach((f, i) => {
+    ping(m, { start: 0.42 + i * 0.04, freq: f, dur: 0.16, gain: 0.11, decay: 6.5, ratio: 2.2, index: 1.4 });
+  });
+}
+
+/** 黑缨枪：短促抖枪 → 冷芒直刺 → 红缨抖颤与暗劲尾音。 */
+function buildHeiyingQiang(m) {
+  whoosh(m, { start: 0.01, dur: 0.16, gain: 0.7, from: 2500, to: 420, q: 1.3 });
+  m.tone({ wave: 'saw', start: 0.05, dur: 0.2, gain: 0.26, freq: [1400, 260], env: 'fall', power: 1.4, filter: { type: 'bandpass', freq: [2400, 700], q: 2.0 }, vibrato: { rate: 22, depth: 0.04 } });
+  m.tone({ wave: 'triangle', start: 0.06, dur: 0.2, gain: 0.38, freq: [1200, 300], env: 'perc', attack: 0.001, curve: 5.5 });
+  thump(m, { start: 0.16, dur: 0.2, gain: 0.72, freq: 172, freqEnd: 62, curve: 3.8, click: 0.5, clickFreq: 1900 });
+  metal(m, { start: 0.16, freq: 1720, dur: 0.3, gain: 0.34, decay: 5.8, partials: [1, 2.4, 3.7, 5.1], strike: 0.7, spread: 0.0012 });
+  m.tone({ wave: 'noise', start: 0.18, dur: 0.26, gain: 0.24, env: 'fall', power: 1.6, tremolo: { rate: 26, depth: 0.8 }, filter: { type: 'bandpass', freq: [1600, 3200], q: 1.8 } });
+  m.tone({ wave: 'saw', start: 0.12, dur: 0.34, gain: 0.22, freq: [88, 62], env: 'fall', power: 1.4, filter: { type: 'lowpass', freq: [420, 220], q: 1.2 }, vibrato: { rate: 9, depth: 0.04 } });
+  ping(m, { start: 0.24, freq: 1976, dur: 0.26, gain: 0.16, decay: 6.5, ratio: 2.4, index: 1.8 });
+}
+
+/** 火尖枪：枪焰喷薄 → 火尖破空刺出 → 燎原火裂与灼烧余烬。 */
+function buildHuojianQiang(m) {
+  riser(m, { start: 0.01, dur: 0.24, gain: 0.55, from: 480, to: 2600, q: 1.2, power: 1.5 });
+  m.tone({ wave: 'pink', start: 0.04, dur: 0.48, gain: 0.72, env: 'swell', power: 1.3, filter: { type: 'bandpass', freq: [320, 1500], q: 1.0 } });
+  crackle(m, { start: 0.06, dur: 0.62, count: 18, gain: 0.4, minFreq: 1600, maxFreq: 6500 });
+  whoosh(m, { start: 0.22, dur: 0.26, gain: 0.72, from: 2800, to: 500, q: 1.2 });
+  m.tone({ wave: 'saw', start: 0.2, dur: 0.34, gain: 0.32, freq: [420, 90], env: 'fall', power: 1.3, vibrato: { rate: 17, depth: 0.05 }, filter: { type: 'lowpass', freq: [1600, 420], q: 1.2 } });
+  thump(m, { start: 0.36, dur: 0.28, gain: 0.72, freq: 128, freqEnd: 48, curve: 3.2, click: 0.45, clickFreq: 1500 });
+  gong(m, { start: 0.36, freq: 98, dur: 0.42, gain: 0.3, decay: 2.6 });
+  crackle(m, { start: 0.42, dur: 0.38, count: 12, gain: 0.3, minFreq: 1200, maxFreq: 5000 });
+  ping(m, { start: 0.38, freq: 1046.5, dur: 0.28, gain: 0.16, decay: 5.6, ratio: 2.6, index: 1.8 });
+}
+
+/** 九瓣赤铜锤：举锤沉势 → 九瓣铜震连响 → 赤铜重锤落地。 */
+function buildJiubanChitongChui(m) {
+  riser(m, { start: 0.01, dur: 0.24, gain: 0.5, from: 240, to: 1800, q: 1.1, power: 1.6 });
+  m.tone({ wave: 'sine', start: 0.02, dur: 0.24, gain: 0.34, freq: [52, 104], env: 'rise', power: 1.6 });
+  for (let i = 0; i < 9; i += 1) {
+    metal(m, { start: 0.24 + i * 0.022, freq: 380 + i * 38, dur: 0.24, gain: 0.12 + i * 0.008, decay: 5.2, partials: [1, 1.86, 2.73, 4.1], strike: 0.3 });
+  }
+  thump(m, { start: 0.2, dur: 0.32, gain: 0.95, freq: 112, freqEnd: 36, curve: 3.0, click: 0.5, clickFreq: 1100 });
+  gong(m, { start: 0.2, freq: 84, dur: 0.46, gain: 0.4, decay: 2.4 });
+  bell(m, { start: 0.22, freq: 311, dur: 0.48, gain: 0.34, decay: 2.8, partials: [[0.5, 0.4, 0.8], [1, 1, 1], [1.5, 0.32, 1.1], [2.0, 0.44, 1.25], [2.76, 0.26, 1.6], [4.1, 0.14, 1.9]] });
+  m.tone({ wave: 'noise', start: 0.2, dur: 0.2, gain: 0.5, env: 'perc', attack: 0.002, curve: 5, filter: { type: 'bandpass', freq: [900, 3200], q: 0.9 } });
+}
+
+/** 蟠龙拐杖：龙吟盘绕渐起 → 盘杖旋身格挡（木金相击） → 护法龙环长吟。 */
+function buildPanlongGuaizhang(m) {
+  m.tone({ wave: 'saw', start: 0.02, dur: 0.56, gain: 0.46, freq: [72, 148], env: 'rise', power: 1.4, vibrato: { rate: 11, depth: 0.07 }, filter: { type: 'lowpass', freq: [320, 1200], q: 1.3 }, tremolo: { rate: 20, depth: 0.28 } });
+  m.tone({ wave: 'saw', start: 0.06, dur: 0.5, gain: 0.24, freq: [108, 222], env: 'rise', power: 1.5, vibrato: { rate: 12, depth: 0.06 }, filter: { type: 'lowpass', freq: [480, 1600], q: 1.1 } });
+  whoosh(m, { start: 0.04, dur: 0.36, gain: 0.6, from: 300, to: 2200, q: 1.3 });
+  whoosh(m, { start: 0.16, dur: 0.34, gain: 0.48, from: 2400, to: 520, q: 1.4 });
+  thump(m, { start: 0.34, dur: 0.26, gain: 0.68, freq: 150, freqEnd: 58, curve: 3.6, click: 0.5, clickFreq: 1300 });
+  metal(m, { start: 0.34, freq: 520, dur: 0.3, gain: 0.26, decay: 5.0, partials: [1, 2.73, 4.15, 5.92], strike: 0.5 });
+  gong(m, { start: 0.36, freq: 131, dur: 0.5, gain: 0.34, decay: 2.9 });
+  bell(m, { start: 0.38, freq: 784, dur: 0.46, gain: 0.26, decay: 4.2 });
+  chimeRun(m, { start: 0.44, notes: [1046.5, 1318.5, 1568], step: 0.04, dur: 0.24, gain: 0.14, style: 'ping' });
+}
+
+/** 混铁棍：铁棍蓄力沉响 → 横扫破空 → 混铁重砸、铁石相击。 */
+function buildHuntieGun(m) {
+  riser(m, { start: 0.01, dur: 0.28, gain: 0.55, from: 220, to: 1800, q: 1.0, power: 1.6 });
+  whoosh(m, { start: 0.08, dur: 0.36, gain: 0.88, from: 2800, to: 340, q: 0.85 });
+  m.tone({ wave: 'noise', start: 0.1, dur: 0.34, gain: 0.5, env: 'swell', power: 1.1, tremolo: { rate: 34, depth: 0.7 }, filter: { type: 'bandpass', freq: [2600, 360], q: 2.0 } });
+  thump(m, { start: 0.34, dur: 0.36, gain: 1.0, freq: 96, freqEnd: 30, curve: 2.6, click: 0.5, clickFreq: 900 });
+  metal(m, { start: 0.34, freq: 310, dur: 0.42, gain: 0.34, decay: 3.6, partials: [1, 1.72, 2.63, 3.9, 5.2], strike: 0.6, spread: 0.004 });
+  gong(m, { start: 0.34, freq: 74, dur: 0.44, gain: 0.42, decay: 2.3 });
+  m.tone({ wave: 'noise', start: 0.34, dur: 0.24, gain: 0.42, env: 'perc', attack: 0.002, curve: 4.5, filter: { type: 'bandpass', freq: [700, 2400], q: 0.8 } });
+}
+
+/** 阴阳二气瓶：一阴一阳双音对旋收摄 → 瓶口吞吸 → 真火灼烧与合盖玉鸣。 */
+function buildYinyangErqiPing(m) {
+  m.tone({ wave: 'sine', start: 0.02, dur: 0.58, gain: 0.46, freq: [520, 130], env: 'swell', power: 1.5, vibrato: { rate: 7, depth: 0.04 }, fm: { ratio: 1.5, index: 2.2, decay: 1.0 } });
+  m.tone({ wave: 'triangle', start: 0.04, dur: 0.54, gain: 0.34, freq: [130, 620], env: 'swell', power: 1.4, vibrato: { rate: 9, depth: 0.05 } });
+  m.tone({ wave: 'pink', start: 0.04, dur: 0.54, gain: 0.72, env: 'rise', power: 1.4, filter: { type: 'bandpass', freq: [300, 1900], q: 1.7 }, tremolo: { rate: 13, depth: 0.4 } });
+  m.tone({ wave: 'brown', start: 0.06, dur: 0.52, gain: 0.46, env: 'swell', power: 1.2, filter: { type: 'lowpass', freq: 280, q: 0.9 } });
+  crackle(m, { start: 0.4, dur: 0.42, count: 16, gain: 0.42, minFreq: 1400, maxFreq: 6000 });
+  m.tone({ wave: 'saw', start: 0.42, dur: 0.34, gain: 0.3, freq: [340, 80], env: 'fall', power: 1.3, filter: { type: 'lowpass', freq: [1400, 380], q: 1.2 }, vibrato: { rate: 15, depth: 0.05 } });
+  thump(m, { start: 0.56, dur: 0.26, gain: 0.8, freq: 140, freqEnd: 48, curve: 3.4, click: 0.4, clickFreq: 1100 });
+  bell(m, { start: 0.56, freq: 466, dur: 0.32, gain: 0.28, decay: 4.4, partials: [[0.5, 0.35, 0.85], [1, 1, 1], [1.5, 0.3, 1.1], [2.0, 0.4, 1.25], [2.76, 0.2, 1.6]] });
+  ping(m, { start: 0.6, freq: 1865, dur: 0.28, gain: 0.17, decay: 6.5 });
+}
+
+/** 捣药杵：玉杵三捣（石臼闷响） → 药臼玉磬清鸣 → 药香晶铃。 */
+function buildDaoyaoChu(m) {
+  whoosh(m, { start: 0.02, dur: 0.12, gain: 0.36, from: 700, to: 2000, q: 1.8 });
+  for (let i = 0; i < 4; i += 1) {
+    const at = 0.06 + i * 0.1;
+    thump(m, { start: at, dur: 0.18, gain: 0.5 + i * 0.1, freq: 190 - i * 10, freqEnd: 72, curve: 4.2, click: 0.5, clickFreq: 1200 + i * 120, filterFreq: 700 });
+    metal(m, { start: at + 0.005, freq: 620 + i * 30, dur: 0.16, gain: 0.1, decay: 6, partials: [1, 2.4, 3.6], strike: 0.2 });
+  }
+  chord(m, { start: 0.36, notes: [523.25, 659.25], dur: 0.36, gain: 0.08, attack: 0.05, release: 0.15, detune: 3 });
+  bell(m, { start: 0.44, freq: 1046.5, dur: 0.3, gain: 0.3, decay: 4.2, partials: [[1, 1, 1], [2.0, 0.4, 1.2], [2.76, 0.28, 1.5], [5.4, 0.12, 2.1]] });
+  ping(m, { start: 0.46, freq: 2093, dur: 0.24, gain: 0.2, decay: 6.0, ratio: 2.6, index: 1.8 });
+  chimeRun(m, { start: 0.46, notes: [1318.5, 1568, 2093], step: 0.035, dur: 0.2, gain: 0.13, style: 'ping' });
+}
+
+/** 随心铁杆兵：冷铁棍花绕转 → 铁杆随心横扫重击 → 紫金余震。 */
+function buildSuixinTieguanBing(m) {
+  riser(m, { start: 0.01, dur: 0.3, gain: 0.55, from: 300, to: 2400, q: 1.1, power: 1.5 });
+  m.tone({ wave: 'saw', start: 0.06, dur: 0.42, gain: 0.28, freq: [120, 240], env: 'rise', power: 1.4, vibrato: { rate: 12, depth: 0.06 }, filter: { type: 'lowpass', freq: [420, 1200], q: 1.1 } });
+  for (let i = 0; i < 3; i += 1) {
+    whoosh(m, { start: 0.06 + i * 0.08, dur: 0.16, gain: 0.45 + i * 0.08, from: 2600 - i * 200, to: 500 + i * 100, q: 1.4 });
+  }
+  metal(m, { start: 0.14, freq: 980, dur: 0.3, gain: 0.2, decay: 6.0, partials: [1, 2.07, 3.42, 5.1], strike: 0.3 });
+  metal(m, { start: 0.22, freq: 1100, dur: 0.26, gain: 0.16, decay: 6.4, partials: [1, 2.07, 3.42, 5.1], strike: 0.25 });
+  whoosh(m, { start: 0.34, dur: 0.28, gain: 0.85, from: 3200, to: 420, q: 0.95 });
+  thump(m, { start: 0.48, dur: 0.34, gain: 0.95, freq: 112, freqEnd: 36, curve: 2.8, click: 0.55, clickFreq: 1400 });
+  metal(m, { start: 0.48, freq: 430, dur: 0.4, gain: 0.36, decay: 4.0, partials: [1, 1.62, 2.36, 3.42, 4.8], strike: 0.6, spread: 0.003 });
+  gong(m, { start: 0.48, freq: 92, dur: 0.36, gain: 0.36, decay: 2.6 });
+  ping(m, { start: 0.54, freq: 1568, dur: 0.3, gain: 0.18, decay: 5.5, ratio: 2.8, index: 2.0 });
 }
 
 /** 七十二变：七连变音（五声音阶上行）+ 旋身收束 + 晶铃定形。 */
@@ -1517,7 +1643,7 @@ const ENEMY_ATTACK_DEFS = [
   { id: 'atk-enemy-spirit', name: '精怪·幽袭', duration: 0.62, build: buildEnemySpirit },
 ];
 
-/** 我方 28 条签名：9 技能 + 9 法宝 + 7 主动神通 + 3 主动道具（与 combat_presentation.entries 一一对应）。 */
+/** 我方 37 条签名：9 技能 + 18 宝物（旧 9 + V2.4 新增 9）+ 7 主动神通 + 3 主动道具（与 combat_presentation.entries 一一对应）。 */
 const ALLY_SIGNATURE_DEFS = [
   // 技能 9
   { id: 'sig-jingubang-fa', name: '如意金箍棒法', duration: 0.78, build: buildJingubangFa },
@@ -1529,9 +1655,9 @@ const ALLY_SIGNATURE_DEFS = [
   { id: 'sig-jiasha-huti', name: '袈裟护体', duration: 0.84, build: buildJiashaHuti },
   { id: 'sig-yinzong-chongzhen', name: '银鬃冲阵', duration: 0.82, build: buildYinzongChongzhen },
   { id: 'sig-hualong-huzhu', name: '化龙护主', duration: 0.88, build: buildHualongHuzhu },
-  // 法宝 9
+  // 宝物 18：旧 9 件法宝（#1）
   { id: 'sig-jingang-zhuo', name: '金刚琢', duration: 0.76, build: buildJingangZhuo },
-  { id: 'sig-bajiao-shan', name: '芭蕉扇', duration: 0.84, build: buildBajiaoShan },
+  { id: 'sig-bajiao-shan', name: '芭蕉扇（铁扇公主）', duration: 0.84, build: buildBajiaoShan },
   { id: 'sig-zijin-honghulu', name: '紫金红葫芦', duration: 0.84, build: buildZijinHonghulu },
   { id: 'sig-yangzhi-yujingping', name: '羊脂玉净瓶', duration: 0.82, build: buildYangzhiYujingping },
   { id: 'sig-huangjin-sheng', name: '幌金绳', duration: 0.72, build: buildHuangjinSheng },
@@ -1539,6 +1665,16 @@ const ALLY_SIGNATURE_DEFS = [
   { id: 'sig-zijin-ling', name: '紫金铃', duration: 0.78, build: buildZijinLing },
   { id: 'sig-renzhong-dai', name: '人种袋', duration: 0.82, build: buildRenzhongDai },
   { id: 'sig-jinnao', name: '金铙', duration: 0.86, build: buildJinnao },
+  // 宝物 18：V2.4（issue #3）新增 9 件
+  { id: 'sig-qixing-jian', name: '七星剑', duration: 0.86, build: buildQixingJian },
+  { id: 'sig-heiying-qiang', name: '黑缨枪', duration: 0.68, build: buildHeiyingQiang },
+  { id: 'sig-huojian-qiang', name: '火尖枪', duration: 0.84, build: buildHuojianQiang },
+  { id: 'sig-jiuban-chitong-chui', name: '九瓣赤铜锤', duration: 0.82, build: buildJiubanChitongChui },
+  { id: 'sig-panlong-guaizhang', name: '蟠龙拐杖', duration: 0.88, build: buildPanlongGuaizhang },
+  { id: 'sig-huntie-gun', name: '混铁棍', duration: 0.8, build: buildHuntieGun },
+  { id: 'sig-yinyang-erqi-ping', name: '阴阳二气瓶', duration: 0.9, build: buildYinyangErqiPing },
+  { id: 'sig-daoyao-chu', name: '捣药杵', duration: 0.76, build: buildDaoyaoChu },
+  { id: 'sig-suixin-tieguan-bing', name: '随心铁杆兵', duration: 0.86, build: buildSuixinTieguanBing },
   // 主动神通 7
   { id: 'sig-qishier-bian', name: '七十二变', duration: 0.74, build: buildQishierBian },
   { id: 'sig-shenwai-shenfa', name: '身外身法', duration: 0.7, build: buildShenwaiShenfa },
@@ -1605,7 +1741,7 @@ const BOSS_ENTRANCE_DEFS = [
   { id: 'boss-jiuling-enter', name: '九灵元圣·入场', duration: 1.02, build: buildBossJiuling },
 ];
 
-/** 按锁定清单顺序生成 99 条条目。 */
+/** 按锁定清单顺序生成 108 条条目。 */
 const ENTRIES = [
   ...PARTY_ATTACK_ACTORS.flatMap((actor) =>
     actor.durations.map((duration, index) => {
@@ -1649,6 +1785,8 @@ const LOCKED_IDS_BY_GROUP = {
     'sig-juanlian-hufa', 'sig-jiasha-huti', 'sig-yinzong-chongzhen', 'sig-hualong-huzhu',
     'sig-jingang-zhuo', 'sig-bajiao-shan', 'sig-zijin-honghulu', 'sig-yangzhi-yujingping', 'sig-huangjin-sheng',
     'sig-zhaoyao-jing', 'sig-zijin-ling', 'sig-renzhong-dai', 'sig-jinnao',
+    'sig-qixing-jian', 'sig-heiying-qiang', 'sig-huojian-qiang', 'sig-jiuban-chitong-chui', 'sig-panlong-guaizhang',
+    'sig-huntie-gun', 'sig-yinyang-erqi-ping', 'sig-daoyao-chu', 'sig-suixin-tieguan-bing',
     'sig-qishier-bian', 'sig-shenwai-shenfa', 'sig-dingshen-fa', 'sig-fatian-xiangdi', 'sig-santou-liubi',
     'sig-sanshiliu-bian', 'sig-jinguzhou', 'sig-jiuming-haomao', 'sig-pantao', 'sig-renshen-guo',
   ],
@@ -1811,9 +1949,9 @@ function validateRegistry() {
     if (actual.join('|') !== locked.join('|')) errors.push(`[${group}] 顺序/集合与锁定清单不一致`);
   }
   const total = Object.values(LOCKED_IDS_BY_GROUP).reduce((sum, ids) => sum + ids.length, 0);
-  if (total !== 99) errors.push(`锁定清单总数 ${total} ≠ 99`);
-  if (ENTRIES.length !== 99) errors.push(`配方总数 ${ENTRIES.length} ≠ 99`);
-  if (new Set(ENTRIES.map((entry) => entry.id)).size !== 99) errors.push('ID 不唯一');
+  if (total !== 108) errors.push(`锁定清单总数 ${total} ≠ 108`);
+  if (ENTRIES.length !== 108) errors.push(`配方总数 ${ENTRIES.length} ≠ 108`);
+  if (new Set(ENTRIES.map((entry) => entry.id)).size !== 108) errors.push('ID 不唯一');
   return errors;
 }
 
@@ -1926,10 +2064,10 @@ function main() {
     hashes.set(entry.id, createHash('sha256').update(disk).digest('hex'));
   }
 
-  // 目录里必须恰好是这 99 个 wav。
+  // 目录里必须恰好是这 108 个 wav。
   const wavFiles = fs.readdirSync(OUT_DIR).filter((name) => name.toLowerCase().endsWith('.wav')).sort();
   const expectedSorted = [...expectedFiles].sort();
-  if (wavFiles.length !== expectedSorted.length) errors.push(`目录内 wav 数量 ${wavFiles.length} ≠ 99`);
+  if (wavFiles.length !== expectedSorted.length) errors.push(`目录内 wav 数量 ${wavFiles.length} ≠ 108`);
   for (const name of expectedSorted) if (!wavFiles.includes(name)) errors.push(`目录缺少 ${name}`);
   for (const name of wavFiles) if (!expectedFiles.has(name)) errors.push(`目录多余 ${name}`);
 
@@ -1943,7 +2081,7 @@ function main() {
   const allHashes = [...hashes.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([id, hash]) => `${id}:${hash}`).join('\n');
   const digest = createHash('sha256').update(allHashes).digest('hex');
 
-  console.log(`[combat-sfx] 生成完成：${rows.length}/99 条 → assets/audio/combat/`);
+  console.log(`[combat-sfx] 生成完成：${rows.length}/108 条 → assets/audio/combat/`);
   console.log(`  分组：${Object.entries(groupCounts).map(([group, count]) => `${GROUP_LABELS[group]} ${count}`).join(' | ')}`);
   const fmt = (value) => value.toFixed(3).replace(/0+$/, '').replace(/\.$/, '');
   console.log(`  常规时长：${fmt(Math.min(...durations))}–${fmt(Math.max(...durations))}s；Boss 入场：${fmt(Math.min(...bossDurations))}–${fmt(Math.max(...bossDurations))}s`);

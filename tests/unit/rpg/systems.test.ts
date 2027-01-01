@@ -8,6 +8,7 @@ import {
   emptyMods,
   resolvePartyAction,
   statsForLevel,
+  type ActionIntent,
   type CombatState,
   type UnitStats,
 } from '../../../src/domain/rpg/combat';
@@ -17,6 +18,7 @@ import {
   activeSkillsFor,
   activeTreasures,
   DEFAULT_CATALOGS,
+  executeSystemAction,
   passiveTotalsFor,
   prepareParty,
   setRuntimeCatalogs,
@@ -24,6 +26,7 @@ import {
   type SystemCatalogs,
 } from '../../../src/domain/rpg/systems';
 import { partyUnitsForNan } from '../../../src/domain/rpg/team';
+import type { TreasureDef, TreasureStats } from '../../../src/config/gameConfig';
 import {
   validateDivineArts,
   validateEquipment,
@@ -66,12 +69,22 @@ function candidateCatalogs(): SystemCatalogs {
   };
 }
 
+/** 仅单测：在真实目录副本上覆盖指定宝物的字段（不改真实配置/数值）。 */
+function treasureCatalogs(patches: Record<string, Partial<TreasureDef>>): SystemCatalogs {
+  return {
+    ...DEFAULT_CATALOGS,
+    treasures: DEFAULT_CATALOGS.treasures.map((treasure) => ({ ...treasure, ...(patches[treasure.id] ?? {}) })),
+  };
+}
+
+const ZERO_TREASURE_STATS: TreasureStats = { atkPct: 0, defPct: 0, hpPct: 0 };
+
 afterEach(() => {
   setRuntimeCatalogs(DEFAULT_CATALOGS);
 });
 
 describe('四大体系：目录与候选语义', () => {
-  it('真实配置已全部启用（approved）；每条带 source.chapter', () => {
+  it('真实配置已全部启用（approved）；技能/装备/神通带 source.chapter，宝物带来历与原文等出处', () => {
     const all = [
       ...DEFAULT_CATALOGS.skills,
       ...DEFAULT_CATALOGS.equipment,
@@ -81,10 +94,26 @@ describe('四大体系：目录与候选语义', () => {
     expect(all.length).toBeGreaterThanOrEqual(30);
     for (const entry of all) {
       expect(entry.source.audit).toBe('approved');
+    }
+    for (const entry of [...DEFAULT_CATALOGS.skills, ...DEFAULT_CATALOGS.equipment, ...DEFAULT_CATALOGS.divineArts]) {
       expect(entry.source.chapter.trim().length).toBeGreaterThan(0);
     }
+    for (const treasure of DEFAULT_CATALOGS.treasures) {
+      // V2.4：宝物出处改为来历/遭遇回目 + 原文等字段（不再有 chapter）
+      for (const value of [
+        treasure.source.originalOwner,
+        treasure.source.originChapter,
+        treasure.source.encounterChapter,
+        treasure.source.edition,
+        treasure.source.quote,
+        treasure.source.appearance,
+        treasure.source.originalFunction,
+      ]) {
+        expect(value.trim().length).toBeGreaterThan(0);
+      }
+    }
     expect(activeSkillsFor('sun-wukong').map((s) => s.id)).toContain('jingubang-fa');
-    expect(activeTreasures()).toHaveLength(9);
+    expect(activeTreasures()).toHaveLength(18);
     expect(activeDivineArtsFor('sun-wukong').map((d) => d.id)).toContain('dingshen-fa');
     expect(activeItemsFor('sun-wukong').map((e) => e.id)).toEqual(['jiuming-haomao', 'dingfeng-dan', 'pantao', 'renshen-guo']);
   });
@@ -122,7 +151,7 @@ describe('四大体系：目录与候选语义', () => {
   });
 });
 
-describe('四大体系：技能/法宝/神通/道具执行', () => {
+describe('四大体系：技能/宝物/神通/道具执行', () => {
   it('技能答对：气消耗全额，伤害 = 敌方最大气血 × 每题比例 × 倍率', () => {
     const s = battle();
     s.qi = 60;
@@ -151,8 +180,9 @@ describe('四大体系：技能/法宝/神通/道具执行', () => {
     expect(s.events.some((e) => e.text?.includes('气不足'))).toBe(true);
   });
 
-  it('法宝：答对强控（定身跳回合）并消耗次数；次数尽后无效', () => {
+  it('宝物：答对强控（定身跳回合）并消耗次数；次数尽后无效', () => {
     const s = battle();
+    s.treasureLoadout = ['jingang-zhuo'];
     resolvePartyAction(s, { kind: 'artifact', actorId: 'wukong', targetId: 'e1', entryId: 'jingang-zhuo' }, true);
     expect(s.artifactUses['jingang-zhuo']).toBe(1);
     expect(s.enemies[0]!.statuses.some((x) => x.kind === 'stun')).toBe(true);
@@ -164,15 +194,21 @@ describe('四大体系：技能/法宝/神通/道具执行', () => {
     expect(s.enemies[0]!.statuses.some((x) => x.kind === 'stun')).toBe(false);
   });
 
-  it('法宝答错也消耗一次使用次数', () => {
+  it('宝物答错也消耗一次使用次数且不生效', () => {
     const s = battle();
+    s.treasureLoadout = ['zijin-honghulu'];
+    const before = s.enemies[0]!.hp;
     resolvePartyAction(s, { kind: 'artifact', actorId: 'wukong', targetId: 'e1', entryId: 'zijin-honghulu' }, false);
     expect(s.artifactUses['zijin-honghulu']).toBe(1);
     expect(s.enemies[0]!.statuses.some((x) => x.kind === 'stun')).toBe(false);
+    expect(s.enemies[0]!.statuses).toEqual([]);
+    expect(s.enemies[0]!.hp).toBe(before);
+    expect(s.events.some((e) => e.type === 'miss' && e.text?.includes('落空，消耗一次使用次数'))).toBe(true);
   });
 
-  it('法宝次数用尽：提示且不生效', () => {
+  it('宝物次数用尽：提示且不生效', () => {
     const s = battle();
+    s.treasureLoadout = ['jingang-zhuo'];
     s.artifactUses['jingang-zhuo'] = 1;
     resolvePartyAction(s, { kind: 'artifact', actorId: 'wukong', targetId: 'e1', entryId: 'jingang-zhuo' }, true);
     expect(s.artifactUses['jingang-zhuo']).toBe(1);
@@ -440,5 +476,357 @@ describe('四大体系：战斗状态交互（守护/反击/规避/减伤）', (
     resolvePartyAction(s, { kind: 'attack', actorId: 'wukong', targetId: 'e1' }, true);
     // ceil(600 × 1/6 × 1 × 2) = 200
     expect(s.enemies[0]!.hp).toBe(400);
+  });
+});
+
+describe('V2.4 宝物：prepareParty 携带与属性', () => {
+  it('携带三件宝物：装备/被动全部应用后再按 ×(1+合计) 四舍五入，hp 同步增量；返回 treasureLoadout/treasureStats', () => {
+    const cats = treasureCatalogs({
+      'jingang-zhuo': { stats: { atkPct: 0.05, defPct: 0.02, hpPct: 0.04 } },
+      'bajiao-shan': { stats: { atkPct: 0.04, defPct: 0.03, hpPct: 0.04 } },
+      'zijin-honghulu': { stats: { atkPct: 0.03, defPct: 0.01, hpPct: 0.02 } },
+    });
+    const units = partyUnitsForNan(16, 1);
+    // 让悟空带伤入场：验证宝物 maxHp 增量只加增量，不清空/重置当前气血。
+    units.find((u) => u.id === 'sun-wukong')!.hp = 50;
+    const snapshot = JSON.parse(JSON.stringify(units)) as UnitStats[];
+
+    const prepared = prepareParty(units, cats, {
+      loadout: ['jingang-zhuo', 'bajiao-shan', 'zijin-honghulu'],
+      owned: ['jingang-zhuo', 'bajiao-shan', 'zijin-honghulu'],
+    });
+
+    expect(prepared.treasureLoadout).toEqual(['jingang-zhuo', 'bajiao-shan', 'zijin-honghulu']);
+    expect(prepared.treasureStats.atkPct).toBeCloseTo(0.12, 6);
+    expect(prepared.treasureStats.defPct).toBeCloseTo(0.06, 6);
+    expect(prepared.treasureStats.hpPct).toBeCloseTo(0.1, 6);
+
+    // 悟空装备后：atk 30+10=40，def 12+8=20，maxHp 100×1.12=112，hp 50+12=62。
+    // 宝物后：atk round(40×1.12)=round(44.8)=45；若先乘宝物再加装备会得 round(33.6)+10=44。
+    // def round(20×1.06)=round(21.2)=21；maxHp round(112×1.10)=round(123.2)=123（若与装备 hpPct 相加会得 122）。
+    // hp = 62 + (123−112) = 73。
+    const wukong = prepared.units.find((u) => u.id === 'sun-wukong')!;
+    expect(wukong.atk).toBe(45);
+    expect(wukong.def).toBe(21);
+    expect(wukong.maxHp).toBe(123);
+    expect(wukong.hp).toBe(73);
+
+    // 全队每人：唐僧 round(12×1.12)=13、round(8×1.06)=8、round(60×1.10)=66；
+    // 白龙马 round(18×1.12)=20、round(10×1.06)=11、round(90×1.10)=99；
+    // 八戒 round(24×1.12)=27、round(16×1.06)=17、round(130×1.10)=143。
+    const tangUnit = prepared.units.find((u) => u.id === 'tang-sanzang')!;
+    expect(tangUnit.atk).toBe(13);
+    expect(tangUnit.def).toBe(8);
+    expect(tangUnit.maxHp).toBe(66);
+    expect(tangUnit.hp).toBe(66);
+    const bailongma = prepared.units.find((u) => u.id === 'bailongma')!;
+    expect(bailongma.atk).toBe(20);
+    expect(bailongma.def).toBe(11);
+    expect(bailongma.maxHp).toBe(99);
+    expect(bailongma.hp).toBe(99);
+    const bajie = prepared.units.find((u) => u.id === 'zhu-bajie')!;
+    expect(bajie.atk).toBe(27);
+    expect(bajie.def).toBe(17);
+    expect(bajie.maxHp).toBe(143);
+    expect(bajie.hp).toBe(143);
+    for (const unit of prepared.units) {
+      expect(unit.hp).toBeLessThanOrEqual(unit.maxHp);
+    }
+
+    // 不改原单位对象；其他体系元数据不受宝物影响。
+    expect(units).toEqual(snapshot);
+    expect(prepared.deathSaves.some((d) => d.holderId === 'tang-sanzang' && d.entryId === 'jinlan-jiasha')).toBe(true);
+    expect(prepared.seeThrough).toEqual({ usesLeft: 3, maxPerBattle: 3 });
+    // 第 16 难尚未收沙僧：唐僧 2 + 悟空 9 + 八戒 1 = 12 条被动（与宝物无关）。
+    expect(prepared.passiveLoadout).toHaveLength(12);
+  });
+
+  it('单件属性超过 8% 按 8% 封顶；三件合计超过 20% 按 20% 封顶', () => {
+    // 单件：atk 12%、def 9% 超出单件上限，hp 8% 恰好到顶 → 均按 8% 计。
+    const single = treasureCatalogs({
+      'jingang-zhuo': { stats: { atkPct: 0.12, defPct: 0.09, hpPct: 0.08 } },
+    });
+    const p1 = prepareParty(partyUnitsForNan(16, 1), single, {
+      loadout: ['jingang-zhuo'],
+      owned: ['jingang-zhuo'],
+    });
+    expect(p1.treasureStats.atkPct).toBeCloseTo(0.08, 6);
+    expect(p1.treasureStats.defPct).toBeCloseTo(0.08, 6);
+    expect(p1.treasureStats.hpPct).toBeCloseTo(0.08, 6);
+    const w1 = p1.units.find((u) => u.id === 'sun-wukong')!;
+    expect(w1.atk).toBe(43); // round(40×1.08)=round(43.2)
+    expect(w1.def).toBe(22); // round(20×1.08)=round(21.6)
+    expect(w1.maxHp).toBe(121); // round(112×1.08)=round(120.96)
+    expect(w1.hp).toBe(121);
+
+    // 三件各 8%：原始合计 24% → 每项封顶 20%。
+    const capped = treasureCatalogs({
+      'jingang-zhuo': { stats: { atkPct: 0.08, defPct: 0.08, hpPct: 0.08 } },
+      'bajiao-shan': { stats: { atkPct: 0.08, defPct: 0.08, hpPct: 0.08 } },
+      'zijin-honghulu': { stats: { atkPct: 0.08, defPct: 0.08, hpPct: 0.08 } },
+    });
+    const p2 = prepareParty(partyUnitsForNan(16, 1), capped, {
+      loadout: ['jingang-zhuo', 'bajiao-shan', 'zijin-honghulu'],
+      owned: ['jingang-zhuo', 'bajiao-shan', 'zijin-honghulu'],
+    });
+    expect(p2.treasureStats.atkPct).toBeCloseTo(0.2, 6);
+    expect(p2.treasureStats.defPct).toBeCloseTo(0.2, 6);
+    expect(p2.treasureStats.hpPct).toBeCloseTo(0.2, 6);
+    const w2 = p2.units.find((u) => u.id === 'sun-wukong')!;
+    expect(w2.atk).toBe(48); // round(40×1.2)
+    expect(w2.def).toBe(24); // round(20×1.2)
+    expect(w2.maxHp).toBe(134); // round(112×1.2)=round(134.4)
+    expect(w2.hp).toBe(134);
+  });
+
+  it('携带清洗：未拥有/未知/未批准/重复 id 被过滤；owned 缺省时把 loadout 中 approved 项视为拥有', () => {
+    const cats = treasureCatalogs({
+      'jingang-zhuo': { stats: { atkPct: 0.05, defPct: 0.02, hpPct: 0.04 } },
+      'bajiao-shan': { stats: { atkPct: 0.04, defPct: 0.03, hpPct: 0.04 } },
+    });
+
+    // 只拥有金刚琢：葫芦未拥有、fake 不存在、重复 id、巴蕉扇未拥有 → 仅金刚琢生效。
+    const p1 = prepareParty(partyUnitsForNan(16, 1), cats, {
+      loadout: ['jingang-zhuo', 'zijin-honghulu', 'fake-treasure', 'jingang-zhuo', 'bajiao-shan', null],
+      owned: ['jingang-zhuo'],
+    });
+    expect(p1.treasureLoadout).toEqual(['jingang-zhuo']);
+    expect(p1.treasureStats.atkPct).toBeCloseTo(0.05, 6);
+    expect(p1.treasureStats.defPct).toBeCloseTo(0.02, 6);
+    expect(p1.treasureStats.hpPct).toBeCloseTo(0.04, 6);
+    const w1 = p1.units.find((u) => u.id === 'sun-wukong')!;
+    expect(w1.atk).toBe(42); // round(40×1.05)；若未拥有/未知项泄漏，数值会变
+    expect(w1.maxHp).toBe(116); // round(112×1.04)=round(116.48)
+
+    // owned 缺省：loadout 中 approved 条目视为拥有，按槽位顺序叠加；重复项去重。
+    const p2 = prepareParty(partyUnitsForNan(16, 1), cats, {
+      loadout: ['bajiao-shan', null, 'jingang-zhuo', 'bajiao-shan'],
+    });
+    expect(p2.treasureLoadout).toEqual(['bajiao-shan', 'jingang-zhuo']);
+    expect(p2.treasureStats.atkPct).toBeCloseTo(0.09, 6);
+    expect(p2.treasureStats.defPct).toBeCloseTo(0.05, 6);
+    expect(p2.treasureStats.hpPct).toBeCloseTo(0.08, 6);
+    const w2 = p2.units.find((u) => u.id === 'sun-wukong')!;
+    expect(w2.atk).toBe(44); // round(40×1.09)=round(43.6)
+    expect(w2.def).toBe(21); // round(20×1.05)
+    expect(w2.maxHp).toBe(121); // round(112×1.08)=round(120.96)
+    expect(w2.hp).toBe(121);
+
+    // 候选目录（全部 candidate）：即使 loadout/owned 有 id 也不携带、不生效。
+    const candidate = prepareParty(partyUnitsForNan(16, 1), candidateCatalogs(), {
+      loadout: ['jingang-zhuo', 'bajiao-shan', null],
+      owned: ['jingang-zhuo', 'bajiao-shan'],
+    });
+    expect(candidate.treasureLoadout).toEqual([]);
+    expect(candidate.treasureStats).toEqual(ZERO_TREASURE_STATS);
+    const baseline = prepareParty(partyUnitsForNan(16, 1), candidateCatalogs());
+    const shape = (units: UnitStats[]) => units.map((u) => [u.id, u.atk, u.def, u.maxHp, u.hp]);
+    expect(shape(candidate.units)).toEqual(shape(baseline.units));
+  });
+
+  it('旧调用 prepareParty(units) 不回归：不携带宝物、stats 为零值、单位数值与元数据不变', () => {
+    const units = partyUnitsForNan(17, 1);
+    const prepared = prepareParty(units);
+    expect(prepared.treasureLoadout).toEqual([]);
+    expect(prepared.treasureStats).toEqual(ZERO_TREASURE_STATS);
+    const w = prepared.units.find((u) => u.id === 'sun-wukong')!;
+    expect(w.atk).toBe(40);
+    expect(w.def).toBe(20);
+    expect(w.maxHp).toBe(112);
+    expect(w.hp).toBe(112);
+    expect(prepared.passiveLoadout).toHaveLength(13);
+    expect(prepared.deathSaves).toHaveLength(1);
+
+    // 传空 loadout / 空 owned 也不改变数值。
+    const empty = prepareParty(units, undefined, { loadout: [null, null, null], owned: [] });
+    expect(empty.treasureLoadout).toEqual([]);
+    expect(empty.treasureStats).toEqual(ZERO_TREASURE_STATS);
+    const shape = (list: UnitStats[]) => list.map((u) => [u.id, u.atk, u.def, u.maxHp, u.hp]);
+    expect(shape(empty.units)).toEqual(shape(prepared.units));
+  });
+});
+
+describe('V2.4 宝物：executeSystemAction 携带执行与领域兜底', () => {
+  it('真实宝物答对：紫金红葫芦 control 定身目标并消耗一次次数（照常记判定/连对）', () => {
+    const s = battle();
+    s.treasureLoadout = ['zijin-honghulu'];
+    resolvePartyAction(s, { kind: 'artifact', actorId: 'wukong', targetId: 'e1', entryId: 'zijin-honghulu' }, true);
+    expect(s.artifactUses['zijin-honghulu']).toBe(1);
+    expect(s.enemies[0]!.statuses).toEqual([{ kind: 'stun', turnsLeft: 1, magnitude: 0.3 }]);
+    expect(s.combo).toBe(1);
+    expect(s.judgments).toEqual({ correct: 1, total: 1 });
+  });
+
+  it('真实宝物答对：火尖枪 fire damage + extraEffects 灼烧（burn 12×2 回合）正常生效并在敌方回合结算', () => {
+    const s = battle({ party: [statsForLevel(wukong, 1)], enemies: [enemy('e1', '妖', 600, 18, 5)] });
+    s.treasureLoadout = ['huojian-qiang'];
+    resolvePartyAction(s, { kind: 'artifact', actorId: 'wukong', targetId: 'e1', entryId: 'huojian-qiang' }, true);
+    // 火尖枪：damage power 1.4 fire；单人队每题比例 1/3：ceil(600 × 1/3 × 1.4) = 280。
+    expect(s.enemies[0]!.hp).toBe(320);
+    expect(s.events.some((e) => e.type === 'damage' && e.element === 'fire' && e.amount === 280)).toBe(true);
+    expect(s.enemies[0]!.statuses.find((x) => x.kind === 'burn')).toEqual({ kind: 'burn', turnsLeft: 2, magnitude: 12 });
+    expect(s.phase).toBe('enemy');
+    const pending = beginEnemyStep(s)!;
+    expect(pending.enemyId).toBe('e1');
+    applyEnemyStep(s, pending, { correct: false, skipped: true });
+    // 敌方回合结束：灼烧结算 12 点（cause=burn），320 − 12 = 308。
+    expect(s.enemies[0]!.hp).toBe(308);
+    expect(s.events.some((e) => e.type === 'damage' && e.cause === 'burn' && e.amount === 12)).toBe(true);
+    expect(s.phase).toBe('party');
+  });
+
+  it('真实宝物答对：蟠龙拐杖 damage + extraEffects guard（打击并追加护法姿态）', () => {
+    const s = battle({ party: [statsForLevel(wukong, 1)], enemies: [enemy('e1', '妖', 600, 18, 5)] });
+    s.treasureLoadout = ['panlong-guaizhang'];
+    resolvePartyAction(s, { kind: 'artifact', actorId: 'wukong', targetId: 'e1', entryId: 'panlong-guaizhang' }, true);
+    // 蟠龙拐杖：damage power 1.3；ceil(600 × 1/3 × 1.3) = 260。
+    expect(s.enemies[0]!.hp).toBe(340);
+    expect(s.party[0]!.statuses).toEqual([{ kind: 'guard', turnsLeft: 2, magnitude: 0 }]);
+    expect(s.artifactUses['panlong-guaizhang']).toBe(1);
+  });
+
+  it('真实宝物答对：阴阳二气瓶 control stun + extraEffects damage fire（强控与伤害两条效果都生效）', () => {
+    const s = battle({ enemies: [enemy('e1', '妖', 600, 18, 5)] });
+    s.treasureLoadout = ['yinyang-erqi-ping'];
+    resolvePartyAction(s, { kind: 'artifact', actorId: 'wukong', targetId: 'e1', entryId: 'yinyang-erqi-ping' }, true);
+    // 阴阳二气瓶：control stun 2 回合 + extra damage power 1.2 fire；
+    // 双人队每题比例 1/6：ceil(600 × 1/6 × 1.2) = 120。
+    expect(s.enemies[0]!.hp).toBe(480);
+    expect(s.enemies[0]!.statuses).toEqual([{ kind: 'stun', turnsLeft: 2, magnitude: 0.3 }]);
+    expect(s.events.some((e) => e.type === 'damage' && e.element === 'fire' && e.amount === 120)).toBe(true);
+  });
+
+  it('携带宝物答对：revive 拉起倒地队友（合成宝物效果，验证主动效果走现有引擎）', () => {
+    // 当前真实目录没有 revive 类宝物；用合成条目验证「携带 + 答对」可驱动现有引擎的 revive 效果。
+    const reviveTreasure: TreasureDef = {
+      ...DEFAULT_CATALOGS.treasures.find((t) => t.id === 'zhaoyao-jing')!,
+      id: 'test-revive-treasure',
+      name: '测试回生宝物',
+      usesPerBattle: 1,
+      effect: { kind: 'revive', healPct: 0.5 },
+      extraEffects: [],
+    };
+    setRuntimeCatalogs({ ...DEFAULT_CATALOGS, treasures: [...DEFAULT_CATALOGS.treasures, reviveTreasure] });
+    const s = battle();
+    s.party[0]!.hp = 0; // 唐僧倒地
+    s.treasureLoadout = ['test-revive-treasure'];
+    resolvePartyAction(s, { kind: 'artifact', actorId: 'wukong', targetId: null, entryId: 'test-revive-treasure' }, true);
+    expect(s.party[0]!.hp).toBe(30); // ceil(60 × 0.5)
+    expect(s.events.some((e) => e.type === 'heal' && e.revive === true && e.targetId === 'tang')).toBe(true);
+    expect(s.artifactUses['test-revive-treasure']).toBe(1);
+    expect(s.result).toBeNull();
+  });
+
+  it('未携带的宝物：resolvePartyAction 按无效行动处理，不记判定/连对、不耗次数、不触发效果，仍消耗本回合', () => {
+    const s = battle();
+    s.combo = 2;
+    s.maxCombo = 2;
+    const tangHp = s.party[0]!.hp;
+    const enemyHp = s.enemies[0]!.hp;
+    // 巴蕉扇是真实 approved 宝物，但不在本场携带列表。
+    resolvePartyAction(s, { kind: 'artifact', actorId: 'tang', targetId: 'e1', entryId: 'bajiao-shan' }, true);
+    expect(s.events.some((e) => e.type === 'info' && e.text === '未携带该宝物，行动无效')).toBe(true);
+    expect(s.judgments).toEqual({ correct: 0, total: 0 });
+    expect(s.combo).toBe(2);
+    expect(s.maxCombo).toBe(2);
+    expect(s.qi).toBe(0);
+    expect(s.artifactUses).toEqual({});
+    expect(s.party[0]!.hp).toBe(tangHp);
+    expect(s.enemies[0]!.hp).toBe(enemyHp);
+    expect(s.enemies[0]!.statuses).toEqual([]);
+    expect(s.phase).toBe('party');
+    expect(s.actedPartyIds.has('tang')).toBe(true);
+    expect(s.activePartyIndex).toBe(1); // 轮到悟空
+    expect(s.events.some((e) => e.type === 'action-start')).toBe(false);
+  });
+
+  it('伪造/缺失 entryId：答错也不触发反击、不清空连对，仍消耗本回合', () => {
+    const forged = battle();
+    forged.combo = 1;
+    forged.maxCombo = 1;
+    const tangHp = forged.party[0]!.hp;
+    resolvePartyAction(forged, { kind: 'artifact', actorId: 'tang', targetId: 'e1', entryId: 'fake-treasure' }, false);
+    expect(forged.events.some((e) => e.type === 'info' && e.text === '未携带该宝物，行动无效')).toBe(true);
+    expect(forged.party[0]!.hp).toBe(tangHp); // 不触发反击伤害
+    expect(forged.combo).toBe(1); // 不因答错清零
+    expect(forged.judgments).toEqual({ correct: 0, total: 0 });
+    expect(forged.enemies[0]!.hp).toBe(40);
+    expect(forged.activePartyIndex).toBe(1);
+
+    const missing = battle();
+    resolvePartyAction(missing, { kind: 'artifact', actorId: 'tang', targetId: 'e1' }, true);
+    expect(missing.events.some((e) => e.type === 'info' && e.text === '未携带该宝物，行动无效')).toBe(true);
+    expect(missing.judgments).toEqual({ correct: 0, total: 0 });
+    expect(missing.artifactUses).toEqual({});
+    expect(missing.activePartyIndex).toBe(1);
+  });
+
+  it('executeSystemAction 领域兜底：未携带/未知/缺 entryId 返回 true、提示且不耗次数、不生效', () => {
+    const s = battle();
+    s.treasureLoadout = ['jingang-zhuo'];
+    const enemyHp = s.enemies[0]!.hp;
+    const intents: ActionIntent[] = [
+      { kind: 'artifact', actorId: 'wukong', targetId: 'e1', entryId: 'bajiao-shan' },
+      { kind: 'artifact', actorId: 'wukong', targetId: 'e1', entryId: 'fake-treasure' },
+      { kind: 'artifact', actorId: 'wukong', targetId: 'e1' },
+    ];
+    for (const intent of intents) {
+      expect(executeSystemAction(s, intent, true)).toBe(true);
+    }
+    expect(s.events.filter((e) => e.text === '未携带该宝物，行动无效')).toHaveLength(3);
+    expect(s.artifactUses).toEqual({});
+    expect(s.enemies[0]!.hp).toBe(enemyHp);
+    expect(s.enemies[0]!.statuses).toEqual([]);
+    expect(s.judgments).toEqual({ correct: 0, total: 0 });
+  });
+
+  it('已携带但目录未批准/不存在：executeSystemAction 同样拒绝，不回落普攻', () => {
+    const s = battle();
+    s.treasureLoadout = ['jingang-zhuo'];
+    const enemyHp = s.enemies[0]!.hp;
+    const handled = executeSystemAction(
+      s,
+      { kind: 'artifact', actorId: 'wukong', targetId: 'e1', entryId: 'jingang-zhuo' },
+      true,
+      candidateCatalogs(),
+    );
+    expect(handled).toBe(true);
+    expect(s.events.some((e) => e.type === 'info' && e.text === '未携带该宝物，行动无效')).toBe(true);
+    expect(s.artifactUses).toEqual({});
+    expect(s.enemies[0]!.hp).toBe(enemyHp);
+    expect(s.enemies[0]!.statuses).toEqual([]);
+    expect(s.events.some((e) => e.type === 'hit' || e.type === 'damage')).toBe(false);
+  });
+
+  it('次数逐场重置：新 state 的 artifactUses 为空，同一宝物可再次使用', () => {
+    const s1 = battle();
+    s1.treasureLoadout = ['jingang-zhuo'];
+    resolvePartyAction(s1, { kind: 'artifact', actorId: 'wukong', targetId: 'e1', entryId: 'jingang-zhuo' }, true);
+    expect(s1.artifactUses['jingang-zhuo']).toBe(1);
+    expect(s1.enemies[0]!.statuses.some((x) => x.kind === 'stun')).toBe(true);
+
+    const s2 = battle();
+    expect(s2.artifactUses).toEqual({});
+    s2.treasureLoadout = ['jingang-zhuo'];
+    resolvePartyAction(s2, { kind: 'artifact', actorId: 'wukong', targetId: 'e1', entryId: 'jingang-zhuo' }, true);
+    expect(s2.artifactUses['jingang-zhuo']).toBe(1);
+    expect(s2.enemies[0]!.statuses.some((x) => x.kind === 'stun')).toBe(true);
+  });
+
+  it('未携带宝物无效行动不改变其他体系：后续技能照常耗气/造成伤害', () => {
+    const s = battle();
+    s.qi = 60;
+    // 未携带金刚琢：无效行动只提示并推进回合。
+    resolvePartyAction(s, { kind: 'artifact', actorId: 'tang', targetId: 'e1', entryId: 'jingang-zhuo' }, true);
+    expect(s.events.some((e) => e.type === 'info' && e.text === '未携带该宝物，行动无效')).toBe(true);
+    expect(s.combo).toBe(0);
+    expect(s.qi).toBe(60);
+    expect(s.activePartyIndex).toBe(1);
+    const enemyHp = s.enemies[0]!.hp;
+    resolvePartyAction(s, { kind: 'skill', actorId: 'wukong', targetId: 'e1', entryId: 'jingubang-fa' }, true);
+    expect(s.qi).toBe(40); // 60 + 20 − 40
+    // ceil(40 × 1/6 × 1.3) = 9
+    expect(s.enemies[0]!.hp).toBe(enemyHp - 9);
+    expect(s.combo).toBe(1);
   });
 });

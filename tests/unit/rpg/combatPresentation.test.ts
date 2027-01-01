@@ -49,7 +49,7 @@ describe('打斗表现配置（issue #1）：完整性与覆盖', () => {
     expect(() => validateEnemyPresentation(ENEMY_PRES, enemiesConfig, ANIMS, fail)).not.toThrow();
   });
 
-  it('覆盖数量：5 人 / 11 种族 / 8 主题 / 81 难 / 12 Boss / 41 条四体系 / 11 敌方技能 / 29 种反应', () => {
+  it('覆盖数量：5 人 / 11 种族 / 8 主题 / 81 难 / 12 Boss / 50 条四体系（宝物 18）/ 11 敌方技能 / 29 种反应', () => {
     expect(Object.keys(ANIMS.actors.party)).toEqual(
       expect.arrayContaining(['tang-sanzang', 'sun-wukong', 'bailongma', 'zhu-bajie', 'sha-wujing']),
     );
@@ -65,23 +65,35 @@ describe('打斗表现配置（issue #1）：完整性与覆盖', () => {
     expect(PRES.entries).toBeDefined();
     const active = Object.values(PRES.entries).filter((e) => e.active);
     const passive = Object.values(PRES.entries).filter((e) => !e.active);
-    expect(active).toHaveLength(28);
+    expect(active).toHaveLength(37);
     expect(passive).toHaveLength(13);
-    expect(Object.keys(PRES.entries)).toHaveLength(41);
+    expect(Object.keys(PRES.entries)).toHaveLength(50);
     expect(Object.keys(PRES.enemySkills)).toHaveLength(11);
     expect(Object.keys(PRES.bosses)).toHaveLength(12);
 
-    // 四体系源配置 41 条逐条覆盖
+    // 四体系源配置 50 条逐条覆盖（技能 9 + 宝物 18 + 神通 10 + 装备 13）
     const ids = [
       ...skillsRpgConfig.skills.map((s) => s.id),
       ...treasuresConfig.treasures.map((t) => t.id),
       ...divineArtsConfig.divineArts.map((d) => d.id),
       ...equipmentConfig.equipment.map((e) => e.id),
     ];
+    expect(ids).toHaveLength(50);
     for (const id of ids) expect(PRES.entries[id], `缺少四体系条目映射：${id}`).toBeTruthy();
+    // 宝物 18 条全覆盖：17 件可掉落 + 旧版照妖镜（legacy 保留），V2.4 新增 9 件逐条有映射
+    expect(treasuresConfig.treasures).toHaveLength(18);
+    expect(PRES.entries['zhaoyao-jing'], '旧版照妖镜表现条目应保留').toBeTruthy();
+    for (const id of [
+      'qixing-jian', 'heiying-qiang', 'huojian-qiang', 'jiuban-chitong-chui', 'panlong-guaizhang',
+      'huntie-gun', 'yinyang-erqi-ping', 'daoyao-chu', 'suixin-tieguan-bing',
+    ]) {
+      expect(PRES.entries[id], `缺少 V2.4 宝物映射：${id}`).toBeTruthy();
+      expect(PRES.entries[id]!.group).toBe('treasure');
+    }
     // 每个 active 条目都有独立签名音与专属 burst 特效
     const sigs = new Set<string>();
     const fxs = new Set<string>();
+    const fx2s = new Set<string>();
     for (const entry of active) {
       expect(entry.windup, `${entry.name} 缺 windup`).toBeTruthy();
       expect(entry.recover, `${entry.name} 缺 recover`).toBeTruthy();
@@ -89,11 +101,15 @@ describe('打斗表现配置（issue #1）：完整性与覆盖', () => {
       expect(entry.burst!.sfx.startsWith('sig-')).toBe(true);
       expect(sigs.has(entry.burst!.sfx), `签名音重复：${entry.burst!.sfx}`).toBe(false);
       expect(fxs.has(entry.burst!.fx), `专属特效重复：${entry.burst!.fx}`).toBe(false);
+      expect(entry.burst!.fx2, `${entry.name} 缺专属符印 fx2`).toBeTruthy();
+      expect(fx2s.has(entry.burst!.fx2!), `专属符印重复：${entry.burst!.fx2}`).toBe(false);
       sigs.add(entry.burst!.sfx);
       fxs.add(entry.burst!.fx);
+      fx2s.add(entry.burst!.fx2!);
     }
-    expect(sigs.size).toBe(28);
-    expect(fxs.size).toBe(28);
+    expect(sigs.size).toBe(37);
+    expect(fxs.size).toBe(37);
+    expect(fx2s.size).toBe(37);
     // 13 条 passive 都有触发演出（不混入通用占位）
     for (const entry of passive) {
       expect(entry.trigger, `${entry.name} 缺 passive trigger`).toBeTruthy();
@@ -110,18 +126,41 @@ describe('打斗表现配置（issue #1）：完整性与覆盖', () => {
     }
   });
 
-  it('独立特效图接线：170 个非 sigil 均设置 asset=自身 ID，53 个 sigil 保持程序化，asset_map.fx 全量映射', () => {
+  it('特效接线：170 个非 sigil 设置 asset=自身 ID，62 个 sigil 与 9 个 V2.4 宝物程序化 burst.fx 不设 asset，asset_map.fx 保持 170 全量映射', () => {
     const allPresets = { ...ANIMS.fx, ...PRES.fx };
     const nonSigil = Object.entries(allPresets).filter(([, preset]) => preset.shape !== 'sigil');
     const sigils = Object.entries(allPresets).filter(([, preset]) => preset.shape === 'sigil');
-    expect(nonSigil).toHaveLength(170);
-    expect(sigils).toHaveLength(53);
-    for (const [id, preset] of nonSigil) expect(preset.asset, `${id}.asset`).toBe(id);
+    const assetBacked = nonSigil.filter(([, preset]) => preset.asset !== undefined);
+    const proceduralBursts = nonSigil.filter(([, preset]) => preset.asset === undefined);
+    expect(nonSigil).toHaveLength(179);
+    expect(sigils).toHaveLength(62);
+    expect(assetBacked).toHaveLength(170);
+    // V2.4 新增 9 件宝物的专属 burst.fx 为程序化像素特效（复用 #1 程序化回退，不出外部图）：
+    // 不设 asset、不写入 asset_map.fx，且 9 个 shape 两两不同以保持视觉可辨识。
+    const newTreasureBurstFx = [
+      'fx-treasure-qixing-jian', 'fx-treasure-heiying-qiang', 'fx-treasure-huojian-qiang',
+      'fx-treasure-jiuban-chitong-chui', 'fx-treasure-panlong-guaizhang', 'fx-treasure-huntie-gun',
+      'fx-treasure-yinyang-erqi-ping', 'fx-treasure-daoyao-chu', 'fx-treasure-suixin-tieguan-bing',
+    ];
+    expect(proceduralBursts.map(([id]) => id).sort()).toEqual([...newTreasureBurstFx].sort());
+    expect(new Set(proceduralBursts.map(([, preset]) => preset.shape)).size, '9 个程序化专属 FX 应各用不同 shape').toBe(9);
+    for (const [id, preset] of proceduralBursts) {
+      expect(FX_SHAPES, `${id}.shape`).toContain(preset.shape);
+      expect(preset.note, `${id}.note 应说明主题与程序化来源`).toBeTruthy();
+      expect(preset.asset, `${id} 为程序化专属 FX，不应设置 asset`).toBeUndefined();
+    }
+    for (const id of newTreasureBurstFx) {
+      const sigilId = id.replace('fx-treasure-', 'fx-sigil-');
+      expect(allPresets[sigilId]?.shape, `${sigilId} 应为程序化 sigil`).toBe('sigil');
+      expect(allPresets[sigilId]?.glyph, `${sigilId}.glyph`).toBeTruthy();
+    }
+    for (const [id, preset] of assetBacked) expect(preset.asset, `${id}.asset`).toBe(id);
     for (const [id, preset] of sigils) expect(preset.asset, `${id} 为 sigil，不应设置 asset`).toBeUndefined();
     const assetFx = (assetMapConfig as { fx?: Record<string, string> }).fx ?? {};
     expect(Object.keys(assetFx)).toHaveLength(170);
-    expect(Object.keys(assetFx).sort()).toEqual(nonSigil.map(([id]) => id).sort());
-    for (const [id] of nonSigil) expect(assetFx[id], `asset_map.fx.${id}`).toBe(`fx/${id}.png`);
+    expect(Object.keys(assetFx).sort()).toEqual(assetBacked.map(([id]) => id).sort());
+    for (const [id] of assetBacked) expect(assetFx[id], `asset_map.fx.${id}`).toBe(`fx/${id}.png`);
+    for (const [id] of proceduralBursts) expect(assetFx[id], `程序化专属 FX 不应进入 asset_map.fx：${id}`).toBeUndefined();
   });
 
   it('阴影引用全部有效：motion/fx/sfx/camera 无悬空，且所有形状均在 FX_SHAPES 内', () => {
@@ -257,7 +296,7 @@ describe('打斗表现配置（issue #1）：完整性与覆盖', () => {
     expect(() => validateCombatPresentation(badPres, ANIMS, known, fail)).toThrow(/enemySkills\.三昧真火/);
     // 期望推导
     const exp = derivePresentationExpectations();
-    expect(Object.keys(exp.activeEntries)).toHaveLength(28);
+    expect(Object.keys(exp.activeEntries)).toHaveLength(37);
     expect(Object.keys(exp.passiveEntries)).toHaveLength(13);
     expect(exp.enemySkills).toHaveLength(11);
     expect(exp.bosses).toHaveLength(12);

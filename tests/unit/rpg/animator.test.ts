@@ -192,14 +192,16 @@ describe('打斗表现时间轴（issue #1，纯逻辑）', () => {
     expect(signatures.size).toBe(20);
   });
 
-  it('我方 5 人 41 条四体系 active 条目：均有独立 windup/burst/recover 与唯一签名音/专属特效', () => {
+  it('我方 5 人 50 条四体系（active 37 = 技能 9 + 宝物 18 + 神通 7 + 道具 3）：均有独立 windup/burst/recover 与唯一签名音/专属特效', () => {
     const units = baseUnits();
     const holderOfSkill = new Map(skillsRpgConfig.skills.map((s) => [s.id, s.holder]));
     const holderOfDivine = new Map(divineArtsConfig.divineArts.map((d) => [d.id, d.holder]));
     const holderOfEquip = new Map(equipmentConfig.equipment.map((e) => [e.id, e.holder]));
     const activeEntries = Object.entries(PRES.entries).filter(([, e]) => e.active);
-    expect(activeEntries).toHaveLength(28);
+    expect(activeEntries).toHaveLength(37);
     expect(Object.values(PRES.entries).filter((e) => !e.active)).toHaveLength(13);
+    expect(Object.keys(PRES.entries)).toHaveLength(50);
+    expect(activeEntries.filter(([, e]) => e.group === 'treasure'), '宝物 18 件（含旧版照妖镜）均应有表现条目').toHaveLength(18);
     expect(Object.keys(PRES.enemySkills)).toHaveLength(11);
     expect(Object.keys(PRES.bosses)).toHaveLength(12);
 
@@ -243,8 +245,8 @@ describe('打斗表现时间轴（issue #1，纯逻辑）', () => {
       sigs.add(plan.signatureSfx!);
       burstFxs.add(entry.burst!.fx);
     }
-    expect(sigs.size).toBe(28);
-    expect(burstFxs.size).toBe(28);
+    expect(sigs.size).toBe(37);
+    expect(burstFxs.size).toBe(37);
 
     // 11 条敌方技能签名
     const enemySigs = new Set<string>();
@@ -274,7 +276,7 @@ describe('打斗表现时间轴（issue #1，纯逻辑）', () => {
       enemySigs.add(entry.burst!.sfx);
     }
     expect(enemySigs.size).toBe(11);
-    expect(new Set([...sigs, ...enemySigs]).size).toBe(39);
+    expect(new Set([...sigs, ...enemySigs]).size).toBe(48);
   });
 
   it('敌方普通攻击按种族模板表现（11 种族均可用且互不相同）', () => {
@@ -548,7 +550,7 @@ describe('打斗表现时间轴（issue #1，纯逻辑）', () => {
     expect(blockedPlan.duration).toBeGreaterThan(blockedPlan.hitFrame);
   });
 
-  it('技能附加状态（护盾/定身/封禁/反击/变化/金光/照妖）由映射驱动独立反应', () => {
+  it('技能附加状态（护盾/定身/封禁/反击/变化/金光/攻击下降）由映射驱动独立反应', () => {
     const cases: { entryId: string; actor: string; kind: PerformanceInput['actionKind']; expected: string[]; targets: string[] }[] = [
       { entryId: 'jiasha-huti', actor: 'tang-sanzang', kind: 'skill', expected: ['shield'], targets: ['tang-sanzang', 'sun-wukong', 'bailongma', 'zhu-bajie', 'sha-wujing'] },
       { entryId: 'daoda-yipa', actor: 'zhu-bajie', kind: 'skill', expected: ['counter'], targets: ['zhu-bajie'] },
@@ -556,7 +558,7 @@ describe('打斗表现时间轴（issue #1，纯逻辑）', () => {
       { entryId: 'dingshen-fa', actor: 'sun-wukong', kind: 'divine', expected: ['stun'], targets: ['e1'] },
       { entryId: 'jingang-zhuo', actor: 'tang-sanzang', kind: 'artifact', expected: ['stun'], targets: ['e1', 'e2'] },
       { entryId: 'qishier-bian', actor: 'sun-wukong', kind: 'divine', expected: ['purify', 'dodge'], targets: ['e1', 'sun-wukong'] },
-      { entryId: 'zhaoyao-jing', actor: 'tang-sanzang', kind: 'artifact', expected: ['reveal'], targets: ['e1', 'e2'] },
+      { entryId: 'zhaoyao-jing', actor: 'tang-sanzang', kind: 'artifact', expected: ['attackDown'], targets: ['e1', 'e2'] },
       { entryId: 'jinguzhou', actor: 'tang-sanzang', kind: 'divine', expected: ['attackUp'], targets: ['sun-wukong'] },
       { entryId: 'sanshiliu-bian', actor: 'zhu-bajie', kind: 'divine', expected: ['defenseUp', 'dodge'], targets: ['zhu-bajie'] },
       { entryId: 'fatian-xiangdi', actor: 'sun-wukong', kind: 'divine', expected: ['attackUp', 'shield'], targets: ['sun-wukong'] },

@@ -7,12 +7,14 @@ import {
   type DebugCombatOption,
   type DebugCombatQuestion,
   type DebugCombatUnit,
+  type DebugTreasureDrop,
   type Rect,
 } from '../app/debug';
 import { runtime } from '../app/runtime';
 import type { CombatData } from '../app/sceneData';
 import {
   DIFFICULTY_ORDER,
+  ENEMIES_CONFIG,
   GAME_HEIGHT,
   GAME_WIDTH,
 } from '../config/gameConfig';
@@ -69,11 +71,13 @@ import type { EntryPresentationDef, FxPreset, ReactionKind, ThemeDef } from '../
 import animsConfig from '../../config/anims.json';
 import combatPresentationConfig from '../../config/combat_presentation.json';
 import enemyPresentationConfig from '../../config/enemy_presentation.json';
-import { applyCombatVictory, type SaveDataV3 } from '../domain/rpg/progress';
+import { applyCombatVictory, type SaveDataV4 } from '../domain/rpg/progress';
+import { rollTreasureDrop } from '../domain/rpg/treasureDrop';
+import { TREASURE_RARITY_META, treasureSourceLine } from '../domain/rpg/treasureMeta';
 import { assetLookup, portraitUrlsForNames, resolveAssetUrl } from '../services/assetMap';
 import { loadAssetsWithFallback } from '../services/assetLoader';
 import { TEX } from '../ui/art';
-import { createButton, drawPanel, showToast, type ButtonHandle } from '../ui/components';
+import { createButton, drawCornerBrackets, drawDiamond, drawPanel, showToast, type ButtonHandle } from '../ui/components';
 import { audio } from '../services/audio';
 import {
   loadFxSettings,
@@ -89,16 +93,40 @@ import {
 } from '../ui/combatFx';
 import { spaced, wrapTextByWidth } from '../ui/text';
 import { COLORS, CSS, FONTS } from '../ui/theme';
+import {
+  QUESTION_ENEMY_ART_SCALE,
+  QUESTION_PARTY_ART_SCALE,
+  buildQuestionHeader,
+  computeQuestionRosterDock,
+  createQuestionPanel,
+  defaultQuestionMeasure,
+  type QuestionActionKind,
+  type QuestionPanelHandle,
+  type QuestionRosterSlot,
+} from '../ui/questionPanel';
 
 const ACTIONS: { kind: ActionKind; label: string }[] = [
   { kind: 'attack', label: '攻击' },
   { kind: 'skill', label: '技能' },
-  { kind: 'artifact', label: '法宝' },
+  { kind: 'artifact', label: '宝物' },
   { kind: 'divine', label: '神通' },
   { kind: 'item', label: '道具' },
   { kind: 'defend', label: '防御' },
   { kind: 'flee', label: '逃跑' },
 ];
+const ACTION_LABELS: Record<ActionKind, string> = {
+  attack: '攻击',
+  skill: '技能',
+  artifact: '宝物',
+  divine: '神通',
+  item: '道具',
+  defend: '防御',
+  flee: '逃跑',
+};
+/** 未携带宝物时的轻提示（行动菜单底部 + 宝物置灰原因 + 键盘触发提示）。 */
+const NO_TREASURE_HINT = '未携带宝物 · 可在图鉴 → 西游法宝录配置';
+/** 题卷盖章/收卷反馈时长（180–240ms；减弱动效/快速战斗即时）。 */
+const QUESTION_FEEDBACK_MS = 200;
 const SYSTEM_KINDS: ActionKind[] = ['skill', 'artifact', 'divine', 'item'];
 /**
  * 规则数值尚未接入的装备/被动：仅做「被动 · 名称」身份展示（不宣称未生效效果）。
@@ -221,13 +249,17 @@ interface DebugPresentationPlan {
 }
 
 interface QuestionUi {
-  root: Phaser.GameObjects.Container;
-  options: { displayKey: string; text: string; isCorrect: boolean; rect: Rect; zone: Phaser.GameObjects.Zone }[];
-  skip: ButtonHandle | null;
+  /** V2.4：固定单一题卷组件（选项/跳过/帮助/滚动/反馈全部在其内部） */
+  panel: QuestionPanelHandle;
+  options: { displayKey: string; text: string; isCorrect: boolean; rect: Rect }[];
   kind: 'action' | 'defense';
   questionId: string;
   stem: string;
   tag: string;
+  /** 头部上下文，如「孙悟空 · 宝物 · 紫金红葫芦」「防守 · 红孩儿来袭」 */
+  header: string;
+  /** 作答后立即锁定（连点/键盘重复只结算一次） */
+  locked: boolean;
   pending: { intent: { kind: ActionKind; actorId: string; targetId: string | null; entryId?: string }; correct?: undefined } | { defense: Parameters<typeof applyEnemyStep>[1] } | null;
 }
 
@@ -240,7 +272,7 @@ interface QuestionUi {
  */
 export class CombatScene extends Phaser.Scene {
   private incoming: Partial<CombatData> = {};
-  private save!: SaveDataV3;
+  private save!: SaveDataV4;
   private state!: CombatState;
   private pool!: BattleQuestionPool;
   private levelName = '';
@@ -255,6 +287,13 @@ export class CombatScene extends Phaser.Scene {
   private comboText!: Phaser.GameObjects.Text;
   private roundText!: Phaser.GameObjects.Text;
   private questionUi: QuestionUi | null = null;
+  private questionTimer: Phaser.Time.TimerEvent | null = null;
+  private actionButtons: ButtonHandle[] = [];
+  private noTreasureHint: Phaser.GameObjects.Text | null = null;
+  private rosterEntranceTweens: Phaser.Tweens.Tween[] = [];
+  private rosterCompactTweens: Phaser.Tweens.Tween[] = [];
+  /** 本场携带宝物槽位（含 null，与 save.treasures.loadout 对应，用于调试与槽位号） */
+  private battleTreasureSlots: (string | null)[] = [null, null, null];
   private pendingStep: { enemyId: string; targetId: string } | null = null;
   private transitioning = false;
   private backButton!: ButtonHandle;
@@ -262,12 +301,32 @@ export class CombatScene extends Phaser.Scene {
   private skipButtonLabel = '跳过防守';
   private resultUi: { root: Phaser.GameObjects.Container; stars: number; outcome: 'victory' | 'defeat' } | null = null;
   private resultReward: ReturnType<typeof applyCombatVictory>['reward'] | null = null;
+  /** V2.4：本场胜利掉落的新宝物（含补全后的来源行；失败/无掉落为 null） */
+  private resultTreasure: DebugTreasureDrop | null = null;
+  private resultTreasureVisual: {
+    sprite: Phaser.GameObjects.Sprite | null;
+    placeholder: Phaser.GameObjects.Container | null;
+    timer: Phaser.Time.TimerEvent | null;
+    textureKey: string | null;
+    frames: number;
+    fps: number;
+    frameIndex: number;
+  } | null = null;
   private fleeing = false;
   private menuUi: {
     root: Phaser.GameObjects.Container;
     kind: 'skill' | 'artifact' | 'divine' | 'item';
     title: string;
-    rows: { id: string; label: string; enabled: boolean; rect: Rect }[];
+    rows: {
+      id: string;
+      label: string;
+      enabled: boolean;
+      rect: Rect;
+      sub?: string;
+      usesLeft?: number;
+      maxUses?: number;
+      slot?: number;
+    }[];
     closeRect: Rect;
   } | null = null;
   private animator!: AnimatorState;
@@ -339,9 +398,17 @@ export class CombatScene extends Phaser.Scene {
     this.incoming = data ?? {};
     this.unitViews.clear();
     this.questionUi = null;
+    this.questionTimer = null;
+    this.actionButtons = [];
+    this.noTreasureHint = null;
+    this.rosterEntranceTweens = [];
+    this.rosterCompactTweens = [];
+    this.battleTreasureSlots = [null, null, null];
     this.pendingStep = null;
     this.resultUi = null;
     this.resultReward = null;
+    this.resultTreasure = null;
+    this.resultTreasureVisual = null;
     this.transitioning = false;
     this.fleeing = false;
     this.fastCombat = false;
@@ -402,7 +469,7 @@ export class CombatScene extends Phaser.Scene {
       this.showFatal('无法开始战斗：关卡或难度数据无效。');
       return;
     }
-    this.save = store.loadV3();
+    this.save = store.loadV4();
     audio.attach(this);
     const level = bank.getLevel(nan);
     if (!level) {
@@ -426,7 +493,10 @@ export class CombatScene extends Phaser.Scene {
     this.lowEnd = prefs.lowEnd;
     this.animator = createCombatAnimator({ fastCombat: this.fastCombat, reducedMotion: this.reducedMotion, lowEnd: this.lowEnd });
     const enemyLevel = Math.max(1, teamLevelFromExp(this.save.exp));
-    const prepared = prepareParty(partyUnitsForNan(nan, enemyLevel));
+    const prepared = prepareParty(partyUnitsForNan(nan, enemyLevel), undefined, {
+      loadout: this.save.treasures.loadout,
+      owned: this.save.treasures.owned,
+    });
     const enemies = buildEnemyUnits(nan, enemyLevel, difficulty as Difficulty);
     this.state = createCombat({
       nan,
@@ -436,6 +506,18 @@ export class CombatScene extends Phaser.Scene {
       // Boss 关拉长节奏：约 4.5 回合全对可击杀（普通关 3 回合）
       roundsFactor: enemies.isBoss ? 1.5 : 1,
     });
+    // V2.4：本场携带宝物与属性合计（由 prepareParty 规范化后注入；领域层兜底只认 state.treasureLoadout）
+    this.state.treasureLoadout = [...prepared.treasureLoadout];
+    this.state.treasureStats = { ...prepared.treasureStats };
+    {
+      const carried = new Set(prepared.treasureLoadout);
+      const slots: (string | null)[] = [null, null, null];
+      for (let i = 0; i < 3; i += 1) {
+        const id = this.save.treasures.loadout[i] ?? null;
+        slots[i] = id && carried.has(id) ? id : null;
+      }
+      this.battleTreasureSlots = slots;
+    }
     this.state.deathSaveEntries = prepared.deathSaves;
     this.state.seeThrough = prepared.seeThrough;
     this.state.passiveLoadout = prepared.passiveLoadout;
@@ -457,6 +539,11 @@ export class CombatScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown', this.handleKeyDown, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.input.keyboard?.off('keydown', this.handleKeyDown, this);
+      this.destroyQuestionOnShutdown();
+      this.clearResultTreasureVisuals();
+      this.rosterEntranceTweens = [];
+      this.rosterCompactTweens = [];
+      this.actionButtons = [];
       this.ambientEvent?.remove(false);
       this.ambientEvent = undefined;
       this.ambientStarter = null;
@@ -791,7 +878,7 @@ export class CombatScene extends Phaser.Scene {
       const startX = this.reducedMotion ? baseX : baseX + (isEnemy ? 110 : -110);
       view.container.setX(startX).setAlpha(0);
       view.ui.setX(startX).setAlpha(0);
-      this.tweens.add({
+      const entranceTween = this.tweens.add({
         targets: [view.container, view.ui],
         x: baseX,
         alpha: 1,
@@ -805,6 +892,7 @@ export class CombatScene extends Phaser.Scene {
           finishOne();
         },
       });
+      this.rosterEntranceTweens.push(entranceTween);
     }
   }
 
@@ -895,6 +983,11 @@ export class CombatScene extends Phaser.Scene {
     // 剪影占位在立绘就绪后隐藏
     view.fallback.setVisible(false);
     view.art = image;
+    if (this.questionUi) {
+      // 题卷已打开时立绘才加载完成：直接按收拢缩放落位（容器已在收拢位置）。
+      const compactScale = unit.isEnemy ? QUESTION_ENEMY_ART_SCALE : QUESTION_PARTY_ART_SCALE;
+      image.setScale(scale * compactScale);
+    }
     this.tweens.add({ targets: image, alpha: 1, duration: 280, delay: 100 + index * 45, ease: 'Sine.easeOut' });
     this.startIdle(view, index);
   }
@@ -933,8 +1026,9 @@ export class CombatScene extends Phaser.Scene {
   }
 
   private buildActionMenu(): void {
-    ACTIONS.forEach((action, index) =>
-      createButton(this, {
+    this.actionButtons = [];
+    ACTIONS.forEach((action, index) => {
+      const handle = createButton(this, {
         x: 103 + index * 176,
         y: 668,
         width: 158,
@@ -944,8 +1038,42 @@ export class CombatScene extends Phaser.Scene {
         fontSize: 21,
         onClick: () => this.chooseAction(action.kind),
         enabled: this.baseActionEnabled(action.kind),
-      }),
-    );
+      });
+      this.actionButtons.push(handle);
+    });
+    // 未携带宝物：行动菜单上方一行轻提示（不遮按钮/画框内/不挡血条；题卷打开时隐藏）。
+    if (this.state.treasureLoadout.length === 0) {
+      this.noTreasureHint = this.add
+        .text(640, 628, NO_TREASURE_HINT, {
+          fontFamily: FONTS.body, fontSize: '14px', color: '#9fc3d8',
+        })
+        .setOrigin(0.5)
+        .setDepth(65)
+        .setAlpha(0.92);
+    }
+  }
+
+  /** 显示/隐藏底部行动菜单（题卷打开时隐藏，关闭后恢复原位置/尺寸）。 */
+  private setActionMenuVisible(visible: boolean): void {
+    for (const handle of this.actionButtons) handle.setVisible(visible);
+    if (visible) {
+      if (this.noTreasureHint && !this.resultUi && this.state.treasureLoadout.length === 0) {
+        this.noTreasureHint.setVisible(true).setAlpha(0.92).setScale(1);
+      }
+    } else {
+      this.noTreasureHint?.setVisible(false);
+    }
+  }
+
+  /** 键盘触发「宝物」但未携带：轻提示脉冲 + 浮层提示（不黑屏、不误推进回合）。 */
+  private pulseNoTreasureHint(): void {
+    const hint = this.noTreasureHint;
+    if (hint && hint.visible) {
+      this.tweens.killTweensOf(hint);
+      hint.setAlpha(1).setScale(1);
+      this.tweens.add({ targets: hint, scale: 1.08, duration: 130, yoyo: true, repeat: 1, ease: 'Sine.easeInOut' });
+    }
+    showToast(this, NO_TREASURE_HINT, { y: 604, duration: 1600 });
   }
 
   private updateHud(syncView?: PlannedSyncView | null): void {
@@ -1044,13 +1172,18 @@ export class CombatScene extends Phaser.Scene {
     const actor = this.state.party[this.state.activePartyIndex];
     if (!actor) return;
     if (SYSTEM_KINDS.includes(kind)) {
+      if (kind === 'artifact' && !this.baseActionEnabled('artifact')) {
+        // 未携带宝物：按钮已置灰；键盘触发只给提示，不打开菜单、不推进回合（领域层也会拒绝）。
+        audio.playSfx('ui-click');
+        this.pulseNoTreasureHint();
+        return;
+      }
       audio.playSfx('ui-click');
       this.openSystemMenu(kind as 'skill' | 'artifact' | 'divine' | 'item');
       return;
     }
     audio.playSfx('ui-confirm');
-    const kindLabel: Record<string, string> = { attack: '攻击', defend: '防御', skill: '技能', artifact: '法宝', divine: '神通', item: '道具', flee: '逃跑' };
-    this.setTicker(`第 ${this.state.round} 回合 · 轮到 ${actor.name} ${kindLabel[kind] ?? kind} —— 点击其头顶选项作答（答对命中，连对伤害更高）`);
+    this.setTicker(`第 ${this.state.round} 回合 · 轮到 ${actor.name} ${ACTION_LABELS[kind] ?? kind} —— 答对生效，连对更强`);
     const question = this.pool.draw(tagForActionKind(kind));
     this.openQuestion(this.toDisplayQuestion(question), {
       intent: { kind, actorId: actor.id, targetId: this.firstAliveEnemyId() },
@@ -1063,7 +1196,8 @@ export class CombatScene extends Phaser.Scene {
     const actor = this.state?.party[this.state.activePartyIndex];
     if (!actor) return false;
     if (kind === 'skill') return getSkillEntries().some((s) => s.holder === actor.id);
-    if (kind === 'artifact') return getTreasureEntries().length > 0;
+    // 宝物只认本场携带列表（state.treasureLoadout 由 prepareParty 清洗后注入）。
+    if (kind === 'artifact') return (this.state?.treasureLoadout?.length ?? 0) > 0;
     if (kind === 'divine') return getDivineArtEntries().some((d) => d.holder === actor.id && d.mode === 'active');
     if (kind === 'item') {
       return getEquipmentEntries().some((e) => e.type === 'item' && (e.holder === actor.id || e.holder === 'party'));
@@ -1079,7 +1213,19 @@ export class CombatScene extends Phaser.Scene {
       this.resolveIncapacitatedPartyTurn();
       return;
     }
-    const rows: { id: string; label: string; enabled: boolean; sub: string }[] = [];
+    // 未携带宝物：不打开宝物子菜单（按钮置灰；键盘触发已在 chooseAction 中提示）。
+    if (kind === 'artifact' && this.state.treasureLoadout.length === 0) return;
+    const rows: {
+      id: string;
+      label: string;
+      enabled: boolean;
+      sub: string;
+      pending?: boolean;
+      exhausted?: boolean;
+      usesLeft?: number;
+      maxUses?: number;
+      slot?: number;
+    }[] = [];
     if (kind === 'skill') {
       const approvedIds = new Set(activeSkillsFor(actor.id).map((s) => s.id));
       for (const skill of getSkillEntries().filter((s) => s.holder === actor.id)) {
@@ -1088,19 +1234,32 @@ export class CombatScene extends Phaser.Scene {
           id: skill.id,
           label: skill.name,
           enabled: approved && this.state.qi >= skill.cost,
+          pending: !approved,
           sub: approved ? (this.state.qi >= skill.cost ? `气 ${skill.cost} · ${skill.description}` : `气不足（需 ${skill.cost}）`) : '待核（候选区 · 内容审核中）',
         });
       }
     } else if (kind === 'artifact') {
+      // 只列本场携带的宝物（槽位顺序；仅 approved 条目），不再列全目录/未携带/未拥有。
       const approvedIds = new Set(activeTreasures().map((t) => t.id));
-      for (const treasure of getTreasureEntries()) {
-        const approved = approvedIds.has(treasure.id);
-        const usesLeft = treasure.usesPerBattle - (this.state.artifactUses[treasure.id] ?? 0);
+      const catalog = getTreasureEntries();
+      const carried = this.state.treasureLoadout;
+      for (let order = 0; order < carried.length; order += 1) {
+        const id = carried[order]!;
+        if (!approvedIds.has(id)) continue;
+        const treasure = catalog.find((t) => t.id === id);
+        if (!treasure) continue;
+        const maxUses = treasure.usesPerBattle;
+        const usesLeft = Math.max(0, maxUses - (this.state.artifactUses[treasure.id] ?? 0));
+        const slotIndex = this.battleTreasureSlots.indexOf(id);
         rows.push({
           id: treasure.id,
           label: treasure.name,
-          enabled: approved && usesLeft > 0,
-          sub: approved ? (usesLeft > 0 ? `次数 ${usesLeft}/${treasure.usesPerBattle} · ${treasure.description}` : '次数已尽') : '待核（候选区 · 内容审核中）',
+          enabled: usesLeft > 0,
+          sub: usesLeft > 0 ? `次数 ${usesLeft}/${maxUses} · ${treasure.description}` : '次数已尽',
+          exhausted: usesLeft <= 0,
+          usesLeft,
+          maxUses,
+          slot: slotIndex >= 0 ? slotIndex : order,
         });
       }
     } else if (kind === 'divine') {
@@ -1113,6 +1272,7 @@ export class CombatScene extends Phaser.Scene {
           id: art.id,
           label: art.name,
           enabled: approved && usesLeft > 0 && this.state.qi >= cost,
+          pending: !approved,
           sub: approved
             ? usesLeft <= 0
               ? '次数已尽'
@@ -1131,77 +1291,135 @@ export class CombatScene extends Phaser.Scene {
           id: item.id,
           label: item.name,
           enabled: approved && usesLeft > 0,
+          pending: !approved,
           sub: approved ? (usesLeft > 0 ? `次数 ${usesLeft}/${item.usesPerBattle} · ${item.description}` : '次数已尽') : '待核（候选区 · 内容审核中）',
         });
       }
     }
+    if (kind === 'artifact' && rows.length === 0) return;
 
-    const titleMap: Record<string, string> = { skill: '技能', artifact: '法宝', divine: '神通', item: '道具' };
+    const titleMap: Record<string, string> = { skill: '技能', artifact: '宝物', divine: '神通', item: '道具' };
     const title = titleMap[kind] ?? '';
-    const rowCount = Math.min(10, rows.length);
-    const panelH = 120 + Math.max(1, rowCount) * 56 + (rows.length === 0 ? 60 : 0);
+    const isArtifact = kind === 'artifact';
+    const panelWidth = isArtifact ? 680 : 600;
+    const panelLeft = 640 - panelWidth / 2;
+    const rowWidth = isArtifact ? 620 : 540;
+    const rowGap = 8;
+    const subWidth = isArtifact ? panelWidth - 100 : 500;
+    const preparedRows = rows.slice(0, isArtifact ? 3 : 10).map((row) => {
+      const subLines = wrapTextByWidth(row.sub, subWidth, { fontFamily: FONTS.body, fontSize: 12 });
+      // 宝物行给足高度：名称 1 行 + 完整效果说明（1–3 行，绝不截断）；其他体系保持原 46px 单行样式。
+      const rowHeight = isArtifact ? 44 + subLines.length * 16 : 46;
+      return { ...row, subLines, rowHeight };
+    });
+    let panelH: number;
+    if (isArtifact) {
+      const rowsHeight =
+        preparedRows.reduce((sum, row) => sum + row.rowHeight, 0) + Math.max(0, preparedRows.length - 1) * rowGap;
+      panelH = 96 + rowsHeight + 70;
+    } else {
+      const rowCount = Math.min(10, rows.length);
+      panelH = 120 + Math.max(1, rowCount) * 56 + (rows.length === 0 ? 60 : 0);
+    }
+    const panelTop = Math.round((GAME_HEIGHT - panelH) / 2);
     const root = this.add.container(0, 0).setDepth(420).setAlpha(0);
     const scrim = this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x040b13, 0.7).setInteractive();
     scrim.on('pointerup', () => this.closeSystemMenu());
     root.add(scrim);
     const g = this.add.graphics();
     drawPanel(g, {
-      x: 340, y: (GAME_HEIGHT - panelH) / 2, width: 600, height: panelH, fill: COLORS.ink, fillAlpha: 0.98,
+      x: panelLeft, y: panelTop, width: panelWidth, height: panelH, fill: COLORS.ink, fillAlpha: 0.98,
       border: COLORS.gold, borderAlpha: 0.9, borderWidth: 2, radius: 18, shadow: true, shadowAlpha: 0.5,
       innerBorder: true, innerBorderAlpha: 0.3, innerInset: 8, corners: true, cornerLength: 14,
     });
     root.add(g);
     root.add(
       this.add
-        .text(640, (GAME_HEIGHT - panelH) / 2 + 46, spaced(`${title} · ${actor.name}`, ' '), {
+        .text(640, panelTop + 46, spaced(`${title} · ${actor.name}`, ' '), {
           fontFamily: FONTS.title, fontSize: '26px', fontStyle: 'bold', color: CSS.goldPale,
         })
         .setOrigin(0.5),
     );
-    const menuRows: { id: string; label: string; enabled: boolean; rect: Rect }[] = [];
+    const menuRows: {
+      id: string;
+      label: string;
+      enabled: boolean;
+      rect: Rect;
+      sub?: string;
+      usesLeft?: number;
+      maxUses?: number;
+      slot?: number;
+    }[] = [];
     if (rows.length === 0) {
       root.add(
         this.add
-          .text(640, (GAME_HEIGHT - panelH) / 2 + 120, '该体系暂无条目（待内容审核入库）', {
+          .text(640, panelTop + 120, '该体系暂无条目（待内容审核入库）', {
             fontFamily: FONTS.body, fontSize: '18px', color: CSS.mist,
           })
           .setOrigin(0.5),
       );
     } else {
-      rows.slice(0, 10).forEach((row, index) => {
-        const y = (GAME_HEIGHT - panelH) / 2 + 92 + index * 56;
-        const rect = { x: 640, y, width: 540, height: 46 };
+      let cursor = panelTop + 96;
+      preparedRows.forEach((row, index) => {
+        const rowHeight = row.rowHeight;
+        const y = isArtifact ? cursor + rowHeight / 2 : panelTop + 92 + index * 56;
+        cursor += rowHeight + rowGap;
+        const rowLeft = 640 - rowWidth / 2;
+        const rowTop = y - rowHeight / 2;
+        const rect = { x: 640, y, width: rowWidth, height: rowHeight };
         const rg = this.add.graphics();
         rg.fillStyle(row.enabled ? 0x1a3248 : 0x0e1d2c, 1);
-        rg.fillRoundedRect(370, y - 23, 540, 46, 10);
+        rg.fillRoundedRect(rowLeft, rowTop, rowWidth, rowHeight, 10);
         rg.lineStyle(1.4, row.enabled ? 0xd4a017 : 0x3c4f63, row.enabled ? 0.9 : 0.5);
-        rg.strokeRoundedRect(370, y - 23, 540, 46, 10);
+        rg.strokeRoundedRect(rowLeft, rowTop, rowWidth, rowHeight, 10);
         root.add(rg);
+        const labelY = isArtifact ? rowTop + 20 : y - 10;
+        const labelText = row.label + (row.pending ? ' · 待核' : '');
         root.add(
           this.add
-            .text(392, y - 10, row.label + (row.enabled ? '' : ' · 待核'), {
+            .text(rowLeft + 20, labelY, labelText, {
               fontFamily: FONTS.title, fontSize: '19px', fontStyle: 'bold',
               color: row.enabled ? CSS.paperWarm : '#8fa3b3',
             })
             .setOrigin(0, 0.5),
         );
-        root.add(
-          this.add
-            .text(392, y + 11, wrapTextByWidth(row.sub, 500, { fontFamily: FONTS.body, fontSize: 12 }).join(' '), {
-              fontFamily: FONTS.body, fontSize: '12px', color: row.enabled ? CSS.mist : '#5f7487',
-            })
-            .setOrigin(0, 0.5),
-        );
-        const zone = this.add.zone(640, y, 540, 46).setInteractive({ useHandCursor: row.enabled });
+        if (isArtifact) {
+          root.add(
+            this.add
+              .text(rowLeft + 20, rowTop + 36, row.subLines.join('\n'), {
+                fontFamily: FONTS.body, fontSize: '12px', color: row.enabled ? CSS.mist : '#5f7487',
+                lineSpacing: 3,
+              })
+              .setOrigin(0, 0),
+          );
+        } else {
+          root.add(
+            this.add
+              .text(rowLeft + 22, y + 11, row.subLines.join(' '), {
+                fontFamily: FONTS.body, fontSize: '12px', color: row.enabled ? CSS.mist : '#5f7487',
+              })
+              .setOrigin(0, 0.5),
+          );
+        }
+        const zone = this.add.zone(640, y, rowWidth, rowHeight).setInteractive({ useHandCursor: row.enabled });
         root.add(zone);
         if (row.enabled) {
           zone.on('pointerup', () => this.chooseSystemEntry(kind, actor.id, row.id));
         }
-        menuRows.push({ id: row.id, label: row.label, enabled: row.enabled, rect });
+        menuRows.push({
+          id: row.id,
+          label: row.label,
+          enabled: row.enabled,
+          rect,
+          sub: row.sub,
+          ...(row.usesLeft !== undefined ? { usesLeft: row.usesLeft } : {}),
+          ...(row.maxUses !== undefined ? { maxUses: row.maxUses } : {}),
+          ...(row.slot !== undefined ? { slot: row.slot } : {}),
+        });
       });
     }
     const closeButton = createButton(this, {
-      x: 640, y: (GAME_HEIGHT - panelH) / 2 + panelH - 40, width: 160, height: 40, label: '返回', variant: 'ghost', fontSize: 18, plain: true,
+      x: 640, y: isArtifact ? panelTop + panelH - 36 : panelTop + panelH - 40, width: 160, height: 40, label: '返回', variant: 'ghost', fontSize: 18, plain: true,
       parent: root, onClick: () => this.closeSystemMenu(),
     });
     this.menuUi = { root, kind, title, rows: menuRows, closeRect: { ...closeButton.rect } };
@@ -1211,6 +1429,11 @@ export class CombatScene extends Phaser.Scene {
 
   private chooseSystemEntry(kind: 'skill' | 'artifact' | 'divine' | 'item', actorId: string, entryId: string): void {
     if (!this.menuUi || this.state.phase !== 'party') return;
+    // 伪造保护：宝物必须在本场携带列表中（领域层 resolvePartyAction / executeSystemAction 亦会兜底拒绝）。
+    if (kind === 'artifact' && !this.state.treasureLoadout.includes(entryId)) {
+      this.closeSystemMenu();
+      return;
+    }
     const actor = this.state.party.find((u) => u.id === actorId);
     if (actor && this.isIncapacitated(actor)) {
       this.closeSystemMenu();
@@ -1219,6 +1442,10 @@ export class CombatScene extends Phaser.Scene {
     }
     audio.playSfx('ui-confirm');
     this.closeSystemMenu();
+    const entryName = this.entryNameFor(kind, entryId);
+    if (entryName) {
+      this.setTicker(`第 ${this.state.round} 回合 · ${actor?.name ?? ''} ${ACTION_LABELS[kind]}「${entryName}」—— 答对生效，连对更强`);
+    }
     const question = this.pool.draw(tagForActionKind(kind));
     this.openQuestion(this.toDisplayQuestion(question), {
       intent: { kind, actorId, targetId: this.firstAliveEnemyId(), entryId },
@@ -1255,119 +1482,299 @@ export class CombatScene extends Phaser.Scene {
     return alive?.id ?? null;
   }
 
+  /** 题卷头部上下文：行动=角色 · 行动类型[ · 名称/目标]；防守=防守 · 来敌来袭[ · 敌方技能]。 */
+  private headerInfoFor(pending: QuestionUi['pending']): ReturnType<typeof buildQuestionHeader> {
+    if (pending && 'intent' in pending) {
+      const intent = pending.intent;
+      const actor = this.state.party.find((u) => u.id === intent.actorId);
+      const target = intent.targetId ? this.state.enemies.find((u) => u.id === intent.targetId) : undefined;
+      const actionKind: QuestionActionKind = intent.kind === 'flee' ? 'attack' : intent.kind;
+      return buildQuestionHeader({
+        kind: 'action',
+        actorName: actor?.name ?? '',
+        actionKind,
+        entryName: this.entryNameFor(intent.kind, intent.entryId ?? null),
+        targetName: target?.name ?? this.state.enemies.find((u) => u.hp > 0)?.name ?? '',
+        enemyName: target?.name,
+      });
+    }
+    const defense = pending && 'defense' in pending ? pending.defense : null;
+    const enemy = defense ? this.state.enemies.find((u) => u.id === defense.enemyId) : undefined;
+    return buildQuestionHeader({
+      kind: 'defense',
+      enemyName: enemy?.name ?? '',
+      skillName: defense?.skill?.name,
+    });
+  }
+
+  /** 题卷打开时：隐藏底部行动菜单、暂停/隐藏滚动字幕与旧提示；单位向两侧收拢。 */
+  private hideUiForQuestion(): void {
+    this.setActionMenuVisible(false);
+    if (this.ticker) {
+      this.ticker.setVisible(false);
+      try {
+        this.tickerTween?.pause();
+      } catch {
+        // tween 已结束/已销毁
+      }
+    }
+    this.noTreasureHint?.setVisible(false);
+    this.compactRosterForQuestion();
+  }
+
+  /** 题卷关闭后恢复行动菜单/提示/字幕，并把收拢的单位还原到原站位（保证动作演出坐标正确）。 */
+  private restoreUiAfterQuestion(): void {
+    this.restoreRosterAfterQuestion();
+    this.setActionMenuVisible(true);
+    if (this.ticker) {
+      this.ticker.setVisible(true);
+      try {
+        this.tickerTween?.resume();
+      } catch {
+        // tween 已结束/已销毁
+      }
+    }
+  }
+
+  private stopRosterCompactTweens(): void {
+    for (const tween of this.rosterCompactTweens) {
+      try {
+        tween.stop();
+      } catch {
+        // 已结束
+      }
+    }
+    this.rosterCompactTweens = [];
+  }
+
+  /** 若入场 tween 尚未完成（极早作答/开局立刻开卷），先落到基础站位并结束入场等待，避免与收拢 tween 抢 x。 */
+  private finishRosterEntranceNow(): void {
+    if (this.rosterEntrance.done) return;
+    for (const tween of this.rosterEntranceTweens) {
+      try {
+        tween.stop();
+      } catch {
+        // 已结束
+      }
+    }
+    this.rosterEntranceTweens = [];
+    for (const view of this.unitViews.values()) {
+      view.container.setPosition(view.baseX, view.baseY).setAlpha(1);
+      view.ui.setPosition(view.baseX, view.baseY).setAlpha(1);
+    }
+    this.finishRosterEntrance();
+  }
+
+  /** 题卷打开时收拢单位：我方在左（4/5 人两排）、敌方在右；名字牌/血条保持原尺寸，立绘缩放 0.72/0.85。 */
+  private compactRosterForQuestion(): void {
+    this.finishRosterEntranceNow();
+    this.stopRosterCompactTweens();
+    const dock = computeQuestionRosterDock(this.state.party.length, this.state.enemies.length);
+    const duration = this.reducedMotion || this.fastCombat ? 0 : 160;
+    const place = (view: UnitView, slot: QuestionRosterSlot): void => {
+      for (const tween of view.motionTweens) {
+        try {
+          tween.stop();
+        } catch {
+          // 已结束
+        }
+      }
+      view.motionTweens = [];
+      view.container.setPosition(view.baseX, view.baseY);
+      view.ui.setPosition(view.baseX, view.baseY);
+      if (view.art) view.art.setScale(view.baseScale).setAngle(0);
+      view.fallback.setScale(1);
+      const compactScale = slot.artScale;
+      if (duration <= 0) {
+        view.container.setPosition(slot.x, slot.y);
+        view.ui.setPosition(slot.x, slot.y);
+        if (view.art) view.art.setScale(view.baseScale * compactScale);
+        else view.fallback.setScale(compactScale);
+        return;
+      }
+      const moveContainer = this.tweens.add({
+        targets: view.container,
+        x: slot.x,
+        y: slot.y,
+        duration,
+        ease: 'Sine.easeOut',
+        // 收拢动画结束后刷新调试快照（单位 x/y 反映题卷打开时的收拢站位）。
+        onComplete: () => {
+          if (this.sys.isActive() && this.questionUi) this.updateDebug();
+        },
+      });
+      const moveUi = this.tweens.add({ targets: view.ui, x: slot.x, y: slot.y, duration, ease: 'Sine.easeOut' });
+      this.rosterCompactTweens.push(moveContainer, moveUi);
+      if (view.art) {
+        const scaleTween = this.tweens.add({
+          targets: view.art, scaleX: view.baseScale * compactScale, scaleY: view.baseScale * compactScale, duration, ease: 'Sine.easeOut',
+        });
+        this.rosterCompactTweens.push(scaleTween);
+      } else {
+        const scaleTween = this.tweens.add({ targets: view.fallback, scaleX: compactScale, scaleY: compactScale, duration, ease: 'Sine.easeOut' });
+        this.rosterCompactTweens.push(scaleTween);
+      }
+    };
+    this.state.party.forEach((unit, index) => {
+      const view = this.unitViews.get(unit.id);
+      const slot = dock.party[index];
+      if (view && slot) place(view, slot);
+    });
+    this.state.enemies.forEach((unit, index) => {
+      const view = this.unitViews.get(unit.id);
+      const slot = dock.enemies[index];
+      if (view && slot) place(view, slot);
+    });
+  }
+
+  /** 关闭题卷：立即还原单位站位/立绘缩放（演出前必须回到 baseX/baseY，不能等 tween）。 */
+  private restoreRosterAfterQuestion(): void {
+    this.stopRosterCompactTweens();
+    for (const view of this.unitViews.values()) {
+      for (const tween of view.motionTweens) {
+        try {
+          tween.stop();
+        } catch {
+          // 已结束
+        }
+      }
+      view.motionTweens = [];
+      view.container.setPosition(view.baseX, view.baseY);
+      view.ui.setPosition(view.baseX, view.baseY);
+      if (view.art) view.art.setScale(view.baseScale);
+      view.fallback.setScale(1);
+    }
+  }
+
+  /** 场景关闭时清理题卷（不恢复 UI、不写调试）。 */
+  private destroyQuestionOnShutdown(): void {
+    if (this.questionTimer) {
+      try {
+        this.questionTimer.remove(false);
+      } catch {
+        // 已触发
+      }
+      this.questionTimer = null;
+    }
+    const ui = this.questionUi;
+    this.questionUi = null;
+    try {
+      ui?.panel.destroy();
+    } catch {
+      // 已销毁
+    }
+    this.stopRosterCompactTweens();
+    for (const tween of this.rosterEntranceTweens) {
+      try {
+        tween.stop();
+      } catch {
+        // 已结束
+      }
+    }
+    this.rosterEntranceTweens = [];
+  }
+
   private openQuestion(
     question: { id: string; stem: string; tag: string; options: { displayKey: string; text: string; isCorrect: boolean }[] },
     pending: QuestionUi['pending'],
   ): void {
-    if (this.questionUi) return;
+    if (this.questionUi || !this.sys.isActive()) return;
     const kind = pending && 'intent' in pending ? 'action' : 'defense';
-    // 行动者（行动判定=当前行动角色；防守判定=被攻击目标）——选项出现在其头顶
-    let actorId = '';
-    if (kind === 'action' && pending && 'intent' in pending) actorId = pending.intent.actorId;
-    else if (kind === 'defense' && pending && 'defense' in pending) actorId = pending.defense.targetId;
-    const actorView = this.unitViews.get(actorId);
-    const actorUnit = this.state.party.find((u) => u.id === actorId) ?? this.state.enemies.find((u) => u.id === actorId);
-    const anchorX = Math.max(165, Math.min(1115, actorView?.container.x ?? 640));
-    const baseY = actorView?.container.y ?? 500;
-    const root = this.add.container(0, 0).setDepth(400).setAlpha(0);
-    void actorUnit;
-    // 题干：画面正中央（紧凑半透明底板，无大面板）
-    const stemFontSize = question.stem.length > 64 ? 20 : question.stem.length > 48 ? 22 : 25;
-    const stemLines = wrapTextByWidth(question.stem, 660, {
-      fontFamily: FONTS.title,
-      fontSize: stemFontSize,
-      fontStyle: 'bold',
+    const info = this.headerInfoFor(pending);
+    // 固定单一题卷：不跟随角色移动；打开时收起底部行动菜单/字幕/旧提示，单位向两侧收拢。
+    this.hideUiForQuestion();
+    const panel = createQuestionPanel(this, {
+      kind,
+      header: info.header,
+      seal: info.seal,
+      stem: question.stem,
+      options: question.options,
+      skipLabel: this.skipButtonLabel,
+      reducedMotion: this.reducedMotion,
+      fastCombat: this.fastCombat,
+      onAnswer: (correct, optionIndex, skipped) => this.answerQuestion(correct, skipped, optionIndex),
+      onCancel: () => {
+        if (!this.questionUi?.locked) this.closeQuestion();
+      },
+      onScroll: () => this.updateDebug(),
     });
-    const stemText = this.add
-      .text(640, 142, stemLines.join('\n'), {
-        fontFamily: FONTS.title, fontSize: `${stemFontSize}px`, fontStyle: 'bold', color: '#fff6e0',
-        align: 'center', lineSpacing: stemFontSize > 22 ? 3 : 6,
-      })
-      .setOrigin(0.5, 0)
-      .setShadow(0, 2, 'rgba(0,0,0,0.85)', 6);
-    const stemH = stemText.height;
-    const sg = this.add.graphics();
-    sg.fillStyle(0x06121f, 0.74);
-    sg.fillRoundedRect(640 - 350, 126, 700, stemH + 38, 16);
-    sg.lineStyle(1.2, 0xd4a017, 0.55);
-    sg.strokeRoundedRect(640 - 350, 126, 700, stemH + 38, 16);
-    root.add(sg);
-    root.add(stemText);
-
-    // 选项：2×2 气泡围绕行动者头顶（紧凑 260×64，位于头顶上方不遮脸）
-    const options: QuestionUi['options'] = [];
-    question.options.forEach((option, index) => {
-      const col = index % 2;
-      const row = Math.floor(index / 2);
-      // 画框内线安全区（24 边距）：气泡半宽 130 → 中心 clamp 到 [156, 1124]
-      const cx = Math.max(156, Math.min(1124, anchorX + (col === 0 ? -133 : 133)));
-      const cy = baseY - 250 + row * 68;
-      const rect = { x: cx, y: cy, width: 260, height: 64 };
-      const og = this.add.graphics();
-      og.fillStyle(0x0d2233, 0.94);
-      og.fillRoundedRect(cx - 130, cy - 32, 260, 64, 12);
-      og.lineStyle(1.6, 0xd4a017, 0.85);
-      og.strokeRoundedRect(cx - 130, cy - 32, 260, 64, 12);
-      root.add(og);
-      root.add(this.add.circle(cx - 112, cy, 12, 0xd4a017, 1));
-      root.add(
-        this.add
-          .text(cx - 112, cy, option.displayKey, { fontFamily: FONTS.title, fontSize: '13px', fontStyle: 'bold', color: '#1a1206' })
-          .setOrigin(0.5),
-      );
-      const fs = option.text.length > 40 ? 12 : option.text.length > 26 ? 13 : 14;
-      const lines = wrapTextByWidth(option.text, 196, { fontFamily: FONTS.body, fontSize: fs });
-      if (lines.length > 3) {
-        lines.length = 3;
-        lines[2] = `${lines[2]!.slice(0, -1)}…`;
-      }
-      root.add(
-        this.add
-          .text(cx - 92, cy, lines.join('\n'), {
-            fontFamily: FONTS.body,
-            fontSize: `${fs}px`,
-            color: '#f4ecd8',
-            lineSpacing: 1,
-          })
-          .setOrigin(0, 0.5),
-      );
-      const zone = this.add.zone(cx, cy, 260, 64).setOrigin(0.5).setInteractive({ useHandCursor: true });
-      root.add(zone);
-      zone.on('pointerup', () => this.answerQuestion(option.isCorrect));
-      options.push({ displayKey: option.displayKey, text: option.text, isCorrect: option.isCorrect, rect, zone });
-    });
-    if (kind === 'action') {
-      root.add(
-        this.add
-          .text(640, 612, '点击角色头顶选项作答 · 答对命中，答错落空遭反击', {
-            fontFamily: FONTS.body, fontSize: '14px', color: '#9fc3d8',
-          })
-          .setOrigin(0.5)
-          .setShadow(0, 1, 'rgba(0,0,0,0.7)', 3),
-      );
-    }
-
-    let skip: ButtonHandle | null = null;
-    if (kind === 'defense') {
-      skip = createButton(this, {
-        x: 640, y: 612, width: 180, height: 36, label: this.skipButtonLabel, variant: 'ghost', fontSize: 16, plain: true,
-        parent: root, onClick: () => this.answerQuestion(false, true),
-      });
-    }
-    this.questionUi = { root, options, skip, kind, questionId: question.id, stem: question.stem, tag: question.tag, pending };
-    this.tweens.add({ targets: root, alpha: 1, duration: 150, ease: 'Sine.easeOut' });
+    const optionRects = panel.getOptionRects();
+    const options: QuestionUi['options'] = question.options.map((option, index) => ({
+      displayKey: option.displayKey,
+      text: option.text,
+      isCorrect: option.isCorrect,
+      rect: optionRects[index] ?? { x: GAME_WIDTH / 2, y: GAME_HEIGHT / 2, width: 0, height: 0 },
+    }));
+    this.questionUi = {
+      panel,
+      options,
+      kind,
+      questionId: question.id,
+      stem: question.stem,
+      tag: question.tag,
+      header: info.header,
+      locked: false,
+      pending,
+    };
     this.updateDebug();
   }
 
-  private closeQuestion(): void {
-    if (!this.questionUi) return;
-    this.questionUi.root.destroy(true);
+  /**
+   * 收卷：销毁题卷、清理计时器并恢复菜单/字幕/单位站位。
+   * @param notifyDebug 默认 true（Esc 收卷等不结算场景立即刷新调试）；
+   *   作答结算路径传 false——由随后的 resolve + playPerformance 统一刷新，
+   *   避免暴露「question=null 但状态尚未结算 / presentationBusy 仍 false」的瞬态快照。
+   */
+  private closeQuestion(notifyDebug = true): void {
+    if (this.questionTimer) {
+      try {
+        this.questionTimer.remove(false);
+      } catch {
+        // 已触发
+      }
+      this.questionTimer = null;
+    }
+    const ui = this.questionUi;
+    if (!ui) return;
     this.questionUi = null;
+    try {
+      ui.panel.destroy();
+    } catch {
+      // 已销毁
+    }
+    if (this.sys.isActive()) this.restoreUiAfterQuestion();
+    if (notifyDebug) this.updateDebug();
   }
 
-  private answerQuestion(correct: boolean, skipped = false): void {
+  private answerQuestion(correct: boolean, skipped = false, optionIndex: number | null = null): void {
     const ui = this.questionUi;
-    if (!ui || this.transitioning || this.presentationBusy || this.finishing) return;
+    if (!ui || ui.locked || this.transitioning || this.presentationBusy || this.finishing) return;
+    // 作答即锁：选项/跳过/滚动/键盘立即失效（连点与重复按键只结算一次）。
+    ui.locked = true;
+    ui.panel.lock();
+    const immediate = this.reducedMotion || this.fastCombat;
+    ui.panel.showFeedback(correct, skipped, optionIndex, immediate);
+    this.updateDebug();
+    if (immediate) {
+      // 减弱动效/快速战斗：反馈即时，立刻收卷并进入原结算/演出流程。
+      this.finishQuestionAnswer(ui, correct, skipped);
+      return;
+    }
+    // 常规：盖章/收卷 200ms（180–240ms 口径），期间题卷仍在（locked=true，debug.feedback 可读），完成后关闭并演出。
+    this.questionTimer = this.time.delayedCall(QUESTION_FEEDBACK_MS, () => {
+      this.questionTimer = null;
+      if (this.questionUi !== ui) return;
+      this.finishQuestionAnswer(ui, correct, skipped);
+    });
+  }
+
+  /** 盖章反馈结束：收卷 → 执行原判定/连击/伤害/计分流程 → 原演出计划（事件/数值不变）。 */
+  private finishQuestionAnswer(ui: QuestionUi, correct: boolean, skipped: boolean): void {
+    if (this.questionUi !== ui) return;
+    if (this.transitioning || this.presentationBusy || this.finishing) {
+      this.closeQuestion();
+      return;
+    }
     const eventsStart = this.playedEventCount;
     const shieldedIds = this.collectShieldedIds();
     const defendingIds = [...this.state.defendingIds];
@@ -1380,7 +1787,9 @@ export class CombatScene extends Phaser.Scene {
     const entryId = intent?.entryId ?? null;
     const actionKind = intent?.kind;
     const entryName = actionKind ? this.entryNameFor(actionKind, entryId) : '';
-    this.closeQuestion();
+    // 不在此处刷新调试：先完成规则结算，再由 playPerformance 以新状态 + presentationBusy=true 刷新，
+    // 旧 E2E 的 waitQuestionResolved / waitNextReady 才不会在结算前误判为「已处理完」。
+    this.closeQuestion(false);
     this.pendingStep = null;
 
     if (intent) {
@@ -1536,7 +1945,11 @@ export class CombatScene extends Phaser.Scene {
   private entryNameFor(kind: ActionKind, entryId: string | null): string {
     if (!entryId) return '';
     if (kind === 'skill') return getSkillEntries().find((s) => s.id === entryId)?.name ?? '';
-    if (kind === 'artifact') return getTreasureEntries().find((t) => t.id === entryId)?.name ?? '';
+    if (kind === 'artifact') {
+      // 只认本场携带条目（未携带/未拥有的 id 不给出名称，领域层亦会拒绝）。
+      if (!this.state.treasureLoadout.includes(entryId)) return '';
+      return getTreasureEntries().find((t) => t.id === entryId)?.name ?? '';
+    }
     if (kind === 'divine') return getDivineArtEntries().find((d) => d.id === entryId)?.name ?? '';
     if (kind === 'item') return getEquipmentEntries().find((e) => e.id === entryId)?.name ?? '';
     return '';
@@ -1669,7 +2082,7 @@ export class CombatScene extends Phaser.Scene {
       return;
     }
     this.pendingStep = pending;
-    this.setTicker(`第 ${this.state.round} 回合 · 敌方来袭！点击头顶选项防守：答对减伤 60%，连对 3 次完美格挡；可跳过（全额受击）`);
+    this.setTicker(`第 ${this.state.round} 回合 · 敌方来袭！答对减伤 60%，连对 3 次完美格挡；可跳过（全额受击）`);
     const question = this.pool.draw('defense');
     this.openQuestion(this.toDisplayQuestion(question), { defense: pending });
     this.updateDebug();
@@ -2469,6 +2882,7 @@ export class CombatScene extends Phaser.Scene {
   private finishBattle(fled = false): void {
     if (this.finishing) return;
     this.finishing = true;
+    this.resultTreasure = null;
     this.clearAfterimages();
     this.ambientEvent?.remove(false);
     this.ambientEvent = undefined;
@@ -2480,16 +2894,45 @@ export class CombatScene extends Phaser.Scene {
       const store = runtime.saveStore;
       if (store) {
         try {
-          const outcomeV = applyCombatVictory(this.save, {
-            nan: this.state.nan,
-            difficulty: this.state.difficulty,
-            stars: evaluation.stars,
+          const nan = this.state.nan;
+          const difficulty = this.state.difficulty;
+          // 掉落时序（issue #3）：写入前算首通 → 抽掉落（快速战斗/减弱动效同样执行）→ 同一次写入存档。
+          const firstClear = !(this.save.cleared[String(nan)] ?? []).includes(difficulty);
+          const drop = rollTreasureDrop({
+            nan,
+            difficulty,
+            firstClear,
+            owned: this.save.treasures.owned,
+            rng: Math.random,
           });
-          const persisted = store.saveV3(outcomeV.save);
-          this.resultReward = outcomeV.reward;
+          const outcomeV = applyCombatVictory(this.save, {
+            nan,
+            difficulty,
+            stars: evaluation.stars,
+            droppedTreasureId: drop.treasure?.id ?? null,
+          });
+          const persisted = store.saveV4(outcomeV.save);
+          this.save = outcomeV.save;
+          const reward = outcomeV.reward;
+          const dropReward = reward.treasureDrop;
+          if (dropReward) {
+            // 来源行：progress 只带难号/来敌；这里补全关卡名（按实际来敌选择对应锚点难号）。
+            const def = getTreasureEntries().find((t) => t.id === dropReward.id);
+            const foe = ENEMIES_CONFIG.levels[String(nan)]?.foe ?? this.state.enemies[0]?.name ?? '';
+            // 第 4 参传实际作战难号：单敌多难锚点（如 39/40 青牛精）按本场难号显示，不误显首个锚点。
+            const sourceLine = def
+              ? treasureSourceLine(def, this.levelName, foe, nan)
+              : dropReward.sourceLine;
+            this.resultTreasure = { ...dropReward, sourceLine };
+            this.resultReward = { ...reward, treasureDrop: this.resultTreasure };
+          } else {
+            this.resultTreasure = null;
+            this.resultReward = reward;
+          }
           if (!persisted) showToast(this, '本地存储不可用，进度可能无法保留', { y: 700, duration: 2200 });
         } catch (error) {
           console.warn('[西行问道] 胜利结算未写入：', error);
+          this.resultTreasure = null;
           showToast(this, '该难尚未解锁，战绩未记录', { y: 700, duration: 2200 });
         }
       }
@@ -2514,27 +2957,40 @@ export class CombatScene extends Phaser.Scene {
 
   private showResult(outcome: 'victory' | 'defeat'): void {
     if (this.resultUi) return;
+    this.noTreasureHint?.setVisible(false);
     const root = this.add.container(0, 0).setDepth(600).setAlpha(0);
     const scrim = this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x030b13, 0.86).setInteractive();
     root.add(scrim);
     const g = this.add.graphics();
-    drawPanel(g, {
-      x: 260, y: 110, width: 760, height: 500, fill: COLORS.paperWarm, fillAlpha: 1,
-      border: 0xc39b56, borderAlpha: 0.95, borderWidth: 2.4, radius: 24, shadow: true, shadowAlpha: 0.55,
-      innerBorder: true, innerBorderAlpha: 0.4, innerInset: 10, corners: true, cornerLength: 18,
-    });
-    root.add(g);
     const victory = outcome === 'victory';
+    const reward = victory ? this.resultReward : null;
+    const drop = victory ? this.resultTreasure : null;
+    const withDrop = Boolean(reward && drop);
+    if (withDrop) {
+      // 有掉落：放大面板容纳「获得新宝物」奖励卡（x 170..1110，y 24..622，安全区 24 内；三按钮仍保持旧画框约束）。
+      drawPanel(g, {
+        x: 170, y: 24, width: 940, height: 598, fill: COLORS.paperWarm, fillAlpha: 1,
+        border: 0xc39b56, borderAlpha: 0.95, borderWidth: 2.4, radius: 24, shadow: true, shadowAlpha: 0.55,
+        innerBorder: true, innerBorderAlpha: 0.4, innerInset: 10, corners: true, cornerLength: 20,
+      });
+    } else {
+      // 无掉落：保持原结算布局（不占位、不改变位置）。
+      drawPanel(g, {
+        x: 260, y: 110, width: 760, height: 500, fill: COLORS.paperWarm, fillAlpha: 1,
+        border: 0xc39b56, borderAlpha: 0.95, borderWidth: 2.4, radius: 24, shadow: true, shadowAlpha: 0.55,
+        innerBorder: true, innerBorderAlpha: 0.4, innerInset: 10, corners: true, cornerLength: 18,
+      });
+    }
+    root.add(g);
     root.add(
       this.add
-        .text(640, 168, victory ? '此难已渡' : '师父被擒', {
+        .text(640, withDrop ? 72 : 168, victory ? '此难已渡' : '师父被擒', {
           fontFamily: FONTS.title, fontSize: '46px', fontStyle: 'bold', color: victory ? '#8c1f2c' : '#4c4133',
         })
         .setOrigin(0.5)
         .setShadow(0, 3, 'rgba(90,60,20,0.18)', 4),
     );
-    if (victory && this.resultReward) {
-      const reward = this.resultReward;
+    if (victory && reward) {
       const lines = [
         `战斗评价 ${reward.stars}★ ｜ 灵力 +${reward.expGain} ｜ 灵石 +${reward.lingshiGain}`,
         reward.jingwenGain > 0 ? `经文碎片 +${reward.jingwenGain}（三难皆明）` : '',
@@ -2543,16 +2999,27 @@ export class CombatScene extends Phaser.Scene {
         reward.newTitle ? `新称号「${reward.newTitle}」` : '',
         reward.finalePending ? '八十一难圆满 · 返回舆图见终章' : '',
       ].filter(Boolean);
-      root.add(
-        this.add
-          .text(640, 236, lines.join('\n'), {
-            fontFamily: FONTS.body, fontSize: '21px', color: '#4c3d28', align: 'center', lineSpacing: 12,
-          })
-          .setOrigin(0.5, 0),
-      );
+      const rewardText = this.add
+        .text(640, withDrop ? 104 : 236, lines.join('\n'), {
+          fontFamily: FONTS.body, fontSize: '21px', color: '#4c3d28', align: 'center', lineSpacing: withDrop ? 10 : 12,
+        })
+        .setOrigin(0.5, 0);
+      if (withDrop) {
+        // 成就/称号行较长时允许换行，避免越出加宽后的面板（奖励卡固定在其下方）。
+        rewardText.setWordWrapWidth(880, true);
+        // 6 行全满 + 换行时自动降一档字号，确保奖励文本底边始终高于卡片顶边（y=314）。
+        if (104 + rewardText.height > 304) {
+          rewardText.setFontSize(18);
+          rewardText.setLineSpacing(7);
+          rewardText.setWordWrapWidth(900, true);
+          rewardText.setY(104);
+        }
+      }
+      root.add(rewardText);
+      if (withDrop && drop) this.buildTreasureRewardCard(root, drop);
       // 星级
       const stars = this.add
-        .text(640, 420, '★★★★★'.slice(0, reward.stars) + '☆☆☆☆☆'.slice(0, 5 - reward.stars), {
+        .text(640, withDrop ? 508 : 420, '★★★★★'.slice(0, reward.stars) + '☆☆☆☆☆'.slice(0, 5 - reward.stars), {
           fontFamily: FONTS.body, fontSize: '38px', color: '#d4a017',
         })
         .setOrigin(0.5);
@@ -2570,18 +3037,20 @@ export class CombatScene extends Phaser.Scene {
     const secondaryLabel = victory ? '再战一次' : '返回世界地图';
     const hasNext = victory && this.state.nan < 81;
     const threeWay = victory && hasNext;
-    // 三按钮须收在结算面板（x 260–1020，内边距 22 → 可用 282–998）之内
+    const buttonY = withDrop ? 560 : 540;
+    // 三按钮须收在旧结算面板（x 260–1020，y 110–610；frame.spec 以 margin 14 校验 274–1006 / 124–596）之内；
+    // 有掉落时面板加宽加高，但按钮仍保持在原约束内。
     createButton(this, {
-      x: threeWay ? 398 : 480, y: 540, width: threeWay ? 232 : 300, height: 56, label: primaryLabel, variant: 'primary', fontSize: threeWay ? 20 : 24,
+      x: threeWay ? 398 : 480, y: buttonY, width: threeWay ? 232 : 300, height: 56, label: primaryLabel, variant: 'primary', fontSize: threeWay ? 20 : 24,
       parent: root, onClick: () => (victory ? this.returnToMap() : this.retry()),
     });
     createButton(this, {
-      x: threeWay ? 632 : 830, y: 540, width: threeWay ? 204 : 260, height: 56, label: secondaryLabel, variant: 'paperOutline', fontSize: threeWay ? 20 : 22,
+      x: threeWay ? 632 : 830, y: buttonY, width: threeWay ? 204 : 260, height: 56, label: secondaryLabel, variant: 'paperOutline', fontSize: threeWay ? 20 : 22,
       parent: root, onClick: () => (victory ? this.retry() : this.returnToMap()),
     });
     if (threeWay) {
       createButton(this, {
-        x: 874, y: 540, width: 248, height: 56, label: '开始下一关挑战 →', variant: 'gold', fontSize: 19,
+        x: 874, y: buttonY, width: 248, height: 56, label: '开始下一关挑战 →', variant: 'gold', fontSize: 19,
         parent: root, onClick: () => this.nextLevel(),
       });
     }
@@ -2590,8 +3059,281 @@ export class CombatScene extends Phaser.Scene {
     this.updateDebug();
   }
 
+  /** 结算「获得新宝物」奖励卡（面板内，不遮按钮；无掉落时不创建、不占位）。 */
+  private buildTreasureRewardCard(root: Phaser.GameObjects.Container, drop: DebugTreasureDrop): void {
+    const meta = TREASURE_RARITY_META[drop.rarity];
+    const cardX = 210;
+    const cardY = 314;
+    const cardW = 860;
+    const cardH = 172;
+    const measure = defaultQuestionMeasure;
+    const card = this.add.container(0, 0);
+    root.add(card);
+    const g = this.add.graphics();
+    card.add(g);
+    // 米白纸笺 + 稀有度描边 + 描金内线 + 四角描金括号 + 稀有度竖条
+    g.fillStyle(0x000000, 0.16);
+    g.fillRoundedRect(cardX + 2, cardY + 5, cardW, cardH, 14);
+    g.fillStyle(0xfff7e6, 1);
+    g.fillRoundedRect(cardX, cardY, cardW, cardH, 14);
+    g.fillStyle(meta.colorHex, 0.08);
+    g.fillRoundedRect(cardX + 6, cardY + 6, cardW - 12, 40, 10);
+    g.lineStyle(2.4, meta.colorHex, 0.95);
+    g.strokeRoundedRect(cardX, cardY, cardW, cardH, 14);
+    g.lineStyle(1, 0xd4a017, 0.4);
+    g.strokeRoundedRect(cardX + 5, cardY + 5, cardW - 10, cardH - 10, 10);
+    drawCornerBrackets(g, cardX + 9, cardY + 9, cardW - 18, cardH - 18, 0xb98a3c, 0.72, 16);
+    g.fillStyle(meta.colorHex, 0.95);
+    g.fillRoundedRect(cardX + 9, cardY + 14, 4, cardH - 28, 2);
+    // 立绘框（真实序列帧 / 程序化占位均置于此：约 104px 展示，位于 96–120px 建议区间内）
+    const boxX = 230;
+    const boxY = 344;
+    const boxSize = 112;
+    g.fillStyle(0x06121f, 0.97);
+    g.fillRoundedRect(boxX, boxY, boxSize, boxSize, 12);
+    g.lineStyle(2, meta.colorHex, 0.95);
+    g.strokeRoundedRect(boxX, boxY, boxSize, boxSize, 12);
+    g.lineStyle(1, 0xd4a017, 0.38);
+    g.strokeRoundedRect(boxX + 5, boxY + 5, boxSize - 10, boxSize - 10, 8);
+    drawCornerBrackets(g, boxX + 8, boxY + 8, boxSize - 16, boxSize - 16, 0xffe2a0, 0.58, 11);
+
+    const textX = 362;
+    // 小标题
+    drawDiamond(g, textX - 10, 337, 4, 0xc41e3a, 0.95);
+    card.add(
+      this.add
+        .text(textX, 337, '获得新宝物', { fontFamily: FONTS.body, fontSize: '17px', fontStyle: 'bold', color: '#8c1f2c' })
+        .setOrigin(0, 0.5),
+    );
+    // 名称（深墨）+ 稀有度徽章（颜色 + 中文标签 + ★ 三者齐全；深底彩字保证凡品色也清晰）
+    const nameText = this.add
+      .text(textX, 368, drop.name, { fontFamily: FONTS.title, fontSize: '28px', fontStyle: 'bold', color: '#3a2817' })
+      .setOrigin(0, 0.5);
+    card.add(nameText);
+    const badgeText = `${meta.label} ${'★'.repeat(meta.stars)}`;
+    const badgeFont = 16;
+    const badgeTextW = measure(badgeText, badgeFont, 'body', 'bold');
+    const badgeX = textX + nameText.width + 16;
+    const badgeY = 368;
+    const badgeW = badgeTextW + 30;
+    const badgeH = 28;
+    g.fillStyle(0x2a1b10, 0.97);
+    g.fillRoundedRect(badgeX, badgeY - badgeH / 2, badgeW, badgeH, 14);
+    g.lineStyle(1.8, meta.colorHex, 0.98);
+    g.strokeRoundedRect(badgeX, badgeY - badgeH / 2, badgeW, badgeH, 14);
+    drawDiamond(g, badgeX + 11, badgeY, 3, meta.colorHex, 0.95);
+    card.add(
+      this.add
+        .text(badgeX + 20, badgeY, badgeText, { fontFamily: FONTS.body, fontSize: `${badgeFont}px`, fontStyle: 'bold', color: meta.color })
+        .setOrigin(0, 0.5),
+    );
+    // 来源行（第 N 难 · 关卡名 · foe 处获得）
+    drawDiamond(g, textX - 9, 400, 3.2, 0xb98a3c, 0.9);
+    card.add(
+      this.add
+        .text(textX, 400, drop.sourceLine, { fontFamily: FONTS.body, fontSize: '15px', color: '#6b5a43' })
+        .setOrigin(0, 0.5),
+    );
+    // 收录 + 自动携带提示（+ 已收录件数）
+    const statusY = 426;
+    let cursorX = textX;
+    card.add(
+      this.add
+        .text(cursorX, statusY, '已收入西游法宝录', { fontFamily: FONTS.body, fontSize: '16px', fontStyle: 'bold', color: '#1f6f5b' })
+        .setOrigin(0, 0.5),
+    );
+    cursorX += measure('已收入西游法宝录', 16, 'body', 'bold') + 16;
+    drawDiamond(g, cursorX - 8, statusY, 2.6, 0xb98a3c, 0.85);
+    const carryText = drop.autoCarried
+      ? `已自动携带 · 第 ${(drop.slotIndex ?? 0) + 1} 槽`
+      : '三槽已满，未替换原有携带';
+    card.add(
+      this.add
+        .text(cursorX, statusY, carryText, { fontFamily: FONTS.body, fontSize: '16px', fontStyle: 'bold', color: drop.autoCarried ? '#8a5a12' : '#7a4a2a' })
+        .setOrigin(0, 0.5),
+    );
+    cursorX += measure(carryText, 16, 'body', 'bold') + 16;
+    drawDiamond(g, cursorX - 8, statusY, 2.6, 0xb98a3c, 0.85);
+    card.add(
+      this.add
+        .text(cursorX, statusY + 1, `已收录 ${drop.ownedCount} 件`, { fontFamily: FONTS.body, fontSize: '14px', color: '#6b5a43' })
+        .setOrigin(0, 0.5),
+    );
+    // 一行原文/小识（截断显示、不强制阅读；完整考据见西游法宝录）
+    const def = getTreasureEntries().find((t) => t.id === drop.id);
+    const quote = (def?.source?.quote ?? '').replace(/\s+/g, ' ').trim();
+    const quoteMaxW = 1054 - textX;
+    const quoteLine = quote.length > 0 ? `原文 · ${quote}` : '原文暂缺 · 可于西游法宝录查看考据';
+    card.add(
+      this.add
+        .text(textX, 452, this.truncateResultLine(quoteLine, quoteMaxW, 14), {
+          fontFamily: FONTS.body, fontSize: '14px', color: '#746653',
+        })
+        .setOrigin(0, 0.5),
+    );
+    // 动态立绘（失败回退程序化占位；离场/关闭销毁动画与 timer）
+    this.startResultTreasureAnimation(card, root, drop, boxX + boxSize / 2, boxY + boxSize / 2, 104);
+  }
+
+  private truncateResultLine(text: string, maxWidth: number, fontSize: number): string {
+    if (defaultQuestionMeasure(text, fontSize, 'body', 'normal') <= maxWidth) return text;
+    let out = '';
+    for (const ch of Array.from(text)) {
+      if (defaultQuestionMeasure(`${out}${ch}…`, fontSize, 'body', 'normal') > maxWidth) break;
+      out += ch;
+    }
+    return out.length > 0 ? `${out}…` : '…';
+  }
+
+  /**
+   * 结算奖励卡动态立绘：按 assetLookup.treasureAnimation(id) 加载横向序列帧 PNG，
+   * 手动切帧并逐帧循环；减弱动效/快速战斗仅显示首帧；缺图/加载失败回退程序化占位，不崩。
+   */
+  private startResultTreasureAnimation(
+    card: Phaser.GameObjects.Container,
+    root: Phaser.GameObjects.Container,
+    drop: DebugTreasureDrop,
+    cx: number,
+    cy: number,
+    displaySize: number,
+  ): void {
+    this.clearResultTreasureVisuals();
+    const anim = assetLookup.treasureAnimation(drop.id);
+    const path = assetLookup.treasureAnimationPath(drop.id);
+    if (!anim || !path) {
+      this.addResultTreasurePlaceholder(card, drop, cx, cy, displaySize);
+      return;
+    }
+    const textureKey = `treasure-result-${drop.id}`;
+    const visual: NonNullable<CombatScene['resultTreasureVisual']> = {
+      sprite: null,
+      placeholder: null,
+      timer: null,
+      textureKey,
+      frames: Math.max(1, anim.frames),
+      fps: Math.max(1, anim.fps),
+      frameIndex: 0,
+    };
+    this.resultTreasureVisual = visual;
+    const token = this.fxRunToken;
+    // 与背景/特效/音效共用串行队列，避免同一 Phaser Loader 并发叠批。
+    const run = this.enqueueAssetTask(async () => {
+      if (!this.sys.isActive() || token !== this.fxRunToken) return new Set<string>();
+      await this.waitForArtLoadsIdle();
+      if (!this.sys.isActive() || token !== this.fxRunToken) return new Set<string>();
+      return this.trackArtLoad([{ key: textureKey, path: resolveAssetUrl(path) }]);
+    });
+    void run
+      .then((loaded) => {
+        if (!this.sys.isActive() || token !== this.fxRunToken) return;
+        if (!this.resultUi || this.resultUi.root !== root) return;
+        if (this.resultTreasureVisual !== visual) return;
+        if (!loaded.has(textureKey) || !this.textures.exists(textureKey)) {
+          this.addResultTreasurePlaceholder(card, drop, cx, cy, displaySize);
+          return;
+        }
+        const texture = this.textures.get(textureKey);
+        // loadAssetsWithFallback 以整图加载横向序列帧：手动切成 frames 帧（帧名 0..frames-1），供逐帧循环。
+        for (let i = 0; i < visual.frames; i += 1) {
+          if (!texture.has(String(i))) texture.add(String(i), 0, i * anim.frameWidth, 0, anim.frameWidth, anim.frameHeight);
+        }
+        try {
+          texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
+        } catch {
+          // 滤镜设置失败不影响显示
+        }
+        const sprite = this.add.sprite(cx, cy, textureKey, '0');
+        sprite.setScale(displaySize / Math.max(1, anim.frameWidth));
+        card.add(sprite);
+        visual.sprite = sprite;
+        if (!this.reducedMotion && !this.fastCombat && visual.frames > 1) {
+          const frameDelay = Math.max(40, Math.round(1000 / visual.fps));
+          visual.timer = this.time.addEvent({
+            delay: frameDelay,
+            loop: true,
+            callback: () => {
+              if (!this.sys.isActive() || this.resultTreasureVisual !== visual || !visual.sprite) return;
+              visual.frameIndex = (visual.frameIndex + 1) % visual.frames;
+              try {
+                visual.sprite.setFrame(String(visual.frameIndex));
+              } catch {
+                // 纹理已销毁/帧缺失
+              }
+            },
+          });
+        }
+      })
+      .catch(() => {
+        if (!this.sys.isActive()) return;
+        if (!this.resultUi || this.resultUi.root !== root) return;
+        if (this.resultTreasureVisual !== visual) return;
+        this.addResultTreasurePlaceholder(card, drop, cx, cy, displaySize);
+      });
+  }
+
+  /** 立绘缺失/加载失败时的程序化占位（稀有度色菱形 + 名称首二字，不崩）。 */
+  private addResultTreasurePlaceholder(
+    card: Phaser.GameObjects.Container,
+    drop: DebugTreasureDrop,
+    cx: number,
+    cy: number,
+    size: number,
+  ): void {
+    if (!this.sys.isActive()) return;
+    const meta = TREASURE_RARITY_META[drop.rarity];
+    const container = this.add.container(cx, cy);
+    const g = this.add.graphics();
+    g.fillStyle(0x0a1a2a, 0.92);
+    g.fillRoundedRect(-size / 2, -size / 2, size, size, 12);
+    g.lineStyle(2, meta.colorHex, 0.9);
+    g.strokeRoundedRect(-size / 2, -size / 2, size, size, 12);
+    drawDiamond(g, 0, -size * 0.14, size * 0.2, meta.colorHex, 0.95);
+    g.lineStyle(1.4, 0xffe2a0, 0.7);
+    g.strokeCircle(0, -size * 0.14, size * 0.26);
+    container.add(g);
+    container.add(
+      this.add
+        .text(0, size * 0.24, Array.from(drop.name).slice(0, 2).join(''), {
+          fontFamily: FONTS.title, fontSize: '22px', fontStyle: 'bold', color: meta.color,
+        })
+        .setOrigin(0.5),
+    );
+    card.add(container);
+    if (this.resultTreasureVisual) this.resultTreasureVisual.placeholder = container;
+  }
+
+  /** 销毁结算卡动态立绘的 timer / sprite / 占位 / 纹理（离场、重开、关闭结算时调用）。 */
+  private clearResultTreasureVisuals(): void {
+    const visual = this.resultTreasureVisual;
+    this.resultTreasureVisual = null;
+    if (!visual) return;
+    try {
+      visual.timer?.remove(false);
+    } catch {
+      // 已触发/已移除
+    }
+    try {
+      visual.sprite?.destroy();
+    } catch {
+      // 已销毁
+    }
+    try {
+      visual.placeholder?.destroy(true);
+    } catch {
+      // 已销毁
+    }
+    if (visual.textureKey) {
+      try {
+        if (this.textures.exists(visual.textureKey)) this.textures.remove(visual.textureKey);
+      } catch {
+        // 纹理已销毁
+      }
+    }
+  }
+
   private retry(): void {
     if (this.transitioning) return;
+    this.clearResultTreasureVisuals();
     this.transitioning = true;
     this.scene.restart({ nan: this.state.nan, difficulty: this.state.difficulty } satisfies CombatData);
   }
@@ -2600,12 +3342,14 @@ export class CombatScene extends Phaser.Scene {
   private nextLevel(): void {
     if (this.transitioning) return;
     if (this.state.result !== 'victory' || this.state.nan >= 81) return;
+    this.clearResultTreasureVisuals();
     this.transitioning = true;
     this.scene.restart({ nan: this.state.nan + 1, difficulty: this.state.difficulty } satisfies CombatData);
   }
 
   private returnToMap(): void {
     if (this.transitioning) return;
+    this.clearResultTreasureVisuals();
     this.transitioning = true;
     this.scene.start('WorldMapScene', {
       justCleared:
@@ -2617,6 +3361,8 @@ export class CombatScene extends Phaser.Scene {
 
   private requestFlee(): void {
     if (this.transitioning || this.state.result || this.presentationBusy || this.finishing) return;
+    // 题卷/子菜单打开时不接受逃跑（避免题卷与结算叠层；先作答或 Esc 收起题卷）。
+    if (this.questionUi || this.menuUi) return;
     if (this.fleeing) {
       this.fleeing = false;
       this.state = resolvePartyAction(this.state, {
@@ -2671,9 +3417,15 @@ export class CombatScene extends Phaser.Scene {
       return;
     }
     if (this.questionUi) {
+      // 锁定/盖章反馈期间：忽略选项、跳过与 Esc（滚动键也不再生效），避免连点/重复结算。
+      if (this.questionUi.locked) return;
+      if (this.questionUi.panel.handleScrollKey(event)) {
+        event.preventDefault();
+        return;
+      }
       if (event.key === 'Escape') {
         event.preventDefault();
-        if (this.questionUi.kind === 'defense') this.answerQuestion(false, true);
+        if (this.questionUi.kind === 'defense') this.answerQuestion(false, true, null);
         else this.closeQuestion();
       } else {
         const key = event.key.toLowerCase();
@@ -2681,7 +3433,7 @@ export class CombatScene extends Phaser.Scene {
         if (index < 0) index = ['a', 'b', 'c', 'd'].indexOf(key);
         if (index >= 0 && index < this.questionUi.options.length) {
           event.preventDefault();
-          this.answerQuestion(this.questionUi.options[index]!.isCorrect);
+          this.answerQuestion(this.questionUi.options[index]!.isCorrect, false, index);
         }
       }
       return;
@@ -2722,21 +3474,23 @@ export class CombatScene extends Phaser.Scene {
       return { x: view.container.x, y: view.container.y, alpha: view.container.alpha };
     };
     const party: DebugCombatUnit[] = this.state.party.map((u) => ({
-      id: u.id, name: u.name, level: u.level, hp: u.hp, maxHp: u.maxHp,
+      id: u.id, name: u.name, level: u.level, atk: u.atk, def: u.def, hp: u.hp, maxHp: u.maxHp,
       isCore: u.isCore, isEnemy: false, defending: this.state.defendingIds.has(u.id),
       statuses: u.statuses.map((s) => s.kind),
       ...displayTransform(u.id),
     }));
     const enemies: DebugCombatUnit[] = this.state.enemies.map((u) => ({
-      id: u.id, name: u.name, level: u.level, hp: u.hp, maxHp: u.maxHp,
+      id: u.id, name: u.name, level: u.level, atk: u.atk, def: u.def, hp: u.hp, maxHp: u.maxHp,
       isCore: false, isEnemy: true, defending: false,
       statuses: u.statuses.map((s) => s.kind),
       ...displayTransform(u.id),
     }));
     let question: DebugCombatQuestion | null = null;
     if (this.questionUi) {
-      const options: DebugCombatOption[] = this.questionUi.options.map((o) => ({
-        displayKey: o.displayKey, text: o.text, isCorrect: o.isCorrect, rect: o.rect,
+      const info = this.questionUi.panel.getDebugInfo();
+      const liveRects = this.questionUi.panel.getOptionRects();
+      const options: DebugCombatOption[] = this.questionUi.options.map((o, index) => ({
+        displayKey: o.displayKey, text: o.text, isCorrect: o.isCorrect, rect: liveRects[index] ?? o.rect,
       }));
       question = {
         id: this.questionUi.questionId,
@@ -2745,8 +3499,16 @@ export class CombatScene extends Phaser.Scene {
         options,
         kind: this.questionUi.kind,
         skippable: this.questionUi.kind === 'defense',
+        header: this.questionUi.header,
+        panelRect: info.panelRect,
+        locked: this.questionUi.locked,
+        layout: info.layout,
+        scrollable: info.scrollable,
+        feedback: info.feedback,
+        textFit: info.textFit,
       };
     }
+    const noTreasure = this.state.treasureLoadout.length === 0;
     const active = this.state.party[this.state.activePartyIndex];
     const combat: DebugCombat = {
       nan: this.state.nan,
@@ -2760,7 +3522,8 @@ export class CombatScene extends Phaser.Scene {
       maxQi: this.state.maxQi,
       combo: this.state.combo,
       maxCombo: this.state.maxCombo,
-      activeActorId: this.state.phase === 'party' && !this.questionUi ? (active?.id ?? null) : null,
+      // 题卷或子菜单打开时：操作已锁，activeActorId 置 null（与题卷一致；关闭后恢复当前行动者）。
+      activeActorId: this.state.phase === 'party' && !this.questionUi && !this.menuUi ? (active?.id ?? null) : null,
       pendingTargetId: this.pendingStep?.targetId ?? null,
       question,
       actions: ACTIONS.map((action, index) => ({
@@ -2774,9 +3537,10 @@ export class CombatScene extends Phaser.Scene {
           !this.menuUi &&
           !this.presentationBusy,
         rect: { x: 103 + index * 176, y: 668, width: 158, height: 52 },
+        ...(action.kind === 'artifact' && noTreasure ? { hint: NO_TREASURE_HINT } : {}),
       })),
       menu: this.menuUi
-        ? { kind: this.menuUi.kind, title: this.menuUi.title, entries: this.menuUi.rows }
+        ? { kind: this.menuUi.kind, title: this.menuUi.title, entries: this.menuUi.rows.map((row) => ({ ...row })) }
         : null,
       targetOptions: this.state.enemies.filter((u) => u.hp > 0).map((u) => {
         const view = this.unitViews.get(u.id);
@@ -2786,7 +3550,12 @@ export class CombatScene extends Phaser.Scene {
       judgments: { ...this.state.judgments },
       stars: this.state.stars,
       fastCombat: this.fastCombat,
-      skipButton: this.questionUi?.skip ? { ...this.questionUi.skip.rect, enabled: true } : null,
+      skipButton: (() => {
+        if (!this.questionUi) return null;
+        const skipRect = this.questionUi.panel.getDebugInfo().skipRect;
+        if (!skipRect) return null;
+        return { ...skipRect, label: this.skipButtonLabel, enabled: !this.questionUi.locked };
+      })(),
       reducedMotion: this.reducedMotion,
       lowEnd: this.lowEnd,
       presentationBusy: this.presentationBusy,
@@ -2832,6 +3601,10 @@ export class CombatScene extends Phaser.Scene {
       sfxTrace: audio.getSfxTrace().slice(-60),
       passiveLoadout: (this.state.passiveLoadout ?? []).map((entry) => ({ ...entry })),
       passiveTriggered: [...this.passiveTriggered].sort(),
+      treasureLoadout: [0, 1, 2].map((index) => this.battleTreasureSlots[index] ?? null),
+      treasureStats: { ...this.state.treasureStats },
+      artifactUses: { ...this.state.artifactUses },
+      resultTreasure: this.resultTreasure ? { ...this.resultTreasure } : null,
     };
     const buttons: Record<string, DebugButton> = {};
     buttons.back = { ...this.backButton.rect, enabled: true };
@@ -2858,16 +3631,17 @@ export class CombatScene extends Phaser.Scene {
     }
     if (this.resultUi) {
       const threeWay = this.resultUi.outcome === 'victory' && this.state.nan < 81;
+      const resultButtonY = this.resultTreasure ? 560 : 540;
       buttons['result-primary'] = {
-        x: threeWay ? 398 : 480, y: 540, width: threeWay ? 232 : 300, height: 56,
+        x: threeWay ? 398 : 480, y: resultButtonY, width: threeWay ? 232 : 300, height: 56,
         label: this.resultUi.outcome === 'victory' ? '返回世界地图' : '重新挑战', enabled: true,
       };
       buttons['result-secondary'] = {
-        x: threeWay ? 632 : 830, y: 540, width: threeWay ? 204 : 260, height: 56,
+        x: threeWay ? 632 : 830, y: resultButtonY, width: threeWay ? 204 : 260, height: 56,
         label: this.resultUi.outcome === 'victory' ? '再战一次' : '返回世界地图', enabled: true,
       };
       if (threeWay) {
-        buttons['result-next'] = { x: 874, y: 540, width: 248, height: 56, label: '开始下一关挑战 →', enabled: true };
+        buttons['result-next'] = { x: 874, y: resultButtonY, width: 248, height: 56, label: '开始下一关挑战 →', enabled: true };
       }
     }
     patchDebug({

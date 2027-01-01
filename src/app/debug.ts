@@ -1,6 +1,7 @@
 import { GAME_VERSION } from '../config/gameConfig';
+import type { TreasureRarity, TreasureStats } from '../config/gameConfig';
 import type { Difficulty } from '../data/types';
-import type { SaveDataV3 } from '../domain/rpg/progress';
+import type { SaveDataV4 } from '../domain/rpg/progress';
 import type { SfxTraceEntry } from '../services/audio';
 import type { CombatFxRuntimeStats } from '../ui/combatFx';
 import { runtime } from './runtime';
@@ -275,6 +276,9 @@ export interface DebugTraining {
   lingshi: number;
   jingwen: number;
   activeTab: 'skills' | 'honor';
+  /** V2.4：宝物栏真实携带状态（3 槽）与属性合计 */
+  treasureLoadout: (string | null)[];
+  treasureStats: TreasureStats;
   skills: DebugTrainingSkill[];
   achievements: DebugTrainingAchievement[];
   profile: {
@@ -317,12 +321,77 @@ export interface DebugCodex {
   cards: DebugCodexCard[];
   detail: DebugCodexDetail | null;
   groupButtons: DebugButton[];
+  /** V2.4 顶层页签：关卡图鉴 / 西游法宝录 */
+  tab: 'levels' | 'treasures';
+  /** V2.4 宝物图鉴运行态（关卡页签时为 null） */
+  treasures: DebugTreasureCodex | null;
+}
+
+export interface DebugTreasureDrop {
+  id: string;
+  name: string;
+  rarity: TreasureRarity;
+  stars: number;
+  autoCarried: boolean;
+  slotIndex: number | null;
+  sourceLine: string;
+  ownedCount: number;
+  firstClear: boolean;
+}
+
+export interface DebugTreasureCard {
+  id: string;
+  name: string;
+  rarity: TreasureRarity;
+  stars: number;
+  owned: boolean;
+  legacy: boolean;
+  droppable: boolean;
+  equippedSlot: number | null;
+  animated: boolean;
+  currentFrame: number;
+  rect: Rect;
+}
+
+export interface DebugTreasureDetail {
+  id: string;
+  name: string;
+  rarity: TreasureRarity;
+  stars: number;
+  owned: boolean;
+  legacy: boolean;
+  droppable: boolean;
+  animated: boolean;
+  currentFrame: number;
+  frameCount: number;
+  panelRect: Rect;
+  loadoutEnabled: boolean;
+}
+
+export interface DebugTreasureCodex {
+  filter: 'all' | 'owned' | 'missing';
+  rarityFilter: TreasureRarity | null;
+  page: number;
+  totalPages: number;
+  pageSize: number;
+  ownedCount: number;
+  collectibleTotal: number;
+  catalogTotal: number;
+  legacyCount: number;
+  loadout: (string | null)[];
+  cards: DebugTreasureCard[];
+  detail: DebugTreasureDetail | null;
+  slotRects: Rect[];
+  animatedCount: number;
 }
 
 export interface DebugCombatUnit {
   id: string;
   name: string;
   level: number;
+  /** V2.4：当前实际参与战斗计算的攻击/防御（含装备被动与宝物加成，供验收公式） */
+  atk: number;
+  def: number;
   hp: number;
   maxHp: number;
   isCore: boolean;
@@ -342,6 +411,39 @@ export interface DebugCombatOption {
   rect: Rect;
 }
 
+/** V2.4：题卷文本实测贴合（Phaser Text 实际高度；防多行文本越出卡片/底板回归；坐标=设计坐标，含当前滚动偏移）。 */
+export interface DebugCombatTextFitBox {
+  top: number;
+  bottom: number;
+  /** 题卷上沿（设计坐标，恒 130） */
+  panelTop: number;
+  /** 题卷下沿（设计坐标，恒 680） */
+  panelBottom: number;
+  ok: boolean;
+}
+
+export interface DebugCombatTextFitOption {
+  key: string;
+  top: number;
+  bottom: number;
+  cardTop: number;
+  cardBottom: number;
+  ok: boolean;
+}
+
+export interface DebugCombatQuestionTextFit {
+  /** 任一项不贴合即为 true；overflow=false 要求所有项 ok（含题干/头部/帮助/全部选项） */
+  overflow: boolean;
+  /** 题干渲染块 vs 题干底板（同时校验在题卷内；≥4px 余量） */
+  stem: DebugCombatTextFitBox;
+  /** 各选项渲染块 vs 各自卡片（≥4px 余量） */
+  options: DebugCombatTextFitOption[];
+  /** 头部上下文 vs 头部区（题卷顶～分隔线） */
+  header: DebugCombatTextFitBox;
+  /** 帮助行 vs 题卷 */
+  help: DebugCombatTextFitBox;
+}
+
 export interface DebugCombatQuestion {
   id: string;
   stem: string;
@@ -350,6 +452,17 @@ export interface DebugCombatQuestion {
   kind: 'action' | 'defense';
   /** 防守判定可跳过 */
   skippable: boolean;
+  /** V2.4 固定题卷：头部「攻/技/宝/通/守」+ 判定角色/来敌 */
+  header: string;
+  /** 题卷容器（中心点 + 宽高），必须位于安全区内 */
+  panelRect: Rect;
+  /** 作答后锁定（连点/键盘重复不再结算） */
+  locked: boolean;
+  layout: 'grid' | 'list';
+  scrollable: boolean;
+  feedback: 'none' | 'correct' | 'wrong' | 'skipped';
+  /** V2.4：Phaser 实测文本贴合（Q0349 6 行 B 选项越卡回归断言用；overflow=false 表示全项 ok） */
+  textFit: DebugCombatQuestionTextFit;
 }
 
 export interface DebugCombatAction {
@@ -357,6 +470,8 @@ export interface DebugCombatAction {
   label: string;
   enabled: boolean;
   rect: Rect;
+  /** 置灰原因/提示（如未携带宝物） */
+  hint?: string;
 }
 
 export interface DebugCombatMenuEntry {
@@ -364,6 +479,10 @@ export interface DebugCombatMenuEntry {
   label: string;
   enabled: boolean;
   rect: Rect;
+  sub?: string;
+  usesLeft?: number;
+  maxUses?: number;
+  slot?: number;
 }
 
 export interface DebugCombatPlanBeat {
@@ -473,6 +592,13 @@ export interface DebugCombat {
   /** 被动 loadout 与已触发（真实归因）的条目 */
   passiveLoadout: { entryId: string; holderId: string; group: string }[];
   passiveTriggered: string[];
+  /** V2.4：本场携带宝物（槽位顺序，含 null）与属性合计 */
+  treasureLoadout: (string | null)[];
+  treasureStats: TreasureStats;
+  /** V2.4：本场宝物使用次数计数（key = 宝物 id；答错也消耗） */
+  artifactUses: Record<string, number>;
+  /** V2.4：本场胜利掉落的新宝物（无掉落/失败为 null） */
+  resultTreasure: DebugTreasureDrop | null;
 }
 
 export interface DebugSnapshot {
@@ -504,7 +630,7 @@ export interface DebugSnapshot {
       generatedQuestions: number;
     } | null;
   };
-  save: SaveDataV3 | null;
+  save: SaveDataV4 | null;
 }
 
 interface InternalState {
@@ -587,7 +713,7 @@ export function getDebugSnapshot(): DebugSnapshot {
       byDifficulty: bank?.counts.byDifficulty ?? null,
       source: bank?.sourceInfo ?? null,
     },
-    save: store ? store.loadV3() : null,
+    save: store ? store.loadV4() : null,
   });
 }
 
