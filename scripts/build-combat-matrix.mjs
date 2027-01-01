@@ -1218,10 +1218,9 @@ function main() {
     if (!entry.active) return '—';
     const w = entry.windup || {};
     if (!isNum(w.duration)) return '—';
-    let text = `${w.duration}ms（首段）`;
+    let text = `${w.duration}ms`;
     if (isInt(entry.hits) && entry.hits > 1) {
-      const gap = isNum(entry.burst?.staggerMs) ? entry.burst.staggerMs : 90;
-      text += `<br>末段 ${w.duration + (entry.hits - 1) * gap}ms（${entry.hits} 段 × ${gap}ms）`;
+      text += `<br>源配置 hits=${entry.hits}（现行引擎按单段结算）`;
     }
     return text;
   };
@@ -1272,7 +1271,8 @@ function main() {
     '>',
     '> - 生成：`node scripts/build-combat-matrix.mjs`；仅校验：`node scripts/build-combat-matrix.mjs --check`（退出码 0=全部通过，1=缺失/引用/唯一性错误）。',
     `> - 配置版本：anims v${a.version} · combat_presentation v${cp.version} · enemy_presentation v${ep.version}；实效枚举：FX_SHAPES ${SHAPES.length} 种、motion ${Object.keys(motions).length} 个、anims.fx ${animsFxCount} 个、combat_presentation.fx ${cpFxCount} 个、ReactionKind ${REACTIONS.length} 种、场景主题 ${THEMES.length} 个。`,
-    '> - 命中帧：我方 active 条目 = `entry.windup.duration`；我方普攻/角色动作 = `anims.motions[motion].windup.duration`；多段末段 = 首段 + (hits − 1) × `staggerMs`（缺省 90ms）。',
+    '> - 命中帧：我方 active 条目 = `entry.windup.duration`；我方普攻/角色动作 = `anims.motions[motion].windup.duration`。',
+    '> - 配置口径说明：`target=all-enemies`、`hits>1` 等来自四体系/敌方源配置语义；截至 V2.3.0，战斗引擎实际按单体、单段结算，运行时不会产生多目标/多段伤害或对应多目标反应（见 docs/19 §5.4）。',
     '> - 音效顺序：`windupSfx`（前摇）→ `sfx`（命中/主体）→ 目标反应；`reactions[kind].sfx2` 见 §7。运行时时间轴另会自动叠加：命中/暴击等伤害类反应叠阵营受击音 `combat2-hurt-ally` / `combat2-hurt-enemy`，敌方技能爆发帧叠 `combat2-boss-ult`（animator `extraHitSfx`）。',
     '> - 章节导航：§1 覆盖总览 · §2 我方 5 人动作 · §3 81 难敌人 · §4 四体系 41 条 · §5 敌方技能 · §6 Boss 入场 · §7 受击/状态反应 · §8 场景主题 · §9 音效素材 · §10 覆盖结论。',
     ''
@@ -1499,7 +1499,7 @@ function main() {
     ]);
   }
   push(table(['技能名', 'slug', '施放者（关号）', '元素', '目标', 'hits', 'windup', 'burst', '命中帧', 'recover', '状态 → 反应（目标）', '备注'], enemyRows), '');
-  push('> 说明：敌方技能 `target` 以“敌方施放、打向我方”的视角书写：`enemy` = 打向我方单体，`all-enemies` = 打向我方全体；控制类（`stun`/`seal`）统一 `target=enemy`。`windup.sfx` 统一 `combat2-enemy-cast`，`burst.sfx` 为唯一 `sig-enemy-<slug>`。源配置 `status: "sealed"` 映射到反应 `seal`（`anims.reactions.seal`）。', '');
+  push('> 说明：敌方技能 `target`/`hits` 按敌方源配置语义登记：`enemy` = 打向我方单体、`all-enemies` = 源配置指向我方全体、`hits>1` = 源配置多段；控制类（`stun`/`seal`）统一 `target=enemy`。**截至 V2.3.0，战斗引擎实际为单体、单段结算**（见 docs/19 §5.4），矩阵列不代表运行时会产生群体/多段伤害。`windup.sfx` 统一 `combat2-enemy-cast`，`burst.sfx` 为唯一 `sig-enemy-<slug>`。源配置 `status: "sealed"` 映射到反应 `seal`（`anims.reactions.seal`）。', '');
 
   // §6 Boss 入场
   push('## 6. Boss 入场演出与招牌技能（12 条）', '');

@@ -1,8 +1,8 @@
 {
   "name": "xixing-wendao",
   "private": true,
-  "version": "2.2.0",
-  "description": "西行问道 · 八十一难横屏回合制知识闯关 RPG（V2.2 打斗表现体系）",
+  "version": "2.3.0",
+  "description": "西行问道 · 八十一难横屏回合制知识闯关 RPG（V2.3 打斗表现体系验收发布）",
   "type": "module",
   "scripts": {
     "dev": "vite",
