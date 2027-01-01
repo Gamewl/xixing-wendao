@@ -12,6 +12,7 @@ import type {
   SkillRpgDef,
   SystemEffectSpec,
   TreasureDef,
+  TreasureStats,
 } from '../../config/gameConfig';
 import {
   addStatus,
@@ -33,6 +34,12 @@ import type {
   PassiveSourceMap,
   PassiveTriggerRef,
 } from './passiveTriggers';
+import {
+  applyTreasureStatsToUnits,
+  carriedTreasureIds,
+  normalizeTreasureLoadout,
+  sumTreasureStats,
+} from './treasureDrop';
 
 export type {
   PassiveGroup,
@@ -48,7 +55,7 @@ export type {
  * 四大体系纯逻辑（v0.3.0）：
  * - 目录：全部条目（含候选）供修行页展示；audit=approved 才在战斗中生效；
  * - 技能：消耗气（答对全耗、答错按 skillFailQiFactor 折耗）；效果 = 伤害/治疗/增益/守护/反击；
- * - 法宝：每场限次，答错也消耗一次；强控/群伤/识破；
+ * - 宝物（原法宝，V2.4）：每场限次，答错也消耗一次；强控/群伤/识破；仅本场携带且已拥有的条目可执行；
  * - 神通：被动常驻（觔斗云/避火避水/火眼金睛），主动答错被打断按普攻处理；
  * - 装备/道具：passive 常驻聚合（入队即装备），item 类主动使用（救命毫毛/定风丹/蟠桃/人参果）；
  * - 免死（锦襕袈裟）与识破（火眼金睛）注入战斗状态，由引擎在受击/出题时消费。
@@ -111,7 +118,7 @@ export function activeSkillsFor(holderId: string, catalogs: SystemCatalogs = DEF
   return catalogs.skills.filter((s) => s.holder === holderId && isApproved(s));
 }
 
-/** 队伍法宝（approved，holder=party）。 */
+/** 队伍宝物（原法宝；approved、holder=party，供目录/图鉴展示；战斗可用性由 state.treasureLoadout 决定）。 */
 export function activeTreasures(catalogs: SystemCatalogs = DEFAULT_CATALOGS): TreasureDef[] {
   return catalogs.treasures.filter((t) => t.holder === 'party' && isApproved(t));
 }
@@ -229,12 +236,27 @@ export interface PreparedParty {
   passiveLoadout: PassiveLoadoutEntry[];
   /** holderId → 被动来源归因（每个 prepared 单位都有条目；仅元数据） */
   passiveSources: Record<string, PassiveSourceMap>;
+  /** 本场携带的宝物 id（V2.4；槽位顺序，已按 owned+approved 清洗去重，最多 3 件） */
+  treasureLoadout: string[];
+  /** 本场携带宝物合计属性（V2.4；单件 ≤8%、三槽合计 ≤20% 封顶后；未携带时全 0） */
+  treasureStats: TreasureStats;
 }
 
-/** 上阵准备：装备/被动神通落盘到单位属性与 mods，并收集免死与识破能力。 */
+export interface TreasureLoadoutSelection {
+  /** 宝物栏（可含 null/非法 id；由领域层统一清洗） */
+  loadout?: readonly (string | null)[];
+  /** 已拥有宝物 id；缺省时把 loadout 中 approved 条目视为已拥有 */
+  owned?: readonly string[];
+}
+
+/**
+ * 上阵准备：装备/被动神通落盘到单位属性与 mods，收集免死与识破能力，
+ * 最后把本场携带宝物的合计属性作用于全队（V2.4）。
+ */
 export function prepareParty(
   units: UnitStats[],
   catalogs: SystemCatalogs = DEFAULT_CATALOGS,
+  treasure?: TreasureLoadoutSelection,
 ): PreparedParty {
   const prepared = units.map((unit) => {
     const totals = passiveTotalsFor(unit.id, catalogs);
@@ -253,10 +275,23 @@ export function prepareParty(
     }
     return clone;
   });
+
+  // V2.4 宝物属性：必须在装备/被动（atkFlat/defFlat/hpPct 等）全部应用之后才对全队生效。
+  // 携带列表经 normalizeTreasureLoadout 清洗（仅 owned + approved、去重、保序、补足 3 槽），
+  // 再由 carriedTreasureIds 取实际携带 id；sumTreasureStats 负责单件 ≤8% 与合计 ≤20% 封顶。
+  const treasureCatalog = catalogs.treasures;
+  const rawLoadout = treasure?.loadout ?? [];
+  // owned 缺省：loadout 中目录存在且 approved 的条目视为拥有（仍会去重、≤3 槽）。
+  const owned = treasure?.owned ?? carriedTreasureIds(rawLoadout, undefined, treasureCatalog);
+  const normalizedLoadout = normalizeTreasureLoadout(rawLoadout, owned, treasureCatalog);
+  const treasureLoadout = carriedTreasureIds(normalizedLoadout, owned, treasureCatalog);
+  const treasureStats = sumTreasureStats(treasureLoadout, treasureCatalog);
+  const finalUnits = applyTreasureStatsToUnits(prepared, treasureStats);
+
   const deathSaves: DeathSaveEntry[] = [];
   const passiveLoadout: PassiveLoadoutEntry[] = [];
   const passiveSources: Record<string, PassiveSourceMap> = {};
-  for (const unit of prepared) {
+  for (const unit of finalUnits) {
     const totals = passiveTotalsFor(unit.id, catalogs);
     passiveLoadout.push(...totals.passiveLoadout);
     passiveSources[unit.id] = totals.passiveSources;
@@ -265,13 +300,13 @@ export function prepareParty(
     }
   }
   let seeThrough = { usesLeft: 0, maxPerBattle: 0 };
-  for (const unit of prepared) {
+  for (const unit of finalUnits) {
     for (const art of catalogs.divineArts) {
       if (art.holder !== unit.id || art.mode !== 'passive' || !isApproved(art) || !art.passive?.seeThrough) continue;
       seeThrough = { usesLeft: art.passive.seeThrough, maxPerBattle: art.passive.seeThrough };
     }
   }
-  return { units: prepared, deathSaves, seeThrough, passiveLoadout, passiveSources };
+  return { units: finalUnits, deathSaves, seeThrough, passiveLoadout, passiveSources, treasureLoadout, treasureStats };
 }
 
 /** 识破消耗（火眼金睛）：场景对「识破」类题出题前调用。 */
@@ -340,14 +375,25 @@ export function executeSystemAction(
   correct: boolean,
   catalogs: SystemCatalogs = DEFAULT_CATALOGS,
 ): boolean {
-  const resolved = resolveEntry(intent, catalogs);
-  if (!resolved) return false;
   const actor = unitById(state, intent.actorId);
+  // V2.4 宝物兜底：必须在本场携带列表中；未携带/伪造/缺 entryId 一律拒绝，
+  // 不消耗次数、不触发效果（含 extraEffects），由引擎消耗该角色本回合。
+  if (intent.kind === 'artifact' && (!intent.entryId || !state.treasureLoadout?.includes(intent.entryId))) {
+    push(state, { type: 'info', ...(actor ? { actorId: actor.id } : {}), text: '未携带该宝物，行动无效' });
+    return true;
+  }
+  const resolved = resolveEntry(intent, catalogs);
+  // 携带列表中的 id 若在目录中不存在/未批准（正常 state 构造不会出现），同样拒绝而不回落普攻。
+  if (intent.kind === 'artifact' && (!resolved || resolved.group !== 'artifact')) {
+    push(state, { type: 'info', ...(actor ? { actorId: actor.id } : {}), text: '未携带该宝物，行动无效' });
+    return true;
+  }
+  if (!resolved) return false;
   if (!actor || actor.hp <= 0) return true;
   const target = intent.targetId ? unitById(state, intent.targetId) : null;
   const { group, entry } = resolved;
 
-  // 次数检查（法宝/道具/神通每场限次）。
+  // 次数检查（宝物/道具/神通每场限次）。
   const perBattle = usesOf(entry);
   if (perBattle !== undefined && intent.entryId) {
     const usedKey = group === 'artifact' ? state.artifactUses : group === 'item' ? state.itemUses : null;
@@ -398,8 +444,10 @@ export function executeSystemAction(
   }
 
   const combo = state.combo;
-  for (const effect of effectsOf(entry)) {
-    applyEffect(state, actor, target, effect, { combo, skillCombo: group === 'skill' });
+  // 带索引遍历：index 0 为主效果，index > 0 为 extraEffects 附加效果（仅表现层归因，规则数值/事件数量不变）。
+  const effects = effectsOf(entry);
+  for (let index = 0; index < effects.length; index += 1) {
+    applyEffect(state, actor, target, effects[index]!, { combo, skillCombo: group === 'skill', extra: index > 0 });
   }
   push(state, { type: 'status', actorId: actor.id, text: `${actor.name} 施展「${entry.name}」` });
   return true;
@@ -408,6 +456,8 @@ export function executeSystemAction(
 interface EffectContext {
   combo: number;
   skillCombo: boolean;
+  /** 仅表现层归因（V2.4.1）：true=该效果来自 extraEffects（index > 0），伤害事件带 fromExtraEffect。 */
+  extra?: boolean;
 }
 
 function applyEffect(
@@ -428,7 +478,15 @@ function applyEffect(
           if (enemy.hp <= 0) break;
           const passiveTriggers: PassiveTriggerRef[] = [];
           const raw = rhythmicDamage(state, actor, enemy, (effect.power ?? 1) * skillBonus, 1, passiveTriggers);
-          damageUnit(state, enemy, raw, actor, effect.element, passiveTriggers);
+          damageUnit(
+            state,
+            enemy,
+            raw,
+            actor,
+            effect.element,
+            passiveTriggers,
+            ctx.extra ? { fromExtraEffect: true } : undefined,
+          );
         }
       }
       break;

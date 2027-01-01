@@ -1,4 +1,5 @@
 import { COMBAT_RULES } from '../../config/gameConfig';
+import type { TreasureStats } from '../../config/gameConfig';
 import type { Difficulty } from '../../data/types';
 import type { PassiveLoadoutEntry, PassiveSourceMap, PassiveTriggerRef } from './passiveTriggers';
 
@@ -150,6 +151,11 @@ export interface CombatEvent {
    * 只在对应被动确实生效的事件上出现；没有归因时保持 undefined。
    */
   passiveTriggers?: PassiveTriggerRef[];
+  /**
+   * 仅表现层归因（V2.4.1）：该伤害事件来自条目附加效果（extraEffects 的第 2 项起）。
+   * 不参与规则/数值/事件数量；时间轴据此把「附加伤害」与主效果/主命中分开演出。
+   */
+  fromExtraEffect?: boolean;
 }
 
 export interface CombatState {
@@ -183,7 +189,7 @@ export interface CombatState {
    * 默认 = 1 / (3 × 初始队伍人数)（3 回合全对可击杀）；Boss 关可经 roundsFactor 拉长。
    */
   damagePerQuestionPct: number;
-  /** 法宝本场已用次数（key = 法宝 id） */
+  /** 宝物（原法宝）本场已用次数（key = 宝物 id；每场新 state 为空） */
   artifactUses: Record<string, number>;
   /** 道具本场已用次数（key = 道具 id） */
   itemUses: Record<string, number>;
@@ -201,6 +207,13 @@ export interface CombatState {
   passiveLoadout: PassiveLoadoutEntry[];
   /** holderId → 被动来源归因（由 systems.prepareParty 生成，场景注入；仅元数据） */
   passiveSources: Record<string, PassiveSourceMap>;
+  /**
+   * 本场携带的宝物 id（V2.4，经 systems.prepareParty 规范化后注入；槽位顺序，仅合法且已拥有的条目）。
+   * 宝物行动只允许使用其中的 id（领域层兜底，不能只靠 UI 隐藏）。
+   */
+  treasureLoadout: string[];
+  /** 本场携带宝物合计属性（V2.4，由 systems.prepareParty 求和并封顶后注入；仅展示/元数据） */
+  treasureStats: TreasureStats;
 }
 
 export interface EnemySkillSpec {
@@ -248,6 +261,10 @@ export function cloneUnit(unit: UnitStats): UnitStats {
   return { ...unit, statuses: unit.statuses.map((s) => ({ ...s })), mods: { ...unit.mods, elementReduce: { ...unit.mods.elementReduce }, immuneTo: [...unit.mods.immuneTo] } };
 }
 
+export function emptyTreasureStats(): TreasureStats {
+  return { atkPct: 0, defPct: 0, hpPct: 0 };
+}
+
 export function createCombat(options: {
   nan: number;
   difficulty: Difficulty;
@@ -256,6 +273,10 @@ export function createCombat(options: {
   rng?: RandomSource;
   /** 击杀所需回合系数（Boss 关 1.5 → 约 4.5 回合全对击杀）。 */
   roundsFactor?: number;
+  /** 本场携带的宝物 id（V2.4 可选；缺省为空，场景可在 createCombat 后设置）。 */
+  treasureLoadout?: readonly string[];
+  /** 本场宝物合计属性（V2.4 可选；缺省为零值）。 */
+  treasureStats?: TreasureStats;
 }): CombatState {
   const rng = options.rng ?? Math.random;
   const enemies = options.enemies.map(cloneUnit);
@@ -291,6 +312,8 @@ export function createCombat(options: {
     enemySkills: {},
     passiveLoadout: [],
     passiveSources: {},
+    treasureLoadout: [...(options.treasureLoadout ?? [])],
+    treasureStats: { ...(options.treasureStats ?? emptyTreasureStats()) },
   };
 }
 
@@ -443,6 +466,11 @@ export function damageUnit(
    * 元素减免/免疫的归因由本函数从 state.passiveSources 读取。
    */
   extraPassiveTriggers?: readonly PassiveTriggerRef[],
+  /**
+   * 仅表现层归因（V2.4.1）：附加效果造成的伤害传 `{ fromExtraEffect: true }`，事件带同名标记；
+   * 既有调用方不传，事件保持原样（无该字段）。
+   */
+  meta?: { fromExtraEffect?: boolean },
 ): void {
   if (target.hp <= 0) return;
   let raw = rawAmount;
@@ -500,6 +528,7 @@ export function damageUnit(
     shielded: shield !== undefined,
     text: `${target.name} 受到 ${amount} 点伤害`,
     ...(passiveTriggers.length > 0 ? { passiveTriggers } : {}),
+    ...(meta?.fromExtraEffect ? { fromExtraEffect: true } : {}),
   });
   if (target.hp === 0) push(state, { type: 'ko', targetId: target.id, text: `${target.name} 被击败` });
 }
@@ -545,6 +574,13 @@ export function resolvePartyAction(
     if (status.turnsLeft <= 0) removeStatus(actor, 'stun');
     push(state, { type: 'status', actorId: actor.id, text: `${actor.name} 被定身，无法行动` });
     if (checkEnd(state)) return state;
+    advanceToNextPartyActor(state, actor.id);
+    return state;
+  }
+  // 宝物行动必须来自本场携带列表（V2.4 领域层兜底）：未携带/伪造/缺 entryId 一律按无效行动处理，
+  // 不记判定、不改变连对、不触发反击/伤害/次数消耗，但仍消耗该角色本回合并推进。
+  if (intent.kind === 'artifact' && (!intent.entryId || !state.treasureLoadout?.includes(intent.entryId))) {
+    push(state, { type: 'info', actorId: actor.id, text: '未携带该宝物，行动无效' });
     advanceToNextPartyActor(state, actor.id);
     return state;
   }
@@ -607,7 +643,7 @@ export function resolvePartyAction(
     return state;
   }
 
-  // 技能/法宝/神通/道具：M2 起交给四体系执行器（systems.ts 注册）；未注册或无条目时按普攻兜底。
+  // 技能/宝物/神通/道具：M2 起交给四体系执行器（systems.ts 注册）；未注册或无条目时按普攻兜底。
   if (systemActionExecutor) {
     const handled = systemActionExecutor(state, intent, correct);
     if (handled) {
@@ -649,7 +685,7 @@ function actionLabel(kind: ActionKind): string {
   switch (kind) {
     case 'attack': return '攻击';
     case 'skill': return '技能';
-    case 'artifact': return '法宝';
+    case 'artifact': return '宝物';
     case 'divine': return '神通';
     case 'item': return '道具';
     case 'defend': return '防御';

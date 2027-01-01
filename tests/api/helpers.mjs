@@ -1,5 +1,5 @@
 /**
- * tests/api 公共辅助：临时库 + 随机端口起真实服务、HTTP 请求封装、Cookie 解析、v3 存档构造。
+ * tests/api 公共辅助：临时库 + 随机端口起真实服务、HTTP 请求封装、Cookie 解析、v4 存档构造（含 v3 旧夹具）。
  * 所有测试均使用系统临时目录下的独立 SQLite 文件与随机端口，不接触 server-data/，不占用 8080。
  */
 import fs from 'node:fs';
@@ -7,7 +7,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { createApp } from '../../server/app.mjs';
-import { computeDerived, createEmptySaveV3 } from '../../server/progress.mjs';
+import { LEGACY_TREASURE_IDS, computeDerived, createEmptySaveV4 } from '../../server/progress.mjs';
 
 export const HIGH_RATE_LIMITS = Object.freeze({
   register: { max: 100000, windowMs: 15 * 60 * 1000 },
@@ -220,13 +220,33 @@ export async function putSave(baseUrl, cookie, save, options = {}) {
   });
 }
 
-/** 用 v3 存档的部分字段构造规范存档（派生字段由服务端/客户端同规则计算）。 */
+const TREASURE_CATALOG = JSON.parse(
+  fs.readFileSync(new URL('../../config/treasures.json', import.meta.url), 'utf8'),
+).treasures;
+
+/**
+ * 旧档迁移期望（独立按契约从 config/treasures.json 推导，不复用服务端实现）：
+ * 旧 9 件中「目录存在且 approved」按目录顺序进入 owned；loadout 取目录顺序前 3 件有效。
+ */
+export function legacyTreasureExpectation() {
+  const legacySet = new Set(LEGACY_TREASURE_IDS);
+  const owned = TREASURE_CATALOG.filter(
+    (treasure) => legacySet.has(treasure.id) && treasure.source?.audit === 'approved',
+  ).map((treasure) => treasure.id);
+  return {
+    owned,
+    loadout: [owned[0] ?? null, owned[1] ?? null, owned[2] ?? null],
+  };
+}
+
+/** 用 v4 存档的部分字段构造规范存档（派生字段由服务端/客户端同规则计算）；未传 treasures 时为空宝物。 */
 export function buildSave(partial = {}) {
-  const base = createEmptySaveV3();
+  const base = createEmptySaveV4();
   const merged = {
     ...base,
     ...partial,
     inventory: { ...base.inventory, ...(partial.inventory ?? {}) },
+    treasures: partial.treasures ?? base.treasures,
     updatedAt: partial.updatedAt ?? null,
   };
   return computeDerived(merged);
@@ -249,9 +269,39 @@ export function saveFromClears(clears, extra = {}) {
   return buildSave({ cleared, bestEval, ...extra });
 }
 
-/** 基础 v3 存档（客户端/服务端空档）。 */
+/**
+ * 构造旧客户端 schemaVersion 3 原始存档（无 treasures 字段；用于旧客户端 PUT / 旧存储迁移测试）。
+ * 与 saveFromClears 同参数形态，但输出未派生/未迁移的 v3 原始结构。
+ */
+export function legacyV3SaveFromClears(clears = [], extra = {}) {
+  const cleared = {};
+  const bestEval = {};
+  for (const [nan, difficulty, stars = 5] of clears) {
+    const key = String(nan);
+    if (!cleared[key]) cleared[key] = [];
+    if (!cleared[key].includes(difficulty)) cleared[key].push(difficulty);
+    if (!bestEval[key]) bestEval[key] = {};
+    bestEval[key][difficulty] = stars;
+  }
+  return {
+    schemaVersion: 3,
+    exp: 0,
+    playerLevel: 1,
+    unlockedNan: 1,
+    cleared,
+    perfect: [],
+    honor: 0,
+    inventory: { lingshi: 0, jingwen: 0 },
+    bestEval,
+    finaleSeen: false,
+    updatedAt: null,
+    ...extra,
+  };
+}
+
+/** 基础 v4 存档（客户端/服务端空档：schemaVersion 4、空宝物）。 */
 export function emptySave() {
-  return createEmptySaveV3();
+  return createEmptySaveV4();
 }
 
 /** 断言错误响应形状，返回 error 对象；同时确保没有敏感字段/堆栈。 */

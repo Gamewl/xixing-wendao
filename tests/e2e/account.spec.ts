@@ -113,9 +113,10 @@ test.describe('V2.1 用户系统（游客可选 · 服务器存档 · 弹层）'
     expect(snap.account?.phase).toBe('authenticated');
     expect(snap.buttons.continue?.label).toBe('继续西行 · 第 03 难');
 
-    // 游客档未被删除，内容保持原样
+    // 游客档未被删除，内容保持原样（V2.4：游客档为 v4，新档不预送宝物）
     const guest = await readStoredSave(page);
-    expect(guest?.schemaVersion).toBe(3);
+    expect(guest?.schemaVersion).toBe(4);
+    expect(guest?.treasures).toEqual({ owned: [], loadout: [null, null, null] });
     expect((guest?.cleared as Record<string, string[]>)['2']).toContain('基础');
     await expect
       .poll(async () => page.evaluate(() => Object.keys(window.localStorage).some((k) => k.startsWith('xixing_wendao_save_v1:user:'))))

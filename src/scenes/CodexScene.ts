@@ -1,21 +1,31 @@
 import Phaser from 'phaser';
 import { patchDebug, resetDebugScene } from '../app/debug';
-import type { DebugButton, DebugCodexCard, DebugCodexDetail, Rect } from '../app/debug';
+import type {
+  DebugButton,
+  DebugCodexCard,
+  DebugCodexDetail,
+  DebugTreasureCodex,
+  Rect,
+} from '../app/debug';
 import { runtime } from '../app/runtime';
-import { GAME_HEIGHT, GAME_WIDTH, MAP_GROUPS, TOTAL_LEVELS } from '../config/gameConfig';
+import type { CodexData } from '../app/sceneData';
+import { GAME_HEIGHT, GAME_WIDTH, MAP_GROUPS, TOTAL_LEVELS, TREASURES_CONFIG } from '../config/gameConfig';
+import type { TreasureDef } from '../config/gameConfig';
 import type { Difficulty } from '../data/types';
 import {
-  createInitialSaveV3,
-  getClearedDifficultiesV3,
-  getLitCountV3,
-  isLevelClearedV3,
+  createInitialSaveV4,
+  getClearedDifficultiesV4,
+  getLitCountV4,
+  isLevelClearedV4,
+  normalizeSaveV4,
 } from '../domain/rpg/progress';
-import type { SaveDataV3 } from '../domain/rpg/progress';
+import type { SaveDataV4 } from '../domain/rpg/progress';
 import { assetLookup, portraitUrlsForNames, resolveAssetUrl } from '../services/assetMap';
 import { loadAssetsWithFallback, loadOptionalTexture } from '../services/assetLoader';
 import type { AssetEntry } from '../services/assetLoader';
 import { getLevelCast, getLevelExtraCast } from '../services/levelCast';
 import { audio } from '../services/audio';
+import { getSystemPrefersReducedMotion, loadFxSettings, resolveReducedMotion } from '../services/fxSettings';
 import {
   createButton,
   createScreenFrame,
@@ -25,6 +35,8 @@ import {
 import type { ButtonHandle } from '../ui/components';
 import { spaced, wrapTextByWidth } from '../ui/text';
 import { COLORS, CSS, FONTS } from '../ui/theme';
+import { TreasureCodexPanel, sanitizeTreasureCatalog } from '../ui/treasureCodex';
+import type { TreasureLoadout } from '../ui/treasureCodex';
 
 const PAGE_SIZE = 12;
 const GRID_COLS = 6;
@@ -37,6 +49,11 @@ const GRID_ROW_1_Y = 302;
 const GRID_ROW_2_Y = GRID_ROW_1_Y + GRID_GAP_Y;
 const CODEX_CARD_KEY = 'codexCardBase';
 const CODEX_LOCKED_KEY = 'codexLockedBase';
+const TAB_LEVELS_X = 288;
+const TAB_TREASURES_X = 446;
+const TAB_Y = 48;
+const TAB_W = 148;
+const TAB_H = 46;
 
 const GROUP_LABELS = ['全部', '一程', '二程', '三程', '四程', '五程', '六程', '七程', '八程'] as const;
 
@@ -65,14 +82,20 @@ function groupForNan(nan: number): number {
 }
 
 /**
- * 图鉴页（横屏 1280×720 · v3 存档只读）：
- * 顶部返回/标题/X·81；八程筛选 9 按钮；6×2 网格每页 12 卡；分页与 ←/→ 翻页；
- * 详情横屏弹层（左立绘 + 名牌，右难号/程横幅/摘要/人物/标签/最佳星级）。只读不写档。
+ * 图鉴页（横屏 1280×720 · V2.4）：
+ * - 顶层页签「八十一难图鉴 / 西游法宝录」；默认进入关卡图鉴，也支持 `{ tab: 'treasures' }`；
+ * - 八十一难：顶部返回/标题/X·81；八程筛选 9 按钮；6×2 网格每页 12 卡；分页与 ←/→ 翻页；
+ *   详情横屏弹层（左立绘 + 名牌，右难号/程横幅/摘要/人物/标签/最佳星级）；只读不写档；
+ * - 西游法宝录：交给 TreasureCodexPanel（3 槽宝物栏 + 收集/稀有度筛选 + 4×2 动画卡 + 详情 +
+ *   槽位选择弹层），携带/卸下/替换即时写 V4 档；
+ * - 切页签/翻页/关闭详情会销毁旧序列帧与纹理，离场时全部清理。
  */
 export class CodexScene extends Phaser.Scene {
   private generation = 0;
   private transitioning = false;
-  private save!: SaveDataV3;
+  private save!: SaveDataV4;
+  private requestedTab: 'levels' | 'treasures' = 'levels';
+  private activeTab: 'levels' | 'treasures' = 'levels';
   private cards: CodexCard[] = [];
   private filtered: CodexCard[] = [];
   private collected = 0;
@@ -82,10 +105,19 @@ export class CodexScene extends Phaser.Scene {
   private fatalError: string | null = null;
   private sharedAttempted = false;
   private backButton?: ButtonHandle;
+  private tabLevelsButton?: ButtonHandle;
+  private tabTreasuresButton?: ButtonHandle;
+  private titleText?: Phaser.GameObjects.Text;
+  private countText?: Phaser.GameObjects.Text;
+  private treasureSummary = '';
+  private fatalText?: Phaser.GameObjects.Text;
+  private treasurePanel: TreasureCodexPanel | null = null;
+  private treasureCatalog: readonly TreasureDef[] = [];
   private groupButtons: GroupButtonEntry[] = [];
   private prevButton?: ButtonHandle;
   private nextButton?: ButtonHandle;
   private pageText?: Phaser.GameObjects.Text;
+  private paginationHint?: Phaser.GameObjects.Text;
   private gridRoot: Phaser.GameObjects.Container | null = null;
   private cardRects = new Map<number, Rect>();
   private detailRoot: Phaser.GameObjects.Container | null = null;
@@ -98,8 +130,10 @@ export class CodexScene extends Phaser.Scene {
     super('CodexScene');
   }
 
-  init(): void {
+  init(data?: CodexData): void {
     this.transitioning = false;
+    this.requestedTab = data && data.tab === 'treasures' ? 'treasures' : 'levels';
+    this.activeTab = this.requestedTab;
     this.cards = [];
     this.filtered = [];
     this.collected = 0;
@@ -109,10 +143,19 @@ export class CodexScene extends Phaser.Scene {
     this.fatalError = null;
     this.sharedAttempted = false;
     this.backButton = undefined;
+    this.tabLevelsButton = undefined;
+    this.tabTreasuresButton = undefined;
+    this.titleText = undefined;
+    this.countText = undefined;
+    this.treasureSummary = '';
+    this.fatalText = undefined;
+    this.treasurePanel = null;
+    this.treasureCatalog = [];
     this.groupButtons = [];
     this.prevButton = undefined;
     this.nextButton = undefined;
     this.pageText = undefined;
+    this.paginationHint = undefined;
     this.gridRoot = null;
     this.cardRects.clear();
     this.detailRoot = null;
@@ -127,15 +170,16 @@ export class CodexScene extends Phaser.Scene {
     this.generation += 1;
     this.cameras.main.setBackgroundColor('#06121f');
     this.cameras.main.fadeIn(220, 6, 17, 31);
-    this.save = runtime.saveStore ? runtime.saveStore.loadV3() : createInitialSaveV3();
+    this.save = runtime.saveStore ? runtime.saveStore.loadV4() : createInitialSaveV4();
     audio.attach(this);
     audio.playBgm('training');
 
     this.buildProceduralBackground();
     createScreenFrame(this, { alpha: 0.32 });
+    this.treasureCatalog = sanitizeTreasureCatalog(TREASURES_CONFIG?.treasures);
     const levels = runtime.bank ? [...runtime.bank.getLevels()] : [];
     this.cards = levels.map((level) => {
-      const unlocked = isLevelClearedV3(this.save, level.id);
+      const unlocked = isLevelClearedV4(this.save, level.id);
       const groupIndex = groupForNan(level.id);
       const group = MAP_GROUPS[groupIndex];
       const bestEval = this.save.bestEval[String(level.id)] ?? {};
@@ -150,20 +194,20 @@ export class CodexScene extends Phaser.Scene {
         groupTitle: group?.title ?? '',
         unlocked,
         bestStars: stars.length > 0 ? Math.max(...stars) : null,
-        clearedDifficulties: getClearedDifficultiesV3(this.save, level.id),
+        clearedDifficulties: getClearedDifficultiesV4(this.save, level.id),
       };
     });
-    this.collected = getLitCountV3(this.save);
+    this.collected = getLitCountV4(this.save);
+    // 即使直接从「西游法宝录」进入，也保持旧关卡图鉴字段（page/totalPages）为真实状态。
+    this.recomputeLevelsFiltered();
     this.fatalError = levels.length === 0 ? '题库尚未就绪，图鉴暂不可用' : null;
 
     this.buildHeader();
-    this.renderFilterBar();
-    this.buildPagination();
-    this.setGroupFilter(null);
+    this.buildActiveTab();
     this.setupInput();
     void this.loadSceneAssets();
     if (this.fatalError) {
-      this.add
+      this.fatalText = this.add
         .text(640, 620, this.fatalError, {
           fontFamily: FONTS.body,
           fontSize: '20px',
@@ -172,6 +216,7 @@ export class CodexScene extends Phaser.Scene {
         })
         .setOrigin(0.5)
         .setDepth(20);
+      this.fatalText.setVisible(this.activeTab === 'levels');
     }
     this.updateDebug();
   }
@@ -214,7 +259,7 @@ export class CodexScene extends Phaser.Scene {
       add(assetLookup.iconPath('codexCard'), CODEX_CARD_KEY);
       add(assetLookup.iconPath('codexLocked'), CODEX_LOCKED_KEY);
       if (entries.length > 0) await loadAssetsWithFallback(this, entries);
-      if (gen === this.generation && this.scene.isActive()) this.renderGrid();
+      if (gen === this.generation && this.scene.isActive() && this.activeTab === 'levels') this.renderGrid();
     }
   }
 
@@ -234,7 +279,7 @@ export class CodexScene extends Phaser.Scene {
       onClick: () => this.goMenu(),
     });
     this.backButton.container.setDepth(30);
-    this.add
+    this.titleText = this.add
       .text(640, 40, spaced('图鉴'), {
         fontFamily: FONTS.title,
         fontSize: '34px',
@@ -244,7 +289,7 @@ export class CodexScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setShadow(0, 2, 'rgba(0,0,0,0.6)', 6)
       .setDepth(30);
-    this.add
+    this.countText = this.add
       .text(1200, 40, `${this.collected} / ${TOTAL_LEVELS}`, {
         fontFamily: FONTS.body,
         fontSize: '17px',
@@ -253,6 +298,162 @@ export class CodexScene extends Phaser.Scene {
       })
       .setOrigin(0.5)
       .setDepth(30);
+    this.renderTabs();
+    this.updateHeaderForTab();
+  }
+
+  /** 顶层页签：八十一难图鉴 / 西游法宝录（切页签重建以更新选中态）。 */
+  private renderTabs(): void {
+    this.tabLevelsButton?.destroy();
+    this.tabTreasuresButton?.destroy();
+    this.tabLevelsButton = createButton(this, {
+      x: TAB_LEVELS_X,
+      y: TAB_Y,
+      width: TAB_W,
+      height: TAB_H,
+      label: '八十一难图鉴',
+      variant: this.activeTab === 'levels' ? 'gold' : 'ghost',
+      fontSize: 17,
+      onClick: () => this.switchTab('levels'),
+    });
+    this.tabTreasuresButton = createButton(this, {
+      x: TAB_TREASURES_X,
+      y: TAB_Y,
+      width: TAB_W,
+      height: TAB_H,
+      label: '西游法宝录',
+      variant: this.activeTab === 'treasures' ? 'gold' : 'ghost',
+      fontSize: 17,
+      onClick: () => this.switchTab('treasures'),
+    });
+    this.tabLevelsButton.container.setDepth(30);
+    this.tabTreasuresButton.container.setDepth(30);
+  }
+
+  private updateHeaderForTab(): void {
+    if (this.activeTab === 'treasures') {
+      this.titleText?.setText(spaced('西游法宝录'));
+      this.titleText?.setFontSize(32);
+      const panel = this.treasurePanel;
+      const summary = panel
+        ? `已收录 ${panel.collectibleOwned} / ${panel.collectibleTotal} · 旧版珍藏 ${panel.legacyCount}`
+        : '西游法宝录';
+      if (summary !== this.treasureSummary) {
+        this.treasureSummary = summary;
+        this.countText?.setText(summary);
+        this.countText?.setOrigin(1, 0.5);
+        this.countText?.setPosition(1240, 40);
+      }
+    } else {
+      this.titleText?.setText(spaced('图鉴'));
+      this.titleText?.setFontSize(34);
+      const summary = `${this.collected} / ${TOTAL_LEVELS}`;
+      if (summary !== this.treasureSummary) {
+        this.treasureSummary = summary;
+        this.countText?.setText(summary);
+        this.countText?.setOrigin(0.5);
+        this.countText?.setPosition(1200, 40);
+      }
+    }
+    this.fatalText?.setVisible(this.activeTab === 'levels' && this.fatalError !== null);
+  }
+
+  /** 构造当前页签的 UI（关卡图鉴或西游法宝录）。 */
+  private buildActiveTab(): void {
+    if (this.activeTab === 'treasures') this.mountTreasurePanel();
+    else this.buildLevelsUi();
+    this.updateHeaderForTab();
+  }
+
+  private switchTab(tab: 'levels' | 'treasures'): void {
+    if (this.transitioning || this.activeTab === tab) return;
+    if (this.activeTab === 'treasures') this.destroyTreasurePanel();
+    else this.destroyLevelsUi();
+    this.activeTab = tab;
+    this.renderTabs();
+    this.buildActiveTab();
+    this.updateDebug();
+  }
+
+  private mountTreasurePanel(): void {
+    const panel = new TreasureCodexPanel({
+      scene: this,
+      save: this.save,
+      catalog: this.treasureCatalog,
+      reducedMotion: resolveReducedMotion(loadFxSettings().reducedMotion, getSystemPrefersReducedMotion()),
+      persistLoadout: (loadout) => this.persistTreasureLoadout(loadout),
+      onChange: () => {
+        this.updateHeaderForTab();
+        this.updateDebug();
+      },
+    });
+    this.treasurePanel = panel;
+    panel.mount();
+  }
+
+  private destroyTreasurePanel(): void {
+    this.treasurePanel?.destroy();
+    this.treasurePanel = null;
+    this.treasureSummary = '';
+  }
+
+  /**
+   * 宝物栏写档：携带/卸下/替换即时落盘。
+   * - 更新时间戳，确保云端合并按 updatedAt 较新一方采用 loadout；
+   * - normalizeSaveV4 清洗后 saveV4（触发 onSaveV4 云同步监听）；读档不写档。
+   */
+  private persistTreasureLoadout(loadout: TreasureLoadout): { save: SaveDataV4; persisted: boolean } {
+    const next = normalizeSaveV4({
+      ...this.save,
+      treasures: { ...this.save.treasures, loadout },
+      updatedAt: new Date().toISOString(),
+    });
+    this.save = next;
+    const persisted = runtime.saveStore ? runtime.saveStore.saveV4(next) : false;
+    return { save: next, persisted };
+  }
+
+  /** 关卡图鉴：按当前八程筛选/页码重建筛选栏、分页与网格（保留既有状态）。 */
+  private buildLevelsUi(): void {
+    this.recomputeLevelsFiltered();
+    this.renderFilterBar();
+    this.buildPagination();
+    this.renderGrid();
+    this.updatePagination();
+  }
+
+  private recomputeLevelsFiltered(): void {
+    this.filtered =
+      this.groupFilter === null ? [...this.cards] : this.cards.filter((card) => card.groupOrdinal === this.groupFilter);
+    this.totalPages = Math.max(1, Math.ceil(this.filtered.length / PAGE_SIZE));
+    this.page = Phaser.Math.Clamp(this.page, 1, this.totalPages);
+  }
+
+  /** 销毁关卡图鉴 UI（切到宝物页签/离场时）；不重置关卡筛选与页码状态。 */
+  private destroyLevelsUi(): void {
+    for (const entry of this.groupButtons) entry.handle.destroy();
+    this.groupButtons = [];
+    this.prevButton?.destroy();
+    this.prevButton = undefined;
+    this.nextButton?.destroy();
+    this.nextButton = undefined;
+    this.pageText?.destroy();
+    this.pageText = undefined;
+    this.paginationHint?.destroy();
+    this.paginationHint = undefined;
+    this.gridRoot?.destroy(true);
+    this.gridRoot = null;
+    this.cardRects.clear();
+    this.destroyLevelDetail();
+  }
+
+  private destroyLevelDetail(): void {
+    if (this.detailRoot) this.detailRoot.destroy(true);
+    this.detailRoot = null;
+    this.detailContent = null;
+    this.detailCard = null;
+    this.detailClose = undefined;
+    this.portraitBox = null;
   }
 
   private renderFilterBar(): void {
@@ -303,7 +504,7 @@ export class CodexScene extends Phaser.Scene {
     });
     this.prevButton.container.setDepth(30);
     this.nextButton.container.setDepth(30);
-    this.add
+    this.paginationHint = this.add
       .text(640, 690, '点击卡片查看图鉴详情 · ← / → 翻页', {
         fontFamily: FONTS.body,
         fontSize: '13px',
@@ -314,11 +515,10 @@ export class CodexScene extends Phaser.Scene {
   }
 
   private setGroupFilter(ordinal: string | null): void {
+    if (this.activeTab !== 'levels') return;
     this.groupFilter = ordinal;
-    this.filtered =
-      ordinal === null ? [...this.cards] : this.cards.filter((card) => card.groupOrdinal === ordinal);
-    this.totalPages = Math.max(1, Math.ceil(this.filtered.length / PAGE_SIZE));
     this.page = 1;
+    this.recomputeLevelsFiltered();
     this.renderFilterBar();
     this.renderGrid();
     this.updatePagination();
@@ -332,6 +532,7 @@ export class CodexScene extends Phaser.Scene {
   }
 
   private goPage(page: number): void {
+    if (this.activeTab !== 'levels') return;
     const next = Phaser.Math.Clamp(page, 1, this.totalPages);
     if (next === this.page) return;
     this.page = next;
@@ -731,12 +932,7 @@ export class CodexScene extends Phaser.Scene {
 
   private closeDetail(): void {
     if (!this.detailRoot) return;
-    this.detailRoot.destroy(true);
-    this.detailRoot = null;
-    this.detailContent = null;
-    this.detailCard = null;
-    this.detailClose = undefined;
-    this.portraitBox = null;
+    this.destroyLevelDetail();
     this.updateDebug();
   }
 
@@ -748,11 +944,27 @@ export class CodexScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown', this.handleKey, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.input.keyboard?.off('keydown', this.handleKey, this);
+      this.treasurePanel?.destroy();
+      this.treasurePanel = null;
+      this.destroyLevelDetail();
     });
+  }
+
+  /** 宝物页的序列帧由场景 update 驱动（仅当前可见页 + 详情）；关卡页签无逐帧逻辑。 */
+  update(_time: number, delta: number): void {
+    if (this.activeTab === 'treasures') this.treasurePanel?.update(delta);
   }
 
   private handleKey(event: KeyboardEvent): void {
     if (this.transitioning) return;
+    if (this.activeTab === 'treasures') {
+      if (this.treasurePanel?.handleKey(event)) return;
+      if (event.key === 'Escape' || event.key === 'Backspace') {
+        event.preventDefault();
+        this.goMenu();
+      }
+      return;
+    }
     if (event.key === 'Escape' || event.key === 'Backspace') {
       event.preventDefault();
       if (this.detailRoot) this.closeDetail();
@@ -779,14 +991,29 @@ export class CodexScene extends Phaser.Scene {
   private updateDebug(): void {
     const buttons: Record<string, DebugButton> = {};
     if (this.backButton) buttons.back = { ...this.backButton.rect, enabled: true };
-    if (this.prevButton) buttons.prev = { ...this.prevButton.rect };
-    if (this.nextButton) buttons.next = { ...this.nextButton.rect };
-    for (const entry of this.groupButtons) {
-      buttons[`group-${entry.debugKey}`] = { ...entry.handle.rect };
+    if (this.tabLevelsButton) {
+      buttons['tab-levels'] = { ...this.tabLevelsButton.rect, enabled: true, label: '八十一难图鉴' };
     }
-    if (this.detailClose) buttons['detail-close'] = { ...this.detailClose.rect };
+    if (this.tabTreasuresButton) {
+      buttons['tab-treasures'] = { ...this.tabTreasuresButton.rect, enabled: true, label: '西游法宝录' };
+    }
+    const isTreasures = this.activeTab === 'treasures';
+    let treasureDebug: DebugTreasureCodex | null = null;
+    if (isTreasures && this.treasurePanel) {
+      const panelDebug = this.treasurePanel.getDebug();
+      treasureDebug = panelDebug.treasures;
+      Object.assign(buttons, panelDebug.buttons);
+    } else {
+      if (this.prevButton) buttons.prev = { ...this.prevButton.rect };
+      if (this.nextButton) buttons.next = { ...this.nextButton.rect };
+      for (const entry of this.groupButtons) {
+        buttons[`group-${entry.debugKey}`] = { ...entry.handle.rect };
+      }
+      if (this.detailClose) buttons['detail-close'] = { ...this.detailClose.rect };
+    }
 
-    const cards: DebugCodexCard[] = this.currentPageCards().map((card) => {
+    // 关卡图鉴字段保持原语义；宝物页签下卡片/详情不渲染，置空（当前页数据见 codex.treasures）。
+    const cards: DebugCodexCard[] = (isTreasures ? [] : this.currentPageCards()).map((card) => {
       const rect = this.cardRects.get(card.nan) ?? { x: 0, y: 0, width: 0, height: 0 };
       return {
         nan: card.nan,
@@ -798,7 +1025,7 @@ export class CodexScene extends Phaser.Scene {
       };
     });
     let detail: DebugCodexDetail | null = null;
-    if (this.detailCard) {
+    if (!isTreasures && this.detailCard) {
       const card = this.detailCard;
       detail = {
         nan: card.nan,
@@ -814,7 +1041,7 @@ export class CodexScene extends Phaser.Scene {
     }
     patchDebug({
       scene: 'CodexScene',
-      title: '图鉴',
+      title: isTreasures ? '西游法宝录' : '图鉴',
       buttons,
       codex: {
         collected: this.collected,
@@ -825,7 +1052,9 @@ export class CodexScene extends Phaser.Scene {
         pageSize: PAGE_SIZE,
         cards,
         detail,
-        groupButtons: this.groupButtons.map((entry) => ({ ...entry.handle.rect })),
+        groupButtons: isTreasures ? [] : this.groupButtons.map((entry) => ({ ...entry.handle.rect })),
+        tab: this.activeTab,
+        treasures: treasureDebug,
       },
       map: null,
       quiz: null,

@@ -7,8 +7,14 @@
  *  - 成就/荣誉/称号：config/achievements.json；
  *  - 关卡总数 81、难度顺序「基础 → 困难 → 地狱」与客户端 config/gameConfig.ts 一致。
  *
- * v3 存档约定：
- *  - 只接受 schemaVersion === 3；所有字段严格校验（非法直接报错，不做静默清洗）；
+ * v4 存档约定（V2.4 西游法宝录）：
+ *  - 接受 schemaVersion === 4（新客户端）与 === 3（旧客户端）；进度字段严格校验（非法直接报错，不做静默清洗）；
+ *  - 全部 v3 字段 + `treasures { owned: string[]; loadout: [string|null,string|null,string|null] }`；
+ *  - 新档空宝物（owned=[]、loadout 全空、不预送）；旧存储 v3 读入时迁移旧 9 件 + 默认 loadout；
+ *  - `treasures` 缺省视为旧客户端/未提供（treasuresProvided=false），合并时保留云端 treasures；
+ *    存在则宽读清洗（未知/未批准/重复/未拥有清除）并校验结构（容器类型、loadout ≤ 3 槽）；
+ *  - 旧客户端（v3 / 无 treasures）PUT 绝不清空云端 owned；loadout 取双方有效 updatedAt 较新一方再清洗；
+ *  - 排行/成就/荣誉/称号只看进度，不读宝物；updatedAt 由服务器在写入时重写；
  *  - playerLevel / unlockedNan / perfect / honor 一律由服务器重算，不信任客户端提交值；
  *  - 有效点亮/有效通关只算「已解锁顺序前缀」内（unlockedNan = 第一个没有任何通关难度的难号，全通为 81）；
  *  - toAchievementView 语义：v3 的每个有效通关都算 no-hint（没有提示记录），
@@ -26,7 +32,8 @@ export const DIFFICULTY_ORDER = DIFFICULTIES;
 export const MAX_STARS = 5;
 /** 与客户端 toAchievementView 一致：cleared 里有但 bestEval 缺失时按 3★ 处理。 */
 export const DEFAULT_CLEAR_STARS = 3;
-export const SAVE_SCHEMA_VERSION = 3;
+export const SAVE_SCHEMA_VERSION = 4;
+export const TREASURE_LOADOUT_SLOTS = 3;
 
 function readConfig(name) {
   return JSON.parse(fs.readFileSync(path.join(CONFIG_DIR, name), 'utf8'));
@@ -36,6 +43,27 @@ export const PROJECT_CONFIG = readConfig('project.config.json');
 export const SAVE_KEY = PROJECT_CONFIG.saveKey ?? 'xixing_wendao_save_v1';
 export const PROGRESSION_RULES = readConfig('progression_rules.json');
 export const ACHIEVEMENTS_CONFIG = readConfig('achievements.json');
+export const TREASURES_CONFIG = readConfig('treasures.json');
+
+/** 目录中的全部宝物（v2 共 18 条：17 可掉落 + 照妖镜旧版珍藏）。 */
+export const TREASURE_CATALOG = Object.freeze(
+  Array.isArray(TREASURES_CONFIG?.treasures) ? TREASURES_CONFIG.treasures : [],
+);
+/**
+ * 旧版 9 件（v1/v2/v3 迁移资产）：金刚琢、芭蕉扇、紫金红葫芦、羊脂玉净瓶、幌金绳、照妖镜、紫金铃、人种袋、金铙。
+ * 仅「目录中存在且 source.audit === 'approved'」的条目进入 owned；照妖镜为 legacy 但 approved，旧档仍可获得。
+ */
+export const LEGACY_TREASURE_IDS = Object.freeze([
+  'jingang-zhuo',
+  'bajiao-shan',
+  'zijin-honghulu',
+  'yangzhi-yujingping',
+  'huangjin-sheng',
+  'zhaoyao-jing',
+  'zijin-ling',
+  'renzhong-dai',
+  'jinnao',
+]);
 
 const NAN_KEY_PATTERN = /^(?:[1-9]|[1-7]\d|8[01])$/;
 
@@ -245,13 +273,106 @@ export function titleForHonor(honor) {
   return current;
 }
 
+// ---------------------------------------------------------------------------
+// 宝物（owned / loadout）清洗与旧档迁移（与 src/domain/rpg/treasureDrop.ts 对齐）
+// ---------------------------------------------------------------------------
+
+function catalogOrderTreasureIds(ids) {
+  const wanted = new Set(Array.isArray(ids) ? ids.filter((id) => typeof id === 'string') : []);
+  return TREASURE_CATALOG.filter((treasure) => isApprovedTreasure(treasure) && wanted.has(treasure.id)).map(
+    (treasure) => treasure.id,
+  );
+}
+
+/** 宝物是否目录内 approved（清洗 owned/loadout 与旧 9 件迁移的唯一准入条件）。 */
+export function isApprovedTreasure(treasure) {
+  return (
+    isPlainObject(treasure) &&
+    typeof treasure.id === 'string' &&
+    treasure.id.length > 0 &&
+    isPlainObject(treasure.source) &&
+    treasure.source.audit === 'approved'
+  );
+}
+
+function emptyTreasures() {
+  return { owned: [], loadout: [null, null, null] };
+}
+
+/** 空 v4 宝物状态。 */
+export function createEmptyTreasures() {
+  return emptyTreasures();
+}
+
+/**
+ * owned 清洗：去重、丢弃非字符串/未知/未批准、按目录稳定顺序。
+ * 返回新数组，不修改入参。
+ */
+export function normalizeOwnedTreasures(raw) {
+  return catalogOrderTreasureIds(raw);
+}
+
+/**
+ * loadout 清洗（保槽语义，与客户端 treasureDrop.normalizeTreasureLoadout 一致）：
+ * 固定 3 槽、下标即槽位。仅保留 raw[0..2] 中 owned+approved 且未重复的 id 在原槽位；
+ * 未知/未拥有/未批准/重复/非字符串 → 该槽置 null（不前移）；不足补 null；超过 3 槽忽略。
+ * 例：[null,'a',null] → [null,'a',null]；['a',null,'c'] → ['a',null,'c']；['a','a','b'] → ['a',null,'b']。
+ * 不修改入参。
+ */
+export function normalizeTreasureLoadout(raw, owned) {
+  const ownedIds = catalogOrderTreasureIds(owned);
+  const allowed = new Set(ownedIds);
+  const result = [null, null, null];
+  const seen = new Set();
+  if (Array.isArray(raw)) {
+    for (let index = 0; index < TREASURE_LOADOUT_SLOTS; index += 1) {
+      const entry = raw[index];
+      if (typeof entry !== 'string' || !allowed.has(entry) || seen.has(entry)) continue;
+      seen.add(entry);
+      result[index] = entry;
+    }
+  }
+  return result;
+}
+
+/** 旧 9 件 owned（目录中存在且 approved；稳定目录顺序）。 */
+export function legacyOwnedTreasureIds() {
+  return catalogOrderTreasureIds(LEGACY_TREASURE_IDS);
+}
+
+/** 默认 loadout：按目录顺序取 owned 中前 3 件有效宝物，其余补 null。 */
+export function defaultLegacyLoadout(owned = legacyOwnedTreasureIds()) {
+  return normalizeTreasureLoadout(catalogOrderTreasureIds(owned), catalogOrderTreasureIds(owned));
+}
+
+/** 旧档迁移的宝物资产：旧 9 件 owned + 默认 loadout（前 3 件）。 */
+export function migrateLegacyTreasures() {
+  const owned = legacyOwnedTreasureIds();
+  return { owned, loadout: defaultLegacyLoadout(owned) };
+}
+
+/** v4 宝物宽读清洗：缺/坏 treasures → owned=[]、空槽；存在则清洗。 */
+export function normalizeTreasures(raw) {
+  if (!isPlainObject(raw)) return emptyTreasures();
+  const owned = normalizeOwnedTreasures(raw.owned);
+  return { owned, loadout: normalizeTreasureLoadout(raw.loadout, owned) };
+}
+
 /** v3 存档的荣誉（不信任 save.honor 字段，始终派生）。 */
 export function computeHonor(save) {
   return computeAchievementState(toAchievementView(save)).honor;
 }
 
-/** 服务端重算全部派生字段（playerLevel / unlockedNan / perfect / honor）。 */
+/**
+ * 服务端重算全部派生字段（playerLevel / unlockedNan / perfect / honor）并输出 v4（含 treasures）。
+ * - schemaVersion >= 4：采信并宽读清洗内嵌 treasures；缺/坏 treasures → 空宝物（宽读，不白屏）；
+ * - schemaVersion < 4（或缺失/非数字）：一律忽略内嵌 treasures（即使恶意/异常旧数据带了 treasures），
+ *   迁移旧 9 件 owned + 默认 loadout——与 parseSaveV4 对 v3 旧客户端的口径一致；
+ * - 荣誉只由进度派生；updatedAt 原样保留（写入时由 app.mjs 按服务器时间重写）。
+ */
 export function computeDerived(input) {
+  // 损坏/非对象存储（如旧行被写成 []、数字、字符串）按空 v4 处理，不误当作旧档迁移预送旧 9 件。
+  if (!isPlainObject(input)) return createEmptySaveV4();
   const cleared = canonicalCleared(input.cleared);
   const bestEval = canonicalBestEval(input.bestEval);
   const exp = input.exp;
@@ -259,6 +380,14 @@ export function computeDerived(input) {
     lingshi: input.inventory?.lingshi ?? 0,
     jingwen: input.inventory?.jingwen ?? 0,
   };
+  const rawSchema = typeof input.schemaVersion === 'number' ? input.schemaVersion : 0;
+  let treasures;
+  if (rawSchema >= 4) {
+    treasures = isPlainObject(input.treasures) ? normalizeTreasures(input.treasures) : emptyTreasures();
+  } else {
+    // 旧档（schema < 4 或缺失）：内嵌 treasures 一概不采信，按旧 9 件 + 默认 loadout 迁移。
+    treasures = migrateLegacyTreasures();
+  }
   const save = {
     schemaVersion: SAVE_SCHEMA_VERSION,
     exp,
@@ -270,6 +399,7 @@ export function computeDerived(input) {
     inventory,
     bestEval,
     finaleSeen: input.finaleSeen === true,
+    treasures,
     updatedAt: typeof input.updatedAt === 'string' ? input.updatedAt : null,
   };
   save.honor = computeHonor(save);
@@ -314,8 +444,8 @@ export function canonicalBestEval(bestEval) {
   return result;
 }
 
-/** 空 v3 存档（与客户端 createInitialSaveV3 一致，updatedAt 为 null）。 */
-export function createEmptySaveV3() {
+/** 空 v4 存档（与客户端 createInitialSaveV4 一致：新档空宝物、不预送、updatedAt 为 null）。 */
+export function createEmptySaveV4() {
   return {
     schemaVersion: SAVE_SCHEMA_VERSION,
     exp: 0,
@@ -327,31 +457,41 @@ export function createEmptySaveV3() {
     inventory: { lingshi: 0, jingwen: 0 },
     bestEval: {},
     finaleSeen: false,
+    treasures: emptyTreasures(),
     updatedAt: null,
   };
 }
 
+/** @deprecated 兼容别名：现返回 v4 空档（schemaVersion 4、空宝物）。 */
+export const createEmptySaveV3 = createEmptySaveV4;
+
 // ---------------------------------------------------------------------------
-// 严格校验（服务器只接受合法 v3；非法返回错误信息，由调用方转 422）
+// 严格校验（服务器接受合法 v4 与旧客户端 v3；非法返回错误信息，由调用方转 422）
 // ---------------------------------------------------------------------------
 
 /**
- * 严格解析客户端提交的 v3 存档。
+ * 严格解析客户端提交的 v4 存档（同时兼容旧客户端 v3）。
  * 规则：
- *  - schemaVersion 必须为数字 3；
+ *  - schemaVersion 必须为数字 4（新客户端）或 3（旧客户端）；其他值（含 2/字符串/缺失）一律拒绝；
  *  - exp：非负安全整数；inventory.lingshi / inventory.jingwen：非负安全整数；
  *  - cleared：难号为 1–81 的规范十进制字符串，值为难度数组（仅 基础/困难/地狱，可去重）；
  *  - bestEval：星数为 1–5 的整数，难度仅限 基础/困难/地狱；
  *  - finaleSeen：布尔值；
- *  - 派生字段（playerLevel/unlockedNan/perfect/honor）与 updatedAt 一律忽略并重算/改写；
+ *  - treasures（v4 可选）：缺省/null → treasuresProvided=false（旧客户端保护：合并时保留云端宝物）；
+ *    存在 → 宽读清洗（未知/未批准/重复/未拥有清除）并校验结构（必须对象；owned/loadout 必须数组；
+ *    loadout 最多 3 槽）；数组中非字符串条目忽略（宽读）；
+ *  - updatedAt：v4 接受可选合法 ISO 字符串供 loadout 新旧比较（非法/缺失忽略为 null）；v3 旧客户端忽略；
+ *  - 派生字段（playerLevel/unlockedNan/perfect/honor）一律忽略并重算/改写；服务器写入时重写 updatedAt；
  *  - 未知字段忽略（向前兼容），但已知字段类型/范围错误一律拒绝。
- * @returns {{ok: true, save: object} | {ok: false, error: string}}
+ * @returns {{ok: true, save: object, treasuresProvided: boolean} | {ok: false, error: string}}
  */
-export function parseSaveV3(raw) {
+export function parseSaveV4(raw) {
   if (!isPlainObject(raw)) return { ok: false, error: '存档必须是 JSON 对象' };
-  if (raw.schemaVersion !== SAVE_SCHEMA_VERSION) {
-    return { ok: false, error: '仅支持 schemaVersion 为 3 的 v3 存档' };
+  const schemaVersion = raw.schemaVersion;
+  if (schemaVersion !== 4 && schemaVersion !== 3) {
+    return { ok: false, error: '仅支持 schemaVersion 为 4 的存档（兼容旧版 3）' };
   }
+  const isLegacyV3 = schemaVersion === 3;
 
   let exp = 0;
   if (raw.exp !== undefined) {
@@ -430,17 +570,64 @@ export function parseSaveV3(raw) {
     finaleSeen = raw.finaleSeen;
   }
 
-  // 派生字段一律不信任：忽略客户端提交的 playerLevel / unlockedNan / perfect / honor / updatedAt。
+  // updatedAt：v3 旧客户端一律忽略；v4 只接受可选合法 ISO（供 loadout 新旧比较），非法忽略为 null。
+  let updatedAt = null;
+  if (!isLegacyV3 && typeof raw.updatedAt === 'string' && Number.isFinite(Date.parse(raw.updatedAt))) {
+    updatedAt = raw.updatedAt;
+  }
+
+  // treasures：v3 旧客户端不参与宝物语义（忽略该字段，按旧 9 件迁移）；
+  // v4 缺省/null → 未提供保护（treasuresProvided=false，合并时保留云端）；
+  // v4 存在 → 宽读清洗 + 结构校验。
+  let treasures;
+  let treasuresProvided = false;
+  if (!isLegacyV3 && raw.treasures !== undefined && raw.treasures !== null) {
+    const parsedTreasures = parseTreasures(raw.treasures);
+    if (!parsedTreasures.ok) return { ok: false, error: parsedTreasures.error };
+    treasures = parsedTreasures.treasures;
+    treasuresProvided = true;
+  }
+
+  // 派生字段一律不信任：忽略客户端提交的 playerLevel / unlockedNan / perfect / honor。
+  // 缺 treasures 时：v3 旧客户端按旧 9 件迁移（merge 时 incomingHasTreasures=false 会保留云端）；
+  // v4 新客户端按空宝物宽读（同样不覆盖云端）。
   const save = computeDerived({
-    schemaVersion: SAVE_SCHEMA_VERSION,
+    schemaVersion: isLegacyV3 ? 3 : 4,
     exp,
     cleared,
     bestEval,
     inventory: { lingshi, jingwen },
     finaleSeen,
-    updatedAt: null,
+    ...(treasures !== undefined ? { treasures } : {}),
+    updatedAt: isLegacyV3 ? null : updatedAt,
   });
-  return { ok: true, save };
+  return { ok: true, save, treasuresProvided };
+}
+
+/** 校验 treasures 容器结构并宽读清洗内容。 */
+function parseTreasures(raw) {
+  if (!isPlainObject(raw)) return { ok: false, error: 'treasures 必须是对象（owned / loadout）' };
+  if (raw.owned !== undefined && !Array.isArray(raw.owned)) {
+    return { ok: false, error: 'treasures.owned 必须是宝物 id 数组' };
+  }
+  if (raw.loadout !== undefined && !Array.isArray(raw.loadout)) {
+    return { ok: false, error: 'treasures.loadout 必须是数组' };
+  }
+  if (Array.isArray(raw.loadout) && raw.loadout.length > TREASURE_LOADOUT_SLOTS) {
+    return { ok: false, error: `treasures.loadout 最多 ${TREASURE_LOADOUT_SLOTS} 个槽位` };
+  }
+  return {
+    ok: true,
+    treasures: {
+      owned: normalizeOwnedTreasures(raw.owned),
+      loadout: normalizeTreasureLoadout(raw.loadout, normalizeOwnedTreasures(raw.owned)),
+    },
+  };
+}
+
+/** @deprecated 兼容包装：等价于 parseSaveV4（接受 v4 与旧客户端 v3，返回 treasuresProvided）。 */
+export function parseSaveV3(raw) {
+  return parseSaveV4(raw);
 }
 
 // ---------------------------------------------------------------------------
@@ -499,20 +686,33 @@ export function getRankingSummary(save) {
   };
 }
 
-/** 比较两份规范存档的“内容”（忽略 updatedAt）。 */
+function parseIsoTimestamp(value) {
+  if (typeof value !== 'string' || value.trim() === '') return null;
+  const ms = Date.parse(value);
+  return Number.isFinite(ms) ? ms : null;
+}
+
+/** 比较两份规范存档的“内容”（忽略 updatedAt；包含 treasures）。 */
 export function canonicalContent(save) {
   return JSON.stringify({ ...save, updatedAt: null });
 }
 
 /**
- * 合并两份 v3 存档（进度只能增长）：
+ * 合并两份 v4 存档（进度只能增长 + 宝物并集/较新 loadout）：
  *  - cleared 各难难度并集；bestEval 每难每难度取较大星；exp 取较大值；
  *  - inventory.lingshi / jingwen 分别取较大值（不累加）；finaleSeen 取或；
+ *  - owned：双方 owned 并集（只增不减；去重、仅目录 approved、目录稳定顺序）；
+ *  - loadout：取双方「有效 updatedAt」较新一方的 loadout，再用并集 owned + 目录清洗
+ *    （原位保槽：未拥有/未知/未批准/重复槽置 null、不足补 null、超 3 忽略）；较新判定用 Date.parse，无效/缺失视为不可比较：
+ *    仅一方有效 → 取有效一方；双方都无效 → 保留 current；相等 → 保留 current（幂等）；
+ *  - incomingHasTreasures === false（旧客户端 v3 / 缺 treasures 的 PUT）：保留 current.treasures，绝不清空云端 owned；
+ *    注意：即使 incomingHasTreasures=false，进度仍按旧规则合并，changed 也只由进度变化决定；
  *  - 合并后重算全部派生字段。
  * 返回 { save, changed }：changed 表示相对 current 的规范内容（忽略 updatedAt）确实改变。
  * 不修改传入对象；updatedAt 由调用方按服务器时间填写（未改变时保留 current.updatedAt）。
  */
-export function mergeSavesV3(current, incoming) {
+export function mergeSavesV4(current, incoming, options = {}) {
+  const incomingHasTreasures = options?.incomingHasTreasures !== false;
   const base = computeDerived(current);
   const inc = computeDerived(incoming);
 
@@ -546,6 +746,19 @@ export function mergeSavesV3(current, incoming) {
   };
   const finaleSeen = base.finaleSeen === true || inc.finaleSeen === true;
 
+  // 宝物合并：owned 并集 + loadout 较新有效一方再清洗；旧客户端 PUT 保留 current.treasures。
+  let treasures;
+  if (!incomingHasTreasures) {
+    treasures = base.treasures;
+  } else {
+    const owned = normalizeOwnedTreasures([...(base.treasures?.owned ?? []), ...(inc.treasures?.owned ?? [])]);
+    const baseMs = parseIsoTimestamp(base.updatedAt);
+    const incMs = parseIsoTimestamp(inc.updatedAt);
+    const incomingNewer = incMs !== null && (baseMs === null || incMs > baseMs);
+    const chosenLoadout = incomingNewer ? inc.treasures?.loadout : base.treasures?.loadout;
+    treasures = { owned, loadout: normalizeTreasureLoadout(chosenLoadout, owned) };
+  }
+
   const merged = computeDerived({
     schemaVersion: SAVE_SCHEMA_VERSION,
     exp,
@@ -553,9 +766,15 @@ export function mergeSavesV3(current, incoming) {
     bestEval,
     inventory,
     finaleSeen,
+    treasures,
     updatedAt: base.updatedAt,
   });
   const changed = canonicalContent(merged) !== canonicalContent(base);
   if (!changed) return { save: base, changed: false };
   return { save: merged, changed: true };
+}
+
+/** @deprecated 兼容包装：等价于 mergeSavesV4(current, incoming, options)（默认合并宝物）。 */
+export function mergeSavesV3(current, incoming, options) {
+  return mergeSavesV4(current, incoming, options);
 }

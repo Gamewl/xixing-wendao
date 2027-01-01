@@ -1,5 +1,5 @@
 import { ASSET_MAP_CONFIG } from '../config/gameConfig';
-import type { AssetMapConfig } from '../config/gameConfig';
+import type { AssetMapConfig, TreasureAnimationDef } from '../config/gameConfig';
 import { validateAssetMap } from './configValidation';
 
 /**
@@ -24,6 +24,11 @@ export interface AssetLookup {
   /** 打斗特效独立素材（asset_map.fx）路径；未映射返回 null → 程序化像素回退。 */
   fxPath(key: string): string | null;
   fxKeys(): string[];
+  /** 宝物动态立绘映射（asset_map.treasureAnimations）；未映射返回 null。 */
+  treasureAnimation(id: string): TreasureAnimationDef | null;
+  /** 宝物动态立绘序列帧相对路径（相对 assets/ 根）；未映射返回 null。 */
+  treasureAnimationPath(id: string): string | null;
+  treasureAnimationIds(): string[];
 }
 
 export function createAssetLookup(config: AssetMapConfig = ASSET_MAP_CONFIG): AssetLookup {
@@ -55,6 +60,9 @@ export function createAssetLookup(config: AssetMapConfig = ASSET_MAP_CONFIG): As
     menuBackgroundPath: () => config.menuBackground,
     fxPath: (key) => config.fx?.[key] ?? null,
     fxKeys: () => Object.keys(config.fx ?? {}),
+    treasureAnimation: (id) => config.treasureAnimations?.[id] ?? null,
+    treasureAnimationPath: (id) => config.treasureAnimations?.[id]?.sheet ?? null,
+    treasureAnimationIds: () => Object.keys(config.treasureAnimations ?? {}),
   };
 }
 

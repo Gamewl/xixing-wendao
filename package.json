@@ -1,14 +1,14 @@
 {
   "name": "xixing-wendao",
   "private": true,
-  "version": "2.3.0",
-  "description": "西行问道 · 八十一难横屏回合制知识闯关 RPG（V2.3 打斗表现体系验收发布）",
+  "version": "2.4.1",
+  "description": "西行问道 · 八十一难横屏回合制知识闯关 RPG（V2.4.1 宝物/技能图标与附加效果演出 · 西游法宝录）",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "predev": "npm run generate:questions",
     "build": "tsc --noEmit && vite build",
-    "prebuild": "npm run generate:questions",
+    "prebuild": "npm run generate:questions && npm run validate:treasure-art",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "generate:questions": "node scripts/build-question-bank.mjs",
@@ -22,6 +22,7 @@
     "account:admin": "node scripts/account-admin.mjs",
     "sync:art": "node scripts/sync-character-art.mjs && node scripts/sync-fx-art.mjs",
     "sync:fx": "node scripts/sync-fx-art.mjs",
+    "validate:treasure-art": "node scripts/validate-treasure-art.mjs",
     "generate:combat-sfx": "node scripts/generate-combat-sfx.mjs",
     "matrix:combat": "node scripts/build-combat-matrix.mjs"
   },

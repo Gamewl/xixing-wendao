@@ -2,17 +2,24 @@ import Phaser from 'phaser';
 import { patchDebug, resetDebugScene } from '../app/debug';
 import type { DebugButton, DebugTrainingAchievement, DebugTrainingSkill } from '../app/debug';
 import { runtime } from '../app/runtime';
-import { GAME_HEIGHT, GAME_WIDTH, PROGRESSION_RULES } from '../config/gameConfig';
-import type { DivineArtDef, EquipmentDef, PartyCharacterDef, SystemSourceRef } from '../config/gameConfig';
-import { computeAchievementState, getAchievementDefs } from '../domain/achievements';
+import { GAME_HEIGHT, GAME_WIDTH, PROGRESSION_RULES, TOTAL_LEVELS } from '../config/gameConfig';
+import type {
+  DivineArtDef,
+  EquipmentDef,
+  PartyCharacterDef,
+  SystemSourceRef,
+  TreasureDef,
+  TreasureSourceDef,
+} from '../config/gameConfig';
+import { computeAchievementState, getAchievementDefs, titleForHonor } from '../domain/achievements';
 import { expForLevel } from '../domain/progression';
 import {
-  createInitialSaveV3,
-  getLitCountV3,
-  getTitleV3,
+  createInitialSaveV4,
   toAchievementView,
 } from '../domain/rpg/progress';
-import type { SaveDataV3 } from '../domain/rpg/progress';
+import type { SaveDataV4 } from '../domain/rpg/progress';
+import { rarityLabel, starsForRarity, treasureAnchorSummary } from '../domain/rpg/treasureMeta';
+import { sumTreasureStats } from '../domain/rpg/treasureDrop';
 import {
   getDivineArtEntries,
   getEquipmentEntries,
@@ -47,11 +54,11 @@ interface SystemMeta {
   color: number;
 }
 
-/** 四大体系：技能 / 装备 / 法宝 / 神通（M2 真实目录，audit 决定是否生效）。 */
+/** 四大体系：技能 / 装备 / 宝物（原法宝，内部 id 保留 treasure）/ 神通（真实目录，audit 决定是否生效）。 */
 const SYSTEMS: readonly SystemMeta[] = [
   { id: 'skill', name: '技能', glyph: '技', color: 0x3d9a80 },
   { id: 'equipment', name: '装备', glyph: '备', color: 0xd4a017 },
-  { id: 'treasure', name: '法宝', glyph: '宝', color: 0xc41e3a },
+  { id: 'treasure', name: '宝物', glyph: '宝', color: 0xc41e3a },
   { id: 'divine', name: '神通', glyph: '神', color: 0x5a4a8a },
 ] as const;
 
@@ -107,20 +114,22 @@ interface DetailDragState {
 }
 
 /**
- * 修行页（横屏 1280×720 · v3 存档只读）：
+ * 修行页（横屏 1280×720 · V4 存档只读）：
  * - 顶部：返回山门 / 「修行」 / 行者等级·称号·荣誉 / 灵石·经文 / 等级进度条；
  * - 页签：技能（四大体系目录卡 + 队伍栏）、荣誉（称号印章 + 档案 + 11 项成就）；
  * - 点体系卡弹明细层：全部条目（含候选，audit=candidate 标「待核」），只读展示；
- * - 队伍栏每角色补一行四体系条目计数（技能/神通/装备/道具）。
+ * - 「宝物」卡展示真实携带状态（save.treasures.loadout）与「前往西游法宝录」跳转（不写档、不造第二套配置）；
+ * - 队伍栏每角色补一行四体系条目计数（技能/神通/装备/道具；宝物为队伍共用，不列）。
  */
 export class TrainingScene extends Phaser.Scene {
   private generation = 0;
   private transitioning = false;
-  private save!: SaveDataV3;
+  private save!: SaveDataV4;
   private activeTab: 'skills' | 'honor' = 'skills';
   private backButton?: ButtonHandle;
   private tabSkills?: ButtonHandle;
   private tabHonor?: ButtonHandle;
+  private gotoTreasuresButton?: ButtonHandle;
   private headerStats: Phaser.GameObjects.Container | null = null;
   private contentRoot: Phaser.GameObjects.Container | null = null;
   private focusOutline?: Phaser.GameObjects.Graphics;
@@ -146,6 +155,7 @@ export class TrainingScene extends Phaser.Scene {
     this.backButton = undefined;
     this.tabSkills = undefined;
     this.tabHonor = undefined;
+    this.gotoTreasuresButton = undefined;
     this.headerStats = null;
     this.contentRoot = null;
     this.focusOutline = undefined;
@@ -167,7 +177,7 @@ export class TrainingScene extends Phaser.Scene {
     this.generation += 1;
     this.cameras.main.setBackgroundColor('#06121f');
     this.cameras.main.fadeIn(220, 6, 17, 31);
-    this.save = runtime.saveStore ? runtime.saveStore.loadV3() : createInitialSaveV3();
+    this.save = runtime.saveStore ? runtime.saveStore.loadV4() : createInitialSaveV4();
     audio.attach(this);
     audio.playBgm('training');
 
@@ -212,7 +222,7 @@ export class TrainingScene extends Phaser.Scene {
     for (const def of getAchievementDefs()) {
       push(assetLookup.iconPath(`achievement:${def.id}`), `ach-icon-${def.id}`);
     }
-    const title = getTitleV3(this.save);
+    const title = titleForHonor(this.save.honor);
     push(assetLookup.iconPath(`title:${title}`), `title-${title}`);
     for (const char of getPartyCharacters()) {
       push(assetLookup.characterPath(char.portraitKey), `${PARTY_PREFIX}${char.id}`);
@@ -261,7 +271,7 @@ export class TrainingScene extends Phaser.Scene {
   private updateHeaderStats(): void {
     this.headerStats?.destroy(true);
     const holder = this.add.container(0, 0).setDepth(6);
-    const title = getTitleV3(this.save);
+    const title = titleForHonor(this.save.honor);
     const line1 = this.add
       .text(1230, 24, `行者 Lv.${this.save.playerLevel} · 称号「${title}」 · 荣誉 ${this.save.honor}`, {
         fontFamily: FONTS.body,
@@ -381,6 +391,7 @@ export class TrainingScene extends Phaser.Scene {
     this.contentRoot?.destroy(true);
     this.focusOutline?.destroy();
     this.focusOutline = undefined;
+    this.gotoTreasuresButton = undefined;
     const content = this.add.container(0, 0).setDepth(10);
     this.contentRoot = content;
     if (this.activeTab === 'skills') this.buildSkills(content);
@@ -407,18 +418,37 @@ export class TrainingScene extends Phaser.Scene {
       case 'equipment':
         return getEquipmentEntries().map((entry) => this.equipmentRow(entry));
       case 'treasure':
-        return getTreasureEntries().map((entry) => ({
-          id: entry.id,
-          name: entry.name,
-          holder: this.holderName(entry.holder),
-          approved: isApproved(entry),
-          meta: `每场 ${entry.usesPerBattle} 次 · 来源：第 ${entry.sourceNan} 难（${entry.sourceLevel ?? '战利品'}）`,
-          description: entry.description,
-          sourceText: this.sourceText(entry.source),
-        }));
+        return getTreasureEntries().map((entry) => this.treasureRow(entry));
       case 'divine':
         return getDivineArtEntries().map((entry) => this.divineRow(entry));
     }
+  }
+
+  /** 当前已携带宝物所在槽位（0 起始）；未携带返回 null。 */
+  private carriedSlot(id: string): number | null {
+    const index = this.save.treasures.loadout.indexOf(id);
+    return index >= 0 ? index : null;
+  }
+
+  /**
+   * 宝物目录行：只读 save.treasures（不另造配置）；
+   * meta 用新 TreasureDef 的稀有度/每场次数/携带状态，来源列用锚点摘要 + 新 TreasureSourceDef 回目/摘录。
+   */
+  private treasureRow(entry: TreasureDef): CatalogRow {
+    const owned = this.save.treasures.owned.includes(entry.id);
+    const slot = this.carriedSlot(entry.id);
+    const rarity = `${rarityLabel(entry.rarity)} ${'★'.repeat(starsForRarity(entry.rarity))}`;
+    const carried = slot !== null ? `已携带 · 第 ${slot + 1} 槽` : owned ? '已收录 · 未携带' : '未获得';
+    const anchor = entry.legacy ? '旧版珍藏' : treasureAnchorSummary(entry);
+    return {
+      id: entry.id,
+      name: entry.name,
+      holder: this.holderName(entry.holder),
+      approved: isApproved(entry),
+      meta: `每场 ${entry.usesPerBattle} 次 · ${rarity} · ${carried}`,
+      description: entry.description,
+      sourceText: `${anchor} ｜ ${this.sourceText(entry.source)}`,
+    };
   }
 
   private equipmentRow(entry: EquipmentDef): CatalogRow {
@@ -465,8 +495,19 @@ export class TrainingScene extends Phaser.Scene {
     return getPartyCharacters().find((char) => char.id === holder)?.name ?? holder;
   }
 
-  private sourceText(source: SystemSourceRef): string {
-    return source.quote ? `${source.chapter}「${source.quote}」` : source.chapter;
+  /** 有效点亮难数（顺序前缀内且已通关；与旧 getLitCountV3 语义一致，读取 V4 存档）。 */
+  private countLitLevels(): number {
+    let count = 0;
+    for (let nan = 1; nan <= TOTAL_LEVELS; nan += 1) {
+      if (nan <= this.save.unlockedNan && (this.save.cleared[String(nan)] ?? []).length > 0) count += 1;
+    }
+    return count;
+  }
+
+  /** 四体系来源（SystemSourceRef）与宝物来源（TreasureSourceDef，来历/遭遇回目分开）统一文本。 */
+  private sourceText(source: SystemSourceRef | TreasureSourceDef): string {
+    if ('chapter' in source) return source.quote ? `${source.chapter}「${source.quote}」` : source.chapter;
+    return source.quote ? `${source.originChapter}「${source.quote}」` : source.originChapter;
   }
 
   private passiveSummary(passive: EquipmentDef['passive']): string {
@@ -565,23 +606,28 @@ export class TrainingScene extends Phaser.Scene {
           })
           .setOrigin(0.5),
       );
-      const preview = this.catalogRowsFor(sys.id).slice(0, 2);
-      preview.forEach((row, previewIndex) => {
-        const lines = wrapTextByWidth(row.name, CARD_W - 48, {
-          fontFamily: FONTS.body,
-          fontSize: 13,
+      if (sys.id === 'treasure') {
+        // 宝物卡展示真实携带状态：已携带 X/3 + 名称（或「未携带」）；配置/跳转均由西游法宝录统一承载。
+        this.buildTreasureCardStatus(content, cx);
+      } else {
+        const preview = this.catalogRowsFor(sys.id).slice(0, 2);
+        preview.forEach((row, previewIndex) => {
+          const lines = wrapTextByWidth(row.name, CARD_W - 48, {
+            fontFamily: FONTS.body,
+            fontSize: 13,
+          });
+          const shown = lines[0] ?? '';
+          content.add(
+            this.add
+              .text(cx, CARD_Y + 58 + previewIndex * 20, `· ${lines.length > 1 ? `${shown}…` : shown}`, {
+                fontFamily: FONTS.body,
+                fontSize: '13px',
+                color: CSS.mist,
+              })
+              .setOrigin(0.5, 0),
+          );
         });
-        const shown = lines[0] ?? '';
-        content.add(
-          this.add
-            .text(cx, CARD_Y + 58 + previewIndex * 20, `· ${lines.length > 1 ? `${shown}…` : shown}`, {
-              fontFamily: FONTS.body,
-              fontSize: '13px',
-              color: CSS.mist,
-            })
-            .setOrigin(0.5, 0),
-        );
-      });
+      }
 
       // 审核徽标：全部候选 → 待核；全部生效 → 已审核；部分 → 生效 M
       let badgeText: string;
@@ -632,8 +678,67 @@ export class TrainingScene extends Phaser.Scene {
       zone.on('pointerup', () => this.openSystemDetail(sys.id));
     });
 
+    // 「宝物」卡下方跳转按钮（仅技能/体系页签）：前往西游法宝录配置携带。
+    this.gotoTreasuresButton = createButton(this, {
+      x: CARD_XS[2]!,
+      y: 429,
+      width: 224,
+      height: 38,
+      label: '前往西游法宝录',
+      variant: 'ghost',
+      fontSize: 15,
+      parent: content,
+      onClick: () => this.gotoTreasuresCodex(),
+    });
+
     this.buildPartyBar(content);
     this.drawFocusOutline();
+  }
+
+  /** 宝物卡状态区：已携带 X / 3 + 已携带名称（最多两行）或「未携带」。 */
+  private buildTreasureCardStatus(content: Phaser.GameObjects.Container, cx: number): void {
+    const carried = this.save.treasures.loadout.filter((id): id is string => typeof id === 'string');
+    const names = carried.map((id) => getTreasureEntries().find((entry) => entry.id === id)?.name ?? id);
+    content.add(
+      this.add
+        .text(cx, CARD_Y + 55, `已携带 ${carried.length} / 3`, {
+          fontFamily: FONTS.body,
+          fontSize: '14px',
+          fontStyle: 'bold',
+          color: carried.length > 0 ? CSS.goldBright : CSS.mist,
+        })
+        .setOrigin(0.5),
+    );
+    if (names.length === 0) {
+      content.add(
+        this.add
+          .text(cx, CARD_Y + 78, '未携带', {
+            fontFamily: FONTS.body,
+            fontSize: '13px',
+            color: CSS.mist,
+          })
+          .setOrigin(0.5)
+          .setAlpha(0.9),
+      );
+      return;
+    }
+    const lines = wrapTextByWidth(names.join(' · '), CARD_W - 52, {
+      fontFamily: FONTS.body,
+      fontSize: 12,
+    });
+    const shown = lines.slice(0, 2);
+    if (lines.length > 2) shown[1] = `${shown[1] ?? ''}…`;
+    content.add(
+      this.add
+        .text(cx, CARD_Y + 72, shown.join('\n'), {
+          fontFamily: FONTS.body,
+          fontSize: '12px',
+          color: CSS.cream,
+          align: 'center',
+          lineSpacing: 2,
+        })
+        .setOrigin(0.5, 0),
+    );
   }
 
   private drawFocusOutline(): void {
@@ -722,7 +827,7 @@ export class TrainingScene extends Phaser.Scene {
     });
   }
 
-  /** 该角色四体系条目数（法宝为队伍共用，不列；装备拆为装备/道具）。 */
+  /** 该角色四体系条目数（宝物为队伍共用，不列；装备拆为装备/道具）。 */
   private characterCounts(charId: string): string {
     const skills = getSkillEntries().filter((entry) => entry.holder === charId).length;
     const divine = getDivineArtEntries().filter((entry) => entry.holder === charId).length;
@@ -959,8 +1064,8 @@ export class TrainingScene extends Phaser.Scene {
   // -------------------------------------------------------------------------
 
   private buildHonor(content: Phaser.GameObjects.Container): void {
-    const title = getTitleV3(this.save);
-    const litCount = getLitCountV3(this.save);
+    const title = titleForHonor(this.save.honor);
+    const litCount = this.countLitLevels();
     const perfectCount = this.save.perfect.length;
     let hellClearCount = 0;
     let hellPerfectCount = 0;
@@ -1259,6 +1364,13 @@ export class TrainingScene extends Phaser.Scene {
     this.scene.start('MainMenuScene', {});
   }
 
+  /** 前往西游法宝录（默认进入宝物页签）；携带/卸下统一在西游法宝录内完成，本页只读。 */
+  private gotoTreasuresCodex(): void {
+    if (this.transitioning) return;
+    this.transitioning = true;
+    this.scene.start('CodexScene', { tab: 'treasures' });
+  }
+
   // -------------------------------------------------------------------------
   // 调试快照
   // -------------------------------------------------------------------------
@@ -1266,8 +1378,8 @@ export class TrainingScene extends Phaser.Scene {
   private updateDebug(): void {
     const maxLevel = PROGRESSION_RULES.maxLevel;
     const level = this.save.playerLevel;
-    const title = getTitleV3(this.save);
-    const litCount = getLitCountV3(this.save);
+    const title = titleForHonor(this.save.honor);
+    const litCount = this.countLitLevels();
     const perfectCount = this.save.perfect.length;
     let hellClearCount = 0;
     let hellPerfectCount = 0;
@@ -1291,6 +1403,9 @@ export class TrainingScene extends Phaser.Scene {
           enabled: true,
         };
       });
+      if (this.gotoTreasuresButton) {
+        buttons['goto-treasures'] = { ...this.gotoTreasuresButton.rect, enabled: true };
+      }
     }
     if (this.detailClose) buttons['sys-detail-close'] = { ...this.detailClose.rect };
     const detailOpen = this.detailRoot !== null && this.detailSystem === this.focusedSystem;
@@ -1362,6 +1477,8 @@ export class TrainingScene extends Phaser.Scene {
         lingshi: this.save.inventory.lingshi,
         jingwen: this.save.inventory.jingwen,
         activeTab: this.activeTab,
+        treasureLoadout: [...this.save.treasures.loadout],
+        treasureStats: sumTreasureStats(this.save.treasures.loadout),
         skills,
         achievements,
         profile: {
