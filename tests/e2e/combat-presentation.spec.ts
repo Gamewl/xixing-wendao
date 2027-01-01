@@ -412,4 +412,95 @@ test.describe('打斗表现体系（issue #1）', () => {
     await saveScreenshot(page, testInfo, '25-fast-mode');
     expectNoErrors(collector);
   });
+
+  test('p8 · 防守分支：主动防御特效落在己方，跳过显示「放弃防守」并与答错区分', async ({ page }) => {
+    const collector = collectErrors(page);
+    await forceFullPerformanceEnv(page);
+
+    const defendAndReachDefenseQuestion = async (): Promise<NonNullable<NonNullable<Awaited<ReturnType<typeof snapshot>>['combat']>['lastPlan']>> => {
+      await waitForPresentationIdle(page);
+      const before = await snapshot(page);
+      const defendAction = before.combat!.actions.find((action) => action.kind === 'defend');
+      expect(defendAction?.enabled, '防御行动应可用').toBe(true);
+      const prevPlanId = before.combat!.lastPlan?.id ?? null;
+      await clickRect(page, defendAction!.rect, 80);
+      await page.waitForFunction(() => window.__XIXING__?.getSnapshot().combat?.question?.kind === 'action', null, { timeout: 8000 });
+      const qSnap = await snapshot(page);
+      const right = qSnap.combat!.question!.options.find((option) => option.isCorrect)!;
+      await clickRect(page, right.rect, 0);
+      await page.waitForFunction(
+        (prev) => {
+          const c = window.__XIXING__?.getSnapshot().combat;
+          return Boolean(c) && c!.presentationBusy === true && c!.lastPlan?.action === 'defend' && c!.lastPlan!.id !== prev;
+        },
+        prevPlanId,
+        { timeout: 6000 },
+      );
+      const running = await snapshot(page);
+      const plan = running.combat!.lastPlan!;
+      expect(plan.kind).toBe('party-action');
+      expect(plan.action).toBe('defend');
+      expect(plan.actorId).toBe('tang-sanzang');
+      // 主动防御的护身特效、镜头都锚在施术者唐僧身上，不能落到敌人身上。
+      const defendFx = plan.beats.filter((b) => b.channel === 'fx' && b.fx === 'fx-defend-aura');
+      expect(defendFx.length).toBeGreaterThan(0);
+      expect(defendFx.every((b) => b.actorId === 'tang-sanzang' || b.targetId === 'tang-sanzang')).toBe(true);
+      const enemyIds = new Set(running.combat!.enemies.map((enemy) => enemy.id));
+      expect(plan.beats.some((b) => (b.channel === 'fx' || b.channel === 'camera') && Boolean(b.targetId) && enemyIds.has(b.targetId!))).toBe(false);
+      // 防御成功（答对）后进入敌方回合并出现防守判定题。
+      await waitForPresentationIdle(page);
+      await page.waitForFunction(
+        () => {
+          const c = window.__XIXING__?.getSnapshot().combat;
+          return Boolean(c) && c!.presentationBusy === false && c!.question?.kind === 'defense';
+        },
+        null,
+        { timeout: 12000 },
+      );
+      return plan;
+    };
+
+    const answerDefense = async (mode: 'skip' | 'wrong'): Promise<NonNullable<NonNullable<Awaited<ReturnType<typeof snapshot>>['combat']>['lastPlan']>> => {
+      const before = await snapshot(page);
+      const q = before.combat!.question!;
+      const prevPlanId = before.combat!.lastPlan?.id ?? null;
+      if (mode === 'skip') {
+        await clickButton(page, before.combat!.skipButton!, 0);
+      } else {
+        const wrong = q.options.find((option) => !option.isCorrect)!;
+        await clickRect(page, wrong.rect, 0);
+      }
+      await page.waitForFunction(
+        (prev) => {
+          const c = window.__XIXING__?.getSnapshot().combat;
+          return Boolean(c) && c!.presentationBusy === true && Boolean(c!.lastPlan) && c!.lastPlan!.id !== prev;
+        },
+        prevPlanId,
+        { timeout: 6000 },
+      );
+      const running = await snapshot(page);
+      const plan = running.combat!.lastPlan!;
+      await waitForPresentationIdle(page);
+      return plan;
+    };
+
+    // 第一场：防守判定选“跳过”
+    await gotoCombat(page, 1, '基础');
+    await defendAndReachDefenseQuestion();
+    const skippedPlan = await answerDefense('skip');
+    expect(['enemy-action', 'enemy-skill']).toContain(skippedPlan.kind);
+    expect(skippedPlan.reactions.some((r) => r.kind === 'hit')).toBe(true);
+    expect(skippedPlan.sfx).toContain('combat2-miss');
+    expect(skippedPlan.beats.some((b) => b.channel === 'label' && b.text === '放弃防守')).toBe(true);
+
+    // 第二场：同一关、同一路线，防守判定答错 → 硬受击，但没有“放弃防守”标签与 miss 音。
+    await gotoCombat(page, 1, '基础');
+    await defendAndReachDefenseQuestion();
+    const wrongPlan = await answerDefense('wrong');
+    expect(['enemy-action', 'enemy-skill']).toContain(wrongPlan.kind);
+    expect(wrongPlan.reactions.some((r) => r.kind === 'hit')).toBe(true);
+    expect(wrongPlan.sfx).not.toContain('combat2-miss');
+    expect(wrongPlan.beats.some((b) => b.channel === 'label' && b.text === '放弃防守')).toBe(false);
+    expectNoErrors(collector);
+  });
 });

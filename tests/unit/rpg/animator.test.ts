@@ -771,4 +771,99 @@ describe('打斗表现时间轴（issue #1，纯逻辑）', () => {
     expect(plan.duration).toBeGreaterThan(0);
     expect(plan.beats.length).toBeGreaterThan(0);
   });
+
+  it('防守分支：主动防御特效锚定施术者；跳过与答错可区分；防御失败只出一条 popup', () => {
+    const units = baseUnits();
+    // 主动防御：护身特效与镜头不得落在敌人身上
+    const defend = planPerformance(
+      createCombatAnimator(),
+      partyInput({
+        actorId: 'tang-sanzang',
+        actionKind: 'defend',
+        targetId: 'e1',
+        events: [
+          { type: 'action-start', actorId: 'tang-sanzang', targetId: 'e1', actionKind: 'defend' },
+          { type: 'defending', actorId: 'tang-sanzang', text: '唐僧 摆出防御姿态' },
+        ],
+      }),
+      ANIMS,
+      PRES,
+    );
+    const defendFx = defend.beats.filter((b) => b.channel === 'fx' && b.fx === 'fx-defend-aura');
+    expect(defendFx.length).toBeGreaterThan(0);
+    expect(defendFx.every((b) => b.targetId === 'tang-sanzang' || b.actorId === 'tang-sanzang')).toBe(true);
+    expect(defend.beats.some((b) => (b.channel === 'fx' || b.channel === 'camera') && b.targetId === 'e1')).toBe(false);
+
+    // 敌方防守判定：答错=硬受击；跳过=同样全额受击，但额外显示“放弃防守”并播 miss 提示音
+    const hurtEvents: CombatEvent[] = [{ type: 'damage', actorId: 'e1', targetId: 'tang-sanzang', amount: 8 }];
+    const wrong = planPerformance(
+      createCombatAnimator(),
+      enemyInput({ actorId: 'e1', units, correct: false, skipped: false, events: hurtEvents }),
+      ANIMS,
+      PRES,
+    );
+    const skipped = planPerformance(
+      createCombatAnimator(),
+      enemyInput({ actorId: 'e1', units, correct: false, skipped: true, events: hurtEvents }),
+      ANIMS,
+      PRES,
+    );
+    expect(wrong.reactions.map((r) => r.kind)).toContain('hit');
+    expect(skipped.reactions.map((r) => r.kind)).toContain('hit');
+    expect(wrong.sfx).not.toContain('combat2-miss');
+    expect(skipped.sfx).toContain('combat2-miss');
+    expect(wrong.beats.some((b) => b.channel === 'label' && b.text === '放弃防守')).toBe(false);
+    expect(skipped.beats.some((b) => b.channel === 'label' && b.text === '放弃防守')).toBe(true);
+
+    // 主动防御失败：规则只发一条 info；表现层不应同刻叠两条“防御失败”文案
+    const defendFail = planPerformance(
+      createCombatAnimator(),
+      partyInput({
+        actorId: 'tang-sanzang',
+        actionKind: 'defend',
+        correct: false,
+        combo: 0,
+        events: [
+          { type: 'action-start', actorId: 'tang-sanzang', targetId: 'e1', actionKind: 'defend' },
+          { type: 'info', actorId: 'tang-sanzang', text: '唐僧 防御失败，未进入姿态' },
+        ],
+      }),
+      ANIMS,
+      PRES,
+    );
+    const failPopups = defendFail.beats.filter((b) => b.channel === 'popup' && b.targetId === 'tang-sanzang');
+    expect(failPopups).toHaveLength(1);
+    expect(failPopups[0]?.text).toBe('防御失败');
+  });
+
+  it('回合阶段定身/封禁：按 actorId 生成自身状态反应，绝不生成虚假招式或敌方受击', () => {
+    const units = baseUnits();
+    const stunned = planPhaseEvents(
+      createCombatAnimator(),
+      {
+        units,
+        events: [{ type: 'status', actorId: 'tang-sanzang', text: '唐僧 被定身，无法行动' }],
+      },
+      ANIMS,
+      PRES,
+    );
+    expect(stunned, '定身跳过应有自身状态演出').toBeTruthy();
+    expect(stunned!.reactions.some((r) => r.kind === 'stun' && r.targetId === 'tang-sanzang')).toBe(true);
+    expect(stunned!.reactions.some((r) => r.targetId === 'e1' || r.targetId === 'e2')).toBe(false);
+    expect(stunned!.sfx.some((id) => id.startsWith('atk-tang-') || id.startsWith('sig-'))).toBe(false);
+    expect(stunned!.burstFx).toBeNull();
+
+    const sealed = planPhaseEvents(
+      createCombatAnimator(),
+      {
+        units,
+        events: [{ type: 'status', actorId: 'sun-wukong', text: '孙悟空 兵器被收，无法行动' }],
+      },
+      ANIMS,
+      PRES,
+    );
+    expect(sealed).toBeTruthy();
+    expect(sealed!.reactions.some((r) => r.kind === 'seal' && r.targetId === 'sun-wukong')).toBe(true);
+    expect(sealed!.reactions.some((r) => r.targetId === 'e1' || r.targetId === 'e2')).toBe(false);
+  });
 });

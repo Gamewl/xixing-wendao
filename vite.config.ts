@@ -32,6 +32,7 @@ export default defineConfig({
         '**/test-results/**',
         '**/playwright-report/**',
         '**/.tmp-*/**',
+        '**/.tmp-*',
         '**/docs/screenshots/**',
         '**/.team/**',
         '**/.*/**',

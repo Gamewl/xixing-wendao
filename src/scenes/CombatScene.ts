@@ -530,6 +530,8 @@ export class CombatScene extends Phaser.Scene {
     this.motionButton = createButton(this, {
       x: 1016, y: 74, width: 112, height: 36, label: this.reducedMotion ? '减弱动效 · 开' : '减弱动效', variant: 'ghost', fontSize: 15, plain: true,
       onClick: () => {
+        // 演出进行中不切换：避免当前计划只切换一半（动作/特效已被裁剪）导致姿态残留或叠播。
+        if (this.presentationBusy) return;
         this.reducedMotion = !this.reducedMotion;
         saveFxSettings({ reducedMotion: this.reducedMotion });
         if (this.animator) this.animator.reducedMotion = this.reducedMotion;
@@ -541,6 +543,7 @@ export class CombatScene extends Phaser.Scene {
     this.fastButton = createButton(this, {
       x: 1196, y: 74, width: 112, height: 36, label: '快速战斗', variant: 'ghost', fontSize: 15, plain: true,
       onClick: () => {
+        if (this.presentationBusy) return;
         this.fastCombat = !this.fastCombat;
         if (this.animator) this.animator.fastCombat = this.fastCombat;
         this.fastButton.setLabel(this.fastCombat ? '快速战斗 · 开' : '快速战斗');
@@ -564,7 +567,7 @@ export class CombatScene extends Phaser.Scene {
       if (this.reducedMotion || this.fastCombat) {
         view.idleTween?.pause();
         view.idleSwayTween?.pause();
-      } else if (view.unit.hp > 0) {
+      } else if (view.unit.hp > 0 && !this.presentationBusy) {
         view.idleTween?.resume();
         view.idleSwayTween?.resume();
       }
@@ -794,8 +797,14 @@ export class CombatScene extends Phaser.Scene {
           view.idleSwayTween?.pause();
         } else {
           view.art.clearTint();
-          view.idleTween?.resume();
-          view.idleSwayTween?.resume();
+          // 演出期间/减弱动效/快速战斗不得恢复待机，否则会和主动作叠播或破坏降级。
+          if (!this.presentationBusy && !this.reducedMotion && !this.fastCombat) {
+            view.idleTween?.resume();
+            view.idleSwayTween?.resume();
+          } else {
+            view.idleTween?.pause();
+            view.idleSwayTween?.pause();
+          }
         }
       }
     }
@@ -823,6 +832,11 @@ export class CombatScene extends Phaser.Scene {
   private chooseAction(kind: ActionKind): void {
     if (this.transitioning || this.state.phase !== 'party' || this.state.result || this.presentationBusy) return;
     if (this.questionUi || this.menuUi) return;
+    const activeActor = this.state.party[this.state.activePartyIndex];
+    if (activeActor && this.isIncapacitated(activeActor)) {
+      this.resolveIncapacitatedPartyTurn();
+      return;
+    }
     if (kind === 'flee') {
       this.requestFlee();
       return;
@@ -861,6 +875,10 @@ export class CombatScene extends Phaser.Scene {
     if (this.menuUi || this.questionUi || this.state.phase !== 'party' || this.state.result) return;
     const actor = this.state.party[this.state.activePartyIndex];
     if (!actor) return;
+    if (this.isIncapacitated(actor)) {
+      this.resolveIncapacitatedPartyTurn();
+      return;
+    }
     const rows: { id: string; label: string; enabled: boolean; sub: string }[] = [];
     if (kind === 'skill') {
       const approvedIds = new Set(activeSkillsFor(actor.id).map((s) => s.id));
@@ -993,6 +1011,12 @@ export class CombatScene extends Phaser.Scene {
 
   private chooseSystemEntry(kind: 'skill' | 'artifact' | 'divine' | 'item', actorId: string, entryId: string): void {
     if (!this.menuUi || this.state.phase !== 'party') return;
+    const actor = this.state.party.find((u) => u.id === actorId);
+    if (actor && this.isIncapacitated(actor)) {
+      this.closeSystemMenu();
+      this.resolveIncapacitatedPartyTurn();
+      return;
+    }
     audio.playSfx('ui-confirm');
     this.closeSystemMenu();
     const question = this.pool.draw(tagForActionKind(kind));
@@ -1263,7 +1287,52 @@ export class CombatScene extends Phaser.Scene {
       this.runNextEnemyStep();
       return;
     }
+    if (this.resolveIncapacitatedPartyTurn()) return;
     this.updateDebug();
+  }
+
+  private isIncapacitated(actor: UnitStats): boolean {
+    return actor.hp > 0 && actor.statuses.some((s) => s.kind === 'stun' || s.kind === 'sealed');
+  }
+
+  /**
+   * 定身/封禁的我方角色轮到行动：不开题、不播放虚假的招式与目标状态，
+   * 按规则消耗状态并让位，用 phase-events 只播放“无法行动”等自身状态反馈。
+   */
+  private resolveIncapacitatedPartyTurn(): boolean {
+    if (this.state.phase !== 'party' || this.state.result || this.presentationBusy) return false;
+    if (this.questionUi || this.menuUi) return false;
+    const actor = this.state.party[this.state.activePartyIndex];
+    if (!actor || !this.isIncapacitated(actor)) return false;
+    const eventsStart = this.state.events.length;
+    // 规则层在定身/封禁分支会忽略具体 intent；这里只用于触发让位与状态消耗。
+    this.state = resolvePartyAction(this.state, { kind: 'defend', actorId: actor.id, targetId: null }, false);
+    const newEvents = this.state.events.slice(eventsStart);
+    this.playedEventCount = this.state.events.length;
+    const latest = this.state.events[this.state.events.length - 1];
+    if (latest?.text) this.setTicker(latest.text);
+    this.animator.fastCombat = this.fastCombat;
+    this.animator.reducedMotion = this.reducedMotion;
+    this.animator.lowEnd = this.lowEnd;
+    const phasePlan = planPhaseEvents(this.animator, { events: newEvents, units: this.buildUnits() }, ANIMS, PRESENTATION);
+    if (phasePlan) {
+      this.playPerformance(phasePlan, () => this.afterPerformance());
+      return true;
+    }
+    this.updateRoster();
+    this.updateHud();
+    this.paintActiveActor();
+    if (this.state.result) {
+      this.finishBattle();
+      return true;
+    }
+    if (this.state.phase === 'enemy') {
+      this.runNextEnemyStep();
+      return true;
+    }
+    if (this.resolveIncapacitatedPartyTurn()) return true;
+    this.updateDebug();
+    return true;
   }
 
   private runNextEnemyStep(): void {
@@ -1284,6 +1353,7 @@ export class CombatScene extends Phaser.Scene {
           this.updateHud();
           this.paintActiveActor();
           if (this.state.result) this.finishBattle();
+          else if (this.resolveIncapacitatedPartyTurn()) return;
           else this.updateDebug();
         });
         return;
@@ -1291,7 +1361,9 @@ export class CombatScene extends Phaser.Scene {
       this.updateRoster();
       this.updateHud();
       this.paintActiveActor();
-      this.updateDebug();
+      if (this.state.result) this.finishBattle();
+      else if (this.resolveIncapacitatedPartyTurn()) return;
+      else this.updateDebug();
       return;
     }
     this.pendingStep = pending;
@@ -1593,9 +1665,12 @@ export class CombatScene extends Phaser.Scene {
             body.scaleX = baseScale;
             body.scaleY = baseScale;
             body.alpha = 1;
-            if (view.unit.hp > 0) {
+            if (view.unit.hp > 0 && !this.presentationBusy && !this.reducedMotion && !this.fastCombat) {
               view.idleTween?.resume();
               view.idleSwayTween?.resume();
+            } else {
+              view.idleTween?.pause();
+              view.idleSwayTween?.pause();
             }
           }
         },

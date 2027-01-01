@@ -1243,7 +1243,9 @@ function burstAnchorTarget(
   events: readonly CombatEvent[],
 ): string | undefined {
   if (input.kind === 'party-action') {
-    if (action === 'attack' || action === 'defend') return input.targetId ?? input.actorId;
+    if (action === 'attack') return input.targetId ?? input.actorId;
+    // 防御是自身姿态（护身光环落在施术者身上），不能锚到敌人。
+    if (action === 'defend') return input.actorId;
     if (!entry) return input.targetId ?? input.actorId;
     switch (entry.target) {
       case 'self':
@@ -1386,6 +1388,13 @@ export function planPerformance(
   }
   addSync(builder, hitFrame);
 
+  // 防守判定的「跳过」是主动放弃，和答错区分：仍按规则全额受击，
+  // 但额外给目标「放弃防守」标签与 miss 提示音；答错只保留受击反馈。
+  if (!isPartyAction && input.skipped && !input.correct) {
+    addLabel(builder, hitFrame, input.targetId ?? input.actorId, '放弃防守');
+    addSfx(builder, hitFrame, 'combat2-miss', { targetId: input.targetId ?? undefined, source: 'action' });
+  }
+
   // 事件 → 受击/状态反应
   const entry = blueprint.entry;
   const staggerMs = Math.max(30, Math.round(entry?.burst?.staggerMs ?? 90));
@@ -1516,7 +1525,13 @@ export function planPerformance(
         markReaction(ev.targetId, hitFrame);
       } else if (ev.infoKind === 'guard-intercept' && ev.actorId) {
         addPopup(builder, hitFrame, ev.actorId, ev.text ?? '护法挡伤', 'info', { actorId: ev.actorId, source: 'info' });
-      } else if ((ev.actorId || ev.targetId) && ev.text && !/第 \d+ 回合/.test(ev.text)) {
+      } else if (
+        (ev.actorId || ev.targetId) &&
+        ev.text &&
+        !/第 \d+ 回合/.test(ev.text) &&
+        !(isPartyAction && actionKind === 'defend' && !input.correct && ev.actorId === input.actorId)
+      ) {
+        // 我方主动防御失败由下方统一的「防御失败」popup 负责，避免同刻叠两条文案。
         addPopup(builder, hitFrame, ev.targetId ?? ev.actorId, ev.text, 'info', { actorId: ev.actorId, source: 'info' });
       }
     } else if (ev.type === 'defending' && ev.actorId) {
@@ -1648,8 +1663,16 @@ export function planPhaseEvents(
       const revive = Boolean(ev.revive || ev.deathSave);
       addReaction(builder, 90 + idx * 150, ev.targetId, revive ? 'revive' : 'heal', { amount: ev.amount, source: 'status' });
       idx += 1;
-    } else if (ev.type === 'status' && ev.targetId && !ev.skillName) {
-      addReaction(builder, 40 + idx * 120, ev.targetId, 'stun', { text: ev.text ?? '定身', source: 'status', hurtSfx: false });
+    } else if (ev.type === 'status' && !ev.skillName && (ev.targetId || ev.actorId)) {
+      // 回合阶段/行动让位时的定身、封禁：事件可能只有 actorId（自身无法行动）。
+      // 定身 → stun 反应；封禁（兵器被收）→ seal 反应，均不造成伤害。
+      const target = ev.targetId ?? ev.actorId!;
+      const isSeal = /兵器被收|封禁/.test(ev.text ?? '');
+      addReaction(builder, 40 + idx * 120, target, isSeal ? 'seal' : 'stun', {
+        text: ev.text ?? (isSeal ? '封禁' : '定身'),
+        source: 'status',
+        hurtSfx: false,
+      });
       idx += 1;
     }
   }
