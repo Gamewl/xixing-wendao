@@ -1,8 +1,8 @@
 {
   "name": "xixing-wendao",
   "private": true,
-  "version": "2.4.3",
-  "description": "西行问道 · 八十一难横屏回合制知识闯关 RPG（V2.4.3 西游神通录 × 西游法宝录：技能系统/18 宝物/固定题卷/打斗表现）",
+  "version": "2.4.4",
+  "description": "西行问道 · 八十一难横屏回合制知识闯关 RPG（V2.4.4 西游神通录 × 西游法宝录：技能系统/18 宝物/固定题卷/打斗表现）",
   "type": "module",
   "scripts": {
     "dev": "vite",

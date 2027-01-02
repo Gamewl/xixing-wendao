@@ -245,6 +245,11 @@ test.describe('技能系统（issue #4 · V2.4）E2E 验收', () => {
     await clickButton(page, menu.buttons['menu-qishier-bian']!, 200);
     await waitCombatExpr(page, `s.combat.formPick != null`, 6_000);
     await page.waitForTimeout(150);
+    await page.waitForFunction(
+      () => (window.__XIXING__?.getSnapshot().combat?.formArt?.pickIconsShown?.length ?? 0) === 5,
+      null,
+      { timeout: 8_000 },
+    );
     let snap = await snapshot(page);
     expect(snap.combat!.formPick).toEqual({
       skillId: 'qishier-bian',
@@ -253,6 +258,10 @@ test.describe('技能系统（issue #4 · V2.4）E2E 验收', () => {
     for (const formId of snap.combat!.formPick!.formIds) {
       expect(snap.buttons[`form-${formId}`], `形态按钮 ${formId}`).toBeTruthy();
     }
+    expect([...(snap.combat!.formArt?.pickIconsShown ?? [])].sort()).toEqual(
+      [...snap.combat!.formPick!.formIds].sort(),
+    );
+    expect(snap.combat!.formArt?.iconsLoaded ?? []).toHaveLength(7);
     await saveScreenshot(page, testInfo, 's2-form-pick');
     const qiBefore = snap.combat!.qi;
     await clickButton(page, snap.buttons['form-wukong-sparrow']!, 200);
@@ -263,6 +272,11 @@ test.describe('技能系统（issue #4 · V2.4）E2E 验收', () => {
     snap = await snapshot(page);
     expect(snap.combat!.unitBadges?.['sun-wukong']?.some((text) => text.includes('「麻雀」剩'))).toBe(true);
     expect(snap.combat!.qi).toBe(qiBefore - 50);
+    expect(
+      snap.combat!.party.find((unit) => unit.id === 'sun-wukong')?.portraitFormId,
+      '入形后场上立绘应切为麻雀',
+    ).toBe('wukong-sparrow');
+    await saveScreenshot(page, testInfo, 's2-form-sparrow');
 
     // 下轮悟空：菜单出现「收法回常身」与形态招式组，金箍棒法被形态限制禁用。
     // （先关快速战斗：fast 模式清空 plan.beats，后面形态招式的 beats 断言需要常规演出；
@@ -322,16 +336,26 @@ test.describe('技能系统（issue #4 · V2.4）E2E 验收', () => {
     await clickButton(page, menu.buttons['menu-sanshiliu-bian']!, 200);
     await waitCombatExpr(page, `s.combat.formPick != null`, 6_000);
     await page.waitForTimeout(150);
+    await page.waitForFunction(
+      () => (window.__XIXING__?.getSnapshot().combat?.formArt?.pickIconsShown?.length ?? 0) === 2,
+      null,
+      { timeout: 8_000 },
+    );
     let snap = await snapshot(page);
     expect(snap.combat!.formPick).toEqual({
       skillId: 'sanshiliu-bian',
       formIds: ['bajie-boar', 'bajie-rock'],
     });
+    expect(snap.combat!.formArt?.pickIconsShown).toHaveLength(2);
     await clickButton(page, snap.buttons['form-bajie-boar']!, 200);
     await waitCombatExpr(page, `s.combat.question !== null`, 8_000);
     await chooseCombatOption(page, true);
     snap = await snapshot(page);
     expect(snap.combat!.unitBadges?.['zhu-bajie']?.some((text) => text.includes('「巨猪」剩'))).toBe(true);
+    expect(
+      snap.combat!.party.find((unit) => unit.id === 'zhu-bajie')?.portraitFormId,
+      '入形后场上立绘应切为巨猪',
+    ).toBe('bajie-boar');
 
     // 下轮八戒：钉钯两技被形态限制禁用，形态招式「拱开稀柿」可用。
     await advanceToActor(page, 'zhu-bajie');
@@ -350,6 +374,9 @@ test.describe('技能系统（issue #4 · V2.4）E2E 验收', () => {
     await disableFastCombat(page);
     snap = await doAttack(page);
     expect(snap.combat!.lastPlan?.beats.some((beat) => beat.text === '巨豕冲拱')).toBe(true);
+    expect(snap.combat!.lastPlan?.signatureSfx, '巨猪普攻应播专用音而非入形签名').toBe('atk-form-bajie-boar');
+    expect(snap.combat!.lastPlan?.sfx).toContain('atk-form-bajie-boar');
+    expect(snap.combat!.party.find((unit) => unit.id === 'zhu-bajie')?.portraitFormId).toBe('bajie-boar');
     await enableFastCombat(page);
 
     snap = await fightToEnd(page, { correct: true, defense: 'correct' });
@@ -717,6 +744,49 @@ test.describe('技能系统（issue #4 · V2.4）E2E 验收', () => {
     expect(snap.buttons['sys-detail-form:bajie-boar']?.label).toBe('↳ 形态 · 巨猪');
     expect(snap.buttons['sys-detail-form:bajie-rock']?.label).toBe('↳ 形态 · 山石');
     await clickButton(page, snap.buttons['sys-detail-close']!, 300);
+    expectNoErrors(collector);
+  });
+
+  test('s11 · 形态换图与收形音：入形成麻雀立绘 → 主动收法恢复常身并播 form-revert', async ({ page }, testInfo) => {
+    testInfo.setTimeout(240_000);
+    const collector = collectErrors(page);
+    await gotoCombat(page, NAN_ARENA, '基础');
+    await enableFastCombat(page);
+
+    // 攒气：悟空首轮普攻（气 → 20），次轮气满 → 七十二变化雀。
+    await advanceToActor(page, 'sun-wukong');
+    await doAttack(page);
+    await advanceToActor(page, 'sun-wukong');
+    let snap = await castSkillFromMenu(page, 'qishier-bian', { formId: 'wukong-sparrow' });
+    expect(snap.combat!.party.find((unit) => unit.id === 'sun-wukong')?.portraitFormId).toBe('wukong-sparrow');
+    await saveScreenshot(page, testInfo, 's11-sparrow-portrait');
+
+    // 下轮悟空：关闭快速战斗后主动收法，查看完整收形拍与 form-revert 音。
+    await advanceToActor(page, 'sun-wukong');
+    await disableFastCombat(page);
+    snap = await openSkillMenu(page);
+    expect(snap.buttons['menu-__dismiss__']?.enabled).toBe(true);
+    await clickButton(page, snap.buttons['menu-__dismiss__']!, 200);
+    await waitCombatExpr(
+      page,
+      `!s.combat.presentationBusy && !(s.combat.unitBadges?.['sun-wukong'] ?? []).some((t) => t.includes('「麻雀」'))`,
+      10_000,
+    );
+    await page.waitForTimeout(160);
+    snap = await snapshot(page);
+    expect(snap.combat!.party.find((unit) => unit.id === 'sun-wukong')?.portraitFormId, '收法后应恢复常身立绘').toBeNull();
+    expect(snap.combat!.unitBadges?.['sun-wukong']?.some((text) => text.includes('「麻雀」'))).toBe(false);
+    expect(snap.combat!.lastPlan?.sfx).toContain('form-revert');
+    expect(
+      snap.combat!.lastPlan?.beats.some(
+        (beat) => beat.formChange?.unitId === 'sun-wukong' && beat.formChange.formId === null,
+      ),
+    ).toBe(true);
+    await saveScreenshot(page, testInfo, 's11-reverted-portrait');
+
+    await enableFastCombat(page);
+    snap = await fightToEnd(page, { correct: true, defense: 'correct' });
+    expect(snap.combat?.result).toBe('victory');
     expectNoErrors(collector);
   });
 });

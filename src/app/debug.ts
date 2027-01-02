@@ -406,6 +406,8 @@ export interface DebugCombatUnit {
   x?: number;
   y?: number;
   alpha?: number;
+  /** V2.4.4：当前画面实际显示的形态立绘 id（null = 常身；缺图回退常身也记 null） */
+  portraitFormId?: string | null;
 }
 
 export interface DebugCombatOption {
@@ -522,6 +524,8 @@ export interface DebugCombatPlanBeat {
   source?: string;
   passiveEntryId?: string;
   passiveMode?: string;
+  /** V2.4.4：形态换图拍（入形→formId，收形→null） */
+  formChange?: { unitId: string; formId: string | null };
   /** V2.3 定稿：sync beat 的投影视图（该时刻应显示的气血/气/连对/回合） */
   view?: { hp: Record<string, number>; qi?: number; combo?: number; round?: number };
   /** V2.4.1：附加效果提示 beat 的载荷（source='extra'） */
@@ -629,6 +633,8 @@ export interface DebugCombat {
   targetPick?: { entryId: string; formId: string | null; legalTargetIds: string[] } | null;
   /** 形态选择面板（可选形态 id 列表） */
   formPick?: { skillId: string; formIds: string[] } | null;
+  /** V2.4.4：形态图片资源与选择卡图标挂载状态（验收用） */
+  formArt?: { spritesLoaded: string[]; iconsLoaded: string[]; pickIconsShown: string[] };
   /** 单位状态徽标数据（unitId → 徽标文案：状态/形态/分身，与 HUD 同口径） */
   unitBadges?: Record<string, string[]>;
   /** 敌方技能预警文案（防守题题干板上方一行；无则为 null） */

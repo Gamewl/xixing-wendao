@@ -5054,6 +5054,11 @@
       "recover": {
         "duration": 190
       },
+      "formBasicSfx": "atk-form-wukong-sparrow",
+      "formSkillSfx": [
+        "sig-formskill-wukong-sparrow-0"
+      ],
+      "formRevertSfx": "form-revert",
       "note": "七十二变·麻雀：机动/闪避，首次被单体选中可规避（combat_forms.wukong-sparrow）。"
     },
     "form-wukong-fish": {
@@ -5078,6 +5083,11 @@
       "recover": {
         "duration": 190
       },
+      "formBasicSfx": "atk-form-wukong-fish",
+      "formSkillSfx": [
+        "sig-formskill-wukong-fish-0"
+      ],
+      "formRevertSfx": "form-revert",
       "note": "七十二变·游鱼：水形游斗，受击减免（combat_forms.wukong-fish）。"
     },
     "form-wukong-temple": {
@@ -5102,6 +5112,12 @@
       "recover": {
         "duration": 210
       },
+      "formBasicSfx": "atk-form-wukong-temple",
+      "formSkillSfx": [
+        "sig-formskill-wukong-temple-0",
+        "sig-formskill-wukong-temple-1"
+      ],
+      "formRevertSfx": "form-revert",
       "note": "七十二变·土地庙：镇守/护盾，尾巴旗竿为识别点（combat_forms.wukong-temple）。"
     },
     "form-wukong-bug": {
@@ -5126,6 +5142,12 @@
       "recover": {
         "duration": 180
       },
+      "formBasicSfx": "atk-form-wukong-bug",
+      "formSkillSfx": [
+        "sig-formskill-wukong-bug-0",
+        "sig-formskill-wukong-bug-1"
+      ],
+      "formRevertSfx": "form-revert",
       "note": "七十二变·蟭蟟虫：钻腹破防，身形脆弱（combat_forms.wukong-bug）。"
     },
     "form-wukong-fake-ox": {
@@ -5150,6 +5172,12 @@
       "recover": {
         "duration": 200
       },
+      "formBasicSfx": "atk-form-wukong-fake-ox",
+      "formSkillSfx": [
+        "sig-formskill-wukong-fake-ox-0",
+        "sig-formskill-wukong-fake-ox-1"
+      ],
+      "formRevertSfx": "form-revert",
       "note": "七十二变·假牛魔王：假形欺敌，封敌技能（combat_forms.wukong-fake-ox）。"
     },
     "form-bajie-boar": {
@@ -5174,6 +5202,11 @@
       "recover": {
         "duration": 220
       },
+      "formBasicSfx": "atk-form-bajie-boar",
+      "formSkillSfx": [
+        "sig-formskill-bajie-boar-0"
+      ],
+      "formRevertSfx": "form-revert",
       "note": "三十六变·巨猪：攻击与防御同时提升的压轴形态（combat_forms.bajie-boar）。"
     },
     "form-bajie-rock": {
@@ -5198,6 +5231,12 @@
       "recover": {
         "duration": 210
       },
+      "formBasicSfx": "atk-form-bajie-rock",
+      "formSkillSfx": [
+        "sig-formskill-bajie-rock-0",
+        "sig-formskill-bajie-rock-1"
+      ],
+      "formRevertSfx": "form-revert",
       "note": "三十六变·山石：镇守/掩护的防御形态（combat_forms.bajie-rock）。"
     }
   },

@@ -156,6 +156,9 @@ const ANIMS = animsConfig as unknown as AnimConfig;
 const PRESENTATION = combatPresentationConfig as unknown as CombatPresentationConfig;
 const ENEMY_PRESENTATION = enemyPresentationConfig as unknown as EnemyPresentationConfig;
 const FX_CATALOG: Record<string, FxPreset> = { ...ANIMS.fx, ...PRESENTATION.fx };
+const FORM_ART_IDS = COMBAT_FORMS_CONFIG.forms.map((form) => form.id);
+const formSpriteTextureKey = (formId: string): string => `combat-form-${formId}`;
+const formIconTextureKey = (formId: string): string => `form-icon-${formId}`;
 function parseColorValue(color: string | undefined, fallback: number): number {
   if (!color) return fallback;
   const normalized = color.trim().replace(/^#/, '').replace(/^0x/i, '');
@@ -211,6 +214,10 @@ interface UnitView {
   statusRow: Phaser.GameObjects.Container;
   idleTween?: Phaser.Tweens.Tween;
   idleSwayTween?: Phaser.Tweens.Tween;
+  /** 常身立绘纹理 key（形态换图/收形回收时回退用） */
+  baseTextureKey: string | null;
+  /** 当前画面上实际显示的形态 id；null = 常身（缺图也回退常身） */
+  displayedFormId: string | null;
   /** 立绘基础缩放（动作缩放以它为基准） */
   baseScale: number;
   /** 该角色进行中的动作 tween，便于同一角色只保留一个主动作 */
@@ -261,8 +268,9 @@ interface DebugPresentationPlan {
     duration?: number;
     color?: string;
     source?: string;
-    passiveEntryId?: string;
-    passiveMode?: string;
+  passiveEntryId?: string;
+  passiveMode?: string;
+  formChange?: { unitId: string; formId: string | null };
     view?: { hp: Record<string, number>; qi?: number; combo?: number; round?: number };
     /** V2.4.1：附加效果提示载荷（source='extra' 的 label beat） */
     extra?: { label: string; detail: string; icon: string; tone: string; kind: string; status?: string; targetIds: string[] };
@@ -375,6 +383,8 @@ export class CombatScene extends Phaser.Scene {
     root: Phaser.GameObjects.Container;
     skillId: string;
     formIds: string[];
+    /** 已挂到选择卡上的形态图标 id（加载完成后异步补齐；debug 可断言） */
+    iconIds: string[];
   } | null = null;
   /** Boss 行 HUD（阶段名追加）与敌方技能预警文案 */
   private bossLineText: Phaser.GameObjects.Text | null = null;
@@ -618,6 +628,7 @@ export class CombatScene extends Phaser.Scene {
     this.buildRoster();
     this.buildActionMenu();
     this.preloadTreasureIcons();
+    void this.warmFormArt();
     this.updateRoster();
     this.updateDebug();
 
@@ -1045,6 +1056,8 @@ export class CombatScene extends Phaser.Scene {
       fallback,
       artBaseY: 2,
       artHeight,
+      baseTextureKey: null,
+      displayedFormId: null,
       hpBar,
       hpText,
       badges,
@@ -1080,6 +1093,8 @@ export class CombatScene extends Phaser.Scene {
     // 剪影占位在立绘就绪后隐藏
     view.fallback.setVisible(false);
     view.art = image;
+    view.baseTextureKey = key;
+    view.displayedFormId = null;
     if (this.questionUi) {
       // 题卷已打开时立绘才加载完成：直接按收拢缩放落位（容器已在收拢位置）。
       const compactScale = unit.isEnemy ? QUESTION_ENEMY_ART_SCALE : QUESTION_PARTY_ART_SCALE;
@@ -1162,6 +1177,110 @@ export class CombatScene extends Phaser.Scene {
       .catch(() => {
         // 图标只是增强；加载失败回退印章徽章。
       });
+  }
+
+  /** 形态立绘/图标加载清单：key 与 asset_map 映射一一对应；缺失项由调用方回退常身/文字。 */
+  private formArtEntries(
+    kinds: readonly ('sprite' | 'icon')[],
+    formIds: readonly string[],
+  ): { key: string; path: string }[] {
+    const entries: { key: string; path: string }[] = [];
+    for (const formId of formIds) {
+      if (kinds.includes('sprite')) {
+        const path = assetLookup.formSpritePath(formId);
+        if (path) entries.push({ key: formSpriteTextureKey(formId), path: resolveAssetUrl(path) });
+      }
+      if (kinds.includes('icon')) {
+        const path = assetLookup.iconPath(`form:${formId}`);
+        if (path) entries.push({ key: formIconTextureKey(formId), path: resolveAssetUrl(path) });
+      }
+    }
+    return entries.filter((entry) => !this.textures.exists(entry.key));
+  }
+
+  /** 串行加载形态素材（与音频/其它图片批次共享队列，避免 Loader COMPLETE 串批）。失败只回退，不抛错。 */
+  private async ensureFormArt(
+    kinds: readonly ('sprite' | 'icon')[],
+    formIds: readonly string[],
+    token: number,
+  ): Promise<void> {
+    const entries = this.formArtEntries(kinds, formIds);
+    if (entries.length === 0) return;
+    try {
+      await this.enqueueAssetTask(async () => {
+        if (!this.sys.isActive() || token !== this.fxRunToken) return new Set<string>();
+        await this.waitForArtLoadsIdle();
+        if (!this.sys.isActive() || token !== this.fxRunToken) return new Set<string>();
+        return this.trackArtLoad(entries);
+      });
+    } catch (error) {
+      console.warn('[西行问道] 形态素材加载异常，已回退常身立绘/文字：', error);
+    }
+  }
+
+  /** 开战即预热全部形态立绘与选择卡图标；失败不影响常身战斗与文字选择面板。 */
+  private async warmFormArt(): Promise<void> {
+    const token = this.fxRunToken;
+    await this.ensureFormArt(['sprite', 'icon'], FORM_ART_IDS, token);
+    if (!this.sys.isActive() || token !== this.fxRunToken) return;
+    this.syncFormPortraits();
+    this.updateDebug();
+  }
+
+  /** 按当前规则态同步场上形态立绘（非演出中调用；缺图回退常身但保留文字徽标）。 */
+  private syncFormPortraits(): void {
+    if (!this.state) return;
+    for (const [unitId, view] of this.unitViews) {
+      this.syncUnitFormPortrait(view, this.state.forms?.[unitId]?.formId ?? null);
+    }
+  }
+
+  /** 切换单个单位立绘：formId 有图则换形态图，否则回退常身图；保持当前动作 tween 不被打断。 */
+  private syncUnitFormPortrait(view: UnitView, formId: string | null): void {
+    if (!view.art) return;
+    const formKey = formId ? formSpriteTextureKey(formId) : null;
+    const useForm = Boolean(formKey && this.textures.exists(formKey));
+    const targetKey = useForm ? formKey! : view.baseTextureKey;
+    if (!targetKey || !this.textures.exists(targetKey)) return;
+    if (view.art.texture.key !== targetKey) {
+      view.art.setTexture(targetKey);
+    }
+    view.displayedFormId = useForm ? formId : null;
+    const width = view.art.width || 1;
+    const height = view.art.height || 1;
+    const scale = Math.min(view.artHeight / height, (view.artHeight * 0.98) / width, 1.2);
+    view.baseScale = scale;
+    // 演出中可能正被 action motion tween 驱动，等演出结束后由 updateRoster→syncFormPortraits 归一化缩放。
+    if (!this.presentationBusy && !view.motionTweens.some((tween) => tween.isPlaying())) {
+      view.art.setScale(scale);
+    }
+  }
+
+  /** 执行时间轴上的形态换图拍：入形→形态立绘；收形→常身立绘（与入形/收形特效同拍）。 */
+  private applyFormChange(change: { unitId: string; formId: string | null }): void {
+    const view = this.unitViews.get(change.unitId);
+    if (!view) return;
+    this.syncUnitFormPortrait(view, change.formId);
+    this.updateDebug();
+  }
+
+  /** 形态选择卡左侧挂图（56×56）；缺图不占位、保留文字；加载完成后可异步补挂。 */
+  private mountFormPickIcon(formId: string): void {
+    const ui = this.formPickUi;
+    if (!ui || ui.iconIds.includes(formId)) return;
+    const index = ui.formIds.indexOf(formId);
+    if (index < 0) return;
+    const iconKey = formIconTextureKey(formId);
+    if (!this.textures.exists(iconKey)) return;
+    const cardH = 96;
+    const gap = 8;
+    const panelH = 92 + ui.formIds.length * (cardH + gap) + 66;
+    const top = (GAME_HEIGHT - panelH) / 2;
+    const cardTop = top + 62 + index * (cardH + gap);
+    const icon = this.add.image(344, cardTop + cardH / 2, iconKey).setOrigin(0.5);
+    icon.setDisplaySize(56, 56);
+    ui.root.add(icon);
+    ui.iconIds.push(formId);
   }
 
   private buildActionMenu(): void {
@@ -1257,6 +1376,7 @@ export class CombatScene extends Phaser.Scene {
   }
 
   private updateRoster(syncView?: PlannedSyncView | null): void {
+    if (!this.presentationBusy) this.syncFormPortraits();
     for (const [id, view] of this.unitViews) {
       const unit = this.state.party.find((u) => u.id === id) ?? this.state.enemies.find((u) => u.id === id);
       if (!unit) continue;
@@ -2229,6 +2349,7 @@ export class CombatScene extends Phaser.Scene {
         })
         .setOrigin(0.5),
     );
+    this.formPickUi = { root, skillId: skill.id, formIds: forms.map((form) => form.id), iconIds: [] };
     forms.forEach((form, index) => {
       const cardTop = top + 62 + index * (cardH + gap);
       const cg = this.add.graphics();
@@ -2240,7 +2361,7 @@ export class CombatScene extends Phaser.Scene {
       const chapter = form.source.chapter.split('「')[0] ?? form.source.chapter;
       root.add(
         this.add
-          .text(328, cardTop + 20, `${form.name} · ${chapter}`, {
+          .text(392, cardTop + 20, `${form.name} · ${chapter}`, {
             fontFamily: FONTS.title, fontSize: '18px', fontStyle: 'bold', color: CSS.paperWarm,
           })
           .setOrigin(0, 0.5),
@@ -2259,7 +2380,7 @@ export class CombatScene extends Phaser.Scene {
       const stats = statParts.length > 0 ? statParts.join(' · ') : '无属性增减';
       root.add(
         this.add
-          .text(328, cardTop + 44, `${stats} · 普攻「${form.basicAttack.name}」`, {
+          .text(392, cardTop + 44, `${stats} · 普攻「${form.basicAttack.name}」`, {
             fontFamily: FONTS.body, fontSize: '13px', color: CSS.mist,
           })
           .setOrigin(0, 0.5),
@@ -2275,11 +2396,12 @@ export class CombatScene extends Phaser.Scene {
       ];
       root.add(
         this.add
-          .text(328, cardTop + 66, `招式：${skillNames} ｜ 禁用：${limitedParts.length > 0 ? limitedParts.join('、') : '无'}`, {
+          .text(392, cardTop + 66, `招式：${skillNames} ｜ 禁用：${limitedParts.length > 0 ? limitedParts.join('、') : '无'}`, {
             fontFamily: FONTS.body, fontSize: '12px', color: CSS.mist,
           })
           .setOrigin(0, 0.5),
       );
+      this.mountFormPickIcon(form.id);
       const zone = this.add.zone(640, cardTop + cardH / 2, 664, cardH).setInteractive({ useHandCursor: true });
       root.add(zone);
       zone.on('pointerup', () => this.confirmFormPick(actorId, skill.id, form.id));
@@ -2288,7 +2410,15 @@ export class CombatScene extends Phaser.Scene {
       x: 640, y: top + panelH - 34, width: 160, height: 40, label: '取消', variant: 'ghost', fontSize: 18, plain: true,
       parent: root, onClick: () => this.cancelFormPick(),
     });
-    this.formPickUi = { root, skillId: skill.id, formIds: forms.map((form) => form.id) };
+    const missingIconIds = forms.map((form) => form.id).filter((id) => !this.formPickUi?.iconIds.includes(id));
+    if (missingIconIds.length > 0) {
+      const token = this.fxRunToken;
+      void this.ensureFormArt(['icon'], missingIconIds, token).then(() => {
+        if (!this.sys.isActive() || token !== this.fxRunToken || this.formPickUi?.root !== root) return;
+        for (const formId of missingIconIds) this.mountFormPickIcon(formId);
+        this.updateDebug();
+      });
+    }
     this.tweens.add({ targets: root, alpha: 1, duration: 140, ease: 'Sine.easeOut' });
     this.setTicker(`第 ${this.state.round} 回合 · 选择「${skill.name}」的变化形态（取消不消耗）`);
     this.updateDebug();
@@ -3097,6 +3227,15 @@ export class CombatScene extends Phaser.Scene {
     return [...ids];
   }
 
+  /** 一次演出会用到的形态立绘（form-enter 的 formChange.formId）；用于演出前按需预加载。 */
+  private formIdsForPlan(plan: PerformancePlan): string[] {
+    const ids = new Set<string>();
+    for (const beat of plan.beats) {
+      if (beat.formChange?.formId) ids.add(beat.formChange.formId);
+    }
+    return [...ids];
+  }
+
   // ---------------------------------------------------------------------------
   // 素材 / 音效加载协调（图片与音频共用 Phaser Loader：串行，避免 COMPLETE 串批）
   // ---------------------------------------------------------------------------
@@ -3207,8 +3346,13 @@ export class CombatScene extends Phaser.Scene {
       for (const item of activeItemsFor(unit.id)) addEntry(PRESENTATION.entries?.[item.id]);
     }
     for (const treasure of activeTreasures()) addEntry(PRESENTATION.entries?.[treasure.id]);
-    // 变化形态条目（入形/形态普攻/形态招式共用签名音）
-    for (const formEntry of Object.values(PRESENTATION.forms ?? {})) addEntry(formEntry);
+    // 变化形态条目（入形签名 + 形态普攻/形态招式/收形专用音）
+    for (const formEntry of Object.values(PRESENTATION.forms ?? {})) {
+      addEntry(formEntry);
+      add(formEntry.formBasicSfx);
+      for (const id of formEntry.formSkillSfx ?? []) add(id);
+      add(formEntry.formRevertSfx);
+    }
     return [...ids];
   }
 
@@ -3351,6 +3495,7 @@ export class CombatScene extends Phaser.Scene {
           : {}),
         ...(b.passiveEntryId ? { passiveEntryId: b.passiveEntryId } : {}),
         ...(b.passiveMode ? { passiveMode: b.passiveMode } : {}),
+        ...(b.formChange ? { formChange: { ...b.formChange } } : {}),
         ...(b.view ? { view: { hp: { ...b.view.hp }, ...(b.view.qi !== undefined ? { qi: b.view.qi } : {}), ...(b.view.combo !== undefined ? { combo: b.view.combo } : {}), ...(b.view.round !== undefined ? { round: b.view.round } : {}) } } : {}),
       })),
       passiveCues: (plan.passiveCues ?? []).map((cue) => ({
@@ -3404,13 +3549,18 @@ export class CombatScene extends Phaser.Scene {
         const assetId = FX_CATALOG[fxId]?.asset;
         return Boolean(assetId && !this.loadedFxAssets.has(assetId) && assetLookup.fxPath(assetId));
       });
+      const formIds = this.formIdsForPlan(plan);
+      const needsFormArt = formIds.some(
+        (formId) => !this.textures.exists(formSpriteTextureKey(formId)) && Boolean(assetLookup.formSpritePath(formId)),
+      );
       const needsSfx = plan.sfx.length > 0;
       const needsEntrance = !this.rosterEntrance.done;
-      if (needsFx || needsSfx || needsEntrance) {
+      if (needsFx || needsFormArt || needsSfx || needsEntrance) {
         this.presentationBusy = true;
         this.updateDebug();
         const waits: Promise<unknown>[] = [this.rosterEntrancePromise ?? Promise.resolve()];
         if (needsFx) waits.push(this.ensureFxAssets(fxIds, token));
+        if (needsFormArt) waits.push(this.ensureFormArt(['sprite'], formIds, token));
         if (needsSfx) waits.push(this.ensureSfxPreloaded(plan.sfx, token));
         void Promise.all(waits).then(() => {
           if (!this.sys.isActive() || token !== this.fxRunToken) return;
@@ -3461,6 +3611,7 @@ export class CombatScene extends Phaser.Scene {
   private executeBeat(beat: PlannedBeat, plan: PerformancePlan): void {
     switch (beat.channel) {
       case 'label':
+        if (beat.formChange) this.applyFormChange(beat.formChange);
         if (beat.source === 'extra') {
           // V2.4.1：附加效果醒目提示（图标 + 名称 + 数值/回合），单独于招式名与飘字。
           this.showExtraEffectCallout(beat, plan);
@@ -4877,6 +5028,7 @@ export class CombatScene extends Phaser.Scene {
       isCore: u.isCore, isEnemy: false, defending: this.state.defendingIds.has(u.id),
       statuses: u.statuses.map((s) => s.kind),
       statusChips: statusChipsOf(u),
+      portraitFormId: this.unitViews.get(u.id)?.displayedFormId ?? null,
       ...displayTransform(u.id),
     }));
     const enemies: DebugCombatUnit[] = this.state.enemies.map((u) => ({
@@ -4884,6 +5036,7 @@ export class CombatScene extends Phaser.Scene {
       isCore: false, isEnemy: true, defending: false,
       statuses: u.statuses.map((s) => s.kind),
       statusChips: statusChipsOf(u),
+      portraitFormId: this.unitViews.get(u.id)?.displayedFormId ?? null,
       ...displayTransform(u.id),
     }));
     let question: DebugCombatQuestion | null = null;
@@ -4954,6 +5107,11 @@ export class CombatScene extends Phaser.Scene {
       formPick: this.formPickUi
         ? { skillId: this.formPickUi.skillId, formIds: [...this.formPickUi.formIds] }
         : null,
+      formArt: {
+        spritesLoaded: FORM_ART_IDS.filter((id) => this.textures.exists(formSpriteTextureKey(id))),
+        iconsLoaded: FORM_ART_IDS.filter((id) => this.textures.exists(formIconTextureKey(id))),
+        pickIconsShown: this.formPickUi ? [...this.formPickUi.iconIds] : [],
+      },
       unitBadges: Object.fromEntries(
         [...this.state.party, ...this.state.enemies].map((unit) => [unit.id, this.unitBadgeTexts(unit)]),
       ),

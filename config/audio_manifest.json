@@ -1290,5 +1290,126 @@
     "status": "原创（程序化合成）",
     "source": "scripts/generate-combat-sfx.mjs",
     "note": "无外部采样/无第三方版权素材；全部 190 条由 scripts/generate-combat-sfx.mjs 确定性程序化合成（V2.4 新增 9 件宝物签名音；V2.4.2 并入 20 技能/7 形态/80 敌技签名音）"
+  },
+  "formSfx": {
+    "form-revert": {
+      "name": "收法复原",
+      "role": "signature",
+      "wav": "audio/forms/form-revert.wav",
+      "license": "豆包AI音频生成（text_to_audio_plus）原创，2027-01-03，无外部采样；待人工听感验收"
+    },
+    "atk-form-wukong-sparrow": {
+      "name": "麻雀·啄击",
+      "role": "attack",
+      "wav": "audio/forms/atk-form-wukong-sparrow.wav",
+      "license": "豆包AI音频生成（text_to_audio_plus）原创，2027-01-03，无外部采样；待人工听感验收"
+    },
+    "atk-form-wukong-fish": {
+      "name": "游鱼·摆尾水击",
+      "role": "attack",
+      "wav": "audio/forms/atk-form-wukong-fish.wav",
+      "license": "豆包AI音频生成（text_to_audio_plus）原创，2027-01-03，无外部采样；待人工听感验收"
+    },
+    "atk-form-wukong-temple": {
+      "name": "土地庙·庙门镇压",
+      "role": "attack",
+      "wav": "audio/forms/atk-form-wukong-temple.wav",
+      "license": "豆包AI音频生成（text_to_audio_plus）原创，2027-01-03，无外部采样；待人工听感验收"
+    },
+    "atk-form-wukong-bug": {
+      "name": "蟭蟟虫·腹中翻腾",
+      "role": "attack",
+      "wav": "audio/forms/atk-form-wukong-bug.wav",
+      "license": "豆包AI音频生成（text_to_audio_plus）原创，2027-01-03，无外部采样；待人工听感验收"
+    },
+    "atk-form-wukong-fake-ox": {
+      "name": "假牛魔王·假王挥角",
+      "role": "attack",
+      "wav": "audio/forms/atk-form-wukong-fake-ox.wav",
+      "license": "豆包AI音频生成（text_to_audio_plus）原创，2027-01-03，无外部采样；待人工听感验收"
+    },
+    "atk-form-bajie-boar": {
+      "name": "巨猪·巨豕冲拱",
+      "role": "attack",
+      "wav": "audio/forms/atk-form-bajie-boar.wav",
+      "license": "豆包AI音频生成（text_to_audio_plus）原创，2027-01-03，无外部采样；待人工听感验收"
+    },
+    "atk-form-bajie-rock": {
+      "name": "山石·山石碾压",
+      "role": "attack",
+      "wav": "audio/forms/atk-form-bajie-rock.wav",
+      "license": "豆包AI音频生成（text_to_audio_plus）原创，2027-01-03，无外部采样；待人工听感验收"
+    },
+    "sig-formskill-wukong-sparrow-0": {
+      "name": "穿林疾啄",
+      "role": "signature",
+      "wav": "audio/forms/sig-formskill-wukong-sparrow-0.wav",
+      "license": "豆包AI音频生成（text_to_audio_plus）原创，2027-01-03，无外部采样；待人工听感验收"
+    },
+    "sig-formskill-wukong-fish-0": {
+      "name": "水遁穿梭",
+      "role": "signature",
+      "wav": "audio/forms/sig-formskill-wukong-fish-0.wav",
+      "license": "豆包AI音频生成（text_to_audio_plus）原创，2027-01-03，无外部采样；待人工听感验收"
+    },
+    "sig-formskill-wukong-temple-0": {
+      "name": "庙镇金钟",
+      "role": "signature",
+      "wav": "audio/forms/sig-formskill-wukong-temple-0.wav",
+      "license": "豆包AI音频生成（text_to_audio_plus）原创，2027-01-03，无外部采样；待人工听感验收"
+    },
+    "sig-formskill-wukong-temple-1": {
+      "name": "旗竿护友",
+      "role": "signature",
+      "wav": "audio/forms/sig-formskill-wukong-temple-1.wav",
+      "license": "豆包AI音频生成（text_to_audio_plus）原创，2027-01-03，无外部采样；待人工听感验收"
+    },
+    "sig-formskill-wukong-bug-0": {
+      "name": "钻腹破防",
+      "role": "signature",
+      "wav": "audio/forms/sig-formskill-wukong-bug-0.wav",
+      "license": "豆包AI音频生成（text_to_audio_plus）原创，2027-01-03，无外部采样；待人工听感验收"
+    },
+    "sig-formskill-wukong-bug-1": {
+      "name": "腹内搅海",
+      "role": "signature",
+      "wav": "audio/forms/sig-formskill-wukong-bug-1.wav",
+      "license": "豆包AI音频生成（text_to_audio_plus）原创，2027-01-03，无外部采样；待人工听感验收"
+    },
+    "sig-formskill-wukong-fake-ox-0": {
+      "name": "欺心假令",
+      "role": "signature",
+      "wav": "audio/forms/sig-formskill-wukong-fake-ox-0.wav",
+      "license": "豆包AI音频生成（text_to_audio_plus）原创，2027-01-03，无外部采样；待人工听感验收"
+    },
+    "sig-formskill-wukong-fake-ox-1": {
+      "name": "假形惑敌",
+      "role": "signature",
+      "wav": "audio/forms/sig-formskill-wukong-fake-ox-1.wav",
+      "license": "豆包AI音频生成（text_to_audio_plus）原创，2027-01-03，无外部采样；待人工听感验收"
+    },
+    "sig-formskill-bajie-boar-0": {
+      "name": "拱开稀柿",
+      "role": "signature",
+      "wav": "audio/forms/sig-formskill-bajie-boar-0.wav",
+      "license": "豆包AI音频生成（text_to_audio_plus）原创，2027-01-03，无外部采样；待人工听感验收"
+    },
+    "sig-formskill-bajie-rock-0": {
+      "name": "岿然镇守",
+      "role": "signature",
+      "wav": "audio/forms/sig-formskill-bajie-rock-0.wav",
+      "license": "豆包AI音频生成（text_to_audio_plus）原创，2027-01-03，无外部采样；待人工听感验收"
+    },
+    "sig-formskill-bajie-rock-1": {
+      "name": "替友承伤",
+      "role": "signature",
+      "wav": "audio/forms/sig-formskill-bajie-rock-1.wav",
+      "license": "豆包AI音频生成（text_to_audio_plus）原创，2027-01-03，无外部采样；待人工听感验收"
+    }
+  },
+  "formLicense": {
+    "status": "原创（豆包 AI 生成，待人工听感验收）",
+    "source": "豆包 AI 音频生成（text_to_audio_plus），2027-01-03；assets/audio/forms/*.wav",
+    "note": "19 条变化形态专用音效：收形 1 + 形态普攻 7 + 形态招式 11；按原交付 WAV 收录，不改原有 7 条程序化入形签名 sig-form-* 与 190 条 combatSfx；文件级自检通过，听感验收待人工确认。"
   }
 }

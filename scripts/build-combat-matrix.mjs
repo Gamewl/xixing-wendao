@@ -128,6 +128,7 @@ const ENEMY_SKILL_SLUGS = {
 const EXPECTED_ENEMY_SKILLS = Object.keys(ENEMY_SKILL_SLUGS);
 const ENEMY_SKILL_COUNT = EXPECTED_ENEMY_SKILLS.length; // 80（既有 11 + issue #4 M3 新增 69）
 const COMBAT_SFX_TOTAL = 20 + 11 + 43 + 7 + ENEMY_SKILL_COUNT + 25 + 4; // 190
+const FORM_SFX_TOTAL = 19; // V2.4.4：收形 1 + 形态普攻 7 + 形态招式 11（与 combatSfx 分表）
 const SIGIL_TOTAL = 43 + ENEMY_SKILL_COUNT + 7 + 12; // 142
 const BURST_TOTAL = 43 + ENEMY_SKILL_COUNT + 7; // 130（我方 43 + 敌方 80 + 形态 7）
 const COMBAT_SFX_UTILITY = ['combat2-cast', 'combat2-enemy-cast', 'combat2-whoosh', 'combat2-hit', 'combat2-hurt-ally', 'combat2-hurt-enemy', 'combat2-block', 'combat2-perfect-block', 'combat2-dodge', 'combat2-shield', 'combat2-heal', 'combat2-revive', 'combat2-burn', 'combat2-stun', 'combat2-seal', 'combat2-buff', 'combat2-debuff', 'combat2-guard', 'combat2-defend', 'combat2-counter', 'combat2-miss', 'combat2-death-enemy', 'combat2-death-ally', 'combat2-captured', 'combat2-boss-ult'];
@@ -359,11 +360,18 @@ function main() {
   const spriteFrames = isRecord(audio.sprite?.frames) ? audio.sprite.frames : {};
   const bossSfxMap = isRecord(audio.sfx) ? audio.sfx : {};
   const combatSfx = isRecord(audio.combatSfx) ? audio.combatSfx : {};
+  const formSfx = isRecord(audio.formSfx) ? audio.formSfx : {};
   for (const id of Object.keys(spriteFrames)) audioIndex.add(id);
   for (const id of Object.keys(bossSfxMap)) audioIndex.add(id);
   for (const id of Object.keys(combatSfx)) audioIndex.add(id);
+  for (const id of Object.keys(formSfx)) audioIndex.add(id);
   if (!isRecord(audio.combatSfx)) fail('audio_manifest.json 缺少 combatSfx（audio-sfx 队友尚未落盘或字段名不符）');
   if (!isRecord(audio.combatLicense)) fail('audio_manifest.json 缺少 combatLicense');
+  if (!isRecord(audio.formSfx)) fail('audio_manifest.json 缺少 formSfx');
+  if (!isRecord(audio.formLicense)) fail('audio_manifest.json 缺少 formLicense');
+  if (Object.keys(formSfx).length !== FORM_SFX_TOTAL) {
+    fail(`audio_manifest.formSfx 应为 ${FORM_SFX_TOTAL} 条（当前 ${Object.keys(formSfx).length}）`);
+  }
 
   const existingBgm = isRecord(audio.bgm) ? audio.bgm : {};
   if (Object.keys(existingBgm).length !== 9) (Object.keys(existingBgm).length < 9 ? fail : warn)(`audio_manifest.bgm 既有 9 首应保持不变（当前 ${Object.keys(existingBgm).length}）`);
@@ -411,6 +419,21 @@ function main() {
   if (missingWav.length) fail(`combatSfx 有 ${missingWav.length} 个 WAV 未落盘：${missingWav.slice(0, 8).join('；')}${missingWav.length > 8 ? ' …' : ''}`);
   if (isRecord(audio.combatLicense)) {
     for (const k of ['status', 'source', 'note']) if (!isStr(audio.combatLicense[k])) fail(`audio_manifest.combatLicense.${k} 缺失`);
+  }
+  const formSfxMissingWav = [];
+  for (const [id, meta] of Object.entries(formSfx)) {
+    if (!isRecord(meta)) fail(`audio_manifest.formSfx.${id} 应为对象`);
+    if (!isStr(meta.name)) fail(`audio_manifest.formSfx.${id}.name 缺失`);
+    if (!isStr(meta.role)) fail(`audio_manifest.formSfx.${id}.role 缺失`);
+    if (!isStr(meta.wav) || !meta.wav.endsWith('.wav')) fail(`audio_manifest.formSfx.${id}.wav 非法`);
+    const wavAbs = path.join(ROOT, 'assets', meta.wav);
+    if (!fs.existsSync(wavAbs)) formSfxMissingWav.push(`${id} → assets/${meta.wav}`);
+  }
+  if (formSfxMissingWav.length) fail(`formSfx 有 ${formSfxMissingWav.length} 个 WAV 未落盘：${formSfxMissingWav.join('；')}`);
+  for (const k of ['status', 'source', 'note']) if (!isStr(audio.formLicense?.[k])) fail(`audio_manifest.formLicense.${k} 缺失`);
+  const audioIdsOutsideForm = new Set([...Object.keys(spriteFrames), ...Object.keys(bossSfxMap), ...Object.keys(combatSfx)]);
+  for (const id of Object.keys(formSfx)) {
+    if (audioIdsOutsideForm.has(id)) fail(`formSfx 与既有音频 ID 冲突：${id}`);
   }
 
   // ── 2. 特效预检（anims.fx 与 combat_presentation.fx） ─────────────────────
@@ -1130,17 +1153,35 @@ function main() {
     else checkCameraRef(`${where}.burst.camera`, b.camera);
     if (!isNum(b.intensity) || b.intensity < 1.0 || b.intensity > 1.8) fail(`${where}.burst.intensity 应在 1.0–1.8（当前 ${raw(b.intensity)}）`);
     if (b.label !== undefined && !isStr(b.label)) fail(`${where}.burst.label 应为非空字符串`);
+    if (entry.formBasicSfx !== `atk-form-${formId}`) fail(`${where}.formBasicSfx 应为 atk-form-${formId}（实际 ${raw(entry.formBasicSfx)}）`);
+    if (entry.formRevertSfx !== 'form-revert') fail(`${where}.formRevertSfx 应为 form-revert（实际 ${raw(entry.formRevertSfx)}）`);
+    const expectedSkillSfx = (Array.isArray(formDef.formSkills) ? formDef.formSkills : []).map((_, index) => `sig-formskill-${formId}-${index}`);
+    if (!Array.isArray(entry.formSkillSfx) || entry.formSkillSfx.length !== expectedSkillSfx.length) {
+      fail(`${where}.formSkillSfx 应与 formSkills 数量一致（期望 ${expectedSkillSfx.length} 条，实际 ${Array.isArray(entry.formSkillSfx) ? entry.formSkillSfx.length : raw(entry.formSkillSfx)}）`);
+    } else {
+      for (const [index, expectedSfx] of expectedSkillSfx.entries()) {
+        if (entry.formSkillSfx[index] !== expectedSfx) {
+          fail(`${where}.formSkillSfx[${index}] 应为 ${expectedSfx}（实际 ${raw(entry.formSkillSfx[index])}）`);
+        }
+      }
+    }
     if (entry.note !== undefined && !isStr(entry.note)) fail(`${where}.note 应为非空字符串`);
     formMeta.push({ formId, formDef, entry });
   }
   const formBurstFx = formMeta.map((m) => m.entry.burst?.fx).filter(isStr);
   const formBurstFx2 = formMeta.map((m) => m.entry.burst?.fx2).filter(isStr);
   const formBurstSfx = formMeta.map((m) => m.entry.burst?.sfx).filter(isStr);
+  const formBasicSfxList = formMeta.map((m) => m.entry.formBasicSfx).filter(isStr);
+  const formSkillSfxList = formMeta.flatMap((m) => (Array.isArray(m.entry.formSkillSfx) ? m.entry.formSkillSfx : []));
+  const formRevertSfxList = formMeta.map((m) => m.entry.formRevertSfx).filter(isStr);
   if (formBurstFx.length !== 7) fail(`形态专属 burst.fx 应为 7 个（当前 ${formBurstFx.length}）`);
   if (new Set(formBurstFx).size !== formBurstFx.length) fail(`形态的 burst.fx 存在共用：${formBurstFx.filter((x, i) => formBurstFx.indexOf(x) !== i).join('、')}`);
   if (new Set(formBurstSfx).size !== formBurstSfx.length) fail(`形态的 burst.sfx 存在共用：${formBurstSfx.filter((x, i) => formBurstSfx.indexOf(x) !== i).join('、')}`);
   const expectedFormSigs = FORM_IDS.map((id) => `sig-form-${id}`);
   for (const sig of expectedFormSigs) if (!formBurstSfx.includes(sig)) fail(`缺少形态锁定签名音：${sig}`);
+  if (new Set(formBasicSfxList).size !== 7) fail(`形态普攻专用音应 7 个且唯一（当前 ${new Set(formBasicSfxList).size}）`);
+  if (formSkillSfxList.length !== 11 || new Set(formSkillSfxList).size !== 11) fail(`形态招式专用音应 11 个且唯一（当前 ${formSkillSfxList.length} 条 / 唯一 ${new Set(formSkillSfxList).size}）`);
+  if (formRevertSfxList.length !== 7 || formRevertSfxList.some((id) => id !== 'form-revert')) fail('7 个形态的收形复原音应统一为 form-revert');
 
   // ── 7. 敌方技能 80 条 ───────────────────────────────────────────────────────
   const enemySkills = isRecord(cp.enemySkills) ? cp.enemySkills : {};
@@ -1360,7 +1401,8 @@ function main() {
   // ── 9. 全量引用收集与存在性校验（含 walker 兜底） ──────────────────────────
   const sfxRefs = new Map(); // id -> [where]
   const fxRefs = new Map();
-  const SFX_KEYS = new Set(['sfx', 'sfx2', 'windupSfx', 'weaponSfx', 'roarSfx']);
+  const SFX_KEYS = new Set(['sfx', 'sfx2', 'windupSfx', 'weaponSfx', 'roarSfx', 'formBasicSfx', 'formRevertSfx']);
+  const SFX_ARRAY_KEYS = new Set(['formSkillSfx']);
   const FX_KEYS = new Set(['fx', 'fx2', 'ambientFx']);
   const collectRefs = (node, pathParts, sfxMap, fxMap) => {
     if (Array.isArray(node)) {
@@ -1374,7 +1416,7 @@ function main() {
         const where = keyPath.join('.');
         if (!sfxMap.has(value)) sfxMap.set(value, []);
         if (!sfxMap.get(value).includes(where)) sfxMap.get(value).push(where);
-      } else if (key === 'keepSfx' && Array.isArray(value)) {
+      } else if ((key === 'keepSfx' || SFX_ARRAY_KEYS.has(key)) && Array.isArray(value)) {
         value.forEach((id, i) => {
           if (typeof id !== 'string') return;
           const where = `${keyPath.join('.')}[${i}]`;
@@ -1523,6 +1565,12 @@ function main() {
   const combatSfxAutoUsed = combatSfxUnused.filter((id) => runtimeAutoSfx.includes(id));
   const combatSfxReservedUnused = combatSfxUnused.filter((id) => !runtimeAutoSfx.includes(id));
   const combatSfxEffectiveUsed = combatSfxUsed.length + combatSfxAutoUsed.length;
+  const formSfxIds = Object.keys(formSfx);
+  const formSfxUsed = formSfxIds.filter((id) => sfxRefs.has(id));
+  const formSfxUnused = formSfxIds.filter((id) => !sfxRefs.has(id));
+  if (formSfxUsed.length !== FORM_SFX_TOTAL) {
+    fail(`formSfx 配置直引应覆盖 ${FORM_SFX_TOTAL} 条（当前 ${formSfxUsed.length}）：未引用 ${formSfxUnused.join('、') || '（无）'}`);
+  }
   const spriteUsed = Object.keys(spriteFrames).filter((id) => sfxRefs.has(id));
   const spriteUnused = Object.keys(spriteFrames).filter((id) => !sfxRefs.has(id));
   const bossSfxUsed = Object.keys(bossSfxMap).filter((id) => sfxRefs.has(id));
@@ -2057,6 +2105,15 @@ function main() {
   push(`- 既有 sprite 帧：${spriteUsed.length}/${Object.keys(spriteFrames).length} 被引用；既有 Boss 独立 sfx：${bossSfxUsed.length}/${Object.keys(bossSfxMap).length} 被引用${bossSfxUnused.length ? `，未引用：${bossSfxUnused.map(C).join('、')}` : ''}。`);
   push(`- BGM：既有 ${Object.keys(existingBgm).length} 首未改动（Boss 关保留「妖王临世」BGM；BGM 配置不在本次矩阵映射范围）。`, '');
   push(`> 说明：\`combatSfx\` 的配置直引只出现在 \`atk-*\`（普攻）、\`sig-*\`（招式/形态/敌方签名）、\`combat2-*\`（分工通用，其中 \`combat2-boss-ult\` 仅由运行时时间轴叠加）与 4 个新增 \`boss-*-enter\`；既有 \`boss-*-enter\`/\`boss-*-roar\` 与精灵帧（如 \`enemy-see-through\`、\`enemy-boss-roar\`、武器音 \`combat-staff\` 等）继续按原 ID 引用。验收统计口径：**配置直引 ${combatSfxUsed.length}/${combatSfxCount} + 运行时自动叠加 ${combatSfxAutoUsed.length}（combat2-boss-ult）= ${combatSfxEffectiveUsed}/${combatSfxCount} 使用${combatSfxReservedUnused.length ? '' : '，无保留未用项'}**。`, '');
+  push('### 9.6 变化形态专用音效 formSfx（19 条，V2.4.4）', '');
+  const formLic = audio.formLicense || {};
+  push(`- **授权（formLicense）**：status = ${formLic.status ?? '—'}；source = ${C(formLic.source ?? '—')}；note = ${formLic.note ?? '—'}。`, `- **存放约定**：\`assets/audio/forms/<id>.wav\`（44.1kHz 立体声 16-bit，豆包 AI 原创生成；与 190 条程序化 \`combatSfx\` 分表登记）。`, `- **覆盖**：${formSfxUsed.length}/${FORM_SFX_TOTAL} 由配置直引；未引用 ${formSfxUnused.length} 条${formSfxUnused.length ? `：${formSfxUnused.map(C).join('、')}` : '（无）'}。收形 1 条由 7 个形态的 \`formRevertSfx\` 引用；形态普攻 7 条、形态招式 11 条分别由 \`formBasicSfx\` / \`formSkillSfx\` 接线。`, '');
+  const formAudioRows = formSfxIds.map((id, index) => {
+    const meta = formSfx[id];
+    const locs = sfxRefs.get(id) || [];
+    return [index + 1, C(id), meta.name, meta.role, C(meta.wav), `${locs.length} 处`, locs.map((l) => C(l)).join('<br>') || '—'];
+  });
+  push(table(['#', 'ID', '名称', 'role', '文件（相对 assets/）', '引用处数', '引用位置（配置路径）'], formAudioRows), '');
 
   // §10 覆盖统计与无遗漏结论
   push('## 10. 覆盖统计与校验结论', '');
@@ -2072,13 +2129,13 @@ function main() {
     ['专属唯一性', `burst.fx ${BURST_TOTAL}/${BURST_TOTAL}；burst.sfx ${BURST_TOTAL}/${BURST_TOTAL}；专属 fx（含形态/Boss 入场/符印）${dedicatedCount}/${dedicatedCount}；符印 ${sigilList.length}/${SIGIL_TOTAL}；Boss 入场音 12/12`, '✅'],
     ['引用完整性', `FX 引用 ${fxRefs.size} 个唯一 id / ${[...fxRefs.values()].reduce((n, l) => n + l.length, 0)} 处；SFX 引用 ${sfxRefs.size} 个唯一 id / ${[...sfxRefs.values()].reduce((n, l) => n + l.length, 0)} 处；缺失 0`, '✅'],
     ['枚举与形状', `FX_SHAPES ${SHAPES.length}/43 合法；camera ${CAMERA_KEYS.length}/4 预设在册；motion ${Object.keys(motions).length} 个全部可解析`, '✅'],
-    ['音效清单', `combatSfx ${combatSfxCount}/${COMBAT_SFX_TOTAL} 在册、WAV ${wavCount}/${COMBAT_SFX_TOTAL} 落盘；配置直引 ${combatSfxUsed.length} + 运行时自动叠加 ${combatSfxAutoUsed.length}（${combatSfxAutoUsed.map(C).join('、') || '—'}）= ${combatSfxEffectiveUsed}/${COMBAT_SFX_TOTAL} 使用（保留未用 ${combatSfxReservedUnused.length}）；既有 BGM 9 / sprite 38 / Boss sfx 16 完整`, '✅'],
+    ['音效清单', `combatSfx ${combatSfxCount}/${COMBAT_SFX_TOTAL} 在册、WAV ${wavCount}/${COMBAT_SFX_TOTAL} 落盘；配置直引 ${combatSfxUsed.length} + 运行时自动叠加 ${combatSfxAutoUsed.length}（${combatSfxAutoUsed.map(C).join('、') || '—'}）= ${combatSfxEffectiveUsed}/${COMBAT_SFX_TOTAL} 使用（保留未用 ${combatSfxReservedUnused.length}）；formSfx ${formSfxUsed.length}/${FORM_SFX_TOTAL} 配置直引；既有 BGM 9 / sprite 38 / Boss sfx 16 完整`, '✅'],
     ['缺失项', '（无）', '✅'],
   ];
   push(table(['校验项', '结果', '状态'], conclusionRows), '');
   push(
     '',
-    `**结论：无遗漏。** 矩阵覆盖 **5 人**（${partyCount}/5）、**81 关**（${enemyLevelRows}/81）、**12 Boss**（${Object.keys(bosses).length}/12）、**61 条四体系条目**（${sources.length}/61：active ${activeCount} + passive ${passiveCount}，含宝物 ${treasureMeta.length} 件 = ${treasureMeta.length - legacyTreasureCount} 可掉落 + ${legacyTreasureCount} 旧版照妖镜）、**7 个变化形态**（${formMeta.length}/7）、**${ENEMY_SKILL_COUNT} 个敌方技能**（${enemyMeta.length}/${ENEMY_SKILL_COUNT}）、**29 种受击/状态反应**（${REACTIONS.filter((k) => isRecord(reactions[k])).length}/29）、**8 个场景主题**（${themesCovered}/8）与 **${COMBAT_SFX_TOTAL} 条 combatSfx**（配置直引 ${combatSfxUsed.length} + 运行时自动叠加 ${combatSfxAutoUsed.length} = ${combatSfxEffectiveUsed}/${COMBAT_SFX_TOTAL} 使用，保留未用 ${combatSfxReservedUnused.length}）；所有 \`burst.sfx\` 签名与 \`burst.fx\` 专属特效逐条唯一，全部 \`fx\` / \`sfx\` / \`motion\` / \`camera\` 引用均已解析。脚本自检通过（缺失 0、唯一性通过、覆盖完整），本文件由配置确定性生成。`,
+    `**结论：无遗漏。** 矩阵覆盖 **5 人**（${partyCount}/5）、**81 关**（${enemyLevelRows}/81）、**12 Boss**（${Object.keys(bosses).length}/12）、**61 条四体系条目**（${sources.length}/61：active ${activeCount} + passive ${passiveCount}，含宝物 ${treasureMeta.length} 件 = ${treasureMeta.length - legacyTreasureCount} 可掉落 + ${legacyTreasureCount} 旧版照妖镜）、**7 个变化形态**（${formMeta.length}/7）、**${ENEMY_SKILL_COUNT} 个敌方技能**（${enemyMeta.length}/${ENEMY_SKILL_COUNT}）、**29 种受击/状态反应**（${REACTIONS.filter((k) => isRecord(reactions[k])).length}/29）、**8 个场景主题**（${themesCovered}/8）与 **${COMBAT_SFX_TOTAL} 条 combatSfx**（配置直引 ${combatSfxUsed.length} + 运行时自动叠加 ${combatSfxAutoUsed.length} = ${combatSfxEffectiveUsed}/${COMBAT_SFX_TOTAL} 使用，保留未用 ${combatSfxReservedUnused.length}）；另有 **${FORM_SFX_TOTAL} 条变化形态专用 formSfx**（${formSfxUsed.length}/${FORM_SFX_TOTAL} 配置直引）；所有 \`burst.sfx\` 签名与 \`burst.fx\` 专属特效逐条唯一，全部 \`fx\` / \`sfx\` / \`motion\` / \`camera\` 引用均已解析。脚本自检通过（缺失 0、唯一性通过、覆盖完整），本文件由配置确定性生成。`,
     '',
     `> 复现：\`node scripts/build-combat-matrix.mjs --check\`（仅校验，退出码 0）；\`node scripts/build-combat-matrix.mjs\`（校验并重写本文件，内容逐字节一致）。`,
     ''

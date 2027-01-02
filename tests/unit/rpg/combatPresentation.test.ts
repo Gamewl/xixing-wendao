@@ -6,6 +6,7 @@ import audioManifestConfig from '../../../config/audio_manifest.json';
 import assetMapConfig from '../../../config/asset_map.json';
 import enemiesConfig from '../../../config/enemies.json';
 import skillsRpgConfig from '../../../config/skills_rpg.json';
+import combatFormsConfig from '../../../config/combat_forms.json';
 import treasuresConfig from '../../../config/treasures.json';
 import divineArtsConfig from '../../../config/divine_arts.json';
 import equipmentConfig from '../../../config/equipment.json';
@@ -33,11 +34,13 @@ function knownSfxIds(): Set<string> {
     sprite: { frames: Record<string, unknown> };
     sfx: Record<string, unknown>;
     combatSfx?: Record<string, unknown>;
+    formSfx?: Record<string, unknown>;
   };
   return new Set([
     ...Object.keys(manifest.sprite.frames),
     ...Object.keys(manifest.sfx),
     ...Object.keys(manifest.combatSfx ?? {}),
+    ...Object.keys(manifest.formSfx ?? {}),
   ]);
 }
 
@@ -161,6 +164,40 @@ describe('打斗表现配置（issue #1）：完整性与覆盖', () => {
     expect(Object.keys(assetFx).sort()).toEqual(assetBacked.map(([id]) => id).sort());
     for (const [id] of assetBacked) expect(assetFx[id], `asset_map.fx.${id}`).toBe(`fx/${id}.png`);
     for (const [id] of proceduralBursts) expect(assetFx[id], `程序化专属 FX 不应进入 asset_map.fx：${id}`).toBeUndefined();
+  });
+
+  it('变化形态专用音效接线：7 个形态普攻/11 个形态招式/1 个收形音全部来自已注册 formSfx，且不覆盖入场签名', () => {
+    const forms = PRES.forms ?? {};
+    expect(Object.keys(forms)).toHaveLength(7);
+    const manifest = audioManifestConfig as unknown as {
+      formSfx?: Record<string, { name: string; role: string; wav: string }>;
+      combatSfx: Record<string, { name: string; role: string; wav: string }>;
+    };
+    const formIds = Object.keys(manifest.formSfx ?? {});
+    expect(formIds).toHaveLength(19);
+    const skillForms = (combatFormsConfig as { forms: { id: string; formSkills: { name: string }[] }[] }).forms;
+    const used = new Set<string>();
+    for (const [entryId, entry] of Object.entries(forms)) {
+      const formId = entryId.replace(/^form-/, '');
+      expect(entry.formBasicSfx, `${entryId}.formBasicSfx`).toBe(`atk-form-${formId}`);
+      expect(entry.formRevertSfx, `${entryId}.formRevertSfx`).toBe('form-revert');
+      expect(entry.burst?.sfx, `${entryId}.burst.sfx 应保留入形签名`).toBe(`sig-form-${formId}`);
+      const configForm = skillForms.find((form) => form.id === formId);
+      expect(configForm, `缺少 combat_forms 形态：${formId}`).toBeTruthy();
+      expect(entry.formSkillSfx?.length, `${entryId}.formSkillSfx 数量`).toBe(configForm!.formSkills.length);
+      expect(entry.formSkillSfx).toEqual(configForm!.formSkills.map((_, index) => `sig-formskill-${formId}-${index}`));
+      for (const id of [entry.formBasicSfx!, ...(entry.formSkillSfx ?? []), entry.formRevertSfx!]) {
+        expect(formIds, `${entryId} 引用了未登记音效 ${id}`).toContain(id);
+        expect(manifest.combatSfx[id], `${id} 不应混入 190 条 combatSfx`).toBeUndefined();
+        used.add(id);
+      }
+    }
+    expect([...used].sort()).toEqual([...formIds].sort());
+    const revertFormIds = Object.values(forms).map((entry) => entry.formRevertSfx);
+    expect(revertFormIds.filter((id) => id === 'form-revert')).toHaveLength(7);
+    for (const formId of Object.keys(forms).map((id) => id.replace(/^form-/, ''))) {
+      expect(manifest.combatSfx[`sig-form-${formId}`], `既有入形签名 ${formId}`).toBeTruthy();
+    }
   });
 
   it('阴影引用全部有效：motion/fx/sfx/camera 无悬空，且所有形状均在 FX_SHAPES 内', () => {

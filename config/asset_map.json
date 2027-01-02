@@ -214,6 +214,15 @@
     "猪八戒": "chars/猪八戒_像素_503x640.png",
     "紫阳真人": "chars/紫阳真人_像素_390x640.png"
   },
+  "formSprites": {
+    "wukong-sparrow": "chars/forms/wukong-sparrow_像素_640x640.png",
+    "wukong-fish": "chars/forms/wukong-fish_像素_640x640.png",
+    "wukong-temple": "chars/forms/wukong-temple_像素_640x640.png",
+    "wukong-bug": "chars/forms/wukong-bug_像素_640x640.png",
+    "wukong-fake-ox": "chars/forms/wukong-fake-ox_像素_640x640.png",
+    "bajie-boar": "chars/forms/bajie-boar_像素_640x640.png",
+    "bajie-rock": "chars/forms/bajie-rock_像素_640x640.png"
+  },
   "scenes": {
     "battle:1": "scenes/长安郊野_竖屏_720x1280.png",
     "battle:2": "scenes/流沙河_竖屏_720x1280.png",
@@ -366,7 +375,14 @@
     "mini:孙悟空": "map/孙悟空_地图小人_32x32.png",
     "mini:唐僧": "map/唐僧_地图小人_32x32.png",
     "mini:猪八戒": "map/猪八戒_地图小人_32x32.png",
-    "mini:沙僧": "map/沙僧_地图小人_32x32.png"
+    "mini:沙僧": "map/沙僧_地图小人_32x32.png",
+    "form:wukong-sparrow": "icons/forms/wukong-sparrow_图标_256x256.png",
+    "form:wukong-fish": "icons/forms/wukong-fish_图标_256x256.png",
+    "form:wukong-temple": "icons/forms/wukong-temple_图标_256x256.png",
+    "form:wukong-bug": "icons/forms/wukong-bug_图标_256x256.png",
+    "form:wukong-fake-ox": "icons/forms/wukong-fake-ox_图标_256x256.png",
+    "form:bajie-boar": "icons/forms/bajie-boar_图标_256x256.png",
+    "form:bajie-rock": "icons/forms/bajie-rock_图标_256x256.png"
   },
   "menuBackground": "scenes/主菜单_竖屏_720x1280.png",
   "fx": {

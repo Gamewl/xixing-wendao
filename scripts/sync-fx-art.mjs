@@ -8,6 +8,7 @@
  * - V2.4（issue #3）：新增 9 个宝物专属 burst.fx 为非 sigil 的程序化像素特效（不设 asset），
  *   复用 #1 程序化回退，不要求源图；它们与 144 个 sigil 合计 153 个程序化 preset；
  * - issue #4（V2.4.2）：新增 89 张敌方技能/共享特效占位图（源图与运行图同源，正式美术后续可替换源图再同步）；
+ * - V2.4.4：7 张形态入形特效（fx-form-*）已替换为豆包正式图，占位图余 82 张；本脚本继续按同名源图同步；
  * - 源目录只读；运行目录 `assets/fx` 为生成物，可重复执行；
  * - 校验源图 257 张齐全（仅设 asset 的非 sigil fx）、文件名与 preset 一一对应、512×512 8-bit RGBA PNG；
  * - 用法：node scripts/sync-fx-art.mjs [--check]
@@ -36,7 +37,9 @@ function readJson(file) {
 }
 
 function writeJson(file, data) {
-  fs.writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
+  const previous = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+  const eol = previous.includes('\r\n') ? '\r\n' : '\n';
+  fs.writeFileSync(file, `${JSON.stringify(data, null, 2).replace(/\n/g, eol)}${eol}`, 'utf8');
 }
 
 function pngHeader(file) {

@@ -4,8 +4,8 @@ import audioManifest from '../../config/audio_manifest.json';
 /**
  * 三轨音频管理器（v0.3.0）：
  * - BGM / SFX / VO 独立开关与音量，设置持久化到本地（与存档分离）；
- * - BGM 交叉淡入淡出循环；SFX 走音频精灵（38 帧）+ Boss 专属独立文件 + 战斗音效 combatSfx（独立 wav）；
- * - playSfx 解析顺序：既有 sfx Boss 独立文件 → combatSfx → sprite.frames；combatSfx 缺失/加载失败静默降级；
+ * - BGM 交叉淡入淡出循环；SFX 走音频精灵（38 帧）+ Boss 专属独立文件 + 战斗音效 combatSfx（独立 wav）+ 形态专用 formSfx（独立 wav）；
+ * - playSfx 解析顺序：既有 sfx Boss 独立文件 → combatSfx → formSfx → sprite.frames；任一文件缺失/加载失败静默降级；
  * - preloadSfx 批量预加载（同一解析顺序、一次 Loader 批次、in-flight 去重），避免首次命中帧懒加载晚响；
  * - getSfxTrace 记录计划/实际播放时序，区分同步播放、懒加载排队与迟到播放；
  * - 首次用户手势解锁 WebAudio；缺素材/解码失败一律静默降级（console.warn 一次，不阻塞游戏）；
@@ -72,11 +72,14 @@ interface AudioManifest {
   /** 战斗音效（issue #1）：独立 wav 文件；旧清单可能缺省，按未注册处理并静默降级。 */
   combatSfx?: Record<string, CombatSfxEntry>;
   combatLicense?: { status: string; source: string; note: string };
+  /** 变化形态专用音效（V2.4.4）：收形/形态普攻/形态招式，独立 wav；与 190 条程序化 combatSfx 分表登记。 */
+  formSfx?: Record<string, CombatSfxEntry>;
+  formLicense?: { status: string; source: string; note: string };
   license: { status: string; source: string; registry: string };
 }
 
-/** SFX 来源类型（与 playSfx 的三级解析顺序一致）。 */
-export type SfxSourceKind = 'boss' | 'combat' | 'sprite';
+/** SFX 来源类型（与 playSfx 的解析顺序一致：Boss → combatSfx → formSfx → sprite）。 */
+export type SfxSourceKind = 'boss' | 'combat' | 'form' | 'sprite';
 
 /**
  * SFX trace 状态：
@@ -381,7 +384,7 @@ class AudioManager {
   // -------------------------------------------------------------------------
 
   /**
-   * 批量预加载 SFX：按 playSfx 的同一解析优先级（Boss 独立 sfx → combatSfx → 音频精灵帧）加载缺失项。
+   * 批量预加载 SFX：按 playSfx 的同一解析优先级（Boss 独立 sfx → combatSfx → formSfx → 音频精灵帧）加载缺失项。
    * - 同一批/加载期间的缺失 key 合入同一个 Loader 批次（只调用一次 start()），不会播放；
    * - in-flight 去重与并发收敛：重复请求共享同一个 promise，不会重复 loader.audio；
    * - 已 loaded / 已 failed 直接跳过；未注册 id、空 URL、加载失败均只 warn 一次并记 failed；
@@ -432,7 +435,8 @@ class AudioManager {
    * 播放音效。解析顺序（spec §3）：
    * 1) 既有 `manifest.sfx` Boss 独立文件；
    * 2) `manifest.combatSfx` 战斗音效独立 wav（可选 ogg/mp3 候选优先）；
-   * 3) `manifest.sprite.frames` 音频精灵帧。
+   * 3) `manifest.formSfx` 变化形态专用独立 wav（可选 ogg/mp3 候选优先）；
+   * 4) `manifest.sprite.frames` 音频精灵帧。
    * 单参调用与旧语义完全兼容；可选 options 提供 allowLazyPlay / onResult。
    * 缺失或加载失败只记录一次 failed，后续静默跳过，不抛错、不阻塞战斗。
    * 每次调用写入 getSfxTrace()：未就绪进入懒加载时为 queued(lazy=true)，最终变为 played/failed/skipped 等。
@@ -569,7 +573,17 @@ class AudioManager {
         kind: 'combat',
       };
     }
-    // 3) 回退到音频精灵帧（多个帧共享同一个 sprite 音频 key）
+    // 3) 变化形态专用音效：独立 wav 文件（与 combatSfx 分表，缓存 key 隔离）
+    const formEntry = this.manifest.formSfx?.[id];
+    if (formEntry) {
+      return {
+        id,
+        key: `form-sfx-${id}`,
+        urls: nonEmptyUrls([formEntry.ogg, formEntry.mp3, formEntry.wav]),
+        kind: 'form',
+      };
+    }
+    // 4) 回退到音频精灵帧（多个帧共享同一个 sprite 音频 key）
     const frame = this.manifest.sprite.frames[id];
     if (frame) {
       return {

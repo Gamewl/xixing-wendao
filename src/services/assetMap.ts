@@ -17,6 +17,8 @@ export interface AssetLookup {
   characterPath(name: string): string | null;
   /** 该 token 展开后实际存在的立绘路径（最多 maxCount 个）。 */
   characterPaths(name: string, maxCount?: number): string[];
+  /** 变化形态参战立绘路径（asset_map.formSprites）；未映射返回 null。 */
+  formSpritePath(formId: string): string | null;
   scenePath(groupOrdinal: string): string | null;
   iconPath(id: string): string | null;
   bannerPath(groupOrdinal: string): string | null;
@@ -54,6 +56,7 @@ export function createAssetLookup(config: AssetMapConfig = ASSET_MAP_CONFIG): As
         .map((target) => config.characters[target])
         .filter((path): path is string => typeof path === 'string')
         .slice(0, maxCount),
+    formSpritePath: (formId) => config.formSprites?.[formId] ?? null,
     scenePath: (groupOrdinal) => config.scenes[groupOrdinal] ?? null,
     iconPath: (id) => config.icons[id] ?? null,
     bannerPath: (groupOrdinal) => config.banners[groupOrdinal] ?? null,

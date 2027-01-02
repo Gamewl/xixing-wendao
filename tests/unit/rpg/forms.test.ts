@@ -78,6 +78,7 @@ describe('形态引擎（docs/31 §4）', () => {
       'form-exit:form-wukong-sparrow',
       'form-enter:form-wukong-fish',
     ]);
+    expect(lastInfo(s, 'form-exit')?.formExitReason, '替换形态不应触发收形音').toBe('replace');
     expect(s.forms['sun-wukong']!.formId).toBe('wukong-fish');
   });
 
@@ -96,6 +97,7 @@ describe('形态引擎（docs/31 §4）', () => {
     resolvePartyAction(s, { kind: 'skill', actorId: 'sun-wukong', targetId: null, dismissForm: true }, true);
     expect(s.forms['sun-wukong']).toBeUndefined();
     expect(lastInfo(s, 'form-exit')).toBeTruthy();
+    expect(lastInfo(s, 'form-exit')!.formExitReason, '主动收法应标记 dismiss').toBe('dismiss');
     expect(s.judgments).toEqual(judgments);
     expect(s.qi).toBe(qi);
     expect(s.actedPartyIds.has('sun-wukong')).toBe(true);
@@ -142,6 +144,7 @@ describe('形态引擎（docs/31 §4）', () => {
     resolvePartyAction(s, { kind: 'attack', actorId: 'sun-wukong', targetId: 'e1' }, true);
     expect(s.forms['sun-wukong']).toBeUndefined();
     expect(lastInfo(s, 'form-exit')).toBeTruthy();
+    expect(lastInfo(s, 'form-exit')!.formExitReason, '自然到期应标记 expire').toBe('expire');
   });
 
   it('形态中禁用 limitations 列出的技能：提示且不消耗资源', () => {
@@ -191,6 +194,7 @@ describe('形态引擎（docs/31 §4）', () => {
     damageUnit(s, wukong, 9999, s.enemies[0]!);
     expect(s.forms['sun-wukong']).toBeUndefined();
     expect(lastInfo(s, 'form-exit')).toBeTruthy();
+    expect(lastInfo(s, 'form-exit')!.formExitReason, '阵亡解除不应触发收形音').toBe('ko');
   });
 
   it('被擒自动解除形态', () => {
@@ -200,6 +204,7 @@ describe('形态引擎（docs/31 §4）', () => {
     applyControlStatus(s, wukong, { kind: 'capture', turnsLeft: 2, magnitude: 0, sourceId: 'e1' });
     expect(s.forms['sun-wukong']).toBeUndefined();
     expect(lastInfo(s, 'form-exit')).toBeTruthy();
+    expect(lastInfo(s, 'form-exit')!.formExitReason, '被擒解除不应触发收形音').toBe('capture');
     expect(wukong.statuses.some((x) => x.kind === 'capture')).toBe(true);
   });
 

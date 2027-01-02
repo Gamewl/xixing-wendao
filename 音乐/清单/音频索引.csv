@@ -163,3 +163,22 @@ VO,V090,玉兔精-咆哮,哼——嘻！,1102,voice/voice_玉兔精_咆哮_01.m4
 VO,V091,玉兔精-受击,哎呀！,366,voice/voice_玉兔精_受击_01.m4a,,voice/母带/voice_玉兔精_受击_01.wav,,已批准上线（2026-12-30）
 VO,V092,玉兔精-受击,唔！,400,voice/voice_玉兔精_受击_02.m4a,,voice/母带/voice_玉兔精_受击_02.wav,,已批准上线（2026-12-30）
 VO,V093,玉兔精-濒死,不玩了……,1398,voice/voice_玉兔精_濒死_01.m4a,,voice/母带/voice_玉兔精_濒死_01.wav,,已批准上线（2026-12-30）
+SFX,S63,收法复原,P0 形态解除通用音效,500,,,sfx/form-revert.wav,,待听感验收（33批）
+SFX,S64,麻雀·啄击,P1 形态普攻音效,330,,,sfx/atk-form-wukong-sparrow.wav,,待听感验收（33批）
+SFX,S65,游鱼·摆尾水击,P1 形态普攻音效,370,,,sfx/atk-form-wukong-fish.wav,,待听感验收（33批）
+SFX,S66,土地庙·庙门镇压,P1 形态普攻音效,430,,,sfx/atk-form-wukong-temple.wav,,待听感验收（33批）
+SFX,S67,蟭蟟虫·腹中翻腾,P1 形态普攻音效,480,,,sfx/atk-form-wukong-bug.wav,,待听感验收（33批）
+SFX,S68,假牛魔王·假王挥角,P1 形态普攻音效,410,,,sfx/atk-form-wukong-fake-ox.wav,,待听感验收（33批）
+SFX,S69,巨猪·巨豕冲拱,P1 形态普攻音效,420,,,sfx/atk-form-bajie-boar.wav,,待听感验收（33批）
+SFX,S70,山石·山石碾压,P1 形态普攻音效,400,,,sfx/atk-form-bajie-rock.wav,,待听感验收（33批）
+SFX,S71,穿林疾啄,P1 形态招式音效,600,,,sfx/sig-formskill-wukong-sparrow-0.wav,,待听感验收（33批）
+SFX,S72,水遁穿梭,P1 形态招式音效,590,,,sfx/sig-formskill-wukong-fish-0.wav,,待听感验收（33批）
+SFX,S73,庙镇金钟,P1 形态招式音效,760,,,sfx/sig-formskill-wukong-temple-0.wav,,待听感验收（33批）
+SFX,S74,旗竿护友,P1 形态招式音效,520,,,sfx/sig-formskill-wukong-temple-1.wav,,待听感验收（33批）
+SFX,S75,钻腹破防,P1 形态招式音效,580,,,sfx/sig-formskill-wukong-bug-0.wav,,待听感验收（33批）
+SFX,S76,腹内搅海,P1 形态招式音效,670,,,sfx/sig-formskill-wukong-bug-1.wav,,待听感验收（33批）
+SFX,S77,欺心假令,P1 形态招式音效,680,,,sfx/sig-formskill-wukong-fake-ox-0.wav,,待听感验收（33批）
+SFX,S78,假形惑敌,P1 形态招式音效,560,,,sfx/sig-formskill-wukong-fake-ox-1.wav,,待听感验收（33批）
+SFX,S79,拱开稀柿,P1 形态招式音效,770,,,sfx/sig-formskill-bajie-boar-0.wav,,待听感验收（33批）
+SFX,S80,岿然镇守,P1 形态招式音效,740,,,sfx/sig-formskill-bajie-rock-0.wav,,待听感验收（33批）
+SFX,S81,替友承伤,P1 形态招式音效,520,,,sfx/sig-formskill-bajie-rock-1.wav,,待听感验收（33批）

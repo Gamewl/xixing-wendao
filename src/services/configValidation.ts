@@ -246,6 +246,7 @@ export function validateAssetMap(config: AssetMapConfig): void {
   if (!isPositiveInt(config.version)) fail('asset_map.version 非法');
   validateAliases(config.characterAliases);
   validateStringMap(config.characters, 'characters');
+  if (config.formSprites !== undefined) validateStringMap(config.formSprites, 'formSprites');
   validateStringMap(config.scenes, 'scenes');
   validateStringMap(config.icons, 'icons');
   validateStringMap(config.banners, 'banners');
@@ -428,6 +429,8 @@ export function validateAudioManifest(config: unknown): void {
     sfx?: unknown;
     combatSfx?: unknown;
     combatLicense?: unknown;
+    formSfx?: unknown;
+    formLicense?: unknown;
   };
   if (!isPositiveInt(raw.version)) fail('audio_manifest.version 非法');
   if (!raw.bgm || typeof raw.bgm !== 'object') fail('audio_manifest.bgm 缺失');
@@ -485,6 +488,34 @@ export function validateAudioManifest(config: unknown): void {
       fail(`audio_manifest.combatSfx.${id}.license 非法`);
     }
   }
+  // 变化形态专用音效（V2.4.4）：19 条独立 wav，与 combatSfx 分表登记；结构校验口径一致。
+  if (!raw.formSfx || typeof raw.formSfx !== 'object' || Array.isArray(raw.formSfx)) {
+    fail('audio_manifest.formSfx 缺失');
+  }
+  const formSfx = raw.formSfx as Record<string, unknown>;
+  if (Object.keys(formSfx).length !== 19) {
+    fail(`audio_manifest.formSfx 应为 19 条（当前 ${Object.keys(formSfx).length}）`);
+  }
+  for (const [id, entry] of Object.entries(formSfx)) {
+    const e = entry as Partial<CombatSfxEntry> | null;
+    if (!e || typeof e !== 'object' || Array.isArray(e)) fail(`audio_manifest.formSfx.${id} 非法`);
+    if (typeof e.name !== 'string' || !e.name.trim()) fail(`audio_manifest.formSfx.${id}.name 非法`);
+    if (typeof e.role !== 'string' || !COMBAT_SFX_ROLES.has(e.role)) {
+      fail(`audio_manifest.formSfx.${id}.role 非法：${String(e.role)}`);
+    }
+    if (typeof e.wav !== 'string' || !e.wav.trim() || e.wav.includes('..') || !e.wav.endsWith('.wav')) {
+      fail(`audio_manifest.formSfx.${id}.wav 非法`);
+    }
+    for (const field of ['ogg', 'mp3'] as const) {
+      const value = e[field];
+      if (value !== undefined && (typeof value !== 'string' || !value.trim() || value.includes('..'))) {
+        fail(`audio_manifest.formSfx.${id}.${field} 非法`);
+      }
+    }
+    if (e.license !== undefined && (typeof e.license !== 'string' || !e.license.trim())) {
+      fail(`audio_manifest.formSfx.${id}.license 非法`);
+    }
+  }
   const combatLicense = raw.combatLicense as Partial<Record<'status' | 'source' | 'note', unknown>> | null;
   if (!combatLicense || typeof combatLicense !== 'object' || Array.isArray(combatLicense)) {
     fail('audio_manifest.combatLicense 缺失');
@@ -492,6 +523,21 @@ export function validateAudioManifest(config: unknown): void {
   for (const field of ['status', 'source', 'note'] as const) {
     const value = combatLicense[field];
     if (typeof value !== 'string' || !value.trim()) fail(`audio_manifest.combatLicense.${field} 非法`);
+  }
+  const formLicense = raw.formLicense as Partial<Record<'status' | 'source' | 'note', unknown>> | null;
+  if (!formLicense || typeof formLicense !== 'object' || Array.isArray(formLicense)) {
+    fail('audio_manifest.formLicense 缺失');
+  }
+  for (const field of ['status', 'source', 'note'] as const) {
+    const value = formLicense[field];
+    if (typeof value !== 'string' || !value.trim()) fail(`audio_manifest.formLicense.${field} 非法`);
+  }
+  const sfxIds = new Set<string>([
+    ...Object.keys(raw.sfx && typeof raw.sfx === 'object' ? (raw.sfx as Record<string, unknown>) : {}),
+    ...Object.keys(combatSfx),
+  ]);
+  for (const id of Object.keys(formSfx)) {
+    if (sfxIds.has(id)) fail(`audio_manifest.formSfx 与既有音频 ID 冲突：${id}`);
   }
   void bgmIds;
 }
@@ -1407,11 +1453,13 @@ export function validateGameConfigs(): void {
     sprite?: { frames?: Record<string, unknown> };
     sfx?: Record<string, unknown>;
     combatSfx?: Record<string, unknown>;
+    formSfx?: Record<string, unknown>;
   };
   const knownSfx = new Set<string>([
     ...Object.keys(audioManifest.sprite?.frames ?? {}),
     ...Object.keys(audioManifest.sfx ?? {}),
     ...Object.keys(audioManifest.combatSfx ?? {}),
+    ...Object.keys(audioManifest.formSfx ?? {}),
   ]);
   validateAnimConfig(animsConfig, fail, knownSfx);
   validateCombatPresentation(combatPresentationConfig, animsConfig, knownSfx, fail);

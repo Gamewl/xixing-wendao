@@ -20,6 +20,7 @@ describe('素材映射与兜底', () => {
       if (!fs.existsSync(full)) missing.push(`${where}: ${rel}`);
     };
     for (const [key, rel] of Object.entries(ASSET_MAP_CONFIG.characters)) check(rel, `characters.${key}`);
+    for (const [key, rel] of Object.entries(ASSET_MAP_CONFIG.formSprites ?? {})) check(rel, `formSprites.${key}`);
     for (const [key, rel] of Object.entries(ASSET_MAP_CONFIG.scenes)) check(rel, `scenes.${key}`);
     for (const [key, rel] of Object.entries(ASSET_MAP_CONFIG.icons)) check(rel, `icons.${key}`);
     for (const [key, rel] of Object.entries(ASSET_MAP_CONFIG.banners)) check(rel, `banners.${key}`);
@@ -28,6 +29,31 @@ describe('素材映射与兜底', () => {
     // V2.0：豆包 2026-12-31 先后三批补齐全部角色（第二批 +36、收尾 +十八公 → 131 张立绘）
     expect(Object.keys(ASSET_MAP_CONFIG.characters).length).toBeGreaterThanOrEqual(131);
     expect(Object.keys(ASSET_MAP_CONFIG.icons).length).toBeGreaterThanOrEqual(40);
+  });
+
+  it('V2.4.4：7 个变化形态参战立绘与选择卡图标全部接入且落盘（640×640 / 256×256 RGBA，四角透明）', () => {
+    const formIds = Object.keys(ASSET_MAP_CONFIG.formSprites ?? {});
+    expect(formIds).toEqual(['wukong-sparrow', 'wukong-fish', 'wukong-temple', 'wukong-bug', 'wukong-fake-ox', 'bajie-boar', 'bajie-rock']);
+    const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    for (const formId of formIds) {
+      const spriteRel = lookup.formSpritePath(formId);
+      const iconRel = lookup.iconPath(`form:${formId}`);
+      expect(spriteRel, `缺形态立绘映射 ${formId}`).toBeTruthy();
+      expect(iconRel, `缺形态选择卡图标映射 ${formId}`).toBeTruthy();
+      for (const [rel, width, height] of [[spriteRel!, 640, 640], [iconRel!, 256, 256]] as const) {
+        const full = path.join(root, 'assets', rel);
+        expect(fs.existsSync(full), `${formId} 素材缺失：${rel}`).toBe(true);
+        const buf = fs.readFileSync(full);
+        expect(buf.subarray(0, 8).equals(pngSignature), `${formId} 非 PNG：${rel}`).toBe(true);
+        expect(buf.readUInt32BE(16), `${rel} 宽`).toBe(width);
+        expect(buf.readUInt32BE(20), `${rel} 高`).toBe(height);
+        expect(buf[24], `${rel} bitDepth`).toBe(8);
+        expect(buf[25], `${rel} colorType`).toBe(6);
+      }
+    }
+    // icons 映射新增 7 条 form:*，不改变既有角色立绘映射
+    const formIcons = Object.keys(ASSET_MAP_CONFIG.icons).filter((key) => key.startsWith('form:'));
+    expect(formIcons).toHaveLength(7);
   });
 
   it('V2.0：81 张关卡专属横屏背景全部接入且落盘（level:1..81）', () => {

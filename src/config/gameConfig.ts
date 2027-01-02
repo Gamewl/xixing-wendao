@@ -164,6 +164,8 @@ export interface AssetMapConfig {
   /** 别名可指向单个或一组角色名（如 金角银角 → [金角大王, 银角大王]）。 */
   characterAliases: Record<string, string | string[]>;
   characters: Record<string, string>;
+  /** 变化形态参战立绘（key = combat_forms id，相对 assets/ 根）；缺失时回退常身立绘。 */
+  formSprites?: Record<string, string>;
   scenes: Record<string, string>;
   icons: Record<string, string>;
   banners: Record<string, string>;

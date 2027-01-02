@@ -1351,7 +1351,7 @@ describe('技能系统表现接线（issue #4 M2-UI）', () => {
     const plan = planPerformance(createCombatAnimator(), input, ANIMS, PRES);
     expect(plan.fallback).toBe(false);
     expect(plan.burstFx).toBe('fx-form-wukong-sparrow');
-    expect(plan.signatureSfx).toBe('sig-form-wukong-sparrow');
+    expect(plan.signatureSfx).toBe('atk-form-wukong-sparrow');
     expect(plan.beats.some((b) => b.channel === 'label' && b.text === '啄击')).toBe(true);
     expect(plan.reactions.some((r) => r.targetId === 'e1' && r.kind === 'hit')).toBe(true);
   });
@@ -1366,7 +1366,7 @@ describe('技能系统表现接线（issue #4 M2-UI）', () => {
     });
     const plan = planPerformance(createCombatAnimator(), input, ANIMS, PRES);
     expect(plan.burstFx).toBe('fx-form-bajie-boar');
-    expect(plan.signatureSfx).toBe('sig-form-bajie-boar');
+    expect(plan.signatureSfx).toBe('atk-form-bajie-boar');
   });
 
   it('形态招式：formskill:<formId>:<i> 映射到该形态 forms 条目，标签用招式名', () => {
@@ -1383,7 +1383,7 @@ describe('技能系统表现接线（issue #4 M2-UI）', () => {
     });
     const plan = planPerformance(createCombatAnimator(), input, ANIMS, PRES);
     expect(plan.burstFx).toBe('fx-form-wukong-sparrow');
-    expect(plan.signatureSfx).toBe('sig-form-wukong-sparrow');
+    expect(plan.signatureSfx).toBe('sig-formskill-wukong-sparrow-0');
     expect(plan.beats.some((b) => b.channel === 'label' && b.text === '穿林疾啄')).toBe(true);
     // 伤害类形态招式的爆发锚在目标身上（形态条目 target=self 不应把 fx 打到施法者）
     expect(plan.beats.some((b) => b.channel === 'fx' && b.fx === 'fx-form-wukong-sparrow' && b.targetId === 'e1')).toBe(true);
@@ -1407,17 +1407,26 @@ describe('技能系统表现接线（issue #4 M2-UI）', () => {
     expect(enterPlan.beats.some((b) => b.channel === 'fx' && b.fx === 'fx-form-wukong-sparrow')).toBe(true);
     expect(enterPlan.sfx).toContain('sig-form-wukong-sparrow');
     expect(enterPlan.beats.some((b) => b.channel === 'label' && b.text === '孙悟空 化作「麻雀」')).toBe(true);
+    expect(enterPlan.beats.find((b) => b.channel === 'label' && b.text === '孙悟空 化作「麻雀」')?.formChange).toEqual({
+      unitId: 'sun-wukong',
+      formId: 'wukong-sparrow',
+    });
 
     const exitPlan = planPerformance(
       createCombatAnimator(),
       partyInput({
         actorId: 'sun-wukong',
-        events: [{ type: 'info', actorId: 'sun-wukong', infoKind: 'form-exit', entryId: 'form-wukong-sparrow', text: '孙悟空 现出本相' }],
+        events: [{ type: 'info', actorId: 'sun-wukong', infoKind: 'form-exit', entryId: 'form-wukong-sparrow', formExitReason: 'dismiss', text: '孙悟空 现出本相' }],
       }),
       ANIMS,
       PRES,
     );
     expect(exitPlan.beats.some((b) => b.channel === 'popup' && b.text === '孙悟空 现出本相')).toBe(true);
+    expect(exitPlan.sfx).toContain('form-revert');
+    expect(exitPlan.beats.find((b) => b.channel === 'label' && b.text === '孙悟空 现出本相')?.formChange).toEqual({
+      unitId: 'sun-wukong',
+      formId: null,
+    });
 
     const clonePlan = planPerformance(
       createCombatAnimator(),
@@ -1492,5 +1501,74 @@ describe('技能系统表现接线（issue #4 M2-UI）', () => {
     expect(plan!.beats.some((b) => b.channel === 'label' && b.text === '孙悟空 现出本相')).toBe(true);
     expect(plan!.reactions).toHaveLength(0);
     expect(planPhaseEvents(createCombatAnimator(), { events: [{ type: 'info', text: '第 3 回合 · 我方行动' }], units }, ANIMS, PRES)).toBeNull();
+  });
+
+  it('收形音只在主动收法/自然到期播放：替换、KO、被擒不误播 form-revert', () => {
+    const exitCases: Array<{ reason: 'dismiss' | 'expire' | 'replace' | 'ko' | 'capture'; expectRevert: boolean }> = [
+      { reason: 'dismiss', expectRevert: true },
+      { reason: 'expire', expectRevert: true },
+      { reason: 'replace', expectRevert: false },
+      { reason: 'ko', expectRevert: false },
+      { reason: 'capture', expectRevert: false },
+    ];
+    for (const { reason, expectRevert } of exitCases) {
+      const plan = planPerformance(
+        createCombatAnimator(),
+        partyInput({
+          actorId: 'sun-wukong',
+          events: [{ type: 'info', actorId: 'sun-wukong', infoKind: 'form-exit', entryId: 'form-wukong-sparrow', formExitReason: reason, text: '孙悟空 现出本相' }],
+        }),
+        ANIMS,
+        PRES,
+      );
+      expect(plan.sfx.includes('form-revert'), `${reason} 收形音`).toBe(expectRevert);
+    }
+    const phaseDismiss = planPhaseEvents(
+      createCombatAnimator(),
+      {
+        events: [{ type: 'info', actorId: 'sun-wukong', infoKind: 'form-exit', entryId: 'form-wukong-sparrow', formExitReason: 'dismiss', text: '孙悟空 现出本相' }],
+        units: baseUnits(),
+      },
+      ANIMS,
+      PRES,
+    );
+    expect(phaseDismiss?.sfx).toContain('form-revert');
+    const phaseCapture = planPhaseEvents(
+      createCombatAnimator(),
+      {
+        events: [{ type: 'info', actorId: 'sun-wukong', infoKind: 'form-exit', entryId: 'form-wukong-sparrow', formExitReason: 'capture', text: '孙悟空 现出本相' }],
+        units: baseUnits(),
+      },
+      ANIMS,
+      PRES,
+    );
+    expect(phaseCapture?.sfx ?? []).not.toContain('form-revert');
+  });
+
+  it('替换形态：先收形后入形，同拍 formChange 依次清空/落到新形态且只播新入形签名音', () => {
+    const plan = planPerformance(
+      createCombatAnimator(),
+      partyInput({
+        actorId: 'sun-wukong',
+        actionKind: 'skill',
+        entryId: 'qishier-bian',
+        events: [
+          { type: 'action-start', actorId: 'sun-wukong', actionKind: 'skill', entryId: 'qishier-bian' },
+          { type: 'info', actorId: 'sun-wukong', infoKind: 'form-exit', entryId: 'form-wukong-sparrow', formExitReason: 'replace', text: '孙悟空 现出本相' },
+          { type: 'info', actorId: 'sun-wukong', infoKind: 'form-enter', entryId: 'form-wukong-fish', text: '孙悟空 化作「游鱼」' },
+        ],
+      }),
+      ANIMS,
+      PRES,
+    );
+    const changes = plan.beats
+      .filter((b) => b.channel === 'label' && b.formChange)
+      .map((b) => b.formChange!);
+    expect(changes).toEqual([
+      { unitId: 'sun-wukong', formId: null },
+      { unitId: 'sun-wukong', formId: 'wukong-fish' },
+    ]);
+    expect(plan.sfx).not.toContain('form-revert');
+    expect(plan.sfx).toContain('sig-form-wukong-fish');
   });
 });

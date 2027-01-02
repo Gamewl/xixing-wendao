@@ -108,6 +108,9 @@ describe('配置启动校验', () => {
     expect(() =>
       validateAssetMap({ ...ASSET_MAP_CONFIG, menuBackground: ' ' }),
     ).toThrow(/menuBackground/);
+    expect(() =>
+      validateAssetMap({ ...ASSET_MAP_CONFIG, formSprites: { 'wukong-sparrow': '../escape.png' } }),
+    ).toThrow(/formSprites/);
   });
 
   it('difficulty_rules 冻结契约：题量/免费提示/灵石/灵力倍率被锁定', () => {

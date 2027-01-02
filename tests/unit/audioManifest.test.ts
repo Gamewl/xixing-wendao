@@ -530,8 +530,170 @@ describe('战斗音效 combatSfx（issue #1）', () => {
 });
 
 // ---------------------------------------------------------------------------
+// V2.4.4 变化形态专用音效（formSfx）：19 条豆包 AI 原创 WAV（44.1kHz / 立体声 / 16-bit）
+// 与 190 条程序化 combatSfx 分表登记；原 7 条入形签名与既有 190 条保持不变。
+// ---------------------------------------------------------------------------
+
+interface FormSfxSpec {
+  id: string;
+  name: string;
+  role: 'attack' | 'signature';
+  min: number;
+  max: number;
+  rms: -22 | -20;
+}
+
+const FORM_SFX_SPECS: FormSfxSpec[] = [
+  { id: 'form-revert', name: '收法复原', role: 'signature', min: 0.45, max: 0.7, rms: -22 },
+  { id: 'atk-form-wukong-sparrow', name: '麻雀·啄击', role: 'attack', min: 0.28, max: 0.46, rms: -22 },
+  { id: 'atk-form-wukong-fish', name: '游鱼·摆尾水击', role: 'attack', min: 0.32, max: 0.52, rms: -22 },
+  { id: 'atk-form-wukong-temple', name: '土地庙·庙门镇压', role: 'attack', min: 0.36, max: 0.56, rms: -22 },
+  { id: 'atk-form-wukong-bug', name: '蟭蟟虫·腹中翻腾', role: 'attack', min: 0.3, max: 0.48, rms: -22 },
+  { id: 'atk-form-wukong-fake-ox', name: '假牛魔王·假王挥角', role: 'attack', min: 0.34, max: 0.55, rms: -22 },
+  { id: 'atk-form-bajie-boar', name: '巨猪·巨豕冲拱', role: 'attack', min: 0.38, max: 0.58, rms: -22 },
+  { id: 'atk-form-bajie-rock', name: '山石·山石碾压', role: 'attack', min: 0.38, max: 0.58, rms: -22 },
+  { id: 'sig-formskill-wukong-sparrow-0', name: '穿林疾啄', role: 'signature', min: 0.55, max: 0.85, rms: -20 },
+  { id: 'sig-formskill-wukong-fish-0', name: '水遁穿梭', role: 'signature', min: 0.52, max: 0.8, rms: -20 },
+  { id: 'sig-formskill-wukong-temple-0', name: '庙镇金钟', role: 'signature', min: 0.65, max: 0.95, rms: -20 },
+  { id: 'sig-formskill-wukong-temple-1', name: '旗竿护友', role: 'signature', min: 0.48, max: 0.75, rms: -20 },
+  { id: 'sig-formskill-wukong-bug-0', name: '钻腹破防', role: 'signature', min: 0.48, max: 0.75, rms: -20 },
+  { id: 'sig-formskill-wukong-bug-1', name: '腹内搅海', role: 'signature', min: 0.58, max: 0.9, rms: -20 },
+  { id: 'sig-formskill-wukong-fake-ox-0', name: '欺心假令', role: 'signature', min: 0.55, max: 0.85, rms: -20 },
+  { id: 'sig-formskill-wukong-fake-ox-1', name: '假形惑敌', role: 'signature', min: 0.48, max: 0.78, rms: -20 },
+  { id: 'sig-formskill-bajie-boar-0', name: '拱开稀柿', role: 'signature', min: 0.65, max: 0.95, rms: -20 },
+  { id: 'sig-formskill-bajie-rock-0', name: '岿然镇守', role: 'signature', min: 0.6, max: 0.9, rms: -20 },
+  { id: 'sig-formskill-bajie-rock-1', name: '替友承伤', role: 'signature', min: 0.45, max: 0.72, rms: -20 },
+];
+
+const formSfx = (audioManifest as unknown as { formSfx: Record<string, CombatSfxEntry> }).formSfx;
+const formLicense = (audioManifest as unknown as { formLicense: CombatLicenseEntry }).formLicense;
+const formWavDir = path.join(root, 'assets', 'audio', 'forms');
+
+function readFormWav(id: string): Buffer {
+  return fs.readFileSync(path.join(formWavDir, `${id}.wav`));
+}
+
+describe('变化形态专用音效 formSfx（V2.4.4）', () => {
+  it('恰好 19 条，ID/名称/role/路径与锁定清单一致，不与既有音频重名', () => {
+    expect(Object.keys(formSfx)).toEqual(FORM_SFX_SPECS.map((spec) => spec.id));
+    expect(Object.keys(formSfx)).toHaveLength(19);
+    const existingIds = new Set([
+      ...Object.keys(audioManifest.bgm),
+      ...Object.keys(audioManifest.sprite.frames),
+      ...Object.keys(audioManifest.sfx),
+      ...Object.keys(combatSfx),
+    ]);
+    for (const spec of FORM_SFX_SPECS) {
+      const entry = formSfx[spec.id];
+      expect(entry, `${spec.id} 未注册`).toBeTruthy();
+      expect(entry!.name).toBe(spec.name);
+      expect(entry!.role).toBe(spec.role);
+      expect(entry!.wav).toBe(`audio/forms/${spec.id}.wav`);
+      expect(entry!.license).toContain('豆包AI音频生成');
+      expect(entry!.license).toContain('待人工听感验收');
+      expect(existingIds.has(spec.id), `${spec.id} 与既有音频 ID 冲突`).toBe(false);
+    }
+  });
+
+  it('19 条 WAV 全部落盘且目录无多余文件，文件内容两两不同', () => {
+    const onDisk = fs.readdirSync(formWavDir).filter((name) => name.toLowerCase().endsWith('.wav')).sort();
+    expect(onDisk).toEqual(FORM_SFX_SPECS.map((spec) => `${spec.id}.wav`).sort());
+    const hashes = new Set<string>();
+    for (const spec of FORM_SFX_SPECS) {
+      const buf = readFormWav(spec.id);
+      expect(buf.length, `${spec.id}.wav 文件过短`).toBeGreaterThan(44);
+      hashes.add(createHash('sha256').update(buf).digest('hex'));
+    }
+    expect(hashes.size).toBe(19);
+  });
+
+  it('全部为 RIFF/WAVE + PCM 44.1kHz/16-bit/2 声道；时长、峰值、RMS 与无削波符合交付规格', () => {
+    for (const spec of FORM_SFX_SPECS) {
+      const buf = readFormWav(spec.id);
+      expect(buf.toString('ascii', 0, 4), `${spec.id} RIFF`).toBe('RIFF');
+      expect(buf.readUInt32LE(4), `${spec.id} RIFF 长度`).toBe(buf.length - 8);
+      expect(buf.toString('ascii', 8, 12), `${spec.id} WAVE`).toBe('WAVE');
+      expect(buf.toString('ascii', 12, 16), `${spec.id} fmt 块`).toBe('fmt ');
+      expect(buf.readUInt32LE(16), `${spec.id} fmt 长度`).toBe(16);
+      expect(buf.readUInt16LE(20), `${spec.id} 应为 PCM`).toBe(1);
+      expect(buf.readUInt16LE(22), `${spec.id} 声道数`).toBe(2);
+      expect(buf.readUInt32LE(24), `${spec.id} 采样率`).toBe(44100);
+      expect(buf.readUInt32LE(28), `${spec.id} 字节率`).toBe(44100 * 4);
+      expect(buf.readUInt16LE(32), `${spec.id} 块对齐`).toBe(4);
+      expect(buf.readUInt16LE(34), `${spec.id} 位深`).toBe(16);
+      expect(buf.toString('ascii', 36, 40), `${spec.id} data 块`).toBe('data');
+      const dataSize = buf.readUInt32LE(40);
+      expect(dataSize, `${spec.id} data 长度`).toBe(buf.length - 44);
+      expect(dataSize % 4, `${spec.id} 立体声帧对齐`).toBe(0);
+      const frames = dataSize / 4;
+      const duration = frames / 44100;
+      expect(duration, `${spec.id} 时长下限`).toBeGreaterThanOrEqual(spec.min - 1e-6);
+      expect(duration, `${spec.id} 时长上限`).toBeLessThanOrEqual(spec.max + 1e-6);
+      let peak = 0;
+      let clipped = 0;
+      let sumSq = 0;
+      let count = 0;
+      for (let i = 0; i < dataSize; i += 2) {
+        const value = buf.readInt16LE(44 + i);
+        const abs = Math.abs(value);
+        if (abs > peak) peak = abs;
+        if (abs >= 32767) clipped += 1;
+        sumSq += value * value;
+        count += 1;
+      }
+      expect(clipped, `${spec.id} 削波样本数`).toBe(0);
+      const peakDb = 20 * Math.log10(peak / 32768);
+      const rmsDb = 20 * Math.log10(Math.sqrt(sumSq / count) / 32768);
+      expect(peakDb, `${spec.id} 峰值应 ≤ −1.0 dBFS`).toBeLessThanOrEqual(-1.0 + 0.02);
+      expect(rmsDb, `${spec.id} RMS 应 ${spec.rms}±2 dBFS`).toBeGreaterThanOrEqual(spec.rms - 2.1);
+      expect(rmsDb, `${spec.id} RMS 应 ${spec.rms}±2 dBFS`).toBeLessThanOrEqual(spec.rms + 2.1);
+    }
+  });
+
+  it('formLicense 如实标注豆包 AI 原创、未混入程序化 190 条口径，且保留原 7 条入形签名', () => {
+    expect(formLicense.status).toContain('豆包 AI');
+    expect(formLicense.status).toContain('待人工听感验收');
+    expect(formLicense.source).toContain('豆包 AI 音频生成');
+    expect(formLicense.note).toContain('19 条');
+    expect(formLicense.note).toContain('sig-form-*');
+    expect(formLicense.note).toContain('190 条 combatSfx');
+    for (const id of LOCKED_COMBAT_SFX_IDS['form-signature']!) {
+      expect(combatSfx[id], `既有入形签名 ${id} 应保持`).toBeTruthy();
+      expect(formSfx[id], `${id} 不应被新表覆盖`).toBeUndefined();
+    }
+  });
+
+  it('启动校验拒绝缺失/非法的 formSfx 与 formLicense，原清单保持通过', () => {
+    type MutableManifest = {
+      formSfx?: Record<string, Record<string, unknown> | null> | null;
+      formLicense?: Record<string, unknown> | null;
+      [key: string]: unknown;
+    };
+    const cloneManifest = (): MutableManifest => JSON.parse(JSON.stringify(audioManifest)) as MutableManifest;
+    const cases: Array<{ label: string; mutate: (manifest: MutableManifest) => void; message: RegExp }> = [
+      { label: 'formSfx 缺失', mutate: (m) => { delete m.formSfx; }, message: /formSfx 缺失/ },
+      { label: 'formSfx 为 null', mutate: (m) => { m.formSfx = null; }, message: /formSfx 缺失/ },
+      { label: 'formSfx 数量不足', mutate: (m) => { delete m.formSfx!['form-revert']; }, message: /formSfx 应为 19 条/ },
+      { label: 'formSfx 条目为 null', mutate: (m) => { m.formSfx!['form-revert'] = null; }, message: /formSfx\.form-revert 非法/ },
+      { label: 'formSfx.name 为空白', mutate: (m) => { m.formSfx!['form-revert']!.name = ' '; }, message: /form-revert\.name 非法/ },
+      { label: 'formSfx.role 非法', mutate: (m) => { m.formSfx!['form-revert']!.role = 'spell'; }, message: /form-revert\.role 非法/ },
+      { label: 'formSfx.wav 越界', mutate: (m) => { m.formSfx!['form-revert']!.wav = '../x.wav'; }, message: /form-revert\.wav 非法/ },
+      { label: 'formLicense 缺失', mutate: (m) => { delete m.formLicense; }, message: /formLicense 缺失/ },
+      { label: 'formLicense.source 缺失', mutate: (m) => { const license = { ...(m.formLicense ?? {}) }; delete license.source; m.formLicense = license; }, message: /formLicense\.source 非法/ },
+    ];
+    for (const { label, mutate, message } of cases) {
+      const manifest = cloneManifest();
+      mutate(manifest);
+      expect(() => validateAudioManifest(manifest), label).toThrow(message);
+    }
+    expect(() => validateAudioManifest(cloneManifest())).not.toThrow();
+  });
+});
+
+// ---------------------------------------------------------------------------
 // AudioManager.playSfx 运行时链路（mock Phaser Loader，不依赖真实音频播放/听感）：
-// 解析顺序 = 既有 sfx Boss 独立文件 → combatSfx 独立 wav → sprite.frames；缺失/失败静默降级。
+// 解析顺序 = 既有 sfx Boss 独立文件 → combatSfx 独立 wav → formSfx 独立 wav → sprite.frames；
+// 缺失/失败静默降级。
 // ---------------------------------------------------------------------------
 
 type LoaderHandler = (...args: any[]) => void;
@@ -637,6 +799,19 @@ describe('AudioManager.playSfx 战斗音效链路（issue #1）', () => {
     await flushRuntime();
     expect(env.audioCalls, '已加载的 combatSfx 不应重复请求').toHaveLength(1);
     expect(env.playedKeys).toHaveLength(2);
+  });
+
+  it('formSfx 走独立 wav：form-sfx-* 缓存键与 combat-sfx-* 隔离，按 audio/forms 路径加载并播放', async () => {
+    const env = makeAudioScene();
+    audio.attach(env.scene as never);
+
+    audio.playSfx('atk-form-wukong-sparrow');
+    await flushRuntime();
+    expect(env.audioCalls).toEqual([{ key: 'form-sfx-atk-form-wukong-sparrow', urls: ['audio/forms/atk-form-wukong-sparrow.wav'] }]);
+    expect(env.playedKeys).toEqual(['form-sfx-atk-form-wukong-sparrow']);
+    const trace = audio.getSfxTrace().filter((entry) => entry.id === 'atk-form-wukong-sparrow');
+    expect(trace[trace.length - 1]?.source).toBe('form');
+    expect(trace[trace.length - 1]?.status).toBe('played');
   });
 
   it('缺失/加载失败的 combatSfx 静默降级：不播放、不抛错、只警告一次且不重复加载', async () => {

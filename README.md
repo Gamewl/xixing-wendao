@@ -1,8 +1,9 @@
 # 西行问道 · 八十一难横屏回合制 RPG
 
+> **V2.4.4（2027-01-03）· 变化形态美术与音效接入** ｜ 基于已合并 **PR #9（issue #5 P1：七维属性/属性公式/CP/81 关重标；新增紫金钵盂，四体系 61 条）** 的 V2.4.3 主线：接入豆包交付的 7 张形态立绘、7 张选择卡图标、7 张正式入形特效（替换占位），战斗内实现入形/收形换图与选择卡图标；新增 19 条形态专用音效（收形 1 / 形态普攻 7 / 形态招式 11，`formSfx` 独立登记，保留原 7 条入形签名与 190 条 `combatSfx`）。共 21 张 PNG + 19 条 WAV；外部 FX 257 张（82 张占位，7 张形态入形特效转正）；版本三处与测试台升至 **2.4.4**，存档 v4；本版本不改规则/数值/题库/存档。详见 [docs/32](docs/32_变化形态图片需求清单.md)、[docs/33](docs/33_变化形态音效补缺需求清单.md) 与 [PROGRESS.md](PROGRESS.md) D-20270103-01。
 > **V2.4.3（2027-01-02）· GitHub issue #5 进度同步 + 版本更新** ｜ 在 V2.4.2 功能基线上，仅将 issue #5 正文同步到当前主线进度，并将版本号升至 **2.4.3**。**无游戏功能、规则、配置或资源变更**；V2.4.2 的实现与门禁继续适用，复跑记录见 [PROGRESS.md](PROGRESS.md) D-20270102-03。
 > **V2.4.2 集成版（2027-01-02，功能基线）· 西游神通录 × 西游法宝录** ｜ Vite 7 + Phaser 3.90 + TypeScript strict ｜ **1280×720 横屏**（手机自动全屏 + 横屏锁定）｜ 服务端 **Node.js ≥ 24**
-> **范围**：在 V2.4.1 主线（18 宝物 / 固定题卷 / 图标与附加效果 / 手机适配 / 存档 v4）上整合原 PR #8 的技能系统（issue #4），并按独立审核记录修复后统一发布为 **2.4.2**。V2.4.2 时版本三处（`package.json`、`package-lock.json`、`config/project.config.json`）均为 `2.4.2`（当前已升至 `2.4.3`），存档 schema 仍为 v4。
+> **范围**：在 V2.4.1 主线（18 宝物 / 固定题卷 / 图标与附加效果 / 手机适配 / 存档 v4）上整合原 PR #8 的技能系统（issue #4），并按独立审核记录修复后统一发布为 **2.4.2**。V2.4.2 时版本三处（`package.json`、`package-lock.json`、`config/project.config.json`）均为 `2.4.2`（当前已升至 `2.4.4`，并行合并的 issue #5 P1 见 PROGRESS §0），存档 schema 仍为 v4。
 > **V2.4.2 内容**：20 个角色主动技（技能册按招式/变化/口诵/分身/装备护持分组，气耗/冷却/次数/目标/禁用原因可见）、七十二变 5 形态 + 三十六变 2 形态、毫毛分身、唐僧口诵三技、沙僧/白龙马新增技能与被动神通接线、38 妖类 80 条敌方技能（权重 AI/冷却/次数/血量/阶段）、13 个 Boss 阶段与伪装识破；四体系 **61 条**（技能 20 / 装备 14 / 宝物 18 / 神通 9；active 43 / passive 18）、`forms` 7 条、`combatSfx` **190 条**、外部特效图 **257 张** + 程序化专属 FX 9 + sigil 144。审核修复：无效技能不再消耗行动/回气，盲/减攻/持续伤害真实按配置生效，封禁仅封武器，范围技不再被单个闪避吞掉，群体捕获上限 2 且优先非核心，Boss 阶段每次受击只进下一阶段（致命留 1 血），火眼金睛自动识破伪装阶段，形态禁用常身主动神通，图标/测试/文档/资源同步校验补齐。**未测/缺口**：89 张敌方技能占位 FX（源图与运行图已同源，正式美术后补）、真机试玩未测；详见 [docs/31_技能系统设计与考据冻结.md](docs/31_技能系统设计与考据冻结.md)、[docs/14](docs/14_横屏回合制实现说明.md) 与 [PROGRESS.md](PROGRESS.md)。
 > **V2.4.1 定稿（2027-01-01）· 战斗图标 + 附加效果演出** ｜ Vite 7 + Phaser 3.90 + TypeScript strict ｜ **1280×720 横屏**（竖屏自动提示旋转）｜ 服务端 **Node.js ≥ 24**
 > **发布**：PR #6（`feat/issue-3-treasure-codex`，含 V2.4.0 `9b05648`/`173bb9b` + V2.4.1 `848dd57`）已合并（merge `0fb89c9`，2027-01-01 20:47）；issue #3 已关闭；`v2.4.1` tag 指向定稿提交（见 `git log`）；**8080 测试服务已部署 V2.4.1**。
@@ -34,7 +35,7 @@ npm run test:device    # 构建 + 启动真机测试服务器（8080，含测试
 - **开发时账号 API**：`npm run dev` 把 `/api` 代理到 `XIXING_API_ORIGIN`（默认 `http://127.0.0.1:8080`），需先启动带 API 的 8080 服务（`npm run serve` 或 `npm run serve:device`）；若 8080 仍是旧版仅静态服务（没有 `/api`），请停止后重启为新服务。
 - **数据目录**：账号/云存档/榜单默认存于服务器 SQLite `server-data/xixing.sqlite`（已 `.gitignore`；与浏览器存档 key `xixing_wendao_save_v1` 分开；备份建议停服后连同 `-wal`/`-shm` 一起复制）。真机服务与正式服务默认共用该库，不建议同时启动两个服务写同一个默认库；需要隔离时用 `--db` / `XIXING_DB_PATH`。
 - **账号维护**：`npm run account:admin -- list` / `reset-password <username>` / `delete <username> --yes`（无 HTTP 管理后台；详见 docs/17）。
-- **真机测试**：手机与电脑同 Wi-Fi，访问 `http://<电脑IP>:8080/`；测试台 `http://<电脑IP>:8080/test`（V2.4.3，功能基线 V2.4.2：**8 个横屏预设**（2 个 v4 + 6 个 v3 旧档迁移）+ **22 项**验收清单；技能真机清单 S1–S10 见 docs/15 §13；设计见 docs/24，验收见 docs/25 与 docs/26）。正式 `npm run serve` 不提供 `/test`。
+- **真机测试**：手机与电脑同 Wi-Fi，访问 `http://<电脑IP>:8080/`；测试台 `http://<电脑IP>:8080/test`（V2.4.4，功能基线 V2.4.2 + PR #9 issue #5 P1：**8 个横屏预设**（2 个 v4 + 6 个 v3 旧档迁移）+ **22 项**验收清单；形态与技能真机清单 S1–S11 见 docs/15 §13；设计见 docs/24，验收见 docs/25 与 docs/26）。正式 `npm run serve` 不提供 `/test`。
 
 ## 用户系统与西行榜（V2.1.0）
 
@@ -50,7 +51,7 @@ npm run test:device    # 构建 + 启动真机测试服务器（8080，含测试
 
 ## 打斗表现体系（V2.2.0 基线 / V2.3.0 定稿，issue #1；V2.4 扩展见下节）
 
-> **口径说明**：本节记录 V2.2.0 交付与 V2.3.0 定稿的历史基线（四体系 41 条、`combatSfx` 99 条、外部特效图 170 张）；**V2.4.2 当前口径为四体系 61 条（技能 20 + 装备 14 + 宝物 18 + 神通 9；active 43 / passive 18）、7 变化形态、80 敌方技能、`combatSfx` 190 条、外部图 257 + 程序化 153（144 sigil + 9 条专属 FX；其中 89 张外部图为占位图）**，详见 [docs/18 矩阵](docs/18_打斗表现矩阵.md) 与上节。下文「41 / 99」等计数按历史基线保留。
+> **口径说明**：本节记录 V2.2.0 交付与 V2.3.0 定稿的历史基线（四体系 41 条、`combatSfx` 99 条、外部特效图 170 张）；**V2.4.4 当前口径为四体系 61 条（技能 20 + 装备 14 + 宝物 18 + 神通 9；active 43 / passive 18）、7 变化形态（7 张形态立绘 + 7 张选择卡图标）、80 敌方技能、`combatSfx` 190 条 + `formSfx` 19 条、外部图 257 + 程序化 153（144 sigil + 9 条专属 FX；其中 82 张外部图为占位图，7 张形态入形特效已转正）**，详见 [docs/18 矩阵](docs/18_打斗表现矩阵.md) 与上节。下文「41 / 99」等计数按历史基线保留。
 
 - **动作体系**：我方 5 人（唐僧 / 孙悟空 / 白龙马 / 猪八戒 / 沙僧）各有独立的待机、普攻（连对 1 直击 → 2 横扫 → 3 旋转重击 → 4 高连击重击）、防御、施法、受击、格挡、闪避、胜利、倒地/被擒、复活动作与武器区分（锡杖 / 金箍棒 / 龙形冲阵 / 九齿钉钯 / 降妖宝杖）；敌方 11 个种族模板（人形妖王 / 兽形 / 龙与鼍 / 鸟形 / 树精 / 虫 / 蛇 / 亡魂 / 神佛 / 心魔 / 凡人）各有普攻变体、施法、受击、应对、闪避、消散；Boss 关有专属入场标题、特效、入场/咆哮音效与招牌技能。
 - **关卡敌方阵容**：81 关在 `config/enemies.json` 的 `levels.<难>.foes` 明列实际出场角色（首项为主敌 `foe`，`count = foes.length`）；**同一关内角色名与立绘均不重复**，Boss/主敌技能只挂主敌。多敌关卡使用本关/本回目其他角色（如 18 镇元大仙 + 清风 + 明月、33 虎力/鹿力/羊力、60 青狮/白象/大鹏），本关没有足够其他角色时只保留实际角色（如 20 白骨精、30 红孩儿为单敌）；35/66 难不再以我方唐僧为敌方（改为车迟国王/金鼻白毛老鼠精）。舆图简报显示实际阵容。
@@ -154,7 +155,7 @@ npm run test:device    # 构建 + 启动真机测试服务器（8080，含测试
 
 ## 音频（三轨）
 
-9 首 BGM + 38 帧音效精灵 + 16 条 Boss 专属音效（来源 AI 生成，**授权状态「待复核」，上线前需签核**）+ **战斗音效 `combatSfx` 共 190 条**（我方普攻 20 + 敌方普攻 11 + 我方签名 43 + 变化形态签名 7 + 敌方技能签名 80 + 通用分工音 25 + Boss 入场补充 4；`assets/audio/combat/*.wav`，由 `npm run generate:combat-sfx` 程序化确定性合成，无外部采样，`combatLicense` 标注原创；WAV 22050Hz 单声道 16-bit，190/190 SHA-256 唯一、无削波，重跑稳定）；`playSfx` 按既有 Boss 文件 → `combatSfx` → 精灵帧解析，缺失静默降级；BGM/SFX/VO 独立开关与音量持久化、手势解锁；VO 暂无素材（第 2 批语音）。
+9 首 BGM + 38 帧音效精灵 + 16 条 Boss 专属音效（来源 AI 生成，**授权状态「待复核」，上线前需签核**）+ **战斗音效 `combatSfx` 共 190 条**（我方普攻 20 + 敌方普攻 11 + 我方签名 43 + 变化形态签名 7 + 敌方技能签名 80 + 通用分工音 25 + Boss 入场补充 4；`assets/audio/combat/*.wav`，由 `npm run generate:combat-sfx` 程序化确定性合成，无外部采样，`combatLicense` 标注原创；WAV 22050Hz 单声道 16-bit，190/190 SHA-256 唯一、无削波，重跑稳定）；**变化形态专用音效 `formSfx` 19 条**（收形 `form-revert` 1 + 形态普攻 7 + 形态招式 11；`assets/audio/forms/*.wav`，44.1kHz 立体声 16-bit，豆包 AI 原创生成、待人工听感验收，`formLicense` 如实标注；与 190 条程序化 `combatSfx` 分表、不覆盖原 7 条 `sig-form-*` 入形签名）；`playSfx` 按既有 Boss 文件 → `combatSfx` → `formSfx` → 精灵帧解析，缺失静默降级；BGM/SFX/VO 独立开关与音量持久化、手势解锁；VO 暂无素材（第 2 批语音）。
 
 ## 存档（v4，同 key `xixing_wendao_save_v1`）
 
@@ -174,12 +175,12 @@ npm run test:device    # 构建 + 启动真机测试服务器（8080，含测试
 | --- | --- |
 | `npm run generate:questions` | 校验精编源题库并发布运行题库 |
 | `npm run typecheck` | TypeScript 严格检查 |
-| `npm test` | Vitest：**V2.4.2 实测 53 文件 / 829 项全部通过**（单测 44 文件 669 项 + API 9 文件 160 项；`Test Files 53 passed (53)` / `Tests 829 passed (829)`，Duration 3.41s；新增 `tests/unit/rpg/reviewRegression.test.ts` 9 项覆盖状态时序/比例 DoT/范围闪避/群体捕获/封禁/形态禁神通/火眼识破；日志 `.team/work/vitest-final-v242.log`）。V2.4.1 历史：45 文件 / 729 项（单测 36/569 + API 9/160；V2.4 41/673、基线 36/483） |
-| `npm run build` | 生产构建（prebuild 自动发布题库并执行 `npm run validate:treasure-art`）；**V2.4.2 实测成功：prebuild `validate:treasure-art` 18/18、`tsc --noEmit` 0 错误、90 modules / 2.84s**；dist：index JS 2,348.33 kB / gzip 637.47 kB、questions_expanded 1,797.31 kB / gzip 579.04 kB、CSS 24.37 kB；仅既有 chunk >2000kB 体积提示。V2.4.1 历史：88 modules / 2.92s、18/18、index 2,143.94 kB / gzip 594.15 kB |
-| `npm run test:e2e`（`npx playwright test`） | Playwright E2E：**V2.4.2 = 11 文件 / 74 条，74/74 通过，17.4 分钟**（自起 API 4195 + Web 4196 + 临时 SQLite；日志 `.team/work/e2e-final.log`；构成 = 原 64 条 + PR #8 `skill-system.spec.ts` 10 条 s1–s10；14 条旧口径断言按 V2.4.2 更新：悟空 `firstStrike` 首动、唐僧 4 技能 / 悟空 2 主动神通、第 1 难心魔带技能、度亡真言对非亡灵无伤、白骨精每次受击只进下一阶段、t3 五人行动顺序；V2.4.1 历史：10 文件 / 64 条，64/64，12.5 分钟 / 749.2s；V2.4.0：9 文件 / 55 条，11.1 分钟 / 667.9s） |
-| `npm run matrix:combat` | 从配置确定性生成《打斗表现矩阵》`docs/18_打斗表现矩阵.md`（`-- --check` 仅校验不写文件）；V2.4.2 口径 **60 条四体系**（active 43 / passive 17）/ **7 形态** / **80 敌方技能** / `combatSfx` **190** / 外部图 **257** + 程序化专属 FX **9** + sigil **144**，**779 行**；`--check` 通过、exit 0 |
+| `npm test` | Vitest：**V2.4.4 实测 54 文件 / 857 项全部通过**（单测 45 文件 697 项 + API 9 文件 160 项；含 PR #9 P1 的 `power.test.ts` 17 项与形态素材/19 条 `formSfx`/触发断言；日志 `.team/work/vitest-v244-final.log`；P1 合并前历史：V2.4.2 53/829、V2.4.1 45/729、V2.4 41/673） |
+| `npm run build` | 生产构建（prebuild 自动发布题库并执行 `npm run validate:treasure-art`）；**V2.4.4 实测：prebuild `validate:treasure-art` 18/18、`tsc --noEmit` 0 错误、91 modules / 2.79s**；仅既有 chunk >2000kB 体积提示；P1 合并前历史：V2.4.2 90 modules / 2.84s |
+| `npm run test:e2e`（`npx playwright test`） | Playwright E2E：**V2.4.4 = 11 文件 / 75 条，75/75 通过，16.8 分钟**（自起 API 4195 + Web 4196 + 临时 SQLite；日志 `.team/work/e2e-v244-merged.log`；基于合并 PR #9 的 V2.4.3 主线；`skill-system.spec.ts` 新增 s11 收形换图/音效与 s2/s3 形态断言）。P1 合并前历史：V2.4.3 74 条 / 16.7 分钟；V2.4.2 74 条 / 17.4 分钟；V2.4.1 64 条 / 12.5 分钟 |
+| `npm run matrix:combat` | 从配置确定性生成《打斗表现矩阵》`docs/18_打斗表现矩阵.md`（`-- --check` 仅校验不写文件）；V2.4.4 口径 **61 条四体系**（技能 20 / 装备 14 / 宝物 18 / 神通 9；active 43 / passive 18）/ **7 形态** / **80 敌方技能** / `combatSfx` **190** + `formSfx` **19** / 外部图 **257** + 程序化专属 FX **9** + sigil **144**，**864 行**；`--check` 通过 |
 | `npm run sync:art` | 一键同步角色/背景（`sync-character-art.mjs`）后串联特效图同步（`sync-fx-art.mjs`）；**保留 `asset_map.treasureAnimations`（18 条）**；V2.4.2 复跑 `sync-fx-art --check`：257 源/运行一致、144 sigil + 9 程序化专属 FX；历史全量 sync:art 实测 chars 131 / scenes 93 / level 81 / fx 170（V2.4.1）；角色/背景规范见 docs/16 |
-| `npm run sync:fx` | 仅同步 **257 张**特效图 → `assets/fx/`，回写 preset.asset 与 `asset_map.fx`；`node scripts/sync-fx-art.mjs --check` 只校验（V2.4.2：257 源/运行一致；144 sigil + 9 个程序化专属 FX 不设 asset；89 张占位图源图/运行图同源） |
+| `npm run sync:fx` | 仅同步 **257 张**特效图 → `assets/fx/`，回写 preset.asset 与 `asset_map.fx`；`node scripts/sync-fx-art.mjs --check` 只校验（V2.4.4 复跑：257 源/运行一致；144 sigil + 9 个程序化专属 FX 不设 asset；**7 张形态入形特效正式替换**，余 82 张占位图源图/运行图同源） |
 | `npm run validate:treasure-art` | 校验 18 件宝物序列帧（`assets/treasures/<id>_idle_10f.png`：1280×128、10 帧 × 128×128、RGBA、逐帧非空与帧间差异、安全边距 ≥6px、首尾无缝等）；**已接入 `prebuild`**；实测 18/18、validator 0 错误 / exit 0 |
 | `node scripts/generate-treasure-art.mjs` | 确定性重新生成 18 件宝物序列帧（程序化原创像素美术；详见 docs/23；与 validator 配套） |
 | `node scripts/build-action-frame-list.mjs` | 生成/校验 [docs/21 动作帧需求清单](docs/21_动作帧需求清单.md) 与机器清单（`--check` 只校验；需求清单，素材未交付） |
@@ -188,7 +189,7 @@ npm run test:device    # 构建 + 启动真机测试服务器（8080，含测试
 | `npm run serve:device` / `test:device` | 真机测试服务（8080，含 `/test`、二维码；复用账号/排行 API） |
 | `npm run account:admin -- <list\|reset-password\|delete>` | 账号维护 CLI（需 Node ≥ 24；详见 docs/17） |
 
-只读调试接口：`window.__XIXING__.getSnapshot()` 返回结构化快照（场景/按钮/舆图节点/战斗状态/四体系菜单/修行/图鉴/存档，V2.4 另含 `codex.tab / codex.treasures`、`combat.treasureLoadout / treasureStats / resultTreasure`、`question.header / panelRect / locked / layout / scrollable / feedback`；**V2.4.1 另含** `buttons['action-*'].icon`、`combat.actions[].icon`、`combat.menu.entries[].iconKind/iconGlyph/iconUsesArt/iconTone/rarity/effectChips`、`combat.question.headerIcon`、`combat.extraCue {visible,label,detail,icon,tone,kind,status,targetIds,shownAt,holdUntil,sequence}`、`combat.extraCuesShown`、`combat.party[]/enemies[].statusChips`、`lastPlan.beats` 的 `source:'extra'` / `extra` 载荷；**V2.4.2 另含** `combat.menu.entries[].reason/group`、`combat.targetPick{entryId,formId,legalTargetIds}`、`combat.formPick{skillId,formIds}`、`combat.unitBadges`、`combat.enemySkillWarn`、`combat.bossPhaseName`、`combat.environment`、`combat.forms/clones`（经 unit status/徽标呈现）；以及 `account`/`ranking` 的账号与榜单状态），供自动化验收；战斗可经 `?scene=combat&nan=N&diff=难度` 直达。真机测试台只读 API：`window.__XIXING_DEVICE_PORTAL__`（`version / presetIds / presetLabels / buildPreset / summarizeSave / treasureCatalog / readAudioSettings` 等；V2.4.3 起 `version = '2.4.3'`，预设 8 / 清单 22 不变）。
+只读调试接口：`window.__XIXING__.getSnapshot()` 返回结构化快照（场景/按钮/舆图节点/战斗状态/四体系菜单/修行/图鉴/存档，V2.4 另含 `codex.tab / codex.treasures`、`combat.treasureLoadout / treasureStats / resultTreasure`、`question.header / panelRect / locked / layout / scrollable / feedback`；**V2.4.1 另含** `buttons['action-*'].icon`、`combat.actions[].icon`、`combat.menu.entries[].iconKind/iconGlyph/iconUsesArt/iconTone/rarity/effectChips`、`combat.question.headerIcon`、`combat.extraCue {visible,label,detail,icon,tone,kind,status,targetIds,shownAt,holdUntil,sequence}`、`combat.extraCuesShown`、`combat.party[]/enemies[].statusChips`、`lastPlan.beats` 的 `source:'extra'` / `extra` 载荷；**V2.4.2 另含** `combat.menu.entries[].reason/group`、`combat.targetPick{entryId,formId,legalTargetIds}`、`combat.formPick{skillId,formIds}`、`combat.unitBadges`、`combat.enemySkillWarn`、`combat.bossPhaseName`、`combat.environment`、`combat.forms/clones`（经 unit status/徽标呈现）；以及 `account`/`ranking` 的账号与榜单状态），供自动化验收；**V2.4.4 另含** `combat.formArt { spritesLoaded, iconsLoaded, pickIconsShown }`、`combat.party[].portraitFormId`、`lastPlan.beats[].formChange`；战斗可经 `?scene=combat&nan=N&diff=难度` 直达。真机测试台只读 API：`window.__XIXING_DEVICE_PORTAL__`（`version / presetIds / presetLabels / buildPreset / summarizeSave / treasureCatalog / readAudioSettings` 等；V2.4.3 起 `version = '2.4.3'`，预设 8 / 清单 22 不变）。
 
 ## 文档
 
@@ -197,17 +198,19 @@ npm run test:device    # 构建 + 启动真机测试服务器（8080，含测试
 - [docs/14_横屏回合制实现说明.md](docs/14_横屏回合制实现说明.md)：v0.3.0 实现架构、红线、题库哈希留档、验证现状；第十节 V2.1、第十一节 V2.2、**第十二节 V2.4 实现摘要**（宝物域/掉落/存档 v4/服务端合并/战斗接入/图鉴/题卷/表现/测试）、**第十三节 V2.4.1 实现摘要**（图标体系/附加效果 cue/提示卡/独立附加火伤/状态徽章/调试字段/降级）、**第十四节 V2.4.2 实现摘要**（技能系统并入/审核修复/资源与文档/验证）。
 - [docs/15_横屏回合制真机测试指南.md](docs/15_横屏回合制真机测试指南.md)：测试台 8 预设（2 个 v4 + 6 个 v3 旧档迁移，V2.4.1 数量不变）、**22 项**验收清单（19–22 宝物图鉴/宝物栏/战斗掉落/固定题卷，V2.4.1 补图标与附加效果观察点；15–18 账号/排行）、**§13 技能系统 S1–S10 真机清单（V2.4.2，全部未测）**、存档 v4 速览与迁移、音频真机专项、真机全链路记录表、未测项如实标注。
 - [docs/17_用户与排名系统说明.md](docs/17_用户与排名系统说明.md)：V2.1.0 账号/云存档/西行榜的启动、合并规则、榜单口径、数据库、API、安全与运维。
-- [docs/18_打斗表现体系设计.md](docs/18_打斗表现体系设计.md)：V2.2.0 打斗表现架构、配置 schema、时间轴/命中帧、安全区/镜头、降级与素材回退、验证与未测项；顶部含 **V2.4.2 当前口径**（四体系 60 条 / 7 形态 / 80 敌技 / `combatSfx` 190 / 外部图 257 + 程序化 9 + sigil 144）。
-- [docs/18_打斗表现矩阵.md](docs/18_打斗表现矩阵.md)：5 人 × 13 动作、81 难 × 敌人、12 Boss、**60 条四体系**、**7 形态**、**80 敌方技能**、29 种反应、8 主题、**190 条音效**的逐条矩阵（脚本生成，779 行；旧 50 条 / 108 音效为 V2.4.1 历史口径）。
+- [docs/18_打斗表现体系设计.md](docs/18_打斗表现体系设计.md)：V2.2.0 打斗表现架构、配置 schema、时间轴/命中帧、安全区/镜头、降级与素材回退、验证与未测项；顶部含 **V2.4.4 当前口径**（四体系 61 条 / 7 形态 / 80 敌技 / `combatSfx` 190 + `formSfx` 19 / 外部图 257（82 占位）+ 程序化 9 + sigil 144；矩阵 864 行）。
+- [docs/18_打斗表现矩阵.md](docs/18_打斗表现矩阵.md)：5 人 × 13 动作、81 难 × 敌人、12 Boss、**61 条四体系**（含 P1 装备 14 / passive 18）、**7 形态**、**80 敌方技能**、29 种反应、8 主题、**190 条 combatSfx + 19 条 formSfx**的逐条矩阵（脚本生成，864 行；旧 50 条 / 108 音效为 V2.4.1 历史口径）。
 - [docs/22_宝物考据台账.md](docs/22_宝物考据台账.md)：18 件宝物逐条原文、底本（人民文学出版社 1980 年第 2 版电子全文，参校明·李卓吾本与维基文库）、版本异文、归属裁定（照妖镜转 legacy、随心铁杆兵补位、人种袋/金铙、芭蕉扇双扇辨析）、属性预算与掉落概率/白名单。
 - [docs/23_宝物美术任务书.md](docs/23_宝物美术任务书.md)：18 件宝物序列帧的外观依据、帧动作、配色与避免误画；生成器 `scripts/generate-treasure-art.mjs`、校验 `scripts/validate-treasure-art.mjs`、预览联系表 `docs/treasure-art/`。
 - [docs/24_宝物系统与题卷设计说明.md](docs/24_宝物系统与题卷设计说明.md)：V2.4 宝物目录/掉落/存档 v4 与云合并/战斗接入/图鉴/固定题卷/表现与音效扩展/素材校验/测试与未测项；开头有 **V2.4.1 增补**（图标/附加效果提示/状态徽章）指向 docs/26，旧 V2.4.0 设计记录保留。
 - [docs/25_V2.4宝物与题卷验收报告.md](docs/25_V2.4宝物与题卷验收报告.md)：**V2.4.0 验收记录（历史）**：typecheck 0；Vitest 41 文件/673 项；build 成功；E2E 55/55 通过（11.1 分钟 / 667.9s，最终冻结树；9 文件）；矩阵/音效/素材/sync、真实缺陷 B1（长题干/长选项渲染行距溢出，已修复并复验）、截图 33 张（`docs/treasure-codex/` 19 + `docs/combat-quiz/` 14）、逐项验收、未测项与口径说明；顶部一行指向 docs/26。
 - [docs/26_V2.4.1_战斗图标与附加效果优化说明.md](docs/26_V2.4.1_战斗图标与附加效果优化说明.md)：V2.4.1 主说明——背景（用户试玩反馈与问题定位）、图标体系设计、附加效果提示卡/主与附加状态飘字/阴阳二气瓶独立火伤/持久状态徽章、**飘字避让（QA 验收 Major 修复）与验收发现记录**、实现与数据流、调试字段、与既有体系关系、验证与截图（E2E **64/64、12.5 分钟 / 749.2s**；截图 **22 张**；QA 日志已回填）、未测项与限制、文件索引；截图归档 `docs/combat-icons/`（QA 生成，22 张，完整清单见 §5.3）。
 - [docs/31_技能系统设计与考据冻结.md](docs/31_技能系统设计与考据冻结.md)：V2.4.2 技能系统（原 docs/22，编号让位宝物台账）——20 主动技、7 形态、80 敌技、13 Boss 阶段、状态原语、目标/形态/冷却时序、被动接线与考据分级；文首记录 V2.4.2 收口缺口。
+- [docs/32_变化形态图片需求清单.md](docs/32_变化形态图片需求清单.md)：7 张形态立绘 + 7 张选择卡图标 + 7 张入形特效的交付规格、逐张要求与工程接入前提；V2.4.4 已按清单接入战斗换图与选择卡图标（末节记录工程结果与未测项）。
+- [docs/33_变化形态音效补缺需求清单.md](docs/33_变化形态音效补缺需求清单.md)：19 条形态专用音效（收形 1 / 形态普攻 7 / 形态招式 11）的逐条设计、听感与工程接入口径；V2.4.4 已注册 `formSfx` 并接入触发，保留原 7 条入形签名（末节记录工程结果与听感待验收）。
 - [docs/29_PR审核与合并规范.md](docs/29_PR审核与合并规范.md) 与 [docs/30_项目全景与基线审计.md](docs/30_项目全景与基线审计.md)：2027-01-02 审核规范与 2.4.1 基线审计（作为本次整合的规范依据留档；docs/30 顶部有 V2.4.2 落地注记）。
 - [docs/19_打斗表现体系验收报告.md](docs/19_打斗表现体系验收报告.md)：issue #1 / PR #2 验收记录、修复项、通过/未闭合项、合并与 V2.3.0 发布说明。
-- [docs/20_打斗特效图需求清单.md](docs/20_打斗特效图需求清单.md)：外部特效图需求与交付记录（原 170 张静态关键帧 PNG，P0 51 / P1 27 / P2 60 / P3 32；V2.3 时 53 个 `sigil` 由程序绘制，5 个符环只出无字底图）；**V2.4.2 增补 §8.7**：新增 89 张敌技/技能/形态/被动占位图（总 257 张，源图/运行图同源），另 144 sigil + 9 程序化专属 FX；`sync-fx-art --check` 通过。配套 [机器清单](docs/20_打斗特效图清单.json)。
+- [docs/20_打斗特效图需求清单.md](docs/20_打斗特效图需求清单.md)：外部特效图需求与交付记录（原 170 张静态关键帧 PNG，P0 51 / P1 27 / P2 60 / P3 32；V2.3 时 53 个 `sigil` 由程序绘制，5 个符环只出无字底图）；**V2.4.2 增补 §8.7**：新增 89 张敌技/技能/形态/被动占位图（总 257 张，源图/运行图同源），另 144 sigil + 9 程序化专属 FX；**V2.4.4 增补 §8.8**：7 张形态入形特效正式替换，余 82 张占位；`sync-fx-art --check` 通过。配套 [机器清单](docs/20_打斗特效图清单.json)。
 - [docs/21_动作帧需求清单.md](docs/21_动作帧需求清单.md)：独立动作帧/序列帧需求（139 套动作 + 16 套待机，建议约 825 帧；5 人/11 种族/通用反应动作清单、规格、接入与验收；配套 [机器清单](docs/21_动作帧清单.json)）。状态：**需求已定稿，素材尚未交付**；当前动作仍为立绘关键帧 tween。
 - 历史（已作废·仅作历史）：docs/06–10 与 `legacy/v0.2.0-qa/`（v0.1/v0.2 问答版）。
 
@@ -217,13 +220,14 @@ npm run test:device    # 构建 + 启动真机测试服务器（8080，含测试
 - **传输安全边界**：普通 HTTP 下密码/会话无链路加密，仅适用于可信局域网；公网或不可信网络**必须**经 HTTPS 反向代理并设置 `XIXING_COOKIE_SECURE=1`。应用不终止 TLS，HTTPS/反代部署签核尚未完成。无邮箱/手机/自助找回密码；遗忘密码由管理员用 `npm run account:admin -- reset-password <username>` 重置（一次性临时密码并注销全部会话）；账号注销/CLI 删除不可恢复；限流为单进程内存。
 - **反作弊边界**：榜单成绩来源于客户端上报的战斗结果；服务器只保证存档结构/范围、派生重算、合并规则与账号认证，**不能证明战斗过程未被篡改**，不适用于有奖赛事。
 - V2.0 起四体系与 Boss 机制全部启用；候选审核机制保留，后续新增条目仍须先过出处审核（`audit=approved` 才生效）。
-- 既有 AI 音频授权状态「待复核」，上线前需签核；`combatSfx` 共 **190 条**为脚本程序化原创合成（无外部采样），已登记 `combatLicense`；**实际听感（BGM 切换/连击手感/循环/首次手势出声/190 条战斗音效的辨识度）需真机验证**。
+- 既有 AI 音频授权状态「待复核」，上线前需签核；`combatSfx` 共 **190 条**为脚本程序化原创合成（无外部采样），已登记 `combatLicense`；**实际听感（BGM 切换/连击手感/循环/首次手势出声/190 条程序化战斗音效与新 19 条 `formSfx` 的辨识度）需真机/人工试听验证**。
 - 音频三轨开关在游戏内已提供（主菜单右下「音」面板）；语音 VO 暂无素材（开关保留、播放为空实现）。
-- 打斗动作采用**立绘 + `config/anims.json` 关键帧 tween** 的占位实现（60 个我方独立 motion + 77 个敌方模板 motion + 2 个共享反应短动作）；**独立角色动作帧素材尚未交付**（需求见 docs/21，后续可经配置扩展并保留 tween 回退）。特效为 **257 张外部静态特效图**（`assets/fx/`，含 V2.4.2 的 89 张占位图，源图/运行图同源；按演出按需加载）+ **153 个程序化特效**（144 个 sigil 汉字符印 + 9 条新宝物专属 FX；旧 9 件宝物仍用外部 PNG）；缺图/失败/低端机/减弱动效/快速战斗仍走程序化与降级回退（见 docs/18、docs/20 §8）。5 个无字底图由程序叠字。
+- 打斗动作采用**立绘 + `config/anims.json` 关键帧 tween** 的占位实现（60 个我方独立 motion + 77 个敌方模板 motion + 2 个共享反应短动作）；**独立角色动作帧素材尚未交付**（需求见 docs/21，后续可经配置扩展并保留 tween 回退）。特效为 **257 张外部静态特效图**（`assets/fx/`，含 82 张占位图，V2.4.4 已替换 7 张形态入形特效为正式图，源图/运行图同源；按演出按需加载）+ **153 个程序化特效**（144 个 sigil 汉字符印 + 9 条新宝物专属 FX；旧 9 件宝物仍用外部 PNG）；缺图/失败/低端机/减弱动效/快速战斗仍走程序化与降级回退（见 docs/18、docs/20 §8）。5 个无字底图由程序叠字。
 - **V2.2 真机未测**：横屏 1280×720 真机上的动作/特效观感与帧率、99 条新音效实际听感与命中帧对齐、真机低端机自动降级、触屏下「减弱动效」开关与 Boss 入场演出；自动化仅覆盖桌面 Chromium（含低端机/减弱/无素材模拟）。
 - **V2.3.0 定稿保留项**：独立动作帧未交付（外部特效图已于 2027-01-01 接入，见 [docs/20 §8](docs/20_打斗特效图需求清单.md)；动作帧需求见 [docs/21](docs/21_动作帧需求清单.md)）；规则数值缺口（火眼金睛识破/九齿钉钯破防/降妖宝杖对妖增伤/觔斗云先手/紧箍儿数值联动/定风丹服用语义）需规则/产品立项——**issue #5 P1 已使九齿钉钯破防（ignoreDefPct 15%）、降妖宝杖对妖增伤（dmgVsDemonPct 15%）、锁子黄金甲/凤翅紫金冠/藕丝步云履属性真实生效**，剩余缺口为火眼金睛识破/觔斗云先手/紧箍儿数值联动/定风丹服用语义；敌方 `all-enemies/hits` 仅 `combat_presentation.enemySkills` 表现配置预留（`enemies.json` 无结构化字段），引擎仍单体单段；命中帧为 A2 投影而非规则状态级同帧；真机听感/观感/真实低端机未测。详见 [docs/19 §5/§8](docs/19_打斗表现体系验收报告.md)。这些不计为已实现。
 - **V2.4 真机未测**：横屏 1280×720 真机上的**宝物全链路触控**（掉落 → 图鉴详情 → 携带/卸下 → 战斗使用 → 重开读档 → 账号同步）；18 件序列帧真机观感 / 帧率 / 长时间翻页内存；9 条新宝物签名音与 108 条战斗音效人工听感；固定题卷长文滚动 / 触屏点选 / 答对答错印章观感 / 740×360 小横屏可读性；真实低端机自动降级与长时稳定性；移动端浏览器兼容（iOS Safari / Android Chrome / 微信内置）；弱网 / 离线 / 多端并发云合并；外部美术 / 题卷视觉 / 音效的主观审美与版权签核；无障碍 / 可读性专项；Q2291（76 字）与第 62 难地狱的 E2E 直抽（由单测 / lead 预览覆盖）；云合并 / 旧客户端 PUT 的 E2E 直测（由 API/单测覆盖）。自动化仅覆盖桌面 Chromium，详见 [docs/25 §8](docs/25_V2.4宝物与题卷验收报告.md) 与 docs/15 清单 19–22 / 全链路记录表。
 - **V2.4.1 真机未测（全部「未测」）**：真机上行动栏/系统菜单/题卷头/招式名/状态飘字图标是否清晰、稀有度框与置灰是否可辨；主效果状态飘字（定身 2 回合 / 护盾 1 回合 / 攻击提升 1 回合 / 攻击下降 2 回合 / 护法 2 回合 / 反击 2 回合 / 闪避 1 回合 / 封印 N 回合）与附加飘字是否可读、是否叠字；**飘字避让仅桌面 1280×720 验证（E2E 覆盖 3/4 人队；5 人队仅 lead dev 5190 冒烟）**，真机多目标/多状态（全队护盾、群体定身、同目标双状态）、740×360 小横屏与低端机避让、极端拥挤回退观感未测；`headerIcon` tone 仅截图目检、无 E2E 断言；「附加效果」提示卡字号（13/19/14px）与 1.75s 停留是否够读、多条错层是否遮挡立绘/血条/名字牌；状态徽章（20px 高、单字+回合数）是否易读、与单位收拢是否错位；真机触控（行动按钮/菜单加宽 680 后 740×360 小横屏与滚动、题卷头 28px 图标）；真机字体环境（KaiTi/STKaiti 缺失或替换时印章字/宽度/基线回退，宝物无素材时回退「火/蟠/阴」印章字）；真实低端机性能/帧率/内存（菜单图标重建、提示卡 tween、状态徽章更新、宝物首帧预加载）；其它分辨率/移动端浏览器；减弱动效/快速战斗/无素材的真机表现；可滚动题卷 + 头部图标组合；音频听感（本轮未改音频）。详见 [docs/26 §6](docs/26_V2.4.1_战斗图标与附加效果优化说明.md) 与 docs/15 清单 19–22 / 全链路观察点。
 - **V2.4.2 真机未测/缺口（如实）**：docs/15 §13 的 S1–S10 全部「未测」（技能册/形态/目标面板在手机横屏的触控与可读性、敌技预警与 Boss 阶段观感、分身追加/击散、状态徽章等）；89 张敌技/形态/技能/被动 FX 为占位图（正式美术未交付；源图/运行图已同源，`sync-fx-art --check` 通过）；部分 Boss 专属机制（黄风阶段频率/范围、六耳假身、牛魔王斗法复制、黄眉假佛宝相、完整识破题流程等）以通用阶段/数值/识破近似，尚未逐项定制；真机触控/听感/低端机性能/移动浏览器兼容仍未测。
+- **V2.4.4 未测/缺口（如实）**：7 张形态立绘、7 张选择卡图标与 7 张入形特效仅在桌面 Chromium 1280×720 截图/自动化验证，真机观感、小横屏可读性与缺图回退实机未测；19 条 `formSfx` 仅完成文件级规格与事件触发自动化，**人工听感验收仍未进行**；82 张占位 FX 仍待正式美术；原 7 条入形签名 `sig-form-*` 按交付边界保持不变（是否升级另批）。
 - **真机未测**：竖屏旋转提示真机表现、不同机型/浏览器兼容、触控拖拽舆图手感；**V2.1 新增账号弹层软键盘/输入法/密码显示切换、两台真实设备同账号续玩/合并、真机触屏西行榜/9×9 选关盘与小字可读性、HTTPS 部署签核**（清单 15–18，见 docs/15 与 docs/17 §10.3）。
 - 自动化通过 ≠ 真机通过；E2E 全走调试快照/浏览器脚本，不替代真人试玩；账号 u2 只用两个浏览器 context 模拟跨设备。

@@ -118,6 +118,12 @@ export type PopupTone =
   | 'miss'
   | 'info';
 
+/** 形态立绘切换（仅表现层）：formId=null 表示恢复常身立绘。 */
+export interface PlannedFormChange {
+  unitId: string;
+  formId: string | null;
+}
+
 export interface PlannedBeat {
   /** 相对动作开始的毫秒偏移 */
   at: number;
@@ -147,6 +153,8 @@ export interface PlannedBeat {
   /** 被动 trigger 演出的条目与触发模式（仅 source=passive 的 beat） */
   passiveEntryId?: string;
   passiveMode?: 'event' | 'static';
+  /** 变化形态立绘切换（挂在 form-enter / form-exit 的 label beat 上，供场景同步换图） */
+  formChange?: PlannedFormChange;
   /** 覆盖素材镜像策略（被动特效始终按我方基准朝右，不随敌方演出翻转） */
   mirrorAssetX?: boolean;
   /**
@@ -851,9 +859,22 @@ function addSync(builder: Builder, at: number): void {
   pushBeat(builder, { at: Math.max(0, Math.round(at)), channel: 'sync' });
 }
 
-function addLabel(builder: Builder, at: number, actorId: string | undefined, text: string): void {
+function addLabel(
+  builder: Builder,
+  at: number,
+  actorId: string | undefined,
+  text: string,
+  formChange?: PlannedFormChange,
+): void {
   if (!text) return;
-  pushBeat(builder, { at: Math.max(0, Math.round(at)), channel: 'label', actorId, text, tone: 'info' });
+  pushBeat(builder, {
+    at: Math.max(0, Math.round(at)),
+    channel: 'label',
+    actorId,
+    text,
+    tone: 'info',
+    ...(formChange ? { formChange } : {}),
+  });
 }
 
 /**
@@ -1244,7 +1265,7 @@ function buildBlueprint(
           windupFx: formEntry.windup?.fx ?? null,
           burstFx: formEntry.burst.fx,
           burstFx2: formEntry.burst.fx2,
-          burstSfx: formEntry.burst.sfx,
+          burstSfx: formEntry.formBasicSfx ?? formEntry.burst.sfx,
           burstCamera: formEntry.burst.camera ?? (isCrit ? 'crit' : 'hit'),
           burstIntensity: formEntry.burst.intensity ?? tier.intensity,
           tier,
@@ -1299,12 +1320,19 @@ function buildBlueprint(
       };
     }
     // 四体系主动条目（形态招式 formskill:<formId>:<i> 映射到该形态的 forms 条目表现）
-    const formSkillFormId = input.entryId ? /^formskill:([^:]+):(\d+)$/.exec(input.entryId)?.[1] : undefined;
+    const formSkillMatch = input.entryId ? /^formskill:([^:]+):(\d+)$/.exec(input.entryId) : null;
+    const formSkillFormId = formSkillMatch?.[1];
+    const formSkillIndex = formSkillMatch ? Number(formSkillMatch[2]) : null;
+    const formSkillEntry = formSkillFormId ? presentation.forms?.[`form-${formSkillFormId}`] : undefined;
     const entry = input.entryId
-      ? presentation.entries[input.entryId] ?? (formSkillFormId ? presentation.forms?.[`form-${formSkillFormId}`] : undefined)
+      ? presentation.entries[input.entryId] ?? formSkillEntry
       : undefined;
     if (entry && entry.active && entry.burst) {
       const cast = view?.cast;
+      const formSkillSfx =
+        formSkillEntry && formSkillIndex !== null
+          ? formSkillEntry.formSkillSfx?.[formSkillIndex] ?? formSkillEntry.burst?.sfx
+          : undefined;
       return {
         action: actionKind,
         entry,
@@ -1314,7 +1342,7 @@ function buildBlueprint(
         windupFx: entry.windup?.fx ?? cast?.fx ?? null,
         burstFx: entry.burst.fx,
         burstFx2: entry.burst.fx2,
-        burstSfx: entry.burst.sfx,
+        burstSfx: formSkillSfx ?? entry.burst.sfx,
         burstCamera: entry.burst.camera ?? 'crit',
         burstIntensity: entry.burst.intensity ?? 1.2,
         tier: null,
@@ -2025,15 +2053,26 @@ export function planPerformance(
       } else if (ev.infoKind === 'form-enter' && ev.actorId) {
         // 入形：形态专属 fx/签名音（combat_presentation.forms）+ 形态名横幅
         const formEntry = ev.entryId ? presentation.forms?.[ev.entryId] : undefined;
-        addLabel(builder, hitFrame + 30, ev.actorId, ev.text ?? formEntry?.name ?? '变化');
+        const enterFormId = ev.entryId?.startsWith('form-') ? ev.entryId.slice(5) : null;
+        addLabel(
+          builder,
+          hitFrame + 30,
+          ev.actorId,
+          ev.text ?? formEntry?.name ?? '变化',
+          enterFormId ? { unitId: ev.actorId, formId: enterFormId } : undefined,
+        );
         addFx(builder, hitFrame + 30, formEntry?.burst?.fx, { targetId: ev.actorId, source: 'info', intensity: formEntry?.burst?.intensity ?? 1.1 });
         addFx(builder, hitFrame + 60, formEntry?.burst?.fx2, { targetId: ev.actorId, source: 'info' });
         addSfx(builder, hitFrame + 30, formEntry?.burst?.sfx, { targetId: ev.actorId, source: 'info' });
         builder.lastImpactAt = Math.max(builder.lastImpactAt, hitFrame + 120);
       } else if (ev.infoKind === 'form-exit' && ev.actorId) {
-        // 收法/形态到期：轻量提示（形态 fx 已在入形时展示）
-        addLabel(builder, hitFrame + 30, ev.actorId, ev.text ?? '现出本相');
+        // 收法/形态到期/替换/阵亡/被擒：轻量提示 + 恢复常身立绘；仅主动收法/自然到期播复原音
+        const formEntry = ev.entryId ? presentation.forms?.[ev.entryId] : undefined;
+        addLabel(builder, hitFrame + 30, ev.actorId, ev.text ?? '现出本相', { unitId: ev.actorId, formId: null });
         addPopup(builder, hitFrame + 30, ev.actorId, ev.text ?? '现出本相', 'info', { actorId: ev.actorId, source: 'info' });
+        if ((ev.formExitReason === 'dismiss' || ev.formExitReason === 'expire') && formEntry?.formRevertSfx) {
+          addSfx(builder, hitFrame + 30, formEntry.formRevertSfx, { targetId: ev.actorId, source: 'info' });
+        }
       } else if (ev.infoKind === 'clone' && (ev.actorId ?? ev.targetId)) {
         // 毫毛分身出现/击散/消散：复用残影特效的轻量辨识（不新增配置条目）
         const anchor = (ev.actorId ?? ev.targetId)!;
@@ -2299,11 +2338,26 @@ export function planPhaseEvents(
       // 只给横幅与信息浮字，不生成受击反应；普通回合提示（无 infoKind）仍不产出计划。
       const anchor = (ev.actorId ?? ev.targetId)!;
       const at = 60 + idx * 120;
+      const formEntry = ev.entryId ? presentation.forms?.[ev.entryId] : undefined;
+      const enterFormId = ev.infoKind === 'form-enter' && ev.entryId?.startsWith('form-') ? ev.entryId.slice(5) : null;
       if (ev.infoKind === 'form-enter' || ev.infoKind === 'form-exit' || ev.infoKind === 'phase') {
-        addLabel(builder, at, anchor, ev.infoKind === 'phase' && ev.skillName ? `「${ev.skillName}」` : ev.text);
+        addLabel(
+          builder,
+          at,
+          anchor,
+          ev.infoKind === 'phase' && ev.skillName ? `「${ev.skillName}」` : ev.text,
+          ev.infoKind === 'form-enter' && enterFormId
+            ? { unitId: anchor, formId: enterFormId }
+            : ev.infoKind === 'form-exit'
+              ? { unitId: anchor, formId: null }
+              : undefined,
+        );
       }
       if (ev.infoKind === 'form-enter' || ev.infoKind === 'clone') {
         addFx(builder, at, 'fx-dodge-afterimage', { targetId: anchor, source: 'info', intensity: 0.8 });
+      }
+      if (ev.infoKind === 'form-exit' && (ev.formExitReason === 'dismiss' || ev.formExitReason === 'expire') && formEntry?.formRevertSfx) {
+        addSfx(builder, at, formEntry.formRevertSfx, { targetId: anchor, source: 'info' });
       }
       addPopup(builder, at, anchor, ev.text, 'info', { actorId: ev.actorId, source: 'info' });
       idx += 1;
@@ -2874,6 +2928,26 @@ export function validateCombatPresentation(
   const entries = raw.entries ?? {};
   const enemySkills = raw.enemySkills ?? {};
   const bosses = raw.bosses ?? {};
+  const formEntries = raw.forms ?? {};
+
+  // 变化形态专用音效（formBasicSfx / formSkillSfx / formRevertSfx）：引用必须已注册，缺项由 animator 回退。
+  for (const [id, entry] of Object.entries(formEntries)) {
+    if (!isObj(entry)) fail(`combat_presentation.forms.${id} 非法`);
+    for (const field of ['formBasicSfx', 'formRevertSfx'] as const) {
+      const value = entry[field];
+      if (value !== undefined && (typeof value !== 'string' || (knownSfx && !knownSfx.has(value)))) {
+        fail(`combat_presentation.forms.${id}.${field} 未注册：${String(value)}`);
+      }
+    }
+    if (entry.formSkillSfx !== undefined) {
+      if (!Array.isArray(entry.formSkillSfx)) fail(`combat_presentation.forms.${id}.formSkillSfx 应为数组`);
+      for (const [index, value] of entry.formSkillSfx.entries()) {
+        if (typeof value !== 'string' || (knownSfx && !knownSfx.has(value))) {
+          fail(`combat_presentation.forms.${id}.formSkillSfx[${index}] 未注册：${String(value)}`);
+        }
+      }
+    }
+  }
 
   // 条目覆盖（active/passive）
   for (const [id, group] of Object.entries(expectations.activeEntries)) {

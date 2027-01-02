@@ -434,6 +434,12 @@ export interface EntryPresentationDef {
   burst?: BurstDef;
   recover?: PhaseDef;
   trigger?: EntryTriggerDef;
+  /** 变化形态（form-*）：形态普攻专用音；缺省回退入形签名 burst.sfx。 */
+  formBasicSfx?: string;
+  /** 变化形态（form-*）：各形态招式按 formSkills 顺序对应的专用音；缺项回退入形签名。 */
+  formSkillSfx?: string[];
+  /** 变化形态（form-*）：主动收法/自然到期的复原音；KO/被擒/替换形态不播。 */
+  formRevertSfx?: string;
   note?: string;
 }
 

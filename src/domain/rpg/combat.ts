@@ -212,6 +212,8 @@ export interface CombatEvent {
   revive?: boolean;
   deathSave?: boolean;
   infoKind?: 'dodge' | 'guard-intercept' | 'immune' | 'skill-cast' | 'reveal' | 'other' | 'form-enter' | 'form-exit' | 'clone' | 'phase' | 'resist' | 'capture';
+  /** 形态解除原因（仅表现层元数据）：仅 dismiss/expire 播 form-revert；替换/阵亡/被擒/其他不播。 */
+  formExitReason?: 'replace' | 'ko' | 'capture' | 'dismiss' | 'expire' | 'other';
   /**
    * 被动触发归因（仅表现层使用，不参与规则/数值/事件数量的计算）：
    * 只在对应被动确实生效的事件上出现；没有归因时保持 undefined。
@@ -911,7 +913,7 @@ function handleKo(state: CombatState, unit: UnitStats): void {
       push(state, { type: 'info', targetId: other.id, infoKind: 'capture', text: `${other.name} 挣脱擒获` });
     }
   }
-  exitForm(state, unit);
+  exitForm(state, unit, 'ko');
   clearClones(state, unit);
 }
 
@@ -926,7 +928,7 @@ function clearClones(state: CombatState, unit: UnitStats): void {
 export function enterForm(state: CombatState, unit: UnitStats, formId: string): boolean {
   const def = state.formDefs[formId];
   if (!def) return false;
-  exitForm(state, unit);
+  exitForm(state, unit, 'replace');
   state.forms[unit.id] = { formId, remaining: Math.max(1, def.durationOwnTurns) + 1 };
   push(state, {
     type: 'info',
@@ -941,7 +943,11 @@ export function enterForm(state: CombatState, unit: UnitStats, formId: string): 
 }
 
 /** 解除变化形态（无形态时静默）。 */
-export function exitForm(state: CombatState, unit: UnitStats): void {
+export function exitForm(
+  state: CombatState,
+  unit: UnitStats,
+  reason: NonNullable<CombatEvent['formExitReason']> = 'other',
+): void {
   const form = state.forms[unit.id];
   if (!form) return;
   delete state.forms[unit.id];
@@ -951,6 +957,7 @@ export function exitForm(state: CombatState, unit: UnitStats): void {
     actorId: unit.id,
     infoKind: 'form-exit',
     entryId: def?.presentation.entryId,
+    formExitReason: reason,
     text: `${unit.name} 现出本相`,
   });
 }
@@ -976,7 +983,7 @@ export function applyControlStatus(state: CombatState, unit: UnitStats, status: 
   }
   addStatus(unit, applied);
   if (applied.kind === 'capture') {
-    exitForm(state, unit);
+    exitForm(state, unit, 'capture');
     clearClones(state, unit);
   }
 }
@@ -1062,7 +1069,7 @@ export function resolvePartyAction(
   }
   // 收法：不答题不耗气，直接解除形态并让位。
   if (intent.dismissForm) {
-    exitForm(state, actor);
+    exitForm(state, actor, 'dismiss');
     if (checkEnd(state)) return state;
     advanceToNextPartyActor(state, actor.id);
     return state;
@@ -1249,7 +1256,7 @@ function tickPartyActionTimers(state: CombatState, unitId: string): void {
     form.remaining -= 1;
     if (form.remaining <= 0) {
       const unit = unitById(state, unitId);
-      if (unit) exitForm(state, unit);
+      if (unit) exitForm(state, unit, 'expire');
       else delete state.forms[unitId];
     }
   }
