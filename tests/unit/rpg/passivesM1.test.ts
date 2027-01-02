@@ -12,7 +12,7 @@ import { partyUnitsForNan } from '../../../src/domain/rpg/team';
 import type { PassiveTriggerRef } from '../../../src/domain/rpg/passiveTriggers';
 
 function foe(id = 'e1', hp = 1500): UnitStats {
-  return { id, name: id, portraitKey: id, level: 1, maxHp: hp, hp, atk: 10, def: 0, hit: 90, isCore: false, isEnemy: true, statuses: [], mods: emptyMods() };
+  return { id, name: id, portraitKey: id, level: 1, maxHp: hp, hp, mp: 0, maxMp: 0, atk: 10, mag: 10, def: 0, mdef: 0, spd: 90, isCore: false, isEnemy: true, statuses: [], mods: emptyMods() };
 }
 
 /** 第 17 难满编队伍（含铜头铁臂/天蓬水战/流沙水将/觔斗云被动）。 */
@@ -87,15 +87,15 @@ describe('天蓬水战/流沙水将 waterBattle（docs/31 §10）', () => {
     const water = preparedState({ environment: 'water' });
     const bajie = unit(water, 'zhu-bajie');
     const triggers: PassiveTriggerRef[] = [];
-    // dpq = 1/15（5 人队）：1500/15 × 1.15（水战）× 1.15（九齿钉钯破防）= 133
-    expect(rhythmicDamage(water, bajie, water.enemies[0]!, 1, 1, triggers)).toBe(133);
+    // 属性公式：八戒 ATK 24 × 1.15（水战）= 27.6 → 28（目标 DEF 0，破防不影响减伤）
+    expect(rhythmicDamage(water, bajie, water.enemies[0]!, 1, 1, triggers)).toBe(28);
     expect(triggers).toEqual([
       { entryId: 'tianpeng-shuizhan', on: 'passive', holderId: 'zhu-bajie', reason: 'water-battle', amount: 0.15 },
     ]);
     const dry = preparedState();
     const dryTriggers: PassiveTriggerRef[] = [];
-    // 非水域：水战不生效，但破防仍生效 → 1500/15 × 1.15 = 115
-    expect(rhythmicDamage(dry, unit(dry, 'zhu-bajie'), dry.enemies[0]!, 1, 1, dryTriggers)).toBe(115);
+    // 非水域：水战不生效 → 24 × 1 = 24
+    expect(rhythmicDamage(dry, unit(dry, 'zhu-bajie'), dry.enemies[0]!, 1, 1, dryTriggers)).toBe(24);
     expect(dryTriggers).toEqual([]);
   });
 

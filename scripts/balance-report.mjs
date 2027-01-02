@@ -3,7 +3,8 @@
  * 战力平衡报告（issue #5 §10.1）
  *
  * 输入：config/party.json、config/enemies.json、config/combat_rules.json、
- *       config/equipment.json、config/difficulty_rules.json、config/progression_rules.json
+ *       config/equipment.json、config/skills_rpg.json、config/divine_arts.json（仅 seeThrough）、
+ *       config/progression_rules.json
  * 输出：
  *   - 控制台摘要
  *   - docs/27_战力平衡报告.md（人读）
@@ -22,10 +23,18 @@
  *   - 技能按 systems.ts executeSystemAction 同口径结算：共享气池（上限 100；答对 +20、连对每层额外 +10；
  *     回合结束全队回气 = ceil(100×Σ qiRegenPct/mpRegenPct)，九环锡杖 8% → +8）；
  *     技能答对扣 cost、伤害 = 属性 × power × (1 + skillComboBonusPerLayer×(连对−1)) × (1+增伤) × (1−r)，
- *     支持 hits 多段 / ignoreDefPct 叠加破防（上限 0.8）/ 护盾（全队减伤）/ 护法 / 反击 / 治疗；
+ *     支持 hits 多段 / ignoreDefPct 叠加破防（上限 0.8）/ 护盾（全队减伤）/ 护法 / 反击 / 治疗 / vsTrait 特攻；
  *     技能答错按 skillFailQiFactor 折耗气（ceil(cost×0.2)），不生效、不遭反击（与引擎非神通分支一致）；
  *   - 装备/被动按与 systems.prepareParty 相同口径叠加（atkFlat/magFlat/defFlat/mdefFlat/spdFlat/mpFlat/hpPct、
  *     ignoreDefPct/comboDamagePct/dmgVsDemonPct/mpRegenPct；四体系仅技能入模，见下）；
+ *   - issue #4 对齐（V2.4.3 合并后）：我方技能读 `effects` 多效果波次（与 systems.effectsOf 同口径，
+ *     缺省回退单 effect），遵守 cooldownTurns/usesPerBattle（答对方登记，按行动者自己的行动 tick）；
+ *     敌方技能按引擎 pickEnemySkill 同口径抽取（冷却/每场次数/气血门槛/phaseMin 过滤后按 weight 加权，
+ *     scope=all 时一次防守判定全体结算）；Boss 阶段按阈值进入（每场每阈值一次、单次受击最多一阶段、
+ *     致命跨阶段留 1 血），atkPct/dmgTakenPct 累计生效；伪装阶段在队伍带火眼金睛（seeThrough，神通
+ *     被动中仅此一项影响数值）时被识破、该阶段攻防加成失效；
+ *   - 仍不建模（与 P1 基线一致的范围外项）：双方状态效果（灼烧/中毒/眩晕/减攻等 status）、毫毛分身、
+ *     变化形态、宝物/主动神通/道具；敌方 status 技能按 power=0 白卷近似其节奏成本；
  *   - 减伤 K(L)=120+10L、r=min(0.75, DEF_eff/(DEF_eff+K))，破防上限 0.8；
  *   - 答错遭反击 = max(1, round(敌将 ATK × 0.6 × (1 − r物)))（§5.3 counterPower）；
  *   - 敌方普攻/技能用同一属性公式（普攻 1.0×ATK 物理；技能按 power 与 damageType，
@@ -37,7 +46,7 @@
  *   - 战力：与 src/domain/rpg/power.ts computeCombatPower 同一口径（含装备/被动叠加后的实际面板；
  *     total = round(3×(ATK+MAG)) + round(EHP) + SPD + round(0.3×MP)），每关输出队伍 CP 与敌方 CP；
  *   - 剩余气血：全对 1 次的剩余气血 + 85%/70% 各 300 次**胜场**的平均剩余气血（败场按 0 不参与均值）；
- *   - 建模范围（四体系）：仅「技能」体系（skills_rpg.json 9 条）与敌方技能入模；法宝（宝物）/神通/道具
+ *   - 建模范围（四体系）：仅「技能」体系（skills_rpg.json 20 条）与敌方技能入模；法宝（宝物）/神通/道具
  *     暂不建模（需要携带/拥有/每场次数等存档假设；P1 退出条件为「先用现有技能」）；
  *     当前技能配置无主动治疗技能（治疗类效果已实现并在出现时启用；蟠桃/人参果属道具，暂不建模）。
  *   - 阈值口径（issue #5 维护者已确认 · 方案 A）：回合目标只在「基础」难度校验，困难/地狱只校验
@@ -57,6 +66,7 @@ const PARTY = readJson('config/party.json');
 const ENEMIES = readJson('config/enemies.json');
 const EQUIPMENT = readJson('config/equipment.json');
 const SKILLS_RPG = readJson('config/skills_rpg.json');
+const DIVINE_ARTS = readJson('config/divine_arts.json');
 
 const DIFFICULTIES = ['基础', '困难', '地狱'];
 const TRIALS = 300;
@@ -192,6 +202,38 @@ function approvedSkillsFor(holderId) {
   return SKILLS_RPG.skills.filter((s) => s.holder === holderId && s.source && s.source.audit === 'approved');
 }
 
+/** 技能效果波次：同 systems.effectsOf（effects 非空时优先，否则回退单 effect）。 */
+function skillEffectsOf(skill) {
+  if (Array.isArray(skill.effects) && skill.effects.length > 0) return skill.effects.filter(Boolean);
+  return [skill.effect].filter(Boolean);
+}
+
+/** 贪心估算伤害：伤害波次 power×hits 求和（vsTrait 特攻倍率不计入估价，结算时生效）。 */
+function estimateSkillDamage(skill) {
+  let total = 0;
+  for (const e of skillEffectsOf(skill)) {
+    if (e.kind === 'damage') total += (e.power ?? 1) * Math.max(1, Math.min(6, e.hits ?? 1));
+  }
+  return total;
+}
+
+/** 技能首个伤害波次的破防（贪心 tiebreak 用）。 */
+function skillIgnoreDef(skill) {
+  const wave = skillEffectsOf(skill).find((e) => e.kind === 'damage');
+  return wave?.ignoreDefPct ?? 0;
+}
+
+/** 技能首个治疗波次 power（贪心估价用）。 */
+function skillHealPower(skill) {
+  const wave = skillEffectsOf(skill).find((e) => e.kind === 'heal');
+  return wave?.power ?? 0;
+}
+
+/** 技能是否含全体护盾波次（袈裟护体/多心经）。 */
+function skillHasPartyShield(skill) {
+  return skillEffectsOf(skill).some((e) => e.kind === 'buff' && e.status === 'shield');
+}
+
 /** 同 src/domain/rpg/combat.ts statsForLevel + systems.prepareParty */
 function buildPartyUnits(nan, level) {
   return partyForNan(nan).map((c) => {
@@ -271,14 +313,57 @@ function attributeDamage(actor, target, power, comboMult, damageType, extraIgnor
   return Math.max(1, Math.round(attr * Math.max(0.1, power) * Math.max(1, comboMult) * (1 + bonus) * (1 - r)));
 }
 
+// ── Boss 阶段（同 combat.ts checkBossPhase/bossPhaseAtkPct/bossPhaseTakenPct 口径） ──
+
+/** 已进入阶段中未识破部分的累计 atkPct。 */
+function bossPhaseAtkPct(enemy) {
+  const specs = enemy.phaseSpecs;
+  if (!specs) return 0;
+  const index = enemy.phaseIndex ?? 0;
+  const revealed = enemy.revealedPhases ?? new Set();
+  return specs.slice(0, index).reduce((sum, spec, i) => sum + (revealed.has(i) ? 0 : (spec.atkPct ?? 0)), 0);
+}
+
+/** 已进入阶段中未识破部分的累计 dmgTakenPct。 */
+function bossPhaseTakenPct(enemy) {
+  const specs = enemy.phaseSpecs;
+  if (!specs) return 0;
+  const index = enemy.phaseIndex ?? 0;
+  const revealed = enemy.revealedPhases ?? new Set();
+  return specs.slice(0, index).reduce((sum, spec, i) => sum + (revealed.has(i) ? 0 : (spec.dmgTakenPct ?? 0)), 0);
+}
+
+/** 敌将受击统一出口：Boss 阶段受击减免 + 阈值跨阶段（致命跨阶段留 1 血；伪装阶段消耗识破次数）。 */
+function damageEnemy(ctx, enemy, rawDmg) {
+  const takenPct = bossPhaseTakenPct(enemy);
+  const dmg = takenPct > 0 ? Math.max(1, Math.ceil(rawDmg * (1 - Math.min(1, takenPct)))) : rawDmg;
+  enemy.hp = Math.max(0, enemy.hp - dmg);
+  const specs = enemy.phaseSpecs;
+  if (!specs || specs.length === 0 || enemy.maxHp <= 0) return;
+  const index = enemy.phaseIndex ?? 0;
+  const spec = specs[index];
+  if (!spec || enemy.hp / enemy.maxHp > spec.thresholdPct) return;
+  // 致命伤害跨阶段：留 1 点气血并进入下一阶段（引擎同口径，阶段耗尽后不再续命）。
+  if (enemy.hp <= 0) enemy.hp = 1;
+  enemy.phaseIndex = index + 1;
+  if (spec.disguise && ctx.seeThroughLeft > 0) {
+    ctx.seeThroughLeft -= 1;
+    (enemy.revealedPhases ??= new Set()).add(index);
+  }
+}
+
 /**
- * 同 src/domain/rpg/systems.ts applyEffect（技能/主动条目主要效果）：
- * damage（power/hits/ignoreDefPct/damageType/scope）、heal（party/lowest/self）、
- * buff（shield/attackUp/defenseUp scope）、guard、counter、revive。
- * 返回是否产生伤害/治疗等效果（仅用于模拟状态更新）；element 仅表现/免疫层，模拟敌方无元素减伤故忽略。
+ * 同 src/domain/rpg/systems.ts applyEffect（技能/主动条目主要效果，按 effects 波次依次执行）：
+ * damage（power/hits/ignoreDefPct/damageType/scope/vsTrait）、heal（party/lowest/self）、
+ * buff（shield scope）、guard、counter、revive；debuff/control/purify 不产生数值结算（状态不入模）。
  */
-function applySkillEffect(actor, skill, target, combo, party, enemies) {
-  const effect = skill.effect;
+function applySkillEffect(actor, skill, target, combo, party, enemies, ctx) {
+  for (const effect of skillEffectsOf(skill)) {
+    applySkillWave(actor, effect, target, combo, party, enemies, ctx);
+  }
+}
+
+function applySkillWave(actor, effect, target, combo, party, enemies, ctx) {
   if (!effect) return;
   if (effect.kind === 'damage') {
     const targets = effect.scope === 'all-enemies'
@@ -287,19 +372,22 @@ function applySkillEffect(actor, skill, target, combo, party, enemies) {
     const hits = Math.max(1, Math.min(6, effect.hits ?? 1));
     const skillBonus = 1 + COMBAT_RULES.skillComboBonusPerLayer * Math.max(0, combo - 1);
     const damageType = effect.damageType ?? 'physical';
+    const vsTrait = effect.vsTrait;
     for (const enemy of targets) {
+      // 度亡真言等 vsTrait：非特性目标不结算伤害（引擎同口径）。
+      if (vsTrait && !(enemy.traits ?? []).includes(vsTrait.trait)) continue;
+      const traitMult = vsTrait ? (vsTrait.powerMultiplier ?? 1) : 1;
       for (let hit = 0; hit < hits; hit += 1) {
         if (enemy.hp <= 0) break;
         const dmg = attributeDamage(
           actor,
           enemy,
-          (effect.power ?? 1) * skillBonus,
+          (effect.power ?? 1) * skillBonus * traitMult,
           1,
           damageType,
           effect.ignoreDefPct ?? 0,
         );
-        enemy.hp -= dmg;
-        if (enemy.hp <= 0) enemy.hp = 0;
+        damageEnemy(ctx, enemy, dmg);
       }
     }
     return;
@@ -354,35 +442,109 @@ function applySkillEffect(actor, skill, target, combo, party, enemies) {
  * 无可用技能返回 null → 执行基础动作。
  */
 function chooseSkill(actor, qi, party) {
-  const usable = (actor.skills ?? []).filter((s) => (s.cost ?? 0) <= qi);
+  // 引擎门禁同口径：气够用 + 冷却就绪（按行动者自己的行动 tick）+ 每场次数未尽。
+  const usable = (actor.skills ?? []).filter((s) =>
+    (s.cost ?? 0) <= qi &&
+    (actor.cooldowns?.[s.id] ?? 0) <= 0 &&
+    (s.usesPerBattle === undefined || (actor.skillUses?.[s.id] ?? 0) < s.usesPerBattle));
   if (usable.length === 0) return null;
   const lowestRatio = party
     .filter((p) => p.hp > 0)
     .reduce((min, p) => Math.min(min, p.hp / p.maxHp), 1);
   if (lowestRatio < 0.5) {
     const heal = usable
-      .filter((s) => s.effect?.kind === 'heal')
-      .sort((a, b) => (b.effect.power ?? 0) - (a.effect.power ?? 0))[0];
+      .filter((s) => skillEffectsOf(s).some((e) => e.kind === 'heal'))
+      .sort((a, b) => skillHealPower(b) - skillHealPower(a))[0];
     if (heal) return heal;
   }
   const damage = usable
-    .filter((s) => s.effect?.kind === 'damage')
+    .filter((s) => estimateSkillDamage(s) > 0)
     .sort((a, b) => {
-      const sa = (a.effect.power ?? 1) * Math.max(1, a.effect.hits ?? 1);
-      const sb = (b.effect.power ?? 1) * Math.max(1, b.effect.hits ?? 1);
+      const sa = estimateSkillDamage(a);
+      const sb = estimateSkillDamage(b);
       if (sb !== sa) return sb - sa;
-      return (b.effect.ignoreDefPct ?? 0) - (a.effect.ignoreDefPct ?? 0);
+      return skillIgnoreDef(b) - skillIgnoreDef(a);
     })[0];
   if (damage) return damage;
-  // 护盾（袈裟护体）：非伤害技能，仅在多人队且有队员气血 <50% 时施放（单人/满血时不浪费共享气，
+  // 护盾（袈裟护体/多心经）：非伤害技能，仅在多人队且有队员气血 <50% 时施放（单人/满血时不浪费共享气，
   // 避免挤占唐僧输出循环导致低等级单挑反而更差）。
   const aliveCount = party.filter((p) => p.hp > 0).length;
   const shielded = party.some((p) => p.hp > 0 && p.shield);
   if (!shielded && aliveCount > 1 && lowestRatio < 0.5) {
-    const shield = usable.find((s) => s.effect?.kind === 'buff' && s.effect.status === 'shield');
+    const shield = usable.find((s) => skillHasPartyShield(s));
     if (shield) return shield;
   }
   return null;
+}
+
+/** 冷却表 tick（同引擎 tickCooldownMap：−1，归零移除）。 */
+function tickCooldowns(map) {
+  if (!map) return;
+  for (const key of Object.keys(map)) {
+    const next = (map[key] ?? 0) - 1;
+    if (next <= 0) delete map[key];
+    else map[key] = next;
+  }
+}
+
+/** 技能施放成功登记冷却/次数（同引擎：cooldownTurns+1，行动结束 tick 后恰为 cooldownTurns）。 */
+function registerSkillUse(actor, skill) {
+  if (skill.cooldownTurns !== undefined) (actor.cooldowns ??= {})[skill.id] = skill.cooldownTurns + 1;
+  if (skill.usesPerBattle !== undefined) {
+    const uses = (actor.skillUses ??= {});
+    uses[skill.id] = (uses[skill.id] ?? 0) + 1;
+  }
+}
+
+/** 敌方技能抽取：同引擎 pickEnemySkill（冷却/次数/气血区间/阶段过滤后按 weight 加权，恰好一次 rng）。 */
+function pickEnemySkill(enemy, rng) {
+  const skills = enemy.skills ?? [];
+  if (skills.length === 0) return undefined;
+  const hpRatio = enemy.maxHp > 0 ? enemy.hp / enemy.maxHp : 0;
+  const phase = enemy.phaseIndex ?? 0;
+  const eligible = skills.filter((s) => {
+    const key = s.id ?? s.name;
+    if ((enemy.cooldowns?.[key] ?? 0) > 0) return false;
+    if (s.usesPerBattle !== undefined && (enemy.skillUses?.[key] ?? 0) >= s.usesPerBattle) return false;
+    if (s.hpBelowPct !== undefined && hpRatio > s.hpBelowPct) return false;
+    if (s.hpAbovePct !== undefined && hpRatio < s.hpAbovePct) return false;
+    if (s.phaseMin !== undefined && phase < s.phaseMin) return false;
+    return true;
+  });
+  if (eligible.length === 0) return undefined;
+  const weights = eligible.map((s) => Math.max(0, s.weight ?? 1));
+  let total = weights.reduce((a, b) => a + b, 0);
+  if (total <= 0) {
+    weights.fill(1);
+    total = eligible.length;
+  }
+  let roll = rng() * total;
+  for (let i = 0; i < eligible.length; i += 1) {
+    roll -= weights[i];
+    if (roll < 0) return eligible[i];
+  }
+  return eligible[eligible.length - 1];
+}
+
+/** 敌方技能使用登记（键 = id ?? name，同引擎 enemySkillKey）。 */
+function registerEnemySkillUse(enemy, skill) {
+  const key = skill.id ?? skill.name;
+  if (skill.cooldownTurns !== undefined) (enemy.cooldowns ??= {})[key] = skill.cooldownTurns + 1;
+  const uses = (enemy.skillUses ??= {});
+  uses[key] = (uses[key] ?? 0) + 1;
+}
+
+/** 队伍识破次数（神通被动仅火眼金睛影响数值：见 docs/31；引擎取最后匹配条目，配置唯一）。 */
+function partySeeThroughUses(party) {
+  let uses = 0;
+  for (const member of party) {
+    for (const art of DIVINE_ARTS.divineArts) {
+      if (art.holder === member.id && art.mode === 'passive' && art.source?.audit === 'approved' && art.passive?.seeThrough) {
+        uses = art.passive.seeThrough;
+      }
+    }
+  }
+  return uses;
 }
 
 /** 同 src/domain/rpg/enemies.ts buildEnemyUnits（等级 × 难度缩放；P1 派生默认 mag=atk、mdef=def、spd=90+0.2/级） */
@@ -409,6 +571,10 @@ function buildEnemies(nan, enemyLevel, difficulty) {
   const approvedSkills = (entry.source && entry.source.audit === 'approved')
     ? (entry.skills || []).filter((s) => s.source && s.source.audit === 'approved')
     : [];
+  // Boss 阶段：同 enemies.ts（仅 approved 且只挂主敌）
+  const approvedPhases = (entry.source && entry.source.audit === 'approved' && entry.mechanic && Array.isArray(entry.mechanic.phases))
+    ? entry.mechanic.phases
+    : [];
 
   const units = names.map((name, i) => ({
     id: `enemy-${nan}-${i}`,
@@ -416,6 +582,7 @@ function buildEnemies(nan, enemyLevel, difficulty) {
     isPrimary: i === 0,
     level,
     kind: entry.kind,
+    traits: Array.isArray(entry.traits) ? [...entry.traits] : [],
     maxHp: Math.ceil(hpBase * mult),
     hp: Math.ceil(hpBase * mult),
     mp: 0,
@@ -426,6 +593,8 @@ function buildEnemies(nan, enemyLevel, difficulty) {
     mdef: Math.ceil(mdefBase * mult),
     spd,
     skills: i === 0 ? approvedSkills : [],
+    phaseSpecs: i === 0 ? approvedPhases : [],
+    phaseIndex: 0,
   }));
   return { units, isBoss, names };
 }
@@ -446,6 +615,8 @@ function simulate(nan, difficulty, accuracy, seed) {
   const level = expectedLevelForNan(nan);
   const party = buildPartyUnits(nan, level);
   const { units: enemies } = buildEnemies(nan, level, difficulty);
+  // 战斗上下文：伪装阶段识破次数（火眼金睛；神通被动中唯一影响数值的项）。
+  const ctx = { seeThroughLeft: partySeeThroughUses(party) };
 
   let qi = 0;
   let combo = 0;
@@ -471,13 +642,13 @@ function simulate(nan, difficulty, accuracy, seed) {
         qi = Math.min(COMBAT_RULES.maxQi, qi + qiGainFor(combo));
         if (skill) {
           qi = Math.max(0, qi - (skill.cost ?? 0));
-          applySkillEffect(actor, skill, target, combo, party, enemies);
+          registerSkillUse(actor, skill); // 答对才登记冷却/次数（引擎同口径）
+          applySkillEffect(actor, skill, target, combo, party, enemies, ctx);
         } else {
           const basic = actor.basicAction ?? { kind: 'physical', power: 1.0 };
           const damageType = basic.kind === 'spell' ? 'magic' : 'physical';
           const dmg = attributeDamage(actor, target, basic.power, comboMultiplier(combo), damageType);
-          target.hp -= dmg;
-          if (target.hp <= 0) target.hp = 0;
+          damageEnemy(ctx, target, dmg);
         }
       } else {
         combo = 0;
@@ -496,6 +667,8 @@ function simulate(nan, difficulty, accuracy, seed) {
           }
         }
       }
+      // 行动结束：该角色技能冷却按自己的行动 tick（引擎 tickPartyActionTimers 同口径）。
+      tickCooldowns(actor.cooldowns);
       if (aliveEnemies().length === 0 || coreDown()) break;
     }
 
@@ -511,47 +684,53 @@ function simulate(nan, difficulty, accuracy, seed) {
       if (enemy.hp <= 0) continue;
       const targets = aliveParty();
       if (targets.length === 0) break;
-      const target = targets[Math.floor(rng() * targets.length)];
-      let power = 1;
-      let damageType = 'physical';
-      if (enemy.skills.length > 0) {
-        const skill = enemy.skills[Math.floor(rng() * enemy.skills.length)];
-        power = skill.power && skill.power > 0 ? skill.power : 0;
-        damageType = resolveEnemySkillDamageType(skill);
-      }
-      let raw = 0;
-      if (power > 0) {
-        const attr = damageType === 'magic' ? enemy.mag : enemy.atk;
-        const r = mitigation(damageType === 'magic' ? target.mdef : target.def, target.level, 0);
-        raw = Math.max(1, Math.round(attr * power * (1 - r)));
-      }
-      let dmg = raw;
+      // 技能抽取：同引擎 pickEnemySkill（冷却/次数/气血/阶段过滤 + weight 加权）；
+      // 阶段攻击加成（atkPct 累计，伪装被识破后失效）。
+      const skill = pickEnemySkill(enemy, rng);
+      if (skill) registerEnemySkillUse(enemy, skill);
+      const phaseMult = 1 + bossPhaseAtkPct(enemy);
+      const power = skill && skill.power && skill.power > 0 ? skill.power : (skill ? 0 : 1);
+      const damageType = skill ? resolveEnemySkillDamageType(skill) : 'physical';
+      const scopeAll = skill?.scope === 'all';
+      const hitTargets = scopeAll ? targets : [targets[Math.floor(rng() * targets.length)]];
+      // 范围技能一次防守判定共用（引擎 applyEnemyAllScopeStep 同口径）。
       const defended = rng() < accuracy;
       if (defended) {
         combo += 1;
         qi = Math.min(COMBAT_RULES.maxQi, qi + qiGainFor(combo));
-        if (combo >= COMBAT_RULES.perfectBlockCombo) {
-          dmg = 0; // 完美格挡
-        } else {
-          dmg = raw === 0 ? 0 : Math.max(1, Math.ceil(raw * (1 - COMBAT_RULES.defenseReduction)));
-        }
       } else {
         combo = 0;
       }
-      // 护盾（袈裟护体等）：目标侧减伤在防守减伤之后结算（damageUnit 顺序）。
-      if (dmg > 0 && target.shield) {
-        dmg = Math.max(1, Math.ceil(dmg * (1 - Math.min(1, target.shield.magnitude))));
+      const perfect = defended && combo >= COMBAT_RULES.perfectBlockCombo;
+      for (const target of hitTargets) {
+        let raw = 0;
+        if (power > 0) {
+          const attr = damageType === 'magic' ? enemy.mag : enemy.atk;
+          const r = mitigation(damageType === 'magic' ? target.mdef : target.def, target.level, 0);
+          raw = Math.max(1, Math.round(attr * power * phaseMult * (1 - r)));
+        }
+        let dmg = raw;
+        if (perfect) {
+          dmg = 0; // 完美格挡
+        } else if (defended) {
+          dmg = raw === 0 ? 0 : Math.max(1, Math.ceil(raw * (1 - COMBAT_RULES.defenseReduction)));
+        }
+        // 护盾（袈裟护体等）：目标侧减伤在防守减伤之后结算（damageUnit 顺序）。
+        if (dmg > 0 && target.shield) {
+          dmg = Math.max(1, Math.ceil(dmg * (1 - Math.min(1, target.shield.magnitude))));
+        }
+        if (dmg > 0) {
+          target.hp -= dmg;
+          if (target.hp <= 0) target.hp = 0;
+        }
+        // 受击反击（倒打一耙）：策略不主动选，但若有则按真实效果结算；范围攻击不触发（引擎同口径）。
+        if (!scopeAll && dmg > 0 && target.hp > 0 && target.counterTurns > 0 && enemy.hp > 0) {
+          const counterDmg = attributeDamage(target, enemy, target.counterPower ?? 0.8, 1, 'physical');
+          damageEnemy(ctx, enemy, counterDmg);
+        }
       }
-      if (dmg > 0) {
-        target.hp -= dmg;
-        if (target.hp <= 0) target.hp = 0;
-      }
-      // 受击反击（倒打一耙）：策略不主动选，但若有则按真实效果结算。
-      if (dmg > 0 && target.hp > 0 && target.counterTurns > 0 && enemy.hp > 0) {
-        const counterDmg = attributeDamage(target, enemy, target.counterPower ?? 0.8, 1, 'physical');
-        enemy.hp -= counterDmg;
-        if (enemy.hp <= 0) enemy.hp = 0;
-      }
+      // 敌方行动结算结束统一 tick 其技能冷却（引擎 finish() 同口径）。
+      tickCooldowns(enemy.cooldowns);
       if (coreDown()) break;
     }
 
@@ -743,12 +922,12 @@ function renderMarkdown(rows, summary, problems) {
   lines.push('# 战力平衡报告（西行战力录 · issue #5 P1）');
   lines.push('');
   lines.push('> 本文件由 `node scripts/balance-report.mjs` 生成，请勿手改。');
-  lines.push('> 输入：`config/party.json`、`config/enemies.json`、`config/equipment.json`、`config/skills_rpg.json`、`config/combat_rules.json`、`config/progression_rules.json`（与游戏同一份数据）。');
+  lines.push('> 输入：`config/party.json`、`config/enemies.json`、`config/equipment.json`、`config/skills_rpg.json`、`config/divine_arts.json`（仅取火眼金睛 seeThrough）、`config/combat_rules.json`、`config/progression_rules.json`（与游戏同一份数据）。');
   lines.push('> 口径：按「每难基础难度首通 +40 灵力」推算进入第 N 难的期望队伍等级；对 81 关 × 3 难度各跑 300 次（85% / 70% 正确率）与 1 次全对；每回合每名角色执行一次行动（1 题）：气够时按「合理技能」贪心策略施放已审核主动技能（伤害技能按 power×hits 选最高；治疗类技能在队友 <50% 气血时优先；多人队任一队员 <50% 气血且无护盾时唐僧施放袈裟护体），否则执行基础动作（唐僧诵经 0.7×MAG 法术）；敌方每只存活敌人攻击一次（我方答防守题）。');
   lines.push('> 公式：物理 ATK×power×连对×(1+增伤)×(1−r物)、法术 MAG×power×连对×(1+增伤)×(1−r法)，K(L)=120+10L、r=min(0.75, DEF/(DEF+K))；技能计入共享气池（答对 +20、连对每层额外 +10、回合结束九环锡杖回气 8%、技能伤害按 skillComboBonusPerLayer 0.25/连对层计、答错按 20% 折耗气且不遭反击）；反击=敌 ATK_eff×0.6×(1−r物)；敌方伤害同属性公式（不乘难度百分比，难度只缩放敌人数值）；含已生效装备/被动。');
   lines.push('> 战力（CP）：与 `src/domain/rpg/power.ts` `computeCombatPower` 同一口径（含装备/被动叠加后面板，total = 已舍入分项之和）；队伍 CP = 上场队员 CP 之和，敌方 CP = 本关出场敌将 CP 之和。');
   lines.push('> 剩余气血：全对 1 次的剩余气血；85% / 70% 列为各 300 次模拟中**胜场**的平均剩余气血（败场不计入）。');
-  lines.push('> 建模范围（四体系）：仅「技能」体系（`skills_rpg.json` 9 条：伤害/多段/破防/护盾/护法/反击/治疗按引擎同口径结算；当前配置无主动治疗技能，治疗分支已实现待将来配置）与敌方技能入模；法宝（宝物）/神通/道具暂不建模（需要携带/拥有/次数假设；P1 退出条件为「先用现有技能」）；策略不主动选 guard/counter 类技能（效果已实现）；白龙马按 P1 当前队伍阵容计入。');
+  lines.push('> 建模范围（四体系）：仅「技能」体系（`skills_rpg.json` 20 条：effects 多效果波次、伤害/多段/破防/vsTrait/护盾/护法/反击/治疗按引擎同口径结算，遵守 cooldownTurns/usesPerBattle）与敌方技能入模（引擎 pickEnemySkill 同口径：冷却/次数/气血门槛/phaseMin/weight 加权，scope=all 全体分摊一次防守判定；Boss 阶段阈值进入 + atkPct/dmgTakenPct 累计 + 致命跨阶段留 1 血 + 伪装被火眼金睛识破后失效）；双方状态效果（灼烧/眩晕/减攻等 status）、毫毛分身、变化形态与法宝（宝物）/主动神通/道具暂不建模（需要携带/拥有/次数假设；P1 退出条件为「先用现有技能」；敌方 status 技能按 power=0 白卷近似其节奏成本）；策略不主动选 guard/counter/变化/分身 类技能（效果已实现的不主动选择）；白龙马按 P1 当前队伍阵容计入。');
   lines.push(`> ${THRESHOLD_POLICY_NOTE}`);
   lines.push('');
   lines.push('## 1. 摘要（按难度 × 关卡类型）');
@@ -833,8 +1012,8 @@ function main() {
     targets: TARGETS,
     thresholdPolicyNote: THRESHOLD_POLICY_NOTE,
     modelScope: {
-      systemsModeled: ['skills', 'enemy-skills'],
-      systemsNotModeled: ['treasures', 'divine-arts', 'items'],
+      systemsModeled: ['skills(20,effects-waves,cooldowns,usesPerBattle)', 'enemy-skills(pickEnemySkill: cooldown/uses/hp-gates/phaseMin/weight/scope=all)', 'boss-phases(atkPct/dmgTakenPct/1hp-survival/disguise-reveal)'],
+      systemsNotModeled: ['treasures', 'divine-arts-active', 'items', 'status-effects(burn/poison/stun/attackDown/...)', 'clones', 'forms'],
       hpLeftForAccuracy: 'wins-only average hpLeftPct over 300 trials',
       cpFormula: 'computeCombatPower (sum of rounded parts)',
     },

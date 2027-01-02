@@ -15,6 +15,7 @@ import {
   type UnitStats,
 } from '../../../src/domain/rpg/combat';
 import { DEFAULT_CATALOGS, setRuntimeCatalogs } from '../../../src/domain/rpg/systems';
+import { mitigation } from '../../../src/domain/rpg/power';
 import { COMBAT_FORMS_CONFIG } from '../../../src/config/gameConfig';
 
 function ally(id: string, options: { hp?: number; isCore?: boolean } = {}): UnitStats {
@@ -26,9 +27,13 @@ function ally(id: string, options: { hp?: number; isCore?: boolean } = {}): Unit
     level: 1,
     maxHp: hp,
     hp,
+    mp: 0,
+    maxMp: 0,
     atk: 30,
+    mag: 30,
     def: 10,
-    hit: 90,
+    mdef: 10,
+    spd: 90,
     isCore: options.isCore ?? false,
     isEnemy: false,
     statuses: [],
@@ -44,9 +49,13 @@ function foe(id: string, hp = 1000): UnitStats {
     level: 1,
     maxHp: hp,
     hp,
+    mp: 0,
+    maxMp: 0,
     atk: 20,
+    mag: 20,
     def: 5,
-    hit: 90,
+    mdef: 5,
+    spd: 90,
     isCore: false,
     isEnemy: true,
     statuses: [],
@@ -84,10 +93,12 @@ describe('V2.4.2 审核回归：状态时序与数值口径', () => {
       const actor = s.party[0]!;
       expect(actor.statuses.some((x) => x.kind === kind), `${kind} 在敌方回合末不应过期`).toBe(true);
       expect(actor.statuses.find((x) => x.kind === kind)!.turnsLeft).toBeGreaterThanOrEqual(1);
-      const base = Math.ceil(actor.maxHp * 0 + 1000 * s.damagePerQuestionPct);
+      const base = rhythmicDamage(s, { ...actor, statuses: [] }, s.enemies[0]!, 1, 1);
       const actual = rhythmicDamage(s, actor, s.enemies[0]!, 1, 1);
       expect(actual, `${kind} 应实际降低玩家伤害`).toBeLessThan(base);
-      expect(actual).toBe(Math.ceil(base * 0.5));
+      // 属性公式：ATK 减半后过同一减伤（30 × 0.5 × (1 − r物)，r 由目标 DEF 决定）
+      const r = mitigation(s.enemies[0]!.def, s.enemies[0]!.level);
+      expect(actual).toBe(Math.max(1, Math.round(actor.atk * 0.5 * (1 - r))));
     }
   });
 
@@ -209,8 +220,8 @@ describe('V2.4.2 审核回归：封禁 / 形态 / 识破', () => {
     expect(s.seeThrough.usesLeft).toBe(1);
     expect(s.bossPhaseRevealed?.['boss']).toEqual([0]);
     expect(s.events.some((e) => e.text?.includes('识破'))).toBe(true);
-    // 阶段 atkPct 失效：100 × 0.12 = 12（未识破时为 18）
-    expect(enemyHitDamage(s, boss, s.party[0]!)).toBe(12);
+    // 阶段 atkPct 失效（属性公式）：20 × (1 − 10/140) = round(18.57) = 19（未识破时 ×1.5 = 28）
+    expect(enemyHitDamage(s, boss, s.party[0]!)).toBe(19);
     // 阶段 dmgTakenPct 失效：100 伤害实扣 100（未识破时为 75）
     const before = boss.hp;
     damageUnit(s, boss, 100, s.party[0]!);

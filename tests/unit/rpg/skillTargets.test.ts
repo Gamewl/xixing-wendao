@@ -10,11 +10,11 @@ import { DEFAULT_CATALOGS, setRuntimeCatalogs } from '../../../src/domain/rpg/sy
 import type { SkillRpgDef } from '../../../src/config/gameConfig';
 
 function ally(id: string, hp = 100, maxHp = 100): UnitStats {
-  return { id, name: id, portraitKey: id, level: 1, maxHp, hp, atk: 30, def: 10, hit: 90, isCore: false, isEnemy: false, statuses: [], mods: emptyMods() };
+  return { id, name: id, portraitKey: id, level: 1, maxHp, hp, mp: 0, maxMp: 0, atk: 30, mag: 30, def: 10, mdef: 10, spd: 90, isCore: false, isEnemy: false, statuses: [], mods: emptyMods() };
 }
 
 function foe(id: string, hp = 600): UnitStats {
-  return { id, name: id, portraitKey: id, level: 1, maxHp: hp, hp, atk: 10, def: 0, hit: 90, isCore: false, isEnemy: true, statuses: [], mods: emptyMods() };
+  return { id, name: id, portraitKey: id, level: 1, maxHp: hp, hp, mp: 0, maxMp: 0, atk: 10, mag: 10, def: 0, mdef: 0, spd: 90, isCore: false, isEnemy: true, statuses: [], mods: emptyMods() };
 }
 
 function skill(over: Partial<SkillRpgDef>): SkillRpgDef {

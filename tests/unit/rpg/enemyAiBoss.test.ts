@@ -12,11 +12,11 @@ import {
 } from '../../../src/domain/rpg/combat';
 
 function ally(id: string, hp = 500): UnitStats {
-  return { id, name: id, portraitKey: id, level: 1, maxHp: hp, hp, atk: 30, def: 10, hit: 90, isCore: false, isEnemy: false, statuses: [], mods: emptyMods() };
+  return { id, name: id, portraitKey: id, level: 1, maxHp: hp, hp, mp: 0, maxMp: 0, atk: 30, mag: 30, def: 10, mdef: 10, spd: 90, isCore: false, isEnemy: false, statuses: [], mods: emptyMods() };
 }
 
 function foe(id: string, hp = 1000, over: Partial<UnitStats> = {}): UnitStats {
-  return { id, name: id, portraitKey: id, level: 1, maxHp: hp, hp, atk: 10, def: 0, hit: 90, isCore: false, isEnemy: true, statuses: [], mods: emptyMods(), ...over };
+  return { id, name: id, portraitKey: id, level: 1, maxHp: hp, hp, mp: 0, maxMp: 0, atk: 10, mag: 10, def: 0, mdef: 0, spd: 90, isCore: false, isEnemy: true, statuses: [], mods: emptyMods(), ...over };
 }
 
 /** 记录 rng 调用次数的可注入序列。 */
@@ -133,8 +133,9 @@ describe('敌方 AI 技能选择（docs/31 §9）', () => {
     const pending = beginEnemyStep(s)!;
     applyEnemyStep(s, pending, { correct: true, skipped: false });
     expect(s.judgments.total).toBe(1);
+    // 属性公式：敌 ATK 10 × (1 − 10/140) = 9，格挡 ×0.4 → 4
     for (const member of s.party) {
-      expect(member.hp).toBe(500 - Math.ceil(500 * 0.12 * 0.4));
+      expect(member.hp).toBe(500 - Math.ceil(9 * 0.4));
     }
     // 完美格挡：连对 ≥3 全体免伤
     const perfect = aiBattle([{ id: 'storm', name: '风暴', power: 1, scope: 'all' }], [0.1, 0.5], ['a', 'b']);
@@ -214,9 +215,9 @@ describe('Boss 阶段（docs/31 §9）', () => {
   it('阶段数值：atkPct 加入敌方伤害；dmgTakenPct 减免打 Boss 的伤害', () => {
     const s = bossBattle();
     const boss = s.enemies[0]!;
-    expect(enemyHitDamage(s, boss, s.party[0]!)).toBe(60); // 500 × 0.12
+    expect(enemyHitDamage(s, boss, s.party[0]!)).toBe(9); // 属性公式：10 × (1 − 10/140)
     s.bossPhaseIndex['boss'] = 1; // 已进入狂暴（atkPct 0.5 / dmgTakenPct 0.25）
-    expect(enemyHitDamage(s, boss, s.party[0]!)).toBe(90); // × 1.5
+    expect(enemyHitDamage(s, boss, s.party[0]!)).toBe(14); // × 1.5 = 13.93 → 14
     damageUnit(s, boss, 100, s.party[0]!);
     expect(boss.hp).toBe(1000 - 75); // × 0.75
   });
