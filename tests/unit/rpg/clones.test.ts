@@ -13,11 +13,11 @@ import { DEFAULT_CATALOGS, setRuntimeCatalogs } from '../../../src/domain/rpg/sy
 import type { SkillRpgDef } from '../../../src/config/gameConfig';
 
 function ally(id: string, hp = 500): UnitStats {
-  return { id, name: id, portraitKey: id, level: 1, maxHp: hp, hp, atk: 30, def: 10, hit: 90, isCore: false, isEnemy: false, statuses: [], mods: emptyMods() };
+  return { id, name: id, portraitKey: id, level: 1, maxHp: hp, hp, mp: 0, maxMp: 0, atk: 30, mag: 30, def: 10, mdef: 10, spd: 90, isCore: false, isEnemy: false, statuses: [], mods: emptyMods() };
 }
 
 function foe(id: string, hp = 3000): UnitStats {
-  return { id, name: id, portraitKey: id, level: 1, maxHp: hp, hp, atk: 10, def: 0, hit: 90, isCore: false, isEnemy: true, statuses: [], mods: emptyMods() };
+  return { id, name: id, portraitKey: id, level: 1, maxHp: hp, hp, mp: 0, maxMp: 0, atk: 10, mag: 10, def: 0, mdef: 0, spd: 90, isCore: false, isEnemy: true, statuses: [], mods: emptyMods() };
 }
 
 const CLONE_SKILL: SkillRpgDef = {
@@ -65,8 +65,8 @@ describe('毫毛分身（docs/31 §6）', () => {
     expect(s.clones['sun-wukong']).toEqual({ count: 2, remaining: 3, power: 0.35 }); // 4 − 1
     expect(s.events.some((e) => e.type === 'info' && e.infoKind === 'clone')).toBe(true);
     expect(cloneHits(s)).toHaveLength(0);
-    // 施放本身的 damage 效果仍结算（0.8 倍率，兜底首存活敌）
-    expect(s.enemies[0]!.hp).toBe(3000 - Math.ceil(3000 / 3 * 0.8));
+    // 施放本身的 damage 效果仍结算（属性公式：30 × 0.8 = 24，兜底首存活敌）
+    expect(s.enemies[0]!.hp).toBe(3000 - 24);
   });
 
   it('答对普攻后每个分身对同目标追加一击（hit 事件带毫毛化身元数据，无递归）', () => {
@@ -75,8 +75,8 @@ describe('毫毛分身（docs/31 §6）', () => {
     nextRound(s);
     const hp = s.enemies[0]!.hp;
     resolvePartyAction(s, { kind: 'attack', actorId: 'sun-wukong', targetId: 'e1' }, true);
-    // 主击连对 2：ceil(3000/3 × 1.25) = 1250；2 分身各 ceil(3000/3 × 0.35) = 350
-    expect(s.enemies[0]!.hp).toBe(hp - 1250 - 350 * 2);
+    // 主击连对 2（属性公式）：round(30 × 1.25) = 38；2 分身各 round(30 × 0.35) = 11
+    expect(s.enemies[0]!.hp).toBe(hp - 38 - 11 * 2);
     expect(cloneHits(s)).toHaveLength(2);
     for (const hit of cloneHits(s)) {
       expect(hit.cause).toBe('skill');
@@ -93,11 +93,11 @@ describe('毫毛分身（docs/31 §6）', () => {
     nextRound(s);
     resolvePartyAction(s, { kind: 'skill', actorId: 'sun-wukong', targetId: null, entryId: 'test-clones' }, true);
     expect(s.clones['sun-wukong']).toEqual({ count: 3, remaining: 3, power: 0.35 });
-    // 3 分身追加：独立战斗验证（主击 1000 + 3 × 350 < 3000）
+    // 3 分身追加：独立战斗验证（主击 30 + 3 × 11 < 3000）
     const s2 = battle();
     s2.clones['sun-wukong'] = { count: 3, remaining: 3, power: 0.35 };
     resolvePartyAction(s2, { kind: 'attack', actorId: 'sun-wukong', targetId: 'e1' }, true);
-    expect(s2.enemies[0]!.hp).toBe(3000 - 1000 - 350 * 3);
+    expect(s2.enemies[0]!.hp).toBe(3000 - 30 - 11 * 3);
     expect(cloneHits(s2)).toHaveLength(3);
   });
 
@@ -153,9 +153,9 @@ describe('毫毛分身（docs/31 §6）', () => {
     const pending = beginEnemyStep(s)!;
     expect(pending.skill?.scope).toBe('all');
     applyEnemyStep(s, pending, { correct: false, skipped: true });
-    // 两人均受击（500 × 0.12 = 60），悟空分身 −1
-    expect(s.party[0]!.hp).toBe(500 - 60);
-    expect(s.party[1]!.hp).toBe(500 - 60);
+    // 两人均受击（属性公式：敌 ATK 10 × (1 − 10/140) = 9），悟空分身 −1
+    expect(s.party[0]!.hp).toBe(500 - 9);
+    expect(s.party[1]!.hp).toBe(500 - 9);
     expect(s.clones['sun-wukong']!.count).toBe(1);
     expect(s.events.some((e) => e.infoKind === 'clone' && e.text?.includes('击散'))).toBe(true);
     expect(s.judgments.total).toBe(0); // 跳过判定不出题
@@ -169,8 +169,8 @@ describe('毫毛分身（docs/31 §6）', () => {
     const pending = beginEnemyStep(s)!;
     applyEnemyStep(s, pending, { correct: true, skipped: false });
     expect(s.judgments.total).toBe(1);
-    expect(s.party[0]!.hp).toBe(500 - Math.ceil(60 * 0.4));
-    expect(s.party[1]!.hp).toBe(500 - Math.ceil(60 * 0.4));
+    expect(s.party[0]!.hp).toBe(500 - Math.ceil(9 * 0.4));
+    expect(s.party[1]!.hp).toBe(500 - Math.ceil(9 * 0.4));
   });
 
   it('持续到期清空分身（info 提示）', () => {

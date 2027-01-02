@@ -53,9 +53,10 @@
       "name": "九环锡杖",
       "type": "weapon",
       "holder": "tang-sanzang",
-      "description": "唐僧持杖安禅：每回合开始全队气 +10%。",
+      "description": "唐僧法器·持器：法强 +6；每回合全队回蓝 +8%。",
       "passive": {
-        "qiRegenPct": 0.1
+        "magFlat": 6,
+        "mpRegenPct": 0.08
       },
       "source": {
         "chapter": "第八回「我佛造经传极乐 观音奉旨上长安」",
@@ -68,9 +69,9 @@
       "name": "锁子黄金甲",
       "type": "armor",
       "holder": "sun-wukong",
-      "description": "悟空防御 +8。",
+      "description": "悟空防御 +6。",
       "passive": {
-        "defFlat": 8
+        "defFlat": 6
       },
       "source": {
         "chapter": "第三回「四海千山皆拱伏 九幽十类尽除名」",
@@ -98,9 +99,9 @@
       "name": "藕丝步云履",
       "type": "armor",
       "holder": "sun-wukong",
-      "description": "悟空命中 +3。",
+      "description": "悟空速度 +6。",
       "passive": {
-        "hitFlat": 3
+        "spdFlat": 6
       },
       "source": {
         "chapter": "第三回「四海千山皆拱伏 九幽十类尽除名」",
@@ -113,14 +114,30 @@
       "name": "锦襕袈裟",
       "type": "armor",
       "holder": "tang-sanzang",
-      "description": "唐僧每场免死一次（受致命伤时以 50% 气血起身）。",
+      "description": "唐僧法衣·护持法宝：法防 +4；每场免死一次（受致命伤时以 50% 气血起身）。",
       "passive": {
+        "mdefFlat": 4,
         "deathSave": true,
         "deathSaveHealPct": 0.5
       },
       "source": {
         "chapter": "第十二回「玄奘秉诚建大会 观音显象化金蝉」",
         "quote": "",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "zijin-boyu",
+      "name": "紫金钵盂",
+      "type": "trinket",
+      "holder": "tang-sanzang",
+      "description": "唐僧本命法宝：法力上限 +20。（「化斋」全队回复为游戏化补全，出处：第十二回唐王赐紫金钵盂、第九十八回奉阿傩迦叶。）",
+      "passive": {
+        "mpFlat": 20
+      },
+      "source": {
+        "chapter": "第十二回「玄奘秉诚建大会 观音显象化金蝉」",
+        "quote": "送你途中化斋而用",
         "audit": "approved"
       }
     },

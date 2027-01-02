@@ -523,12 +523,16 @@ export class TrainingScene extends Phaser.Scene {
     const parts: string[] = [];
     if (passive.atkFlat) parts.push(`攻击 +${passive.atkFlat}`);
     if (passive.defFlat) parts.push(`防御 +${passive.defFlat}`);
+    if (passive.magFlat) parts.push(`法强 +${passive.magFlat}`);
+    if (passive.mdefFlat) parts.push(`法防 +${passive.mdefFlat}`);
+    if (passive.spdFlat) parts.push(`速度 +${passive.spdFlat}`);
+    if (passive.mpFlat) parts.push(`法力上限 +${passive.mpFlat}`);
     if (passive.hpPct) parts.push(`气血 +${Math.round(passive.hpPct * 100)}%`);
-    if (passive.hitFlat) parts.push(`命中 +${passive.hitFlat}`);
     if (passive.ignoreDefPct) parts.push(`无视防御 ${Math.round(passive.ignoreDefPct * 100)}%`);
     if (passive.comboDamagePct) parts.push(`连对伤害 +${Math.round(passive.comboDamagePct * 100)}%`);
     if (passive.dmgVsDemonPct) parts.push(`对妖伤害 +${Math.round(passive.dmgVsDemonPct * 100)}%`);
     if (passive.qiRegenPct) parts.push(`每回气 +${Math.round(passive.qiRegenPct * 100)}%`);
+    if (passive.mpRegenPct) parts.push(`每回蓝 +${Math.round(passive.mpRegenPct * 100)}%`);
     if (passive.deathSave) {
       parts.push(`免死一次（${Math.round((passive.deathSaveHealPct ?? 0.5) * 100)}% 气血起身）`);
     }

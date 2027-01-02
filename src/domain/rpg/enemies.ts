@@ -82,9 +82,13 @@ export function buildEnemyUnits(
         level,
         maxHp: Math.ceil(hp * mult),
         hp: Math.ceil(hp * mult),
+        mp: 0,
+        maxMp: 0,
         atk: Math.ceil(atk * mult),
+        mag: Math.ceil(atk * mult),
         def: Math.ceil(def * mult),
-        hit: 90,
+        mdef: Math.ceil(def * mult),
+        spd: Math.ceil(90 + 0.2 * (level - 1)),
         isCore: false,
         isEnemy: true,
         statuses: [],
@@ -105,6 +109,11 @@ export function buildEnemyUnits(
     const hp = scaleForLevel(entry.base.hp, level, 0.12);
     const atk = scaleForLevel(entry.base.atk, level, 0.1);
     const def = scaleForLevel(entry.base.def, level, 0.08);
+    // P1 派生默认：enemies.json 暂未配置 mag/mdef/spd 时，mag=atk、mdef=def、spd=90（+0.2/级）；
+    // P2 敌方名册（enemy_roster）会为每个敌将覆盖独立值。
+    const mag = scaleForLevel(entry.base.mag ?? entry.base.atk, level, 0.1);
+    const mdef = scaleForLevel(entry.base.mdef ?? entry.base.def, level, 0.08);
+    const spd = Math.ceil((entry.base.spd ?? 90) + 0.2 * (level - 1));
     units.push({
       id: `enemy-${nan}-${i}`,
       name,
@@ -112,12 +121,16 @@ export function buildEnemyUnits(
       level,
       maxHp: Math.ceil(hp * mult),
       hp: Math.ceil(hp * mult),
+      mp: 0,
+      maxMp: 0,
       atk: Math.ceil(atk * mult),
+      mag: Math.ceil(mag * mult),
       def: Math.ceil(def * mult),
-      hit: entry.base.hit,
+      mdef: Math.ceil(mdef * mult),
+      spd,
       isCore: false,
       isEnemy: true,
-      enemyKind: entry.kind,
+      kind: entry.kind,
       // Boss 关单位：Boss 标记 + 控制抗性（同种控制一场最多 2 次且截断 1 回合）
       ...(isBoss ? { isBoss: true, controlResist: true } : {}),
       ...(entry.traits && entry.traits.length > 0 ? { traits: [...entry.traits] } : {}),
@@ -138,6 +151,7 @@ export function buildEnemyUnits(
         name: s.name,
         power: s.power,
         element: s.element ?? undefined,
+        damageType: s.damageType,
         status: (s.status as EnemySkillSpec['status']) ?? undefined,
         magnitude: s.magnitude,
         turns: s.turns,

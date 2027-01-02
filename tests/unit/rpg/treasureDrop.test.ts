@@ -1274,17 +1274,17 @@ describe('宝物状态：获得自动入槽与属性', () => {
   it('applyTreasureStatsToUnits：atk/def/maxHp 四舍五入、hp 增量与 clamp、全队就地应用', () => {
     const stats: TreasureStats = { atkPct: 0.06, defPct: 0.08, hpPct: 0.12 };
     const units = [
-      { id: 'tang', atk: 30, def: 12, maxHp: 100, hp: 100, hit: 95 },
-      { id: 'wukong', atk: 25, def: 10, maxHp: 95, hp: 50, hit: 98 },
-      { id: 'bajie', atk: 17, def: 7, maxHp: 80, hp: 80, hit: 90 },
+      { id: 'tang', atk: 30, def: 12, maxHp: 100, hp: 100 },
+      { id: 'wukong', atk: 25, def: 10, maxHp: 95, hp: 50 },
+      { id: 'bajie', atk: 17, def: 7, maxHp: 80, hp: 80 },
     ];
     const returned = applyTreasureStatsToUnits(units, stats);
     expect(returned).toBe(units); // 就地修改并返回同一数组
-    expect(units[0]).toEqual({ id: 'tang', atk: 32, def: 13, maxHp: 112, hp: 112, hit: 95 });
+    expect(units[0]).toEqual({ id: 'tang', atk: 32, def: 13, maxHp: 112, hp: 112 });
     // 25×1.06=26.5→27；10×1.08=10.8→11；95×1.12=106.4→106；hp=50+11=61（未满血按增量）
-    expect(units[1]).toEqual({ id: 'wukong', atk: 27, def: 11, maxHp: 106, hp: 61, hit: 98 });
+    expect(units[1]).toEqual({ id: 'wukong', atk: 27, def: 11, maxHp: 106, hp: 61 });
     // 17×1.06=18.02→18；7×1.08=7.56→8；80×1.12=89.6→90；hp=80+10=90
-    expect(units[2]).toEqual({ id: 'bajie', atk: 18, def: 8, maxHp: 90, hp: 90, hit: 90 });
+    expect(units[2]).toEqual({ id: 'bajie', atk: 18, def: 8, maxHp: 90, hp: 90 });
     // 零属性：数值不变（可重复调用不叠加）
     const snapshot = JSON.parse(JSON.stringify(units)) as typeof units;
     applyTreasureStatsToUnits(units, { atkPct: 0, defPct: 0, hpPct: 0 });

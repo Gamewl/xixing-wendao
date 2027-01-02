@@ -22,9 +22,13 @@ function partyUnit(): UnitStats {
     level: 1,
     maxHp: 200,
     hp: 200,
+    mp: 0,
+    maxMp: 0,
     atk: 20,
+    mag: 0,
     def: 10,
-    hit: 100,
+    mdef: 0,
+    spd: 0,
     isCore: true,
     isEnemy: false,
     statuses: [],
@@ -40,9 +44,13 @@ function enemyUnit(id = 'e1'): UnitStats {
     level: 1,
     maxHp: 500,
     hp: 500,
+    mp: 0,
+    maxMp: 0,
     atk: 80,
+    mag: 0,
     def: 20,
-    hit: 100,
+    mdef: 0,
+    spd: 0,
     isCore: false,
     isEnemy: true,
     statuses: [],
@@ -81,7 +89,8 @@ describe('V2.4 旧版照妖镜：attackDown 真实生效', () => {
     }
     const after = enemyHitDamage(state, state.enemies[0]!, state.party[0]!, 1);
     expect(after).toBeLessThan(before);
-    expect(after).toBe(Math.max(1, Math.ceil(before * 0.65)));
+    // 敌 ATK 80×0.65=52 → round(52 × (1 − 10/(10+130))) = round(48.0) = 48（新属性公式四舍五入）
+    expect(after).toBe(48);
     // 本场已用 1 次（usesPerBattle=1）：再次使用被拒绝为「次数已尽」，不再追加状态。
     const again = executeSystemAction(
       state,

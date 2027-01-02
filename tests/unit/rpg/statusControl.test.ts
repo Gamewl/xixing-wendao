@@ -17,11 +17,11 @@ import { DEFAULT_CATALOGS, setRuntimeCatalogs } from '../../../src/domain/rpg/sy
 import type { SkillRpgDef } from '../../../src/config/gameConfig';
 
 function ally(id: string, hp = 500): UnitStats {
-  return { id, name: id, portraitKey: id, level: 1, maxHp: hp, hp, atk: 30, def: 10, hit: 90, isCore: false, isEnemy: false, statuses: [], mods: emptyMods() };
+  return { id, name: id, portraitKey: id, level: 1, maxHp: hp, hp, mp: 0, maxMp: 0, atk: 30, mag: 30, def: 10, mdef: 10, spd: 90, isCore: false, isEnemy: false, statuses: [], mods: emptyMods() };
 }
 
 function foe(id: string, hp = 600, over: Partial<UnitStats> = {}): UnitStats {
-  return { id, name: id, portraitKey: id, level: 1, maxHp: hp, hp, atk: 10, def: 0, hit: 90, isCore: false, isEnemy: true, statuses: [], mods: emptyMods(), ...over };
+  return { id, name: id, portraitKey: id, level: 1, maxHp: hp, hp, mp: 0, maxMp: 0, atk: 10, mag: 10, def: 0, mdef: 0, spd: 90, isCore: false, isEnemy: true, statuses: [], mods: emptyMods(), ...over };
 }
 
 function battle(party: UnitStats[], enemies: UnitStats[]): CombatState {
@@ -49,17 +49,17 @@ describe('新状态原语：blind / poison / capture（docs/31 §8）', () => {
   it('blind：我方造成伤害 ×(1−magnitude)（rhythmicDamage 接入）', () => {
     const s = battle([ally('wukong')], [foe('e1', 600)]);
     const wukong = s.party[0]!;
-    expect(rhythmicDamage(s, wukong, s.enemies[0]!, 1, 1)).toBe(200);
+    expect(rhythmicDamage(s, wukong, s.enemies[0]!, 1, 1)).toBe(30); // 属性公式：ATK 30 × 1（DEF 0 无减伤）
     addStatus(wukong, { kind: 'blind', turnsLeft: 2, magnitude: 0.5 });
-    expect(rhythmicDamage(s, wukong, s.enemies[0]!, 1, 1)).toBe(100);
+    expect(rhythmicDamage(s, wukong, s.enemies[0]!, 1, 1)).toBe(15);
   });
 
   it('blind：敌方造成伤害同样减免（enemyHitDamage 接入）', () => {
     const s = battle([ally('tang', 100)], [foe('e1')]);
     const enemy = s.enemies[0]!;
-    expect(enemyHitDamage(s, enemy, s.party[0]!)).toBe(12);
+    expect(enemyHitDamage(s, enemy, s.party[0]!)).toBe(9); // 属性公式：10 × (1 − 10/140)
     addStatus(enemy, { kind: 'blind', turnsLeft: 2, magnitude: 0.5 });
-    expect(enemyHitDamage(s, enemy, s.party[0]!)).toBe(6);
+    expect(enemyHitDamage(s, enemy, s.party[0]!)).toBe(5); // 9 × 0.5 = 4.64 → 5
   });
 
   it('poison：与 burn 并列独立结算（cause=poison、文案「中毒」）', () => {
@@ -75,7 +75,7 @@ describe('新状态原语：blind / poison / capture（docs/31 §8）', () => {
     expect(dots.map((e) => `${e.cause}:${e.amount}`)).toEqual(['poison:5', 'burn:3']);
     expect(s.events.find((e) => e.cause === 'poison')!.text).toContain('中毒');
     expect(s.enemies[0]!.hp).toBe(600 - 8); // 毒 5 + 灼烧 3
-    expect(s.party[0]!.hp).toBe(500 - 60); // 敌方普攻
+    expect(s.party[0]!.hp).toBe(500 - 9); // 敌方普攻（属性公式：10 × (1 − 10/140) = 9）
     expect(s.enemies[0]!.statuses.find((x) => x.kind === 'poison')!.turnsLeft).toBe(1);
   });
 
@@ -176,9 +176,9 @@ describe('度亡真言特攻 vsTrait（任务 11）', () => {
     } as unknown as SkillRpgDef;
     setRuntimeCatalogs({ skills: [duwang], equipment: [], treasures: [], divineArts: [] });
     const s = battle([ally('wukong')], [foe('undead-1', 600, { traits: ['undead'] }), foe('e2', 600)]);
-    // 亡灵目标：600/3 × 1.2 × 2 = 480
+    // 亡灵目标（属性公式）：30 × 1.2 × 2（vsTrait 倍率）= 72
     resolvePartyAction(s, { kind: 'skill', actorId: 'wukong', targetId: 'undead-1', entryId: 'duwang-test' }, true);
-    expect(s.enemies[0]!.hp).toBe(600 - 480);
+    expect(s.enemies[0]!.hp).toBe(600 - 72);
     // 非亡灵目标：不结算伤害（只执行后续净化类效果）
     const s2 = battle([ally('wukong')], [foe('undead-1', 600, { traits: ['undead'] }), foe('e2', 600)]);
     resolvePartyAction(s2, { kind: 'skill', actorId: 'wukong', targetId: 'e2', entryId: 'duwang-test' }, true);

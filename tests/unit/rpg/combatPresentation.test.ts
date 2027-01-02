@@ -49,7 +49,7 @@ describe('打斗表现配置（issue #1）：完整性与覆盖', () => {
     expect(() => validateEnemyPresentation(ENEMY_PRES, enemiesConfig, ANIMS, fail)).not.toThrow();
   });
 
-  it('覆盖数量：5 人 / 11 种族 / 8 主题 / 81 难 / 12 Boss / 60 条四体系（宝物 18）/ 7 形态 / 80 敌方技能 / 29 种反应', () => {
+  it('覆盖数量：5 人 / 11 种族 / 8 主题 / 81 难 / 12 Boss / 61 条四体系（宝物 18）/ 7 形态 / 80 敌方技能 / 29 种反应', () => {
     expect(Object.keys(ANIMS.actors.party)).toEqual(
       expect.arrayContaining(['tang-sanzang', 'sun-wukong', 'bailongma', 'zhu-bajie', 'sha-wujing']),
     );
@@ -66,19 +66,19 @@ describe('打斗表现配置（issue #1）：完整性与覆盖', () => {
     const active = Object.values(PRES.entries).filter((e) => e.active);
     const passive = Object.values(PRES.entries).filter((e) => !e.active);
     expect(active).toHaveLength(43);
-    expect(passive).toHaveLength(17);
-    expect(Object.keys(PRES.entries)).toHaveLength(60);
+    expect(passive).toHaveLength(18);
+    expect(Object.keys(PRES.entries)).toHaveLength(61);
     expect(Object.keys(PRES.enemySkills)).toHaveLength(80);
     expect(Object.keys(PRES.bosses)).toHaveLength(12);
 
-    // 四体系源配置 60 条逐条覆盖（技能 20 + 宝物 18 + 神通 9 + 装备 13）
+    // 四体系源配置 61 条逐条覆盖（技能 20 + 宝物 18 + 神通 9 + 装备 14）
     const ids = [
       ...skillsRpgConfig.skills.map((s) => s.id),
       ...treasuresConfig.treasures.map((t) => t.id),
       ...divineArtsConfig.divineArts.map((d) => d.id),
       ...equipmentConfig.equipment.map((e) => e.id),
     ];
-    expect(ids).toHaveLength(60);
+    expect(ids).toHaveLength(61);
     for (const id of ids) expect(PRES.entries[id], `缺少四体系条目映射：${id}`).toBeTruthy();
     // 宝物 18 条全覆盖：17 件可掉落 + 旧版照妖镜（legacy 保留），V2.4 新增 9 件逐条有映射
     expect(treasuresConfig.treasures).toHaveLength(18);
@@ -110,7 +110,7 @@ describe('打斗表现配置（issue #1）：完整性与覆盖', () => {
     expect(sigs.size).toBe(43);
     expect(fxs.size).toBe(43);
     expect(fx2s.size).toBe(43);
-    // 17 条 passive 都有触发演出（不混入通用占位）
+    // 18 条 passive 都有触发演出（不混入通用占位）
     for (const entry of passive) {
       expect(entry.trigger, `${entry.name} 缺 passive trigger`).toBeTruthy();
       expect(entry.trigger!.sfx).toBeTruthy();
@@ -297,7 +297,7 @@ describe('打斗表现配置（issue #1）：完整性与覆盖', () => {
     // 期望推导
     const exp = derivePresentationExpectations();
     expect(Object.keys(exp.activeEntries)).toHaveLength(43);
-    expect(Object.keys(exp.passiveEntries)).toHaveLength(17);
+    expect(Object.keys(exp.passiveEntries)).toHaveLength(18);
     expect(exp.enemySkills).toHaveLength(80);
     expect(exp.bosses).toHaveLength(12);
   });

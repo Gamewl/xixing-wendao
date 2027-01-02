@@ -10,8 +10,11 @@
   "perfectBlockCombo": 3,
   "defendDamageReduction": 0.3,
   "counterAttackFactor": 0.5,
-  "enemyDamagePct": 0.12,
-  "counterPct": 0.08,
+  "defenseKBase": 120,
+  "defenseKPerLevel": 10,
+  "maxMitigation": 0.75,
+  "ignoreDefCap": 0.8,
+  "counterPower": 0.6,
   "difficultyMultipliers": { "基础": 1.0, "困难": 1.4, "地狱": 2.0 },
   "eval": {
     "hpWeight": 0.3,

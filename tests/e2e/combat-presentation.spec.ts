@@ -10,6 +10,7 @@ import {
   saveScreenshot,
   skipDefense,
   snapshot,
+  startBasicAttack,
   waitForPresentationIdle,
 } from './helpers';
 
@@ -46,7 +47,8 @@ async function waitForAttackReady(page: Page): Promise<void> {
   await page.waitForFunction(
     () => {
       const c = window.__XIXING__?.getSnapshot().combat;
-      if (!c || c.presentationBusy || c.question || c.result) return false;
+      if (!c || c.presentationBusy || c.question || c.menu || c.result) return false;
+      if (!c.rosterEntrance?.done) return false;
       return Boolean(c.actions.find((a) => a.kind === 'attack')?.enabled);
     },
     null,
@@ -62,27 +64,7 @@ interface AttackCapture {
 
 /** 打开普攻并答对，在命中帧后截图；等待本次演出结束并返回其计划。 */
 async function performAttackCapture(page: Page, testInfo: TestInfo, shotName: string): Promise<AttackCapture> {
-  await waitForAttackReady(page);
-  const before = await snapshot(page);
-  const actorId = before.combat!.activeActorId!;
-  const prevPlanId = before.combat!.lastPlan?.id ?? null;
-  await clickButton(page, before.buttons['action-attack']!, 80);
-  await page.waitForFunction(() => window.__XIXING__?.getSnapshot().combat?.question !== null, null, { timeout: 8000 });
-  await page.waitForTimeout(70);
-  const qSnap = await snapshot(page);
-  const question = qSnap.combat!.question!;
-  const option = question.options.find((o) => o.isCorrect)!;
-  expect(option, '应有正确选项').toBeTruthy();
-  await clickRect(page, option.rect, 0);
-  await page.waitForFunction(
-    (prev) => {
-      const c = window.__XIXING__?.getSnapshot().combat;
-      return Boolean(c) && c!.presentationBusy === true && Boolean(c!.lastPlan) && c!.lastPlan!.id !== prev;
-    },
-    prevPlanId,
-    { timeout: 5000 },
-  );
-  const running = await snapshot(page);
+  const { actorId, running } = await startBasicAttack(page);
   const hitFrame = running.combat!.lastPlan!.hitFrame;
   await page.waitForTimeout(hitFrame + 30);
   await saveScreenshot(page, testInfo, shotName);
@@ -233,23 +215,60 @@ test.describe('打斗表现体系（issue #1）', () => {
 
   test('p3 · 技能签名：袈裟护体 windup→burst→recover + 全队护盾反应 + 独立音效/特效', async ({ page }, testInfo) => {
     const collector = collectErrors(page);
+    test.setTimeout(150_000);
     await forceFullPerformanceEnv(page);
     await gotoCombat(page, 16, '基础');
     await waitForPresentationIdle(page);
-    // 第 1 回合 4 人普攻答对攒气（waitQuestionResolved 已等待每次演出结束）
-    for (let i = 0; i < 4; i += 1) {
+    // 第 1 回合 4 人普攻答对攒气（每次点击都用轮询+重试，避免题卷入场的动画窗口吞掉点击）
+    const attackOnce = async (): Promise<void> => {
       await waitForAttackReady(page);
-      let cur = await snapshot(page);
-      await clickButton(page, cur.buttons['action-attack']!, 120);
-      await page.waitForFunction(() => window.__XIXING__?.getSnapshot().combat?.question !== null, null, { timeout: 8000 });
-      await page.waitForTimeout(80);
-      cur = await snapshot(page);
-      const option = cur.combat!.question!.options.find((o) => o.isCorrect)!;
-      await clickRect(page, option.rect, 0);
+      let opened = false;
+      for (let attempt = 0; attempt < 4 && !opened; attempt += 1) {
+        await page.waitForTimeout(attempt === 0 ? 120 : 220);
+        const before = await snapshot(page);
+        await clickButton(page, before.buttons['action-attack']!, 0);
+        try {
+          await page.waitForFunction(() => window.__XIXING__?.getSnapshot().combat?.question !== null, null, { timeout: 2_500 });
+          opened = true;
+        } catch {
+          // 点击被入场/锁定窗口吞掉时重试
+        }
+      }
+      expect(opened, '攻击题应打开').toBe(true);
+      let answered = false;
+      for (let attempt = 0; attempt < 4 && !answered; attempt += 1) {
+        await page.waitForTimeout(attempt === 0 ? 200 : 280);
+        const cur = await snapshot(page);
+        const question = cur.combat!.question;
+        if (!question) {
+          answered = true;
+          break;
+        }
+        const prevPlanId = cur.combat!.lastPlan?.id ?? null;
+        const option = question.options.find((o) => o.isCorrect)!;
+        await clickRect(page, option.rect, 0);
+        try {
+          await page.waitForFunction(
+            (prev) => {
+              const c = window.__XIXING__?.getSnapshot().combat;
+              return Boolean(c) && ((c!.presentationBusy === true && Boolean(c!.lastPlan) && c!.lastPlan!.id !== prev) || c!.question === null || c!.result !== null);
+            },
+            prevPlanId,
+            { timeout: 2_500 },
+          );
+          answered = true;
+        } catch {
+          // 题卷仍在入场动画时重试点击
+        }
+      }
+      expect(answered, '普攻题应已作答').toBe(true);
       await waitForPresentationIdle(page);
       await page.waitForTimeout(160);
+    };
+    for (let i = 0; i < 4; i += 1) {
+      await attackOnce();
     }
-    // 敌方回合防守：跳过（同样等待动作演出完成）
+    // 敌方回合防守：跳过（skipDefense 内部等待按钮可用并重试）
     await page.waitForFunction(() => {
       const c = window.__XIXING__?.getSnapshot().combat;
       return c?.presentationBusy === false && c?.question?.kind === 'defense';
@@ -261,28 +280,72 @@ test.describe('打斗表现体系（issue #1）', () => {
     }, null, { timeout: 12_000 });
     let snap = await snapshot(page);
     expect(snap.combat!.qi).toBeGreaterThanOrEqual(50);
-    // 打开技能菜单，选择袈裟护体
-    await clickButton(page, snap.buttons['action-skill']!, 160);
-    await page.waitForFunction(() => window.__XIXING__?.getSnapshot().combat?.menu !== null, null, { timeout: 6000 });
-    await page.waitForTimeout(160);
-    snap = await snapshot(page);
-    const entry = snap.combat!.menu!.entries.find((e) => e.id === 'jiasha-huti')!;
-    expect(entry?.enabled).toBe(true);
-    await clickRect(page, entry.rect, 160);
-    await page.waitForFunction(() => window.__XIXING__?.getSnapshot().combat?.question !== null, null, { timeout: 6000 });
-    await page.waitForTimeout(80);
-    const qSnap = await snapshot(page);
-    const prevPlanId = qSnap.combat!.lastPlan?.id ?? null;
-    const option = qSnap.combat!.question!.options.find((o) => o.isCorrect)!;
-    await clickRect(page, option.rect, 0);
-    await page.waitForFunction(
-      (prev) => {
+    // 打开技能菜单，选择袈裟护体（点击前等待按钮/行可交互；被吞时重试）
+    let menuOpen = false;
+    for (let attempt = 0; attempt < 4 && !menuOpen; attempt += 1) {
+      await page.waitForFunction(() => {
         const c = window.__XIXING__?.getSnapshot().combat;
-        return Boolean(c) && c!.presentationBusy === true && c!.lastPlan?.entryId === 'jiasha-huti' && c!.lastPlan!.id !== prev;
-      },
-      prevPlanId,
-      { timeout: 6000 },
-    );
+        return Boolean(c) && c!.presentationBusy === false && c!.question === null && Boolean(c!.actions.find((a) => a.kind === 'skill')?.enabled);
+      }, null, { timeout: 8_000 });
+      await page.waitForTimeout(attempt === 0 ? 120 : 220);
+      const cur = await snapshot(page);
+      await clickButton(page, cur.buttons['action-skill']!, 0);
+      try {
+        await page.waitForFunction(() => window.__XIXING__?.getSnapshot().combat?.menu?.kind === 'skill', null, { timeout: 3_000 });
+        menuOpen = true;
+      } catch {
+        // 重试
+      }
+    }
+    expect(menuOpen, '技能菜单应打开').toBe(true);
+    let questionOpen = false;
+    for (let attempt = 0; attempt < 4 && !questionOpen; attempt += 1) {
+      await page.waitForFunction(() => {
+        const m = window.__XIXING__?.getSnapshot().combat?.menu;
+        return Boolean(m?.kind === 'skill' && m.entries.some((e) => e.id === 'jiasha-huti' && e.enabled));
+      }, null, { timeout: 4_000 });
+      await page.waitForTimeout(attempt === 0 ? 160 : 260);
+      const cur = await snapshot(page);
+      const entry = cur.combat!.menu!.entries.find((e) => e.id === 'jiasha-huti')!;
+      expect(entry?.enabled).toBe(true);
+      await clickRect(page, entry.rect, 0);
+      try {
+        await page.waitForFunction(() => window.__XIXING__?.getSnapshot().combat?.question !== null, null, { timeout: 3_000 });
+        questionOpen = true;
+      } catch {
+        // 菜单行点击被入场动画吞掉时重试
+      }
+    }
+    expect(questionOpen, '袈裟护体题卷应打开').toBe(true);
+    let planStarted = false;
+    for (let attempt = 0; attempt < 4 && !planStarted; attempt += 1) {
+      await page.waitForTimeout(attempt === 0 ? 180 : 280);
+      const qSnap = await snapshot(page);
+      const cur = qSnap.combat!;
+      if (cur.presentationBusy && cur.lastPlan?.entryId === 'jiasha-huti') {
+        planStarted = true;
+        break;
+      }
+      const question = cur.question;
+      if (!question) continue;
+      const prevPlanId = cur.lastPlan?.id ?? null;
+      const option = question.options.find((o) => o.isCorrect)!;
+      await clickRect(page, option.rect, 0);
+      try {
+        await page.waitForFunction(
+          (prev) => {
+            const c = window.__XIXING__?.getSnapshot().combat;
+            return Boolean(c) && c!.presentationBusy === true && c!.lastPlan?.entryId === 'jiasha-huti' && c!.lastPlan!.id !== prev;
+          },
+          prevPlanId,
+          { timeout: 3_500 },
+        );
+        planStarted = true;
+      } catch {
+        // 题卷入场动画期间点击未生效时重试
+      }
+    }
+    expect(planStarted, '袈裟护体演出应开始').toBe(true);
     const running = await snapshot(page);
     const plan = running.combat!.lastPlan!;
     expect(plan.kind).toBe('party-action');
@@ -342,24 +405,7 @@ test.describe('打斗表现体系（issue #1）', () => {
     expect(stored).toBeTruthy();
     expect(JSON.parse(stored!).reducedMotion).toBe(true);
 
-    await waitForAttackReady(page);
-    const before = await snapshot(page);
-    const prevPlanId = before.combat!.lastPlan?.id ?? null;
-    await clickButton(page, before.buttons['action-attack']!, 80);
-    await page.waitForFunction(() => window.__XIXING__?.getSnapshot().combat?.question !== null, null, { timeout: 8000 });
-    await page.waitForTimeout(80);
-    const qSnap = await snapshot(page);
-    const option = qSnap.combat!.question!.options.find((o) => o.isCorrect)!;
-    await clickRect(page, option.rect, 0);
-    await page.waitForFunction(
-      (prev) => {
-        const c = window.__XIXING__?.getSnapshot().combat;
-        return Boolean(c) && c!.presentationBusy === true && Boolean(c!.lastPlan) && c!.lastPlan!.id !== prev;
-      },
-      prevPlanId,
-      { timeout: 5000 },
-    );
-    const running = await snapshot(page);
+    const { running } = await startBasicAttack(page);
     const plan = running.combat!.lastPlan!;
     expect(plan.mode).toBe('reduced');
     expect(plan.reduced).toBe(true);
@@ -464,25 +510,8 @@ test.describe('打斗表现体系（issue #1）', () => {
     snap = await snapshot(page);
     expect(snap.combat?.fastCombat).toBe(true);
     expect(snap.combat!.ambient.paused).toBe(snap.combat!.ambient.tweens);
-    await waitForAttackReady(page);
-    const before = await snapshot(page);
-    const prevPlanId = before.combat!.lastPlan?.id ?? null;
-    await clickButton(page, before.buttons['action-attack']!, 80);
-    await page.waitForFunction(() => window.__XIXING__?.getSnapshot().combat?.question !== null, null, { timeout: 8000 });
-    await page.waitForTimeout(80);
-    const qSnap = await snapshot(page);
-    const option = qSnap.combat!.question!.options.find((o) => o.isCorrect)!;
-    await clickRect(page, option.rect, 0);
-    // 快速战斗：无演出等待，lastPlan 立即更新为 fast 计划
-    await page.waitForFunction(
-      (prev) => {
-        const c = window.__XIXING__?.getSnapshot().combat;
-        return Boolean(c) && Boolean(c!.lastPlan) && c!.lastPlan!.id !== prev && c!.lastPlan!.mode === 'fast';
-      },
-      prevPlanId,
-      { timeout: 5000 },
-    );
-    snap = await snapshot(page);
+    const { running } = await startBasicAttack(page, { fast: true });
+    snap = running;
     const plan = snap.combat!.lastPlan!;
     expect(plan.mode).toBe('fast');
     expect(plan.fast).toBe(true);
@@ -503,38 +532,78 @@ test.describe('打斗表现体系（issue #1）', () => {
 
   test('p8 · 防守分支：主动防御特效落在己方，跳过显示「放弃防守」并与答错区分', async ({ page }) => {
     const collector = collectErrors(page);
+    test.setTimeout(150_000);
     await forceFullPerformanceEnv(page);
 
     const defendAndReachDefenseQuestion = async (): Promise<NonNullable<NonNullable<Awaited<ReturnType<typeof snapshot>>['combat']>['lastPlan']>> => {
-      await waitForPresentationIdle(page);
-      const before = await snapshot(page);
-      const defendAction = before.combat!.actions.find((action) => action.kind === 'defend');
-      expect(defendAction?.enabled, '防御行动应可用').toBe(true);
-      const prevPlanId = before.combat!.lastPlan?.id ?? null;
-      await clickRect(page, defendAction!.rect, 80);
-      await page.waitForFunction(() => window.__XIXING__?.getSnapshot().combat?.question?.kind === 'action', null, { timeout: 8000 });
-      const qSnap = await snapshot(page);
-      const right = qSnap.combat!.question!.options.find((option) => option.isCorrect)!;
-      await clickRect(page, right.rect, 0);
+      // 等待战斗可交互：入场完成、无演出/题卷/菜单、防御按钮可用（本机慢时入场 tween 会吞掉过早点击）。
       await page.waitForFunction(
-        (prev) => {
+        () => {
           const c = window.__XIXING__?.getSnapshot().combat;
-          return Boolean(c) && c!.presentationBusy === true && c!.lastPlan?.action === 'defend' && c!.lastPlan!.id !== prev;
+          if (!c || c.presentationBusy || !c.rosterEntrance?.done) return false;
+          if (c.question || c.menu || c.result) return false;
+          return Boolean(c.actions.find((action) => action.kind === 'defend')?.enabled);
         },
-        prevPlanId,
-        { timeout: 6000 },
+        null,
+        { timeout: 12_000 },
       );
-      const running = await snapshot(page);
-      const plan = running.combat!.lastPlan!;
-      expect(plan.kind).toBe('party-action');
-      expect(plan.action).toBe('defend');
-      expect(plan.actorId).toBe('tang-sanzang');
+      let questionOpen = false;
+      for (let attempt = 0; attempt < 4 && !questionOpen; attempt += 1) {
+        await page.waitForTimeout(attempt === 0 ? 140 : 240);
+        const before = await snapshot(page);
+        const defendAction = before.combat!.actions.find((action) => action.kind === 'defend');
+        expect(defendAction?.enabled, '防御行动应可用').toBe(true);
+        await clickRect(page, defendAction!.rect, 0);
+        try {
+          await page.waitForFunction(() => window.__XIXING__?.getSnapshot().combat?.question?.kind === 'action', null, { timeout: 2_500 });
+          questionOpen = true;
+        } catch {
+          // 点击落在入场/动画窗口时重试
+        }
+      }
+      expect(questionOpen, '防御行动题卷应打开').toBe(true);
+      let plan: NonNullable<NonNullable<Awaited<ReturnType<typeof snapshot>>['combat']>['lastPlan']> | null = null;
+      let running: Awaited<ReturnType<typeof snapshot>> | null = null;
+      for (let attempt = 0; attempt < 4 && !plan; attempt += 1) {
+        await page.waitForTimeout(attempt === 0 ? 190 : 280);
+        const cur = await snapshot(page);
+        const c = cur.combat!;
+        if (c.presentationBusy && c.lastPlan?.action === 'defend') {
+          plan = c.lastPlan;
+          running = cur;
+          break;
+        }
+        const qSnap = cur.combat!.question;
+        if (!qSnap) continue;
+        const prevPlanId = cur.combat!.lastPlan?.id ?? null;
+        const right = qSnap.options.find((option) => option.isCorrect)!;
+        await clickRect(page, right.rect, 0);
+        try {
+          await page.waitForFunction(
+            (prev) => {
+              const cc = window.__XIXING__?.getSnapshot().combat;
+              return Boolean(cc) && cc!.presentationBusy === true && cc!.lastPlan?.action === 'defend' && cc!.lastPlan!.id !== prev;
+            },
+            prevPlanId,
+            { timeout: 3_500 },
+          );
+          running = await snapshot(page);
+          plan = running.combat!.lastPlan!;
+        } catch {
+          // 题卷入场动画期间点击未生效时重试
+        }
+      }
+      expect(plan, '防御演出应开始').toBeTruthy();
+      expect(running).toBeTruthy();
+      expect(plan!.kind).toBe('party-action');
+      expect(plan!.action).toBe('defend');
+      expect(plan!.actorId).toBe('tang-sanzang');
       // 主动防御的护身特效、镜头都锚在施术者唐僧身上，不能落到敌人身上。
-      const defendFx = plan.beats.filter((b) => b.channel === 'fx' && b.fx === 'fx-defend-aura');
+      const defendFx = plan!.beats.filter((b) => b.channel === 'fx' && b.fx === 'fx-defend-aura');
       expect(defendFx.length).toBeGreaterThan(0);
       expect(defendFx.every((b) => b.actorId === 'tang-sanzang' || b.targetId === 'tang-sanzang')).toBe(true);
-      const enemyIds = new Set(running.combat!.enemies.map((enemy) => enemy.id));
-      expect(plan.beats.some((b) => (b.channel === 'fx' || b.channel === 'camera') && Boolean(b.targetId) && enemyIds.has(b.targetId!))).toBe(false);
+      const enemyIds = new Set(running!.combat!.enemies.map((enemy) => enemy.id));
+      expect(plan!.beats.some((b) => (b.channel === 'fx' || b.channel === 'camera') && Boolean(b.targetId) && enemyIds.has(b.targetId!))).toBe(false);
       // 防御成功（答对）后进入敌方回合并出现防守判定题。
       await waitForPresentationIdle(page);
       await page.waitForFunction(
@@ -543,33 +612,53 @@ test.describe('打斗表现体系（issue #1）', () => {
           return Boolean(c) && c!.presentationBusy === false && c!.question?.kind === 'defense';
         },
         null,
-        { timeout: 12000 },
+        { timeout: 12_000 },
       );
-      return plan;
+      return plan!;
     };
 
     const answerDefense = async (mode: 'skip' | 'wrong'): Promise<NonNullable<NonNullable<Awaited<ReturnType<typeof snapshot>>['combat']>['lastPlan']>> => {
-      const before = await snapshot(page);
-      const q = before.combat!.question!;
-      const prevPlanId = before.combat!.lastPlan?.id ?? null;
-      if (mode === 'skip') {
-        await clickButton(page, before.combat!.skipButton!, 0);
-      } else {
-        const wrong = q.options.find((option) => !option.isCorrect)!;
-        await clickRect(page, wrong.rect, 0);
+      let plan: NonNullable<NonNullable<Awaited<ReturnType<typeof snapshot>>['combat']>['lastPlan']> | null = null;
+      for (let attempt = 0; attempt < 4 && !plan; attempt += 1) {
+        await page.waitForFunction(
+          () => {
+            const c = window.__XIXING__?.getSnapshot().combat;
+            return Boolean(c) && c!.presentationBusy === false && c!.question?.kind === 'defense';
+          },
+          null,
+          { timeout: 12_000 },
+        );
+        await page.waitForTimeout(attempt === 0 ? 200 : 320);
+        const before = await snapshot(page);
+        const q = before.combat!.question!;
+        const prevPlanId = before.combat!.lastPlan?.id ?? null;
+        if (mode === 'skip') {
+          const skip = before.combat!.skipButton!;
+          expect(skip?.enabled, '跳过防守按钮应可用').toBe(true);
+          await clickButton(page, skip, 0);
+        } else {
+          const wrong = q.options.find((option) => !option.isCorrect)!;
+          expect(wrong, '应有错误选项可点').toBeTruthy();
+          await clickRect(page, wrong.rect, 0);
+        }
+        try {
+          await page.waitForFunction(
+            (prev) => {
+              const c = window.__XIXING__?.getSnapshot().combat;
+              return Boolean(c) && c!.presentationBusy === true && Boolean(c!.lastPlan) && c!.lastPlan!.id !== prev;
+            },
+            prevPlanId,
+            { timeout: 3_500 },
+          );
+          const snapAfter = await snapshot(page);
+          plan = snapAfter.combat!.lastPlan!;
+        } catch {
+          // 题卷入场动画期间点击未生效时重试
+        }
       }
-      await page.waitForFunction(
-        (prev) => {
-          const c = window.__XIXING__?.getSnapshot().combat;
-          return Boolean(c) && c!.presentationBusy === true && Boolean(c!.lastPlan) && c!.lastPlan!.id !== prev;
-        },
-        prevPlanId,
-        { timeout: 6000 },
-      );
-      const running = await snapshot(page);
-      const plan = running.combat!.lastPlan!;
+      expect(plan, '防守判定应产生新演出').toBeTruthy();
       await waitForPresentationIdle(page);
-      return plan;
+      return plan!;
     };
 
     // 第一场：防守判定选“跳过”

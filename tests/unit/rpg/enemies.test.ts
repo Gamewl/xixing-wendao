@@ -7,11 +7,45 @@ import enemiesConfig from '../../../config/enemies.json';
 import type { EnemyLevelDef } from '../../../src/config/gameConfig';
 import { addStatus, applyEnemyStep, beginEnemyStep, createCombat, emptyMods, resolvePartyAction, statsForLevel, type CombatState, type UnitStats } from '../../../src/domain/rpg/combat';
 
-const tang = { id: 'tang', name: '唐僧', portraitKey: '唐僧', isCore: true, base: { hp: 60, atk: 12, def: 8, hit: 92 }, growth: { hp: 8, atk: 2, def: 1, hit: 0.1 } };
-const wukong = { id: 'wukong', name: '孙悟空', portraitKey: '孙悟空', isCore: false, base: { hp: 100, atk: 30, def: 12, hit: 95 }, growth: { hp: 12, atk: 3, def: 1.5, hit: 0.1 } };
+const tang = {
+  id: 'tang',
+  name: '唐僧',
+  portraitKey: '唐僧',
+  isCore: true,
+  base: { hp: 60, mp: 100, atk: 12, mag: 20, def: 8, mdef: 12, spd: 60 },
+  growth: { hp: 8, mp: 8, atk: 2, mag: 3, def: 1, mdef: 1, spd: 0.1 },
+  basicAction: { kind: 'physical' as const, power: 1 },
+};
+const wukong = {
+  id: 'wukong',
+  name: '孙悟空',
+  portraitKey: '孙悟空',
+  isCore: false,
+  base: { hp: 100, mp: 60, atk: 30, mag: 8, def: 12, mdef: 8, spd: 100 },
+  growth: { hp: 12, mp: 5, atk: 3, mag: 1, def: 1.5, mdef: 1, spd: 0.5 },
+  basicAction: { kind: 'physical' as const, power: 1 },
+};
 
 function enemy(id: string, name: string, hp: number, atk: number, def: number): UnitStats {
-  return { id, name, portraitKey: name, level: 1, maxHp: hp, hp, atk, def, hit: 90, isCore: false, isEnemy: true, statuses: [], mods: emptyMods() };
+  return {
+    id,
+    name,
+    portraitKey: name,
+    level: 1,
+    maxHp: hp,
+    hp,
+    mp: 0,
+    maxMp: 0,
+    atk,
+    mag: atk,
+    def,
+    mdef: def,
+    spd: 90,
+    isCore: false,
+    isEnemy: true,
+    statuses: [],
+    mods: emptyMods(),
+  };
 }
 
 function battle(): CombatState {
@@ -117,9 +151,26 @@ describe('81 难敌方配置与生成', () => {
     const result = buildEnemyUnits(20, 1, '地狱', approved);
     expect(Object.values(result.skills)).toHaveLength(1);
     expect(result.skills['enemy-20-0']?.[0]?.name).toBe('三变解尸');
-    const base = enemiesConfig.levels['20'].base;
+    const base = enemiesConfig.levels['20'].base as EnemyLevelDef['base'];
     expect(result.units[0]!.maxHp).toBe(Math.ceil(base.hp * 2));
     expect(result.units[0]!.atk).toBe(Math.ceil(base.atk * 2));
+    expect(result.units[0]!.mag).toBe(Math.ceil((base.mag ?? base.atk) * 2));
+    expect(result.units[0]!.def).toBe(Math.ceil(base.def * 2));
+    expect(result.units[0]!.mdef).toBe(Math.ceil((base.mdef ?? base.def) * 2));
+    expect(result.units[0]!.spd).toBe(90);
+  });
+
+  it('P1 派生默认：enemies.json 未配 mag/mdef/spd 时 mag=atk、mdef=def、spd=90', () => {
+    const built = buildEnemyUnits(18, 7, '基础');
+    expect(built.units).toHaveLength(3);
+    for (const unit of built.units) {
+      expect(unit.mag).toBe(unit.atk);
+      expect(unit.mdef).toBe(unit.def);
+      expect(unit.spd).toBe(Math.ceil(90 + 0.2 * 6));
+      expect(unit.maxMp).toBe(0);
+      expect(unit.kind).toBe('celestial');
+      expect('hit' in unit).toBe(false);
+    }
   });
 
   it('配置缺失回退程序化配平（不白屏）', () => {
@@ -232,8 +283,8 @@ describe('Boss 技能执行与封禁（引擎层）', () => {
     const p = beginEnemyStep(s)!;
     applyEnemyStep(s, p, { correct: false, skipped: true });
     const tangUnit = s.party[0]!;
-    // 直伤 ceil(60 × 0.12) = 8（52）+ 回合末灼烧 5 点（47）
-    expect(tangUnit.hp).toBe(47);
+    // 直伤（法术：敌 MAG 18 打唐僧 MDEF 12）round(18 × (1 − 12/142)) = 16（44）+ 回合末灼烧 5 点（39）
+    expect(tangUnit.hp).toBe(39);
     expect(tangUnit.statuses.some((x) => x.kind === 'burn')).toBe(true);
   });
 

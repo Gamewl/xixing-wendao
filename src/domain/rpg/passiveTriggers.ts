@@ -52,12 +52,16 @@ export interface PassiveSourceRef {
 export interface PassiveSourceMap {
   atkFlat: PassiveSourceRef[];
   defFlat: PassiveSourceRef[];
+  magFlat: PassiveSourceRef[];
+  mdefFlat: PassiveSourceRef[];
+  spdFlat: PassiveSourceRef[];
+  mpFlat: PassiveSourceRef[];
   hpPct: PassiveSourceRef[];
-  hitFlat: PassiveSourceRef[];
   ignoreDefPct: PassiveSourceRef[];
   comboDamagePct: PassiveSourceRef[];
   dmgVsDemonPct: PassiveSourceRef[];
   qiRegenPct: PassiveSourceRef[];
+  mpRegenPct: PassiveSourceRef[];
   /** 物理（无元素）伤害减免来源（铜头铁臂）。 */
   physicalReduce: PassiveSourceRef[];
   /** 水域战斗攻防加成来源（天蓬水战/流沙水将）；value 为 atkPct 与 dmgTakenPct 中较大者，仅作条目归因。 */
@@ -96,12 +100,16 @@ export function createEmptyPassiveSourceMap(): PassiveSourceMap {
   return {
     atkFlat: [],
     defFlat: [],
+    magFlat: [],
+    mdefFlat: [],
+    spdFlat: [],
+    mpFlat: [],
     hpPct: [],
-    hitFlat: [],
     ignoreDefPct: [],
     comboDamagePct: [],
     dmgVsDemonPct: [],
     qiRegenPct: [],
+    mpRegenPct: [],
     physicalReduce: [],
     waterBattle: [],
     elementReduce: {},

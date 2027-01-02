@@ -23,9 +23,13 @@ function enemy(id = 'enemy-17-0', hp = 9999, atk = 10): UnitStats {
     level: 1,
     maxHp: hp,
     hp,
+    mp: 0,
+    maxMp: 0,
     atk,
+    mag: atk,
     def: 0,
-    hit: 90,
+    mdef: 0,
+    spd: 90,
     isCore: false,
     isEnemy: true,
     statuses: [],
@@ -205,21 +209,21 @@ describe('被动触发归因（仅元数据，不改变数值）', () => {
     expect(lastDamageBy(state, 'sun-wukong')!.passiveTriggers).toBeUndefined();
   });
 
-  it('回合结束回气：jiuhuan-xizhang 归因到 qi 事件，数值与事件数不变', () => {
+  it('回合结束回气：jiuhuan-xizhang（mpRegenPct 过渡回气 8%）归因到 qi 事件，数值与事件数不变', () => {
     const withSources = runQi(true);
     const without = runQi(false);
     const qiEvents = withSources.events.filter((e) => e.type === 'qi');
     expect(qiEvents).toHaveLength(1);
-    expect(withSources.qi).toBe(10);
-    expect(qiEvents[0]!.amount).toBe(10);
+    expect(withSources.qi).toBe(8);
+    expect(qiEvents[0]!.amount).toBe(8);
     expect(qiEvents[0]!.passiveTriggers).toEqual([
-      { entryId: 'jiuhuan-xizhang', on: 'passive', holderId: 'tang-sanzang', reason: 'qi-regen', amount: 10 },
+      { entryId: 'jiuhuan-xizhang', on: 'passive', holderId: 'tang-sanzang', reason: 'qi-regen', amount: 8 },
     ]);
     const withoutQi = without.events.filter((e) => e.type === 'qi');
     expect(withoutQi).toHaveLength(1);
-    expect(withoutQi[0]!.amount).toBe(10);
+    expect(withoutQi[0]!.amount).toBe(8);
     expect(withoutQi[0]!.passiveTriggers).toBeUndefined();
-    expect(without.qi).toBe(10);
+    expect(without.qi).toBe(8);
   });
 
   it('免死：jinlan-jiasha 在 applyDeathSaves 的 heal 事件上带 entryId 归因', () => {
@@ -229,15 +233,16 @@ describe('被动触发归因（仅元数据，不改变数值）', () => {
     expect(heal.deathSave).toBe(true);
     expect(heal.revive).toBe(true);
     expect(heal.cause).toBe('death-save');
-    expect(heal.amount).toBe(30); // ceil(60 × 0.5)
+    // 唐僧 Lv1 最终气血 85（含袈裟/钵盂不改气血）→ ceil(85 × 0.5) = 43
+    expect(heal.amount).toBe(43);
     expect(heal.passiveTriggers).toEqual([
-      { entryId: 'jinlan-jiasha', on: 'deathSave', holderId: 'tang-sanzang', reason: 'death-save', amount: 30 },
+      { entryId: 'jinlan-jiasha', on: 'deathSave', holderId: 'tang-sanzang', reason: 'death-save', amount: 43 },
     ]);
     expect(withSources.deathSavesUsed).toEqual(['jinlan-jiasha']);
     expect(withSources.result).toBeNull();
     const withoutHeal = without.events.find((e) => e.type === 'heal' && e.targetId === 'tang-sanzang')!;
     expect(withoutHeal.deathSave).toBe(true);
-    expect(withoutHeal.amount).toBe(30);
+    expect(withoutHeal.amount).toBe(43);
     // 免死归因来自规则已注入的 deathSaveEntries（含 entryId），不依赖 passiveSources 是否注入
     expect(withoutHeal.passiveTriggers).toEqual(heal.passiveTriggers);
     expect(without.deathSavesUsed).toEqual(['jinlan-jiasha']);

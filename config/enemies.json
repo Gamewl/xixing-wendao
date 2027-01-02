@@ -10,10 +10,9 @@
         "心魔"
       ],
       "base": {
-        "hp": 53,
-        "atk": 14,
-        "def": 3,
-        "hit": 88
+        "hp": 44,
+        "atk": 23,
+        "def": 3
       },
       "element": null,
       "weakness": null,
@@ -87,10 +86,9 @@
         "刘洪"
       ],
       "base": {
-        "hp": 55,
-        "atk": 14,
-        "def": 4,
-        "hit": 88
+        "hp": 56,
+        "atk": 23,
+        "def": 4
       },
       "element": null,
       "weakness": null,
@@ -110,10 +108,9 @@
         "刘洪"
       ],
       "base": {
-        "hp": 57,
-        "atk": 15,
-        "def": 4,
-        "hit": 88
+        "hp": 56,
+        "atk": 23,
+        "def": 4
       },
       "element": null,
       "weakness": null,
@@ -133,10 +130,9 @@
         "刘洪"
       ],
       "base": {
-        "hp": 59,
-        "atk": 16,
-        "def": 4,
-        "hit": 88
+        "hp": 54,
+        "atk": 22,
+        "def": 4
       },
       "element": null,
       "weakness": null,
@@ -156,10 +152,9 @@
         "老虎"
       ],
       "base": {
-        "hp": 60,
-        "atk": 16,
-        "def": 4,
-        "hit": 88
+        "hp": 54,
+        "atk": 22,
+        "def": 4
       },
       "element": null,
       "weakness": null,
@@ -211,10 +206,9 @@
         "寅将军"
       ],
       "base": {
-        "hp": 62,
-        "atk": 17,
-        "def": 5,
-        "hit": 88
+        "hp": 53,
+        "atk": 22,
+        "def": 5
       },
       "element": null,
       "weakness": null,
@@ -268,10 +262,9 @@
         "老虎"
       ],
       "base": {
-        "hp": 64,
-        "atk": 17,
-        "def": 5,
-        "hit": 88
+        "hp": 53,
+        "atk": 22,
+        "def": 5
       },
       "element": null,
       "weakness": null,
@@ -323,10 +316,9 @@
         "孙悟空"
       ],
       "base": {
-        "hp": 66,
-        "atk": 18,
-        "def": 5,
-        "hit": 88
+        "hp": 53,
+        "atk": 23,
+        "def": 5
       },
       "element": null,
       "weakness": null,
@@ -346,10 +338,9 @@
         "白龙马"
       ],
       "base": {
-        "hp": 68,
-        "atk": 19,
-        "def": 5,
-        "hit": 88
+        "hp": 256,
+        "atk": 29,
+        "def": 5
       },
       "element": null,
       "weakness": null,
@@ -369,10 +360,9 @@
         "金池长老"
       ],
       "base": {
-        "hp": 69,
-        "atk": 19,
-        "def": 6,
-        "hit": 88
+        "hp": 331,
+        "atk": 35,
+        "def": 6
       },
       "element": null,
       "weakness": null,
@@ -392,10 +382,9 @@
         "黑熊精"
       ],
       "base": {
-        "hp": 71,
-        "atk": 20,
-        "def": 6,
-        "hit": 88
+        "hp": 325,
+        "atk": 33,
+        "def": 6
       },
       "element": null,
       "weakness": null,
@@ -450,10 +439,9 @@
         "猪八戒"
       ],
       "base": {
-        "hp": 73,
-        "atk": 20,
-        "def": 6,
-        "hit": 88
+        "hp": 325,
+        "atk": 32,
+        "def": 6
       },
       "element": null,
       "weakness": null,
@@ -473,10 +461,9 @@
         "黄风怪"
       ],
       "base": {
-        "hp": 75,
-        "atk": 21,
-        "def": 6,
-        "hit": 92
+        "hp": 916,
+        "atk": 15,
+        "def": 6
       },
       "element": "wind",
       "weakness": "定风丹（免疫风系）",
@@ -543,10 +530,9 @@
         "黄风怪"
       ],
       "base": {
-        "hp": 77,
-        "atk": 22,
-        "def": 7,
-        "hit": 88
+        "hp": 459,
+        "atk": 39,
+        "def": 7
       },
       "element": null,
       "weakness": null,
@@ -601,10 +587,9 @@
         "沙僧"
       ],
       "base": {
-        "hp": 78,
-        "atk": 22,
-        "def": 7,
-        "hit": 88
+        "hp": 459,
+        "atk": 55,
+        "def": 7
       },
       "element": null,
       "weakness": null,
@@ -624,10 +609,9 @@
         "沙僧"
       ],
       "base": {
-        "hp": 80,
-        "atk": 23,
-        "def": 7,
-        "hit": 88
+        "hp": 456,
+        "atk": 54,
+        "def": 7
       },
       "element": null,
       "weakness": null,
@@ -648,10 +632,9 @@
         "观音菩萨"
       ],
       "base": {
-        "hp": 82,
-        "atk": 23,
-        "def": 7,
-        "hit": 88
+        "hp": 225,
+        "atk": 47,
+        "def": 7
       },
       "element": null,
       "weakness": null,
@@ -673,10 +656,9 @@
         "明月"
       ],
       "base": {
-        "hp": 84,
-        "atk": 24,
-        "def": 8,
-        "hit": 88
+        "hp": 203,
+        "atk": 29,
+        "def": 8
       },
       "element": null,
       "weakness": null,
@@ -697,10 +679,9 @@
         "镇元大仙"
       ],
       "base": {
-        "hp": 86,
-        "atk": 25,
-        "def": 8,
-        "hit": 88
+        "hp": 222,
+        "atk": 47,
+        "def": 8
       },
       "element": null,
       "weakness": null,
@@ -720,10 +701,9 @@
         "白骨精"
       ],
       "base": {
-        "hp": 87,
+        "hp": 1202,
         "atk": 25,
-        "def": 8,
-        "hit": 92
+        "def": 8
       },
       "element": null,
       "weakness": "识破",
@@ -809,10 +789,9 @@
         "百花羞"
       ],
       "base": {
-        "hp": 89,
-        "atk": 26,
-        "def": 8,
-        "hit": 88
+        "hp": 228,
+        "atk": 48,
+        "def": 8
       },
       "element": null,
       "weakness": null,
@@ -867,10 +846,9 @@
         "黄袍怪"
       ],
       "base": {
-        "hp": 91,
-        "atk": 27,
-        "def": 8,
-        "hit": 88
+        "hp": 228,
+        "atk": 48,
+        "def": 8
       },
       "element": null,
       "weakness": null,
@@ -891,10 +869,9 @@
         "百花羞"
       ],
       "base": {
-        "hp": 93,
-        "atk": 27,
-        "def": 9,
-        "hit": 88
+        "hp": 227,
+        "atk": 47,
+        "def": 9
       },
       "element": null,
       "weakness": null,
@@ -950,10 +927,9 @@
         "太上老君"
       ],
       "base": {
-        "hp": 95,
-        "atk": 28,
-        "def": 9,
-        "hit": 88
+        "hp": 197,
+        "atk": 37,
+        "def": 9
       },
       "element": null,
       "weakness": null,
@@ -1027,10 +1003,9 @@
         "金角大王"
       ],
       "base": {
-        "hp": 96,
-        "atk": 28,
-        "def": 9,
-        "hit": 88
+        "hp": 225,
+        "atk": 44,
+        "def": 9
       },
       "element": null,
       "weakness": null,
@@ -1102,10 +1077,9 @@
         "乌鸡国王"
       ],
       "base": {
-        "hp": 98,
-        "atk": 29,
-        "def": 9,
-        "hit": 88
+        "hp": 224,
+        "atk": 47,
+        "def": 9
       },
       "element": null,
       "weakness": null,
@@ -1160,10 +1134,9 @@
         "青狮精"
       ],
       "base": {
-        "hp": 100,
-        "atk": 30,
-        "def": 10,
-        "hit": 88
+        "hp": 223,
+        "atk": 41,
+        "def": 10
       },
       "element": null,
       "weakness": null,
@@ -1184,10 +1157,9 @@
         "牛魔王"
       ],
       "base": {
-        "hp": 102,
-        "atk": 30,
-        "def": 10,
-        "hit": 88
+        "hp": 223,
+        "atk": 41,
+        "def": 10
       },
       "element": null,
       "weakness": null,
@@ -1242,10 +1214,9 @@
         "牛魔王"
       ],
       "base": {
-        "hp": 103,
-        "atk": 31,
-        "def": 10,
-        "hit": 88
+        "hp": 223,
+        "atk": 39,
+        "def": 10
       },
       "element": null,
       "weakness": null,
@@ -1299,10 +1270,9 @@
         "红孩儿"
       ],
       "base": {
-        "hp": 105,
-        "atk": 31,
-        "def": 10,
-        "hit": 92
+        "hp": 1169,
+        "atk": 19,
+        "def": 10
       },
       "element": "fire",
       "weakness": "避火诀（火系减免）",
@@ -1392,10 +1362,9 @@
         "红孩儿"
       ],
       "base": {
-        "hp": 107,
-        "atk": 32,
-        "def": 11,
-        "hit": 88
+        "hp": 220,
+        "atk": 45,
+        "def": 11
       },
       "element": null,
       "weakness": null,
@@ -1416,10 +1385,9 @@
         "摩昂太子"
       ],
       "base": {
-        "hp": 109,
-        "atk": 33,
-        "def": 11,
-        "hit": 88
+        "hp": 220,
+        "atk": 45,
+        "def": 11
       },
       "element": null,
       "weakness": null,
@@ -1474,10 +1442,9 @@
         "羊力大仙"
       ],
       "base": {
-        "hp": 111,
-        "atk": 33,
-        "def": 11,
-        "hit": 88
+        "hp": 188,
+        "atk": 31,
+        "def": 11
       },
       "element": null,
       "weakness": null,
@@ -1533,10 +1500,9 @@
         "羊力大仙"
       ],
       "base": {
-        "hp": 112,
-        "atk": 34,
-        "def": 11,
-        "hit": 88
+        "hp": 220,
+        "atk": 46,
+        "def": 11
       },
       "element": null,
       "weakness": null,
@@ -1591,10 +1557,9 @@
         "车迟国王"
       ],
       "base": {
-        "hp": 114,
-        "atk": 34,
-        "def": 12,
-        "hit": 88
+        "hp": 558,
+        "atk": 38,
+        "def": 12
       },
       "element": null,
       "weakness": null,
@@ -1616,10 +1581,9 @@
         "一秤金"
       ],
       "base": {
-        "hp": 116,
-        "atk": 35,
-        "def": 12,
-        "hit": 88
+        "hp": 186,
+        "atk": 28,
+        "def": 12
       },
       "element": null,
       "weakness": null,
@@ -1675,10 +1639,9 @@
         "灵感大王"
       ],
       "base": {
-        "hp": 118,
-        "atk": 36,
-        "def": 12,
-        "hit": 88
+        "hp": 570,
+        "atk": 39,
+        "def": 12
       },
       "element": null,
       "weakness": null,
@@ -1735,10 +1698,9 @@
         "灵感大王"
       ],
       "base": {
-        "hp": 120,
-        "atk": 36,
-        "def": 12,
-        "hit": 88
+        "hp": 217,
+        "atk": 45,
+        "def": 12
       },
       "element": null,
       "weakness": null,
@@ -1759,10 +1721,9 @@
         "太上老君"
       ],
       "base": {
-        "hp": 121,
-        "atk": 37,
-        "def": 13,
-        "hit": 88
+        "hp": 216,
+        "atk": 46,
+        "def": 13
       },
       "element": null,
       "weakness": null,
@@ -1818,10 +1779,9 @@
         "哪吒"
       ],
       "base": {
-        "hp": 123,
-        "atk": 37,
-        "def": 13,
-        "hit": 92
+        "hp": 593,
+        "atk": 23,
+        "def": 13
       },
       "element": null,
       "weakness": "识破/如来暗示（后续机制）",
@@ -1893,10 +1853,9 @@
         "青牛精"
       ],
       "base": {
-        "hp": 125,
-        "atk": 38,
-        "def": 13,
-        "hit": 88
+        "hp": 216,
+        "atk": 46,
+        "def": 13
       },
       "element": null,
       "weakness": null,
@@ -1916,10 +1875,9 @@
         "如意真仙"
       ],
       "base": {
-        "hp": 127,
-        "atk": 39,
-        "def": 13,
-        "hit": 88
+        "hp": 565,
+        "atk": 42,
+        "def": 13
       },
       "element": null,
       "weakness": null,
@@ -1973,10 +1931,9 @@
         "蝎子精"
       ],
       "base": {
-        "hp": 129,
-        "atk": 39,
-        "def": 13,
-        "hit": 88
+        "hp": 216,
+        "atk": 46,
+        "def": 13
       },
       "element": null,
       "weakness": null,
@@ -1997,10 +1954,9 @@
         "昴日星官"
       ],
       "base": {
-        "hp": 130,
-        "atk": 40,
-        "def": 14,
-        "hit": 88
+        "hp": 213,
+        "atk": 39,
+        "def": 14
       },
       "element": null,
       "weakness": null,
@@ -2056,10 +2012,9 @@
         "谛听"
       ],
       "base": {
-        "hp": 132,
-        "atk": 40,
-        "def": 14,
-        "hit": 88
+        "hp": 180,
+        "atk": 31,
+        "def": 14
       },
       "element": null,
       "weakness": null,
@@ -2115,10 +2070,9 @@
         "如来佛祖"
       ],
       "base": {
-        "hp": 134,
-        "atk": 41,
-        "def": 14,
-        "hit": 92
+        "hp": 584,
+        "atk": 21,
+        "def": 14
       },
       "element": null,
       "weakness": "照妖镜/识破",
@@ -2207,10 +2161,9 @@
         "牛魔王"
       ],
       "base": {
-        "hp": 136,
-        "atk": 42,
-        "def": 14,
-        "hit": 88
+        "hp": 213,
+        "atk": 43,
+        "def": 14
       },
       "element": null,
       "weakness": null,
@@ -2268,10 +2221,9 @@
         "玉面公主"
       ],
       "base": {
-        "hp": 138,
-        "atk": 42,
-        "def": 15,
-        "hit": 88
+        "hp": 180,
+        "atk": 28,
+        "def": 15
       },
       "element": null,
       "weakness": null,
@@ -2328,10 +2280,9 @@
         "哪吒"
       ],
       "base": {
-        "hp": 139,
-        "atk": 43,
-        "def": 15,
-        "hit": 92
+        "hp": 579,
+        "atk": 16,
+        "def": 15
       },
       "element": null,
       "weakness": "芭蕉扇（风系）",
@@ -2425,10 +2376,9 @@
         "万圣龙王"
       ],
       "base": {
-        "hp": 141,
+        "hp": 211,
         "atk": 43,
-        "def": 15,
-        "hit": 88
+        "def": 15
       },
       "element": null,
       "weakness": null,
@@ -2483,10 +2433,9 @@
         "细犬"
       ],
       "base": {
-        "hp": 143,
-        "atk": 44,
-        "def": 15,
-        "hit": 88
+        "hp": 178,
+        "atk": 27,
+        "def": 15
       },
       "element": null,
       "weakness": null,
@@ -2540,10 +2489,9 @@
         "杏仙"
       ],
       "base": {
-        "hp": 145,
-        "atk": 45,
-        "def": 16,
-        "hit": 88
+        "hp": 210,
+        "atk": 39,
+        "def": 16
       },
       "element": null,
       "weakness": null,
@@ -2600,10 +2548,9 @@
         "弥勒佛"
       ],
       "base": {
-        "hp": 146,
-        "atk": 45,
-        "def": 16,
-        "hit": 88
+        "hp": 210,
+        "atk": 43,
+        "def": 16
       },
       "element": null,
       "weakness": null,
@@ -2659,10 +2606,9 @@
         "众神"
       ],
       "base": {
-        "hp": 148,
-        "atk": 46,
-        "def": 16,
-        "hit": 92
+        "hp": 322,
+        "atk": 20,
+        "def": 16
       },
       "element": null,
       "weakness": "弥勒后天袋子（剧情）",
@@ -2760,10 +2706,9 @@
         "红鳞大蟒"
       ],
       "base": {
-        "hp": 150,
-        "atk": 46,
-        "def": 16,
-        "hit": 88
+        "hp": 550,
+        "atk": 39,
+        "def": 16
       },
       "element": null,
       "weakness": null,
@@ -2819,10 +2764,9 @@
         "朱紫国王"
       ],
       "base": {
-        "hp": 152,
-        "atk": 47,
-        "def": 17,
-        "hit": 92
+        "hp": 569,
+        "atk": 17,
+        "def": 17
       },
       "element": null,
       "weakness": "盗铃换假（剧情）",
@@ -2945,10 +2889,9 @@
         "紫阳真人"
       ],
       "base": {
-        "hp": 154,
-        "atk": 48,
-        "def": 17,
-        "hit": 88
+        "hp": 176,
+        "atk": 28,
+        "def": 17
       },
       "element": null,
       "weakness": null,
@@ -3005,10 +2948,9 @@
         "蜘蛛精_橙"
       ],
       "base": {
-        "hp": 155,
-        "atk": 48,
-        "def": 17,
-        "hit": 88
+        "hp": 208,
+        "atk": 43,
+        "def": 17
       },
       "element": null,
       "weakness": null,
@@ -3067,10 +3009,9 @@
         "毗蓝婆菩萨"
       ],
       "base": {
-        "hp": 157,
-        "atk": 49,
-        "def": 17,
-        "hit": 88
+        "hp": 208,
+        "atk": 38,
+        "def": 17
       },
       "element": null,
       "weakness": null,
@@ -3130,10 +3071,9 @@
         "大鹏金翅雕"
       ],
       "base": {
-        "hp": 159,
-        "atk": 50,
-        "def": 17,
-        "hit": 92
+        "hp": 318,
+        "atk": 20,
+        "def": 17
       },
       "element": null,
       "weakness": "腹中作怪",
@@ -3201,10 +3141,9 @@
         "大鹏金翅雕"
       ],
       "base": {
-        "hp": 161,
-        "atk": 50,
-        "def": 18,
-        "hit": 92
+        "hp": 563,
+        "atk": 21,
+        "def": 18
       },
       "element": null,
       "weakness": "金箍棒捅鼻",
@@ -3272,10 +3211,9 @@
         "如来佛祖"
       ],
       "base": {
-        "hp": 163,
-        "atk": 51,
-        "def": 18,
-        "hit": 92
+        "hp": 563,
+        "atk": 16,
+        "def": 18
       },
       "element": null,
       "weakness": "如来降伏（剧情）",
@@ -3360,10 +3298,9 @@
         "白面狐狸"
       ],
       "base": {
-        "hp": 164,
-        "atk": 51,
-        "def": 18,
-        "hit": 88
+        "hp": 174,
+        "atk": 27,
+        "def": 18
       },
       "element": null,
       "weakness": null,
@@ -3418,10 +3355,9 @@
         "寿星"
       ],
       "base": {
-        "hp": 166,
-        "atk": 52,
-        "def": 18,
-        "hit": 88
+        "hp": 207,
+        "atk": 37,
+        "def": 18
       },
       "element": null,
       "weakness": null,
@@ -3475,10 +3411,9 @@
         "金鼻白毛老鼠精"
       ],
       "base": {
-        "hp": 168,
-        "atk": 53,
-        "def": 19,
-        "hit": 88
+        "hp": 536,
+        "atk": 38,
+        "def": 19
       },
       "element": null,
       "weakness": null,
@@ -3533,10 +3468,9 @@
         "金鼻白毛老鼠精"
       ],
       "base": {
-        "hp": 170,
-        "atk": 53,
-        "def": 19,
-        "hit": 88
+        "hp": 535,
+        "atk": 38,
+        "def": 19
       },
       "element": null,
       "weakness": null,
@@ -3592,10 +3526,9 @@
         "哪吒"
       ],
       "base": {
-        "hp": 172,
-        "atk": 54,
-        "def": 19,
-        "hit": 88
+        "hp": 205,
+        "atk": 37,
+        "def": 19
       },
       "element": null,
       "weakness": null,
@@ -3650,10 +3583,9 @@
         "灭法国王"
       ],
       "base": {
-        "hp": 173,
-        "atk": 54,
-        "def": 19,
-        "hit": 88
+        "hp": 535,
+        "atk": 38,
+        "def": 19
       },
       "element": null,
       "weakness": null,
@@ -3673,10 +3605,9 @@
         "豹子精"
       ],
       "base": {
-        "hp": 175,
-        "atk": 55,
-        "def": 20,
-        "hit": 88
+        "hp": 531,
+        "atk": 38,
+        "def": 20
       },
       "element": null,
       "weakness": null,
@@ -3734,10 +3665,9 @@
         "玉帝"
       ],
       "base": {
-        "hp": 177,
-        "atk": 56,
-        "def": 20,
-        "hit": 88
+        "hp": 254,
+        "atk": 38,
+        "def": 20
       },
       "element": null,
       "weakness": null,
@@ -3758,10 +3688,9 @@
         "玉华州三王子"
       ],
       "base": {
-        "hp": 179,
-        "atk": 56,
-        "def": 20,
-        "hit": 88
+        "hp": 203,
+        "atk": 37,
+        "def": 20
       },
       "element": null,
       "weakness": null,
@@ -3816,10 +3745,9 @@
         "黄狮精"
       ],
       "base": {
-        "hp": 181,
-        "atk": 57,
-        "def": 20,
-        "hit": 88
+        "hp": 531,
+        "atk": 38,
+        "def": 20
       },
       "element": null,
       "weakness": null,
@@ -3875,10 +3803,9 @@
         "太乙救苦天尊"
       ],
       "base": {
-        "hp": 182,
-        "atk": 57,
-        "def": 21,
-        "hit": 92
+        "hp": 550,
+        "atk": 20,
+        "def": 21
       },
       "element": null,
       "weakness": "太乙救苦天尊（剧情）",
@@ -3946,10 +3873,9 @@
         "辟寒大王"
       ],
       "base": {
-        "hp": 184,
-        "atk": 58,
-        "def": 21,
-        "hit": 88
+        "hp": 252,
+        "atk": 38,
+        "def": 21
       },
       "element": null,
       "weakness": null,
@@ -4005,10 +3931,9 @@
         "井木犴"
       ],
       "base": {
-        "hp": 186,
-        "atk": 59,
-        "def": 21,
-        "hit": 88
+        "hp": 170,
+        "atk": 25,
+        "def": 21
       },
       "element": null,
       "weakness": null,
@@ -4065,10 +3990,9 @@
         "太阴星君"
       ],
       "base": {
-        "hp": 188,
-        "atk": 59,
-        "def": 21,
-        "hit": 88
+        "hp": 252,
+        "atk": 37,
+        "def": 21
       },
       "element": null,
       "weakness": null,
@@ -4124,10 +4048,9 @@
         "寇梁"
       ],
       "base": {
-        "hp": 190,
-        "atk": 60,
-        "def": 22,
-        "hit": 88
+        "hp": 200,
+        "atk": 38,
+        "def": 22
       },
       "element": null,
       "weakness": null,
@@ -4147,10 +4070,9 @@
         "接引佛祖"
       ],
       "base": {
-        "hp": 191,
-        "atk": 60,
-        "def": 22,
-        "hit": 88
+        "hp": 522,
+        "atk": 39,
+        "def": 22
       },
       "element": null,
       "weakness": null,
@@ -4171,10 +4093,9 @@
         "迦叶尊者"
       ],
       "base": {
-        "hp": 193,
-        "atk": 61,
-        "def": 22,
-        "hit": 88
+        "hp": 200,
+        "atk": 37,
+        "def": 22
       },
       "element": null,
       "weakness": null,
@@ -4194,10 +4115,9 @@
         "通天河老鼋"
       ],
       "base": {
-        "hp": 195,
-        "atk": 62,
-        "def": 22,
-        "hit": 88
+        "hp": 523,
+        "atk": 38,
+        "def": 22
       },
       "element": null,
       "weakness": null,
@@ -4217,10 +4137,9 @@
         "唐太宗"
       ],
       "base": {
-        "hp": 197,
-        "atk": 62,
-        "def": 22,
-        "hit": 88
+        "hp": 523,
+        "atk": 38,
+        "def": 22
       },
       "element": null,
       "weakness": null,

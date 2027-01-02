@@ -48,6 +48,26 @@ const H = 720;
 /** V2.4 固定题卷几何（1280×720 安全区内；x 340..940 / y 130..680，不随题目/角色变化）。 */
 const FIXED_PANEL: Rect = { x: 640, y: 405, width: 600, height: 550 };
 
+/**
+ * 属性公式减伤（issue #5 §5.1，与引擎 power.mitigation 同口径）：
+ * r = min(0.75, DEF / (DEF + K))，K = 120 + 10 × 等级。
+ */
+function mitigationRate(def: number, level: number): number {
+  const k = 120 + 10 * level;
+  const d = Math.max(0, def);
+  return d <= 0 ? 0 : Math.min(0.75, d / (d + k));
+}
+
+/** 物理伤害（issue #5 §5.2）：max(1, round(ATK × power × (1 − r物)))。 */
+function physicalDamage(attackerAtk: number, target: { def: number; level: number }, power = 1): number {
+  return Math.max(1, Math.round(attackerAtk * power * (1 - mitigationRate(target.def, target.level))));
+}
+
+/** 答错遭反击（issue #5 §5.3）：max(1, round(敌 ATK × counterPower 0.6 × (1 − r物)))。 */
+function counterDamage(enemyAtk: number, target: { def: number; level: number }): number {
+  return physicalDamage(enemyAtk, target, 0.6);
+}
+
 function expectInSafeFrame(rect: Rect, label: string, margin = SAFE): void {
   expect(rect.width, `${label} 宽应为正`).toBeGreaterThan(0);
   expect(rect.height, `${label} 高应为正`).toBeGreaterThan(0);
@@ -100,9 +120,20 @@ async function waitNextReady(page: Page): Promise<DebugSnapshot> {
 async function openAttackQuestion(page: Page): Promise<DebugSnapshot> {
   const before = await waitCombatReady(page);
   expect(before.combat!.actions.find((a) => a.kind === 'attack')!.enabled, '普攻行动应可用').toBe(true);
-  await clickButton(page, before.buttons['action-attack']!, 160);
-  await page.waitForFunction(() => window.__XIXING__?.getSnapshot().combat?.question !== null, null, { timeout: 9000 });
-  await page.waitForTimeout(140);
+  let opened = false;
+  for (let attempt = 0; attempt < 4 && !opened; attempt += 1) {
+    await page.waitForTimeout(attempt === 0 ? 120 : 220);
+    const cur = await waitCombatReady(page);
+    await clickButton(page, cur.buttons['action-attack']!, 0);
+    try {
+      await page.waitForFunction(() => window.__XIXING__?.getSnapshot().combat?.question !== null, null, { timeout: 2_500 });
+      opened = true;
+    } catch {
+      // 点击落在入场/动画窗口时重试
+    }
+  }
+  expect(opened, '普攻题卷应打开').toBe(true);
+  await page.waitForTimeout(160);
   return snapshot(page);
 }
 
@@ -334,8 +365,10 @@ test.describe('V2.4 题卷 · 固定题卷与作答体验（E2E）', () => {
     expect(snap.combat!.party).toHaveLength(1);
     const enemyName = snap.combat!.enemies[0]!.name;
     const maxHp = snap.combat!.party[0]!.maxHp;
-    const raw = Math.max(1, Math.ceil(maxHp * 0.12)); // 基础难度·无技能倍率·全额受击
-    const counter = Math.max(1, Math.ceil(maxHp * 0.08)); // 普攻答错被反击
+    const tangUnit = snap.combat!.party[0]!;
+    const enemyUnit = snap.combat!.enemies[0]!;
+    const raw = physicalDamage(enemyUnit.atk, tangUnit); // 基础难度·无技能倍率·全额受击（敌 ATK × (1 − r物)）
+    const counter = counterDamage(enemyUnit.atk, tangUnit); // 普攻答错被反击（敌 ATK × 0.6 × (1 − r物)）
     const reduced = Math.max(1, Math.ceil(raw * (1 - 0.6))); // 防守答对减伤 60%
     expect(snap.combat!.party[0]!.hp).toBe(maxHp);
 
@@ -488,8 +521,8 @@ test.describe('V2.4 题卷 · 固定题卷与作答体验（E2E）', () => {
     const wrongIndex = q.options.indexOf(wrong2);
     const bailongBefore = snap.combat!.party.find((u) => u.id === 'bailongma')!;
     const hpBeforeWrong = bailongBefore.hp;
-    const maxHpBailong = bailongBefore.maxHp;
-    const counter = Math.max(1, Math.ceil(maxHpBailong * 0.08));
+    // 答错遭反击（属性公式）：敌 ATK × counterPower 0.6 × (1 − r物)
+    const counter = counterDamage(snap.combat!.enemies[0]!.atk, bailongBefore);
     await page.keyboard.press(String(wrongIndex + 1)); // 1–4
     const lockedWrong = await snapshot(page);
     await captureNow(cdp, testInfo, 'v24-q3-feedback-wrong');
@@ -542,8 +575,7 @@ test.describe('V2.4 题卷 · 固定题卷与作答体验（E2E）', () => {
     // 同 q2：第 2 难刘洪为无技能单敌，避免第 1 难心魔的带名技能改变「跳过=全额受击」数值。
     await gotoCombat(page, 2, '基础');
     let snap = await waitCombatReady(page);
-    const maxHp = snap.combat!.party[0]!.maxHp;
-    const raw = Math.max(1, Math.ceil(maxHp * 0.12));
+    const raw = physicalDamage(snap.combat!.enemies[0]!.atk, snap.combat!.party[0]!);
     const cdp = (await page.context().newCDPSession(page)) as unknown as CdpLike;
     snap = await openAttackQuestion(page);
     await chooseCombatOption(page, true);

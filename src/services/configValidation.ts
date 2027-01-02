@@ -314,9 +314,14 @@ export function validateCombatRules(config: CombatRules): void {
   if (typeof config.counterAttackFactor !== 'number' || config.counterAttackFactor <= 0) {
     fail('combat_rules.counterAttackFactor 非法');
   }
-  for (const key of ['enemyDamagePct', 'counterPct'] as const) {
+  if (typeof config.defenseKBase !== 'number' || config.defenseKBase <= 0) fail('combat_rules.defenseKBase 非法');
+  if (typeof config.defenseKPerLevel !== 'number' || config.defenseKPerLevel < 0) fail('combat_rules.defenseKPerLevel 非法');
+  for (const key of ['maxMitigation', 'ignoreDefCap'] as const) {
     const value = config[key];
     if (typeof value !== 'number' || value <= 0 || value > 1) fail(`combat_rules.${key} 必须在 0–1`);
+  }
+  if (typeof config.counterPower !== 'number' || config.counterPower <= 0 || config.counterPower > 2) {
+    fail('combat_rules.counterPower 非法');
   }
   for (const difficulty of ['基础', '困难', '地狱'] as const) {
     const mult = config.difficultyMultipliers[difficulty];
@@ -334,7 +339,7 @@ export function validateCombatRules(config: CombatRules): void {
   }
 }
 
-/** 队伍配置：id 唯一、入队难号合法、核心位存在、每条带出处（chapter 必填）。 */
+/** 队伍配置：id 唯一、入队难号合法、核心位存在、7 维属性/定位/基础动作、每条带出处。 */
 export function validateParty(config: { version: number; maxLevel: number; characters: PartyCharacterDef[] }): void {
   if (!config || !Array.isArray(config.characters) || config.characters.length === 0) fail('party 配置缺失');
   if (!isPositiveInt(config.version)) fail('party.version 非法');
@@ -349,14 +354,35 @@ export function validateParty(config: { version: number; maxLevel: number; chara
     if (!character.source || typeof character.source.chapter !== 'string' || !character.source.chapter.trim()) {
       fail(`party.${character.id} 缺少原著出处 source.chapter`);
     }
-    for (const key of ['hp', 'atk', 'def', 'hit'] as const) {
-      if (typeof character.base[key] !== 'number' || character.base[key] <= 0) fail(`party.${character.id}.base.${key} 非法`);
+    if (!['mage', 'striker', 'guardian', 'warden', 'reserve'].includes(character.combatRole)) {
+      fail(`party.${character.id}.combatRole 非法：${String(character.combatRole)}`);
     }
-    for (const key of ['hp', 'atk', 'def', 'hit'] as const) {
-      if (typeof character.growth[key] !== 'number' || character.growth[key] < 0) fail(`party.${character.id}.growth.${key} 非法`);
+    if (!['active', 'reserve'].includes(character.formation)) {
+      fail(`party.${character.id}.formation 非法：${String(character.formation)}`);
+    }
+    const statKeys = ['hp', 'mp', 'atk', 'mag', 'def', 'mdef', 'spd'] as const;
+    for (const key of statKeys) {
+      if (typeof character.base?.[key] !== 'number' || character.base[key] <= 0) fail(`party.${character.id}.base.${key} 非法`);
+    }
+    for (const key of statKeys) {
+      if (typeof character.growth?.[key] !== 'number' || character.growth[key] < 0) fail(`party.${character.id}.growth.${key} 非法`);
+    }
+    if (noLegacyHit(character.base) || noLegacyHit(character.growth)) {
+      fail(`party.${character.id} 不应再包含 hit 字段（已删除，改为 spd）`);
+    }
+    const basic = character.basicAction;
+    if (!basic || (basic.kind !== 'physical' && basic.kind !== 'spell')) {
+      fail(`party.${character.id}.basicAction.kind 非法`);
+    } else {
+      if (typeof basic.label !== 'string' || !basic.label.trim()) fail(`party.${character.id}.basicAction.label 非法`);
+      if (typeof basic.power !== 'number' || basic.power <= 0) fail(`party.${character.id}.basicAction.power 非法`);
     }
   }
   if (!hasCore) fail('party 必须包含 core 角色（唐僧）');
+}
+
+function noLegacyHit(block: unknown): boolean {
+  return Boolean(block && typeof block === 'object' && 'hit' in (block as Record<string, unknown>));
 }
 
 /** combatSfx.role 允许集合；与 audio.ts 的 CombatSfxRole 绑定，任一侧增删角色都会在编译期暴露。 */
@@ -524,6 +550,9 @@ export function validateSystemEffect(effect: SystemEffectSpec, where: string): v
   if (effect.ignoreDefPct !== undefined && (typeof effect.ignoreDefPct !== 'number' || effect.ignoreDefPct < 0 || effect.ignoreDefPct > 1)) {
     fail(`${where}.effect.ignoreDefPct 必须在 0–1`);
   }
+  if (effect.damageType !== undefined && !['physical', 'magic'].includes(effect.damageType)) {
+    fail(`${where}.effect.damageType 非法：${String(effect.damageType)}`);
+  }
   if (effect.status !== undefined && !STATUS_KINDS.includes(effect.status as (typeof STATUS_KINDS)[number])) {
     fail(`${where}.effect.status 非法：${String(effect.status)}`);
   }
@@ -633,10 +662,20 @@ export function validateEquipment(config: { version: number; equipment: Equipmen
     }
     const passive = item.passive;
     if (passive) {
-      for (const key of ['ignoreDefPct', 'comboDamagePct', 'dmgVsDemonPct', 'qiRegenPct'] as const) {
+      // hit 已删除（改为 spd）：配置残留 hitFlat 必须拦截，避免静默忽略（§13.1 / §13.5）。
+      if ('hitFlat' in (passive as unknown as Record<string, unknown>)) {
+        fail(`equipment.${item.id}.passive 不应再包含 hitFlat 字段（已删除，改为 spdFlat）`);
+      }
+      for (const key of ['ignoreDefPct', 'comboDamagePct', 'dmgVsDemonPct', 'qiRegenPct', 'mpRegenPct'] as const) {
         const value = passive[key];
         if (value !== undefined && (typeof value !== 'number' || value < 0 || value > 1)) {
           fail(`equipment.${item.id}.passive.${key} 必须在 0–1`);
+        }
+      }
+      for (const key of ['atkFlat', 'defFlat', 'magFlat', 'mdefFlat', 'spdFlat', 'mpFlat'] as const) {
+        const value = passive[key];
+        if (value !== undefined && (typeof value !== 'number' || value < 0)) {
+          fail(`equipment.${item.id}.passive.${key} 必须为非负数`);
         }
       }
       if (passive.deathSaveHealPct !== undefined && (typeof passive.deathSaveHealPct !== 'number' || passive.deathSaveHealPct <= 0 || passive.deathSaveHealPct > 1)) {
@@ -1209,9 +1248,15 @@ export function validateEnemies(config: { version: number; levels: Record<string
         seen.add(key);
       }
     }
-    for (const key of ['hp', 'atk', 'def', 'hit'] as const) {
+    for (const key of ['hp', 'atk', 'def'] as const) {
       if (typeof entry.base?.[key] !== 'number' || entry.base[key] <= 0) fail(`enemies.${nan}.base.${key} 非法`);
     }
+    for (const key of ['mag', 'mdef', 'spd'] as const) {
+      if (entry.base?.[key] !== undefined && (typeof entry.base[key] !== 'number' || entry.base[key] <= 0)) {
+        fail(`enemies.${nan}.base.${key} 非法`);
+      }
+    }
+    if (entry.base && 'hit' in entry.base) fail(`enemies.${nan}.base 不应再包含 hit 字段（已删除，改为 spd）`);
     if (entry.element !== null && !['fire', 'water', 'wind'].includes(entry.element)) {
       fail(`enemies.${nan}.element 非法`);
     }

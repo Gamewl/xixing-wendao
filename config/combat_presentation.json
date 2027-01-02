@@ -4856,7 +4856,7 @@
         "sfx": "combat2-buff",
         "label": "九环聚气"
       },
-      "note": "每回合开始全队气 +10%。"
+      "note": "唐僧法器：法强 +6；每回合全队回蓝 +8%（P1 过渡期共享气池按回气结算）。"
     },
     "suozi-huangjinjia": {
       "name": "锁子黄金甲",
@@ -4869,7 +4869,7 @@
         "sfx": "combat2-guard",
         "label": "金甲护身"
       },
-      "note": "悟空防御 +8。"
+      "note": "悟空防御 +6。"
     },
     "fengchi-zijinguan": {
       "name": "凤翅紫金冠",
@@ -4895,7 +4895,7 @@
         "sfx": "combat2-whoosh",
         "label": "步云提准"
       },
-      "note": "悟空命中 +3。"
+      "note": "悟空速度 +6（命中属性已删除）。"
     },
     "jinlan-jiasha": {
       "name": "锦襕袈裟",
@@ -4909,6 +4909,19 @@
         "label": "袈裟免死"
       },
       "note": "唐僧每场免死一次（受致命伤时以 50% 气血起身）。"
+    },
+    "zijin-boyu": {
+      "name": "紫金钵盂",
+      "group": "equipment",
+      "active": false,
+      "element": "gold",
+      "trigger": {
+        "on": "passive",
+        "fx": "fx-passive-jiuhuan-xizhang",
+        "sfx": "combat2-buff",
+        "label": "紫金钵盂"
+      },
+      "note": "唐僧本命法宝：法力上限 +20。"
     },
     "jingu-er": {
       "name": "紧箍儿（剧情绑定）",

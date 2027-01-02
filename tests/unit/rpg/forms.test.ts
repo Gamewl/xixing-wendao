@@ -14,11 +14,11 @@ import { COMBAT_FORMS_CONFIG } from '../../../src/config/gameConfig';
 import type { CombatFormDef } from '../../../src/config/gameConfig';
 
 function ally(id: string, hp = 100): UnitStats {
-  return { id, name: id, portraitKey: id, level: 1, maxHp: hp, hp, atk: 30, def: 10, hit: 90, isCore: false, isEnemy: false, statuses: [], mods: emptyMods() };
+  return { id, name: id, portraitKey: id, level: 1, maxHp: hp, hp, mp: 0, maxMp: 0, atk: 30, mag: 30, def: 10, mdef: 10, spd: 90, isCore: false, isEnemy: false, statuses: [], mods: emptyMods() };
 }
 
 function foe(id: string, hp = 600): UnitStats {
-  return { id, name: id, portraitKey: id, level: 1, maxHp: hp, hp, atk: 10, def: 0, hit: 90, isCore: false, isEnemy: true, statuses: [], mods: emptyMods() };
+  return { id, name: id, portraitKey: id, level: 1, maxHp: hp, hp, mp: 0, maxMp: 0, atk: 10, mag: 10, def: 0, mdef: 0, spd: 90, isCore: false, isEnemy: true, statuses: [], mods: emptyMods() };
 }
 
 function formsById(): Record<string, CombatFormDef> {
@@ -107,8 +107,8 @@ describe('形态引擎（docs/31 §4）', () => {
     resolvePartyAction(s, { kind: 'attack', actorId: 'zhu-bajie', targetId: 'e1' }, true);
     const start = s.events.find((e) => e.type === 'action-start')!;
     expect(start.entryId).toBe('form-bajie-boar');
-    // ceil(600 × 1/3 × 1.5 × 1.4) = 420（basicAttack 1.5 × 形态 atkPct 0.4）
-    expect(s.enemies[0]!.hp).toBe(600 - 420);
+    // 属性公式：30 × 1.5（basicAttack）× 1.4（形态 atkPct 0.4）= 63
+    expect(s.enemies[0]!.hp).toBe(600 - 63);
   });
 
   it('形态修正：dmgTakenPct 减伤（上限口径同 defenseUp）', () => {
@@ -135,8 +135,8 @@ describe('形态引擎（docs/31 §4）', () => {
     s.actedPartyIds.clear();
     resolvePartyAction(s, { kind: 'attack', actorId: 'sun-wukong', targetId: 'e1' }, true);
     expect(s.forms['sun-wukong']).toEqual({ formId: 'wukong-bug', remaining: 1 });
-    // 蟭蟟虫普攻 0.7 × 连对 1.25：ceil(600/3 × 0.7 × 1.25) = 175
-    expect(s.enemies[0]!.hp).toBe(600 - 175);
+    // 蟭蟟虫普攻 0.7 × 连对 1.25（属性公式）：round(30 × 0.7 × 1.25) = 26
+    expect(s.enemies[0]!.hp).toBe(600 - 26);
     s.phase = 'party';
     s.actedPartyIds.clear();
     resolvePartyAction(s, { kind: 'attack', actorId: 'sun-wukong', targetId: 'e1' }, true);
@@ -162,8 +162,8 @@ describe('形态引擎（docs/31 §4）', () => {
     s.qi = 50;
     const qi = s.qi;
     resolvePartyAction(s, { kind: 'skill', actorId: 'zhu-bajie', targetId: 'e1', entryId: 'formskill:bajie-boar:0' }, true);
-    // 拱开稀柿：ceil(600/3 × 1.8 × 1.4) = 504
-    expect(s.enemies[0]!.hp).toBe(600 - 504);
+    // 拱开稀柿（属性公式）：round(30 × 1.8 × 1.4) = 76
+    expect(s.enemies[0]!.hp).toBe(600 - 76);
     expect(s.qi).toBe(qi + 20); // 不耗气
     expect(s.events.some((e) => e.text?.includes('拱开稀柿'))).toBe(true);
     // 答错仅落空

@@ -378,8 +378,8 @@ describe('V2.3 定稿 · 时间轴/表现收口（纯逻辑）', () => {
     expect(noSnap.beats.every((b) => b.view === undefined)).toBe(true);
   });
 
-  it('被动 trigger 17/17：6 条真实归因事件 + 10 条装备/被动身份展示 + 紧箍儿首次施咒联动', () => {
-    expect(TRIGGER_ENTRIES).toHaveLength(17);
+  it('被动 trigger 18/18：5 条真实归因事件 + 12 条装备/被动身份展示 + 紧箍儿首次施咒联动', () => {
+    expect(TRIGGER_ENTRIES).toHaveLength(18);
     const eventEntries: { id: string; holder: string; events: CombatEvent[]; label: string; kind?: 'party' | 'enemy'; actor: string }[] = [
       {
         id: 'bihuo-jue',
@@ -441,11 +441,11 @@ describe('V2.3 定稿 · 时间轴/表现收口（纯逻辑）', () => {
       expect(again.passiveCues.some((entry) => entry.entryId === testCase.id)).toBe(false);
     }
 
-    // 10 条装备/被动身份展示 + 紧箍儿（首次定心真言·紧箍儿咒）
-    const staticIds = ['jindou-yun', 'huoyan-jinjing', 'bishui-jue', 'tongtou-tiebi', 'tianpeng-shuizhan', 'liusha-shuijiang', 'jiuchi-dingpa', 'xiangyao-baozhang', 'suozi-huangjinjia', 'fengchi-zijinguan', 'ousi-buyunlv'];
+    // 12 条装备/被动身份展示 + 紧箍儿（首次定心真言·紧箍儿咒）
+    const staticIds = ['jindou-yun', 'huoyan-jinjing', 'bishui-jue', 'tongtou-tiebi', 'tianpeng-shuizhan', 'liusha-shuijiang', 'jiuchi-dingpa', 'xiangyao-baozhang', 'suozi-huangjinjia', 'fengchi-zijinguan', 'ousi-buyunlv', 'zijin-boyu'];
     for (const id of staticIds) {
       const entry = PRES.entries[id]!;
-      const holder = id === 'jiuchi-dingpa' || id === 'tianpeng-shuizhan' ? 'zhu-bajie' : id === 'xiangyao-baozhang' || id === 'liusha-shuijiang' ? 'sha-wujing' : 'sun-wukong';
+      const holder = id === 'jiuchi-dingpa' || id === 'tianpeng-shuizhan' ? 'zhu-bajie' : id === 'xiangyao-baozhang' || id === 'liusha-shuijiang' ? 'sha-wujing' : id === 'zijin-boyu' ? 'tang-sanzang' : 'sun-wukong';
       const label = `被动 · ${entry.name}`;
       const actorId = holder;
       const plan = planPerformance(

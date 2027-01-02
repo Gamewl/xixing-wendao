@@ -206,15 +206,15 @@ describe('打斗表现时间轴（issue #1，纯逻辑）', () => {
     expect(signatures.size).toBe(20);
   });
 
-  it('我方 5 人 60 条四体系（active 43 = 技能 20 + 宝物 18 + 神通 2 + 道具 3）：均有独立 windup/burst/recover 与唯一签名音/专属特效', () => {
+  it('我方 5 人 61 条四体系（active 43 = 技能 20 + 宝物 18 + 神通 2 + 道具 3；passive 18）：均有独立 windup/burst/recover 与唯一签名音/专属特效', () => {
     const units = baseUnits();
     const holderOfSkill = new Map(skillsRpgConfig.skills.map((s) => [s.id, s.holder]));
     const holderOfDivine = new Map(divineArtsConfig.divineArts.map((d) => [d.id, d.holder]));
     const holderOfEquip = new Map(equipmentConfig.equipment.map((e) => [e.id, e.holder]));
     const activeEntries = Object.entries(PRES.entries).filter(([, e]) => e.active);
     expect(activeEntries).toHaveLength(43);
-    expect(Object.values(PRES.entries).filter((e) => !e.active)).toHaveLength(17);
-    expect(Object.keys(PRES.entries)).toHaveLength(60);
+    expect(Object.values(PRES.entries).filter((e) => !e.active)).toHaveLength(18);
+    expect(Object.keys(PRES.entries)).toHaveLength(61);
     expect(activeEntries.filter(([, e]) => e.group === 'treasure'), '宝物 18 件（含旧版照妖镜）均应有表现条目').toHaveLength(18);
     // 敌方技能矩阵（issue #4 M3 波次落盘：38 妖类专属技能 + 旧 11 条）
     expect(Object.keys(PRES.enemySkills)).toHaveLength(80);
@@ -915,9 +915,13 @@ function extraDomain(
     level: 1,
     maxHp: 160,
     hp: 160,
+    mp: 0,
+    maxMp: 0,
     atk: 40,
+    mag: 0,
     def: 20,
-    hit: 100,
+    mdef: 0,
+    spd: 0,
     isCore: false,
     isEnemy: false,
     statuses: [],
@@ -932,9 +936,13 @@ function extraDomain(
     level: 1,
     maxHp: enemyMaxHp,
     hp: enemyHp,
+    mp: 0,
+    maxMp: 0,
     atk: 20,
+    mag: 0,
     def: 5,
-    hit: 90,
+    mdef: 0,
+    spd: 0,
     isCore: false,
     isEnemy: true,
     statuses: [],
@@ -1050,7 +1058,7 @@ describe('V2.4.1 附加效果演出：effectCues → 时间轴（真实 PRES 映
     const extraEvent = domain.events.find((e) => e.type === 'damage' && e.fromExtraEffect)!;
     expect(extraEvent).toMatchObject({ targetId: 'e1', element: 'fire', fromExtraEffect: true });
     const amount = extraEvent.amount!;
-    expect(amount).toBe(240); // 单队 1/3 比例 × 1.2 × 600 = 240（数值与 V2.4 一致）
+    expect(amount).toBe(46); // 属性公式：ATK 40 × 1.2 × (1 − 5/135) = round(46.22) = 46（非 240 比例制）
     const snapshot = {
       units: { 'sun-wukong': { hp: 160, maxHp: 160 }, e1: { hp: 600, maxHp: 600 } },
       qi: 0,
@@ -1120,7 +1128,7 @@ describe('V2.4.1 附加效果演出：effectCues → 时间轴（真实 PRES 映
   it('阴阳二气瓶击杀：KO 排在附加伤害之后（at+220 → KO at+300），duration 覆盖 KO', () => {
     const domain = extraDomain('yinyang-erqi-ping', { enemyMaxHp: 100, enemyHp: 40 });
     const extraEvent = domain.events.find((e) => e.type === 'damage' && e.fromExtraEffect)!;
-    expect(extraEvent.amount).toBe(40);
+    expect(extraEvent.amount).toBe(46); // 属性公式：ATK 40 × 1.2 × (1 − 5/135) = 46 > 40 → 击杀
     expect(domain.events.some((e) => e.type === 'ko' && e.targetId === 'e1')).toBe(true);
     const plan = planPerformance(createCombatAnimator(), artifactInput('yinyang-erqi-ping', domain), ANIMS, PRES);
     const hit = plan.reactions.find((r) => r.kind === 'hit' && r.targetId === 'e1')!;

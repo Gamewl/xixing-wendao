@@ -27,9 +27,13 @@ function enemy(id: string, name: string, hp: number, atk: number, def: number, i
     level: 1,
     maxHp: hp,
     hp,
+    mp: 0,
+    maxMp: 0,
     atk,
+    mag: atk,
     def,
-    hit: 90,
+    mdef: def,
+    spd: 90,
     isCore,
     isEnemy: true,
     statuses: [],
@@ -37,8 +41,24 @@ function enemy(id: string, name: string, hp: number, atk: number, def: number, i
   };
 }
 
-const tang = { id: 'tang', name: '唐僧', portraitKey: '唐僧', isCore: true, base: { hp: 60, atk: 12, def: 8, hit: 92 }, growth: { hp: 8, atk: 2, def: 1, hit: 0.1 } };
-const wukong = { id: 'wukong', name: '孙悟空', portraitKey: '孙悟空', isCore: false, base: { hp: 100, atk: 30, def: 12, hit: 95 }, growth: { hp: 12, atk: 3, def: 1.5, hit: 0.1 } };
+const tang = {
+  id: 'tang',
+  name: '唐僧',
+  portraitKey: '唐僧',
+  isCore: true,
+  base: { hp: 60, mp: 100, atk: 12, mag: 20, def: 8, mdef: 12, spd: 60 },
+  growth: { hp: 8, mp: 8, atk: 2, mag: 3, def: 1, mdef: 1, spd: 0.1 },
+  basicAction: { kind: 'physical' as const, power: 1 },
+};
+const wukong = {
+  id: 'wukong',
+  name: '孙悟空',
+  portraitKey: '孙悟空',
+  isCore: false,
+  base: { hp: 100, mp: 60, atk: 30, mag: 8, def: 12, mdef: 8, spd: 100 },
+  growth: { hp: 12, mp: 5, atk: 3, mag: 1, def: 1.5, mdef: 1, spd: 0.5 },
+  basicAction: { kind: 'physical' as const, power: 1 },
+};
 
 function battle(over: { party?: UnitStats[]; enemies?: UnitStats[]; roundsFactor?: number } = {}): CombatState {
   return createCombat({
@@ -51,7 +71,7 @@ function battle(over: { party?: UnitStats[]; enemies?: UnitStats[]; roundsFactor
   });
 }
 
-describe('节奏比例制伤害与连对倍率（v2.0）', () => {
+describe('属性公式伤害与连对倍率（issue #5 P1）', () => {
   it('系数：命中 1.0、连对 2/3/4+ 依次 1.25/1.5/2.0；落空 0', () => {
     expect(comboMultiplier(1)).toBe(1);
     expect(comboMultiplier(2)).toBe(1.25);
@@ -61,23 +81,29 @@ describe('节奏比例制伤害与连对倍率（v2.0）', () => {
     expect(comboMultiplier(0)).toBe(0);
   });
 
-  it('答对伤害 = 敌方最大气血 × (1/(3×人数)) × 连对系数；不受攻击/防御数值影响', () => {
-    const state = battle(); // 2 人队：每题 1/6 敌方最大气血
+  it('答对伤害 = ATK × power × 连对 × (1−r物)：受攻击/防御数值影响', () => {
+    const state = battle();
     resolvePartyAction(state, { kind: 'attack', actorId: 'wukong', targetId: 'e1' }, true);
     const e = state.enemies[0]!;
-    // ceil(40 × 1/6 × 1.0) = 7
-    expect(e.hp).toBe(40 - 7);
+    // 悟空 Lv1 ATK 30；目标 DEF 5、K(1)=130 → r=5/135；round(30×(1−5/135))=29
+    expect(e.hp).toBe(40 - 29);
     expect(state.combo).toBe(1);
     expect(state.qi).toBe(20);
-    // 直接验证函数：同一目标不同连对系数
-    expect(rhythmicDamage(state, state.party[1]!, enemy('x', 'X', 3000, 0, 0), 1, 1)).toBe(500);
-    expect(rhythmicDamage(state, state.party[1]!, enemy('x', 'X', 3000, 0, 0), 1, 1.25)).toBe(625);
-    expect(rhythmicDamage(state, state.party[1]!, enemy('x', 'X', 3000, 0, 0), 1, 1.5)).toBe(750);
-    expect(rhythmicDamage(state, state.party[1]!, enemy('x', 'X', 3000, 0, 0), 1, 2)).toBe(1000);
+    // 同一目标不同连对系数（目标血量不参与伤害公式）
+    const target = enemy('x', 'X', 3000, 0, 5);
+    expect(rhythmicDamage(state, state.party[1]!, target, 1, 1)).toBe(29);
+    expect(rhythmicDamage(state, state.party[1]!, target, 1, 1.25)).toBe(36);
+    expect(rhythmicDamage(state, state.party[1]!, target, 1, 1.5)).toBe(43);
+    expect(rhythmicDamage(state, state.party[1]!, target, 1, 2)).toBe(58);
+    // 更高防御 → 更低伤害；更高攻击 → 更高伤害
+    const highDef = enemy('d', 'D', 3000, 0, 100);
+    expect(rhythmicDamage(state, state.party[1]!, highDef, 1, 1)).toBeLessThan(29);
+    const strong = { ...state.party[1]!, atk: 60 };
+    expect(rhythmicDamage(state, strong, target, 1, 1)).toBeGreaterThan(29);
   });
 
-  it('3 回合全对可击杀：单人 3 题 / 双人 3 回合（≤6 题）', () => {
-    const solo = battle({ party: [statsForLevel(wukong, 1)], enemies: [enemy('e1', '妖', 1000, 0, 0)] });
+  it('3 回合全对可击杀：单人/双人队按属性公式结算', () => {
+    const solo = battle({ party: [statsForLevel(wukong, 1)], enemies: [enemy('e1', '妖', 90, 0, 0)] });
     for (let i = 0; i < 3; i += 1) {
       resolvePartyAction(solo, { kind: 'attack', actorId: 'wukong', targetId: 'e1' }, true);
       if (solo.phase === 'enemy' && !solo.result) {
@@ -87,9 +113,9 @@ describe('节奏比例制伤害与连对倍率（v2.0）', () => {
     }
     expect(solo.result).toBe('victory');
     const dmg = solo.events.filter((e) => e.type === 'damage' && e.targetId === 'e1').map((e) => e.amount);
-    expect(dmg).toEqual([334, 417, 500]); // 连对 1.0 / 1.25 / 1.5
+    expect(dmg).toEqual([30, 38, 45]); // ATK 30 × 连对 1.0 / 1.25 / 1.5，DEF 0
 
-    const duo = battle({ enemies: [enemy('e1', '妖', 1000, 0, 0)] }); // 2 人队 → 每题 1/6
+    const duo = battle({ enemies: [enemy('e1', '妖', 140, 0, 0)] });
     let guard = 0;
     while (!duo.result && guard++ < 12) {
       if (duo.phase === 'party') {
@@ -104,7 +130,7 @@ describe('节奏比例制伤害与连对倍率（v2.0）', () => {
     expect(duo.round).toBeLessThanOrEqual(3);
   });
 
-  it('答错落空并遭反击：反击 = 受击者最大气血 × 0.08（× 难度），连对归零', () => {
+  it('答错落空并遭反击：反击 = 敌将 ATK × 0.6 × (1 − r物)，连对归零', () => {
     const state = battle({ party: [statsForLevel(wukong, 1)], enemies: [enemy('e1', '妖', 40, 18, 5)] });
     resolvePartyAction(state, { kind: 'attack', actorId: 'wukong', targetId: 'e1' }, true);
     expect(state.combo).toBe(1);
@@ -115,10 +141,10 @@ describe('节奏比例制伤害与连对倍率（v2.0）', () => {
     const hpBefore = state.party.find((u) => u.id === 'wukong')!.hp;
     resolvePartyAction(state, { kind: 'attack', actorId: 'wukong', targetId: 'e1' }, false);
     const wukongUnit = state.party.find((u) => u.id === 'wukong')!;
-    // ceil(100 × 0.08) = 8
-    expect(wukongUnit.hp).toBe(hpBefore - 8);
+    // 敌 ATK 18 × 0.6 × (1 − 12/(12+130)) = 9.89 → 10
+    expect(wukongUnit.hp).toBe(hpBefore - 10);
     expect(state.combo).toBe(0);
-    expect(state.enemies[0]!.hp).toBe(40 - 14); // 首击 ceil(40/3)=14，未再受伤
+    expect(state.enemies[0]!.hp).toBe(40 - 29); // 首击 29，未再受伤
   });
 
   it('气上限 100；答对 +20、连对每层 +10', () => {
@@ -142,7 +168,7 @@ describe('防御 / 防守判定 / 敌方回合', () => {
   });
 
   it('防守判定：答对减伤 60%；跳过全额；完美连对（连对≥3）完全格挡', () => {
-    // 答对减伤（rng=0.5 → 目标为 2 号位悟空，最大气血 100 → 基础受击 ceil(100×0.12)=12，减伤后 ceil(12×0.4)=5）
+    // 敌方 ATK 18 打我 2 号位悟空（DEF 12，Lv1）：round(18×(1−12/142))=16；答对减伤 60% → ceil(16×0.4)=7
     const s1 = battle({ enemies: [enemy('e1', '妖', 500, 18, 0)] });
     for (const id of ['tang', 'wukong']) {
       resolvePartyAction(s1, { kind: 'defend', actorId: id, targetId: null }, false); // 连对归零、无反击
@@ -153,7 +179,7 @@ describe('防御 / 防守判定 / 敌方回合', () => {
     const target1 = s1.party.find((u) => u.id === p1!.targetId)!;
     const hpBefore = target1.hp;
     applyEnemyStep(s1, p1!, { correct: true, skipped: false });
-    const raw1 = Math.ceil(target1.maxHp * 0.12);
+    const raw1 = 16;
     expect(target1.hp).toBe(hpBefore - Math.ceil(raw1 * (1 - 0.6)));
 
     // 跳过全额
@@ -165,7 +191,7 @@ describe('防御 / 防守判定 / 敌方回合', () => {
     const target2 = s2.party.find((u) => u.id === p2!.targetId)!;
     const hpBefore2 = target2.hp;
     applyEnemyStep(s2, p2!, { correct: false, skipped: true });
-    expect(target2.hp).toBe(hpBefore2 - Math.ceil(target2.maxHp * 0.12));
+    expect(target2.hp).toBe(hpBefore2 - 16);
 
     // 完美格挡：单人队，先两次攻击答对攒连对 2，第三次防御答对 → 连对 3，防守判定答对 → 连对 4 ≥ 3 → 完全格挡
     const s3 = battle({ party: [statsForLevel(wukong, 1)], enemies: [enemy('e1', '妖', 500, 8, 0)] });
@@ -245,20 +271,23 @@ describe('胜负与评价', () => {
     expect(computeEvaluation(poor).stars).toBe(1);
   });
 
-  it('难度缩放（配置层）：困难 ×1.4、地狱 ×2.0（向上取整，至少 1）', () => {
+  it('难度缩放：困难 ×1.4、地狱 ×2.0（向上取整，至少 1）；MAG/MDEF 同步、SPD 不变', () => {
     const base = enemy('e1', '妖', 40, 18, 5);
     expect(scaleEnemyForDifficulty(base, '基础').maxHp).toBe(40);
     expect(scaleEnemyForDifficulty(base, '困难').maxHp).toBe(56);
     expect(scaleEnemyForDifficulty(base, '地狱').maxHp).toBe(80);
     expect(scaleEnemyForDifficulty(base, '地狱').atk).toBe(36);
+    expect(scaleEnemyForDifficulty(base, '地狱').mag).toBe(36);
+    expect(scaleEnemyForDifficulty(base, '地狱').def).toBe(10);
+    expect(scaleEnemyForDifficulty(base, '地狱').mdef).toBe(10);
+    expect(scaleEnemyForDifficulty(base, '地狱').spd).toBe(90);
   });
 
-  it('Boss 关 roundsFactor：击杀需更多回合（1.5 → 约 4.5 回合全对）', () => {
-    const s = battle({ party: [statsForLevel(wukong, 1)], enemies: [enemy('e1', '妖', 1000, 0, 0)], roundsFactor: 1.5 });
-    expect(s.damagePerQuestionPct).toBeCloseTo(1 / (3 * 1 * 1.5));
+  it('伤害不再使用比例制：目标最大气血与 roundsFactor 不影响单次伤害', () => {
+    const s = battle({ party: [statsForLevel(wukong, 1)], enemies: [enemy('e1', '妖', 1000, 0, 5)], roundsFactor: 1.5 });
     resolvePartyAction(s, { kind: 'attack', actorId: 'wukong', targetId: 'e1' }, true);
     const dmg = s.events.filter((e) => e.type === 'damage' && e.targetId === 'e1').pop()!.amount!;
-    expect(dmg).toBe(Math.ceil(1000 * (1 / 4.5)));
+    expect(dmg).toBe(29); // ATK 30 vs DEF 5，与 1000 最大气血无关
   });
 });
 
@@ -275,13 +304,20 @@ describe('队伍时间线与题池', () => {
     expect(partyForNan(81)).toHaveLength(5);
   });
 
-  it('队伍等级沿灵力曲线派生；出战单位属性随等级成长', () => {
+  it('队伍等级沿灵力曲线派生；出战单位属性随等级成长（7 维）', () => {
     expect(teamLevelFromExp(0)).toBe(1);
     expect(teamLevelFromExp(2400)).toBe(25);
     const units = partyUnitsForNan(13, 10);
     expect(units.map((u) => u.id)).toEqual(['tang-sanzang', 'sun-wukong', 'bailongma', 'zhu-bajie']);
-    expect(units.find((u) => u.id === 'tang-sanzang')?.isCore).toBe(true);
-    expect(units.find((u) => u.id === 'sun-wukong')!.atk).toBe(30 + 3 * 9);
+    const tangUnit = units.find((u) => u.id === 'tang-sanzang')!;
+    expect(tangUnit.isCore).toBe(true);
+    expect(tangUnit.maxMp).toBe(Math.round(130 + 9 * 9));
+    expect(tangUnit.basicAction?.kind).toBe('spell');
+    const wukongUnit = units.find((u) => u.id === 'sun-wukong')!;
+    expect(wukongUnit.atk).toBe(Math.round(36 + 4.2 * 9));
+    expect(wukongUnit.spd).toBe(Math.round(118 + 0.4 * 9));
+    expect(wukongUnit.mag).toBe(Math.round(8 + 0.8 * 9));
+    expect('hit' in wukongUnit).toBe(false);
   });
 
   it('战斗题池：答对不再出现、答错放回可重复；rng 可注入', async () => {
@@ -425,8 +461,8 @@ describe('V2.4 宝物：CombatState 字段与 resolvePartyAction 携带保护', 
   it('未携带宝物时其他行动不回归：攻击/防御仍正常记判定并结算', () => {
     const state = battle();
     resolvePartyAction(state, { kind: 'attack', actorId: 'tang', targetId: 'e1' }, true);
-    // ceil(40 × 1/6 × 1) = 7
-    expect(state.enemies[0]!.hp).toBe(33);
+    // 唐僧 ATK 12 × power 1 × (1 − 5/135) = round(11.56) = 12 → 40 − 12 = 28
+    expect(state.enemies[0]!.hp).toBe(28);
     expect(state.judgments).toEqual({ correct: 1, total: 1 });
     expect(state.combo).toBe(1);
     resolvePartyAction(state, { kind: 'defend', actorId: 'wukong', targetId: null }, true);

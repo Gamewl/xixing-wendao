@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "maxLevel": 50,
   "characters": [
     {
@@ -7,50 +7,65 @@
       "name": "唐僧",
       "joinNan": 1,
       "role": "core",
+      "combatRole": "mage",
+      "formation": "active",
       "portraitKey": "唐僧",
       "source": { "chapter": "第八回附录「陈光蕊赴任逢灾 江流僧复仇报本」", "quote": "", "audit": "candidate" },
-      "base": { "hp": 60, "atk": 12, "def": 8, "hit": 92 },
-      "growth": { "hp": 8, "atk": 2, "def": 1, "hit": 0.1 }
+      "base": { "hp": 85, "mp": 130, "atk": 8, "mag": 26, "def": 8, "mdef": 16, "spd": 62 },
+      "growth": { "hp": 7, "mp": 9, "atk": 1.2, "mag": 3.6, "def": 1.0, "mdef": 1.8, "spd": 0.2 },
+      "basicAction": { "kind": "spell", "label": "诵经", "power": 0.7 }
     },
     {
       "id": "sun-wukong",
       "name": "孙悟空",
       "joinNan": 8,
       "role": "fighter",
+      "combatRole": "striker",
+      "formation": "active",
       "portraitKey": "孙悟空",
       "source": { "chapter": "第十四回「心猿归正 六贼无踪」", "quote": "", "audit": "candidate" },
-      "base": { "hp": 100, "atk": 30, "def": 12, "hit": 95 },
-      "growth": { "hp": 12, "atk": 3, "def": 1.5, "hit": 0.1 }
+      "base": { "hp": 96, "mp": 60, "atk": 36, "mag": 8, "def": 8, "mdef": 8, "spd": 118 },
+      "growth": { "hp": 10, "mp": 5, "atk": 4.2, "mag": 0.8, "def": 1.0, "mdef": 0.8, "spd": 0.4 },
+      "basicAction": { "kind": "physical", "label": "攻击", "power": 1.0 }
     },
     {
       "id": "bailongma",
       "name": "白龙马",
       "joinNan": 9,
       "role": "support",
+      "combatRole": "reserve",
+      "formation": "reserve",
       "portraitKey": "白龙马",
       "source": { "chapter": "第十五回「蛇盘山诸神暗佑 鹰愁涧意马收缰」", "quote": "", "audit": "candidate" },
-      "base": { "hp": 90, "atk": 18, "def": 10, "hit": 90 },
-      "growth": { "hp": 10, "atk": 2, "def": 1, "hit": 0.1 }
+      "base": { "hp": 80, "mp": 70, "atk": 16, "mag": 8, "def": 9, "mdef": 10, "spd": 100 },
+      "growth": { "hp": 7, "mp": 6, "atk": 1.6, "mag": 0.8, "def": 1.0, "mdef": 1.0, "spd": 0.25 },
+      "basicAction": { "kind": "physical", "label": "攻击", "power": 1.0 }
     },
     {
       "id": "zhu-bajie",
       "name": "猪八戒",
       "joinNan": 12,
       "role": "fighter",
+      "combatRole": "guardian",
+      "formation": "active",
       "portraitKey": "猪八戒",
       "source": { "chapter": "第十九回「云栈洞悟空收八戒」", "quote": "", "audit": "candidate" },
-      "base": { "hp": 130, "atk": 24, "def": 16, "hit": 90 },
-      "growth": { "hp": 14, "atk": 2.5, "def": 2, "hit": 0.1 }
+      "base": { "hp": 140, "mp": 80, "atk": 24, "mag": 6, "def": 18, "mdef": 10, "spd": 76 },
+      "growth": { "hp": 14, "mp": 6, "atk": 2.8, "mag": 0.5, "def": 2.0, "mdef": 1.0, "spd": 0.25 },
+      "basicAction": { "kind": "physical", "label": "攻击", "power": 1.0 }
     },
     {
       "id": "sha-wujing",
       "name": "沙僧",
       "joinNan": 16,
       "role": "fighter",
+      "combatRole": "warden",
+      "formation": "active",
       "portraitKey": "沙僧",
       "source": { "chapter": "第二十二回「八戒大战流沙河 木叉奉法收悟净」", "quote": "", "audit": "candidate" },
-      "base": { "hp": 120, "atk": 20, "def": 18, "hit": 92 },
-      "growth": { "hp": 12, "atk": 2.2, "def": 2.2, "hit": 0.1 }
+      "base": { "hp": 100, "mp": 80, "atk": 19, "mag": 6, "def": 12, "mdef": 14, "spd": 86 },
+      "growth": { "hp": 9, "mp": 6, "atk": 2.0, "mag": 0.4, "def": 1.2, "mdef": 1.2, "spd": 0.3 },
+      "basicAction": { "kind": "physical", "label": "攻击", "power": 1.0 }
     }
   ]
 }
