@@ -1,7 +1,8 @@
 # 西行问道 · 八十一难横屏回合制 RPG
 
-> **V2.4.2 集成版（2027-01-02）· 西游神通录 × 西游法宝录** ｜ Vite 7 + Phaser 3.90 + TypeScript strict ｜ **1280×720 横屏**（手机自动全屏 + 横屏锁定）｜ 服务端 **Node.js ≥ 24**
-> **范围**：在 V2.4.1 主线（18 宝物 / 固定题卷 / 图标与附加效果 / 手机适配 / 存档 v4）上整合原 PR #8 的技能系统（issue #4），并按独立审核记录修复后统一发布为 **2.4.2**。版本三处（`package.json`、`package-lock.json`、`config/project.config.json`）均为 `2.4.2`，存档 schema 仍为 v4。
+> **V2.4.3（2027-01-02）· GitHub issue #5 进度同步 + 版本更新** ｜ 在 V2.4.2 功能基线上，仅将 issue #5 正文同步到当前主线进度，并将版本号升至 **2.4.3**。**无游戏功能、规则、配置或资源变更**；V2.4.2 的实现与门禁继续适用，复跑记录见 [PROGRESS.md](PROGRESS.md) D-20270102-03。
+> **V2.4.2 集成版（2027-01-02，功能基线）· 西游神通录 × 西游法宝录** ｜ Vite 7 + Phaser 3.90 + TypeScript strict ｜ **1280×720 横屏**（手机自动全屏 + 横屏锁定）｜ 服务端 **Node.js ≥ 24**
+> **范围**：在 V2.4.1 主线（18 宝物 / 固定题卷 / 图标与附加效果 / 手机适配 / 存档 v4）上整合原 PR #8 的技能系统（issue #4），并按独立审核记录修复后统一发布为 **2.4.2**。V2.4.2 时版本三处（`package.json`、`package-lock.json`、`config/project.config.json`）均为 `2.4.2`（当前已升至 `2.4.3`），存档 schema 仍为 v4。
 > **V2.4.2 内容**：20 个角色主动技（技能册按招式/变化/口诵/分身/装备护持分组，气耗/冷却/次数/目标/禁用原因可见）、七十二变 5 形态 + 三十六变 2 形态、毫毛分身、唐僧口诵三技、沙僧/白龙马新增技能与被动神通接线、38 妖类 80 条敌方技能（权重 AI/冷却/次数/血量/阶段）、13 个 Boss 阶段与伪装识破；四体系 **60 条**（技能 20 / 装备 13 / 宝物 18 / 神通 9；active 43 / passive 17）、`forms` 7 条、`combatSfx` **190 条**、外部特效图 **257 张** + 程序化专属 FX 9 + sigil 144。审核修复：无效技能不再消耗行动/回气，盲/减攻/持续伤害真实按配置生效，封禁仅封武器，范围技不再被单个闪避吞掉，群体捕获上限 2 且优先非核心，Boss 阶段每次受击只进下一阶段（致命留 1 血），火眼金睛自动识破伪装阶段，形态禁用常身主动神通，图标/测试/文档/资源同步校验补齐。**未测/缺口**：89 张敌方技能占位 FX（源图与运行图已同源，正式美术后补）、真机试玩未测；详见 [docs/31_技能系统设计与考据冻结.md](docs/31_技能系统设计与考据冻结.md)、[docs/14](docs/14_横屏回合制实现说明.md) 与 [PROGRESS.md](PROGRESS.md)。
 > **V2.4.1 定稿（2027-01-01）· 战斗图标 + 附加效果演出** ｜ Vite 7 + Phaser 3.90 + TypeScript strict ｜ **1280×720 横屏**（竖屏自动提示旋转）｜ 服务端 **Node.js ≥ 24**
 > **发布**：PR #6（`feat/issue-3-treasure-codex`，含 V2.4.0 `9b05648`/`173bb9b` + V2.4.1 `848dd57`）已合并（merge `0fb89c9`，2027-01-01 20:47）；issue #3 已关闭；`v2.4.1` tag 指向定稿提交（见 `git log`）；**8080 测试服务已部署 V2.4.1**。
@@ -33,7 +34,7 @@ npm run test:device    # 构建 + 启动真机测试服务器（8080，含测试
 - **开发时账号 API**：`npm run dev` 把 `/api` 代理到 `XIXING_API_ORIGIN`（默认 `http://127.0.0.1:8080`），需先启动带 API 的 8080 服务（`npm run serve` 或 `npm run serve:device`）；若 8080 仍是旧版仅静态服务（没有 `/api`），请停止后重启为新服务。
 - **数据目录**：账号/云存档/榜单默认存于服务器 SQLite `server-data/xixing.sqlite`（已 `.gitignore`；与浏览器存档 key `xixing_wendao_save_v1` 分开；备份建议停服后连同 `-wal`/`-shm` 一起复制）。真机服务与正式服务默认共用该库，不建议同时启动两个服务写同一个默认库；需要隔离时用 `--db` / `XIXING_DB_PATH`。
 - **账号维护**：`npm run account:admin -- list` / `reset-password <username>` / `delete <username> --yes`（无 HTTP 管理后台；详见 docs/17）。
-- **真机测试**：手机与电脑同 Wi-Fi，访问 `http://<电脑IP>:8080/`；测试台 `http://<电脑IP>:8080/test`（V2.4.2 集成版：**8 个横屏预设**（2 个 v4 + 6 个 v3 旧档迁移）+ **22 项**验收清单；技能真机清单 S1–S10 见 docs/15 §13；设计见 docs/24，验收见 docs/25 与 docs/26）。正式 `npm run serve` 不提供 `/test`。
+- **真机测试**：手机与电脑同 Wi-Fi，访问 `http://<电脑IP>:8080/`；测试台 `http://<电脑IP>:8080/test`（V2.4.3，功能基线 V2.4.2：**8 个横屏预设**（2 个 v4 + 6 个 v3 旧档迁移）+ **22 项**验收清单；技能真机清单 S1–S10 见 docs/15 §13；设计见 docs/24，验收见 docs/25 与 docs/26）。正式 `npm run serve` 不提供 `/test`。
 
 ## 用户系统与西行榜（V2.1.0）
 
@@ -187,7 +188,7 @@ npm run test:device    # 构建 + 启动真机测试服务器（8080，含测试
 | `npm run serve:device` / `test:device` | 真机测试服务（8080，含 `/test`、二维码；复用账号/排行 API） |
 | `npm run account:admin -- <list\|reset-password\|delete>` | 账号维护 CLI（需 Node ≥ 24；详见 docs/17） |
 
-只读调试接口：`window.__XIXING__.getSnapshot()` 返回结构化快照（场景/按钮/舆图节点/战斗状态/四体系菜单/修行/图鉴/存档，V2.4 另含 `codex.tab / codex.treasures`、`combat.treasureLoadout / treasureStats / resultTreasure`、`question.header / panelRect / locked / layout / scrollable / feedback`；**V2.4.1 另含** `buttons['action-*'].icon`、`combat.actions[].icon`、`combat.menu.entries[].iconKind/iconGlyph/iconUsesArt/iconTone/rarity/effectChips`、`combat.question.headerIcon`、`combat.extraCue {visible,label,detail,icon,tone,kind,status,targetIds,shownAt,holdUntil,sequence}`、`combat.extraCuesShown`、`combat.party[]/enemies[].statusChips`、`lastPlan.beats` 的 `source:'extra'` / `extra` 载荷；**V2.4.2 另含** `combat.menu.entries[].reason/group`、`combat.targetPick{entryId,formId,legalTargetIds}`、`combat.formPick{skillId,formIds}`、`combat.unitBadges`、`combat.enemySkillWarn`、`combat.bossPhaseName`、`combat.environment`、`combat.forms/clones`（经 unit status/徽标呈现）；以及 `account`/`ranking` 的账号与榜单状态），供自动化验收；战斗可经 `?scene=combat&nan=N&diff=难度` 直达。真机测试台只读 API：`window.__XIXING_DEVICE_PORTAL__`（`version / presetIds / presetLabels / buildPreset / summarizeSave / treasureCatalog / readAudioSettings` 等；V2.4.2 起 `version = '2.4.2'`，预设 8 / 清单 22 不变）。
+只读调试接口：`window.__XIXING__.getSnapshot()` 返回结构化快照（场景/按钮/舆图节点/战斗状态/四体系菜单/修行/图鉴/存档，V2.4 另含 `codex.tab / codex.treasures`、`combat.treasureLoadout / treasureStats / resultTreasure`、`question.header / panelRect / locked / layout / scrollable / feedback`；**V2.4.1 另含** `buttons['action-*'].icon`、`combat.actions[].icon`、`combat.menu.entries[].iconKind/iconGlyph/iconUsesArt/iconTone/rarity/effectChips`、`combat.question.headerIcon`、`combat.extraCue {visible,label,detail,icon,tone,kind,status,targetIds,shownAt,holdUntil,sequence}`、`combat.extraCuesShown`、`combat.party[]/enemies[].statusChips`、`lastPlan.beats` 的 `source:'extra'` / `extra` 载荷；**V2.4.2 另含** `combat.menu.entries[].reason/group`、`combat.targetPick{entryId,formId,legalTargetIds}`、`combat.formPick{skillId,formIds}`、`combat.unitBadges`、`combat.enemySkillWarn`、`combat.bossPhaseName`、`combat.environment`、`combat.forms/clones`（经 unit status/徽标呈现）；以及 `account`/`ranking` 的账号与榜单状态），供自动化验收；战斗可经 `?scene=combat&nan=N&diff=难度` 直达。真机测试台只读 API：`window.__XIXING_DEVICE_PORTAL__`（`version / presetIds / presetLabels / buildPreset / summarizeSave / treasureCatalog / readAudioSettings` 等；V2.4.3 起 `version = '2.4.3'`，预设 8 / 清单 22 不变）。
 
 ## 文档
 
