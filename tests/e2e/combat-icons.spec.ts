@@ -15,12 +15,12 @@ import { makeSaveV4, seedSave } from './presets';
 
 /**
  * V2.4.1「战斗图标 + 附加效果演出」E2E（i1–i9）：
- * - i1 行动栏 7 图标 + 技能菜单（袈裟护体）/技能题卷 headerIcon；无附加效果条目无 extra 演出；
+ * - i1 行动栏 7 图标 + 技能菜单（4 行：口诵三技 + 袈裟护体）/技能题卷 headerIcon；无附加效果条目无 extra 演出；
  * - i2 宝物菜单：3 行真图徽章/glyph/稀有度/次数 + 主/附加胶囊 + 安全区；
  * - i3 火尖枪：headerIcon 宝物 + 题卷 textFit；附加灼烧 cue/label beat/popup 增强/fx-burn-flames/持久 burn 徽章；
  * - i4 阴阳二气瓶：附加火伤独立延迟反应（hitFrame+220、附加火伤 -N、fx-burn-flames、combat2-burn/hit/hurt）+ 定身徽章；
  * - i5 蟠龙拐杖：附加护法 cue（targetIds=施放者）/guard 反应/护法 2 回合飘字/guard 徽章；
- * - i6 神通菜单 5 行（变/毛/定/法/臂）+ 法天象地：headerIcon 神通 + 附加护盾 cue + attackUp/shield 徽章；
+ * - i6 神通菜单 2 行（臂/法）+ 法天象地：headerIcon 神通 + 附加护盾 cue + attackUp/shield 徽章；
  * - i7 减弱动效：静态提示卡（1500ms）、plan.mode=reduced、持久 burn 徽章；
  * - i8 快速战斗：plan.mode=fast、extraCuesShown=0、伤害与 burn 徽章仍生效；
  * - i9 无素材：宝物菜单回退印章字（火/蟠/阴，iconUsesArt=false）、chips 仍在、题卷头部图标仍可用。
@@ -36,8 +36,11 @@ const PANLONG = 'panlong-guaizhang';
 const YINYANG = 'yinyang-erqi-ping';
 const CARRY = [FIRE, PANLONG, YINYANG];
 const ENEMY_NAME = '黑熊精';
+/** 第 2 回合队首（第 1 回合首动为悟空·觔斗云 firstStrike；第 2 回合从队首唐僧开始）。 */
 const ACTOR = 'tang-sanzang';
 const WUKONG = 'sun-wukong';
+/** 第 1 回合首动悟空之后的下一位行动者（party 顺序：唐僧 → 孙悟空 → 白龙马）。 */
+const NEXT_AFTER_WUKONG = 'bailongma';
 const FIXED_PANEL: Rect = { x: 640, y: 405, width: 600, height: 550 };
 
 /** 携带 3 件宝物（loadout 顺序 火尖枪→蟠龙拐杖→阴阳二气瓶）的 v4 档；默认已通 1–10 难。 */
@@ -363,15 +366,39 @@ test.describe('V2.4.1 战斗图标与附加效果演出（E2E）', () => {
     expect(snap.combat!.phase).toBe('party');
     expect(snap.combat!.round).toBe(2);
     expect(snap.combat!.activeActorId).toBe(ACTOR);
-    expect(snap.combat!.qi).toBeGreaterThanOrEqual(50);
+    expect(snap.combat!.qi).toBe(100);
 
-    // 技能菜单：唐僧只有袈裟护体；图标（印章字「袈」）+ 主效果胶囊（护盾）。
+    // 技能菜单：V2.4.2 唐僧有 4 条主动技（口诵三技 + 袈裟护体）；袈裟图标（印章字「袈」）+ 主效果胶囊（护盾）。
     snap = await openMenu(page, 'skill');
     const menu = snap.combat!.menu!;
     expect(menu.kind).toBe('skill');
     expect(menu.title).toBe('技能');
-    expect(menu.entries).toHaveLength(1);
-    const entry = menu.entries[0]!;
+    expect(menu.entries.map((e) => e.id)).toEqual(['jinguzhou', 'duoxin-jing', 'duwang-zhenyan', 'jiasha-huti']);
+    expect(menu.entries.map((e) => e.label)).toEqual(['定心真言·紧箍儿咒', '诵《多心经》', '度亡真言', '袈裟护体']);
+    expect(menu.entries.map((e) => e.group)).toEqual(['口诵', '口诵', '口诵', '装备护持']);
+    const expectedGlyphs: Record<string, { glyph: string; tone: string }> = {
+      jinguzhou: { glyph: '箍', tone: 'gold' },
+      'duoxin-jing': { glyph: '经', tone: 'azure' },
+      'duwang-zhenyan': { glyph: '度', tone: 'gold' },
+      'jiasha-huti': { glyph: '袈', tone: 'gold' },
+    };
+    for (const row of menu.entries) {
+      expect(row, `技能行 ${row.id}`).toMatchObject({
+        enabled: true,
+        iconKind: 'skill',
+        iconGlyph: expectedGlyphs[row.id]!.glyph,
+        iconUsesArt: false,
+        iconTone: expectedGlyphs[row.id]!.tone,
+      });
+      expect(row.effectChips, `${row.id} 主效果胶囊`).toHaveLength(1);
+      expect(row.effectChips![0]!.key).toBe('main');
+      expect(row.effectChips![0]!.text.startsWith('主：')).toBe(true);
+      expectInSafeFrame(row.rect, `技能菜单行 ${row.id}`);
+      expect(row.rect.x).toBe(640);
+      expect(row.rect.width).toBe(620);
+      expectInSafeFrame(snap.buttons[`menu-${row.id}`]!, `技能菜单行按钮 ${row.id}`);
+    }
+    const entry = menu.entries.find((e) => e.id === 'jiasha-huti')!;
     expect(entry).toMatchObject({
       id: 'jiasha-huti',
       label: '袈裟护体',
@@ -386,10 +413,6 @@ test.describe('V2.4.1 战斗图标与附加效果演出（E2E）', () => {
     expect(entry.effectChips![0]!.key).toBe('main');
     expect(entry.effectChips![0]!.text.startsWith('主：')).toBe(true);
     expect(entry.effectChips![0]!.text).toContain('护盾');
-    expectInSafeFrame(entry.rect, '技能菜单行');
-    expect(entry.rect.x).toBe(640);
-    expect(entry.rect.width).toBe(620);
-    expectInSafeFrame(snap.buttons['menu-jiasha-huti']!, '技能菜单行按钮');
     expectInSafeFrame(snap.buttons['menu-close']!, '技能菜单返回');
     expect(snap.combat!.actions.every((a) => a.enabled === false), '菜单打开时行动按钮禁用').toBe(true);
     expect(snap.combat!.activeActorId).toBeNull();
@@ -545,7 +568,8 @@ test.describe('V2.4.1 战斗图标与附加效果演出（E2E）', () => {
     snap = await chooseEntry(page, FIRE);
     let q = snap.combat!.question!;
     expect(q.kind).toBe('action');
-    expect(q.header).toContain('唐僧');
+    // 第 1 回合首动悟空（觔斗云 firstStrike）。
+    expect(q.header).toContain('孙悟空');
     expect(q.header).toContain('宝物');
     expect(q.header).toContain('火尖枪');
     expect(q.headerIcon).toEqual({ kind: 'artifact', id: FIRE, name: '火尖枪' });
@@ -603,7 +627,7 @@ test.describe('V2.4.1 战斗图标与附加效果演出（E2E）', () => {
     expect(nameBeat!.extra).toBeUndefined();
     const extraBeats = extraLabelBeats(plan);
     expect(extraBeats, '应有且仅有 1 条附加效果 label beat').toHaveLength(1);
-    expect(extraBeats[0]).toMatchObject({ text: '附加效果 · 灼烧', at: plan.hitFrame + 64, actorId: ACTOR, targetId: enemyId });
+    expect(extraBeats[0]).toMatchObject({ text: '附加效果 · 灼烧', at: plan.hitFrame + 64, actorId: WUKONG, targetId: enemyId });
     expect(extraBeats[0]!.extra).toMatchObject({
       label: '灼烧',
       detail: '每回合 12 点伤害 · 持续 2 回合',
@@ -640,7 +664,7 @@ test.describe('V2.4.1 战斗图标与附加效果演出（E2E）', () => {
     expect(burnChip!.color.length).toBeGreaterThan(0);
     expect(enemyAfter.hp, '火尖枪主伤害应真实生效').toBe(maxHp - expectedMain);
     expect(snap.combat!.extraCuesShown).toBe(1);
-    expect(snap.combat!.activeActorId).toBe(WUKONG);
+    expect(snap.combat!.activeActorId).toBe(NEXT_AFTER_WUKONG);
     await page.waitForTimeout(200);
     await saveScreenshot(page, testInfo, 'v241-07-fire-status-badge');
     expectNoErrors(collector);
@@ -757,7 +781,7 @@ test.describe('V2.4.1 战斗图标与附加效果演出（E2E）', () => {
     expect(stunChip).toMatchObject({ kind: 'stun', label: '定身', glyph: '定', turns: 2 });
     expect(enemyAfter.hp, '主效果定身无伤害；附加火伤 = 实际值').toBe(maxHp - expectedExtra);
     expect(snap.combat!.extraCuesShown).toBe(1);
-    expect(snap.combat!.activeActorId).toBe(WUKONG);
+    expect(snap.combat!.activeActorId).toBe(NEXT_AFTER_WUKONG);
     expectNoErrors(collector);
   });
 
@@ -765,7 +789,7 @@ test.describe('V2.4.1 战斗图标与附加效果演出（E2E）', () => {
   // i5 · 蟠龙拐杖：附加护法（作用对象=施放者）
   // =========================================================================
 
-  test('i5 · 蟠龙拐杖：答对后「附加效果 · 护法」cue（替队友挡下攻击 · 持续 2 回合 / targetIds=[唐僧]）；guard 反应与「护法 2 回合」飘字；结束唐僧 guard 徽章（护/2）', async ({
+  test('i5 · 蟠龙拐杖：答对后「附加效果 · 护法」cue（替队友挡下攻击 · 持续 2 回合 / targetIds=[孙悟空]）；guard 反应与「护法 2 回合」飘字；结束悟空 guard 徽章（护/2）', async ({
     page,
   }, testInfo) => {
     test.setTimeout(140_000);
@@ -787,7 +811,8 @@ test.describe('V2.4.1 战斗图标与附加效果演出（E2E）', () => {
     const { plan: guardRunningPlan } = await answerAndGetRunningPlan(page, PANLONG);
     await page.waitForTimeout(guardRunningPlan.hitFrame + 130);
     const popupSnap = await snapshot(page);
-    const guardPopupNow = popupSnap.combat!.popups.find((p) => p.reaction === 'guard' && p.targetId === ACTOR);
+    // 第 1 回合首动悟空（觔斗云 firstStrike）；护法作用对象=本回合施放者。
+    const guardPopupNow = popupSnap.combat!.popups.find((p) => p.reaction === 'guard' && p.targetId === WUKONG);
     expect(guardPopupNow, '此刻应有「护法 2 回合」药丸').toBeTruthy();
     expect(guardPopupNow!.text).toBe('护法 2 回合');
     expectPopupsClean(popupSnap.combat!.popups, '蟠龙拐杖命中帧飘字（主伤害 + 护法）');
@@ -803,7 +828,7 @@ test.describe('V2.4.1 战斗图标与附加效果演出（E2E）', () => {
       tone: 'guard',
       kind: 'status',
       status: 'guard',
-      targetIds: [ACTOR],
+      targetIds: [WUKONG],
       sequence: 1,
     });
     expect(cue.holdUntil - cue.shownAt, '普通模式提示卡停留 1750ms').toBeCloseTo(1750, 1);
@@ -812,7 +837,7 @@ test.describe('V2.4.1 战斗图标与附加效果演出（E2E）', () => {
     expect(plan.entryName).toBe('蟠龙拐杖');
     const extraBeats = extraLabelBeats(plan);
     expect(extraBeats).toHaveLength(1);
-    expect(extraBeats[0]).toMatchObject({ text: '附加效果 · 护法', at: plan.hitFrame + 64, actorId: ACTOR, targetId: ACTOR });
+    expect(extraBeats[0]).toMatchObject({ text: '附加效果 · 护法', at: plan.hitFrame + 64, actorId: WUKONG, targetId: WUKONG });
     expect(extraBeats[0]!.extra).toMatchObject({
       label: '护法',
       detail: '替队友挡下攻击 · 持续 2 回合',
@@ -820,40 +845,40 @@ test.describe('V2.4.1 战斗图标与附加效果演出（E2E）', () => {
       tone: 'guard',
       kind: 'status',
       status: 'guard',
-      targetIds: [ACTOR],
+      targetIds: [WUKONG],
     });
     // 护法反应落在施放者自身；飘字增强为「护法 2 回合」。
     const guardPopup = plan.beats.find((b) => b.channel === 'popup' && b.reaction === 'guard');
     expect(guardPopup, '应有 guard 状态飘字').toBeTruthy();
-    expect(guardPopup).toMatchObject({ text: '护法 2 回合', targetId: ACTOR, tone: 'status', source: 'status', at: plan.hitFrame + 80 });
-    expect(plan.beats.some((b) => b.channel === 'fx' && b.fx === 'fx-guard-aura' && b.targetId === ACTOR && b.reaction === 'guard')).toBe(true);
+    expect(guardPopup).toMatchObject({ text: '护法 2 回合', targetId: WUKONG, tone: 'status', source: 'status', at: plan.hitFrame + 80 });
+    expect(plan.beats.some((b) => b.channel === 'fx' && b.fx === 'fx-guard-aura' && b.targetId === WUKONG && b.reaction === 'guard')).toBe(true);
     expect(plan.sfx).toContain('combat2-guard');
-    expect(plan.reactions.some((r) => r.kind === 'guard' && r.targetId === ACTOR)).toBe(true);
+    expect(plan.reactions.some((r) => r.kind === 'guard' && r.targetId === WUKONG)).toBe(true);
     expect(plan.beats.some((b) => b.channel === 'popup' && b.reaction === 'hit' && b.targetId === enemyBefore.id)).toBe(true);
     await page.waitForTimeout(120);
     await saveScreenshot(page, testInfo, 'v241-09-panlong-guard');
 
     snap = await waitCueHidden(page, '护法');
     snap = await settleAfter(page);
-    const tang = partyOf(snap, ACTOR);
-    expect(tang.statuses).toContain('guard');
-    const guardChip = tang.statusChips?.find((c) => c.kind === 'guard');
-    expect(guardChip, '唐僧应有护法徽章').toBeTruthy();
+    const wukong = partyOf(snap, WUKONG);
+    expect(wukong.statuses).toContain('guard');
+    const guardChip = wukong.statusChips?.find((c) => c.kind === 'guard');
+    expect(guardChip, '悟空应有护法徽章').toBeTruthy();
     expect(guardChip).toMatchObject({ kind: 'guard', label: '护法', glyph: '护', turns: 2 });
-    for (const other of snap.combat!.party.filter((u) => u.id !== ACTOR)) {
+    for (const other of snap.combat!.party.filter((u) => u.id !== WUKONG)) {
       expect(other.statuses, `${other.name} 不应获得护法（作用对象仅施放者）`).not.toContain('guard');
     }
     expect(enemyOf(snap).hp, '蟠龙拐杖主伤害应真实生效').toBe(maxHp - expectedMain);
     expect(snap.combat!.extraCuesShown).toBe(1);
-    expect(snap.combat!.activeActorId).toBe(WUKONG);
+    expect(snap.combat!.activeActorId).toBe(NEXT_AFTER_WUKONG);
     expectNoErrors(collector);
   });
 
   // =========================================================================
-  // i6 · 神通菜单 5 行 + 法天象地（主攻击提升 + 附加护盾）
+  // i6 · 神通菜单 2 行（主动神通）+ 法天象地（主攻击提升 + 附加护盾）
   // =========================================================================
 
-  test('i6 · 神通菜单：悟空 5 行（变/毛/定/法/臂，iconKind divine/胶囊）全在安全区；法天象地：headerIcon(神通) + 附加护盾 cue + attackUp/shield 徽章（升1/盾1）', async ({
+  test('i6 · 神通菜单：悟空 2 行（臂/法，iconKind divine/胶囊）全在安全区；法天象地：headerIcon(神通) + 附加护盾 cue + attackUp/shield 徽章（升1/盾1）', async ({
     page,
   }, testInfo) => {
     test.setTimeout(200_000);
@@ -881,25 +906,16 @@ test.describe('V2.4.1 战斗图标与附加效果演出（E2E）', () => {
     expect(snap.combat!.activeActorId).toBe(WUKONG);
     expect(snap.combat!.qi, '悟空行动时气应满 100').toBe(100);
 
-    // 神通菜单：悟空 5 个主动神通（变/毛/定/法/臂）。
+    // 神通菜单：V2.4.2 悟空仅 2 个主动神通（三头六臂/法天象地）；七十二变/身外身法/定身法已迁入技能，其余为被动。
     snap = await openMenu(page, 'divine');
     const menu = snap.combat!.menu!;
     expect(menu.kind).toBe('divine');
     expect(menu.title).toBe('神通');
-    expect(menu.entries.map((e) => e.id)).toEqual([
-      'qishier-bian',
-      'shenwai-shenfa',
-      'dingshen-fa',
-      'fatian-xiangdi',
-      'santou-liubi',
-    ]);
-    expect(menu.entries.map((e) => e.label)).toEqual(['七十二变（地煞数）', '身外身法（毫毛分身）', '定身法', '法天象地', '三头六臂']);
+    expect(menu.entries.map((e) => e.id)).toEqual(['santou-liubi', 'fatian-xiangdi']);
+    expect(menu.entries.map((e) => e.label)).toEqual(['三头六臂', '法天象地']);
     const expectedRows = [
-      { id: 'qishier-bian', glyph: '变', tone: 'violet', chips: 2, extra: '附加：闪避 · 1 回合' },
-      { id: 'shenwai-shenfa', glyph: '毛', tone: 'gold', chips: 1 },
-      { id: 'dingshen-fa', glyph: '定', tone: 'gold', chips: 1 },
-      { id: 'fatian-xiangdi', glyph: '法', tone: 'gold', chips: 2, extra: '附加：护盾 · 减伤 30% · 1 回合' },
       { id: 'santou-liubi', glyph: '臂', tone: 'rose', chips: 1 },
+      { id: 'fatian-xiangdi', glyph: '法', tone: 'gold', chips: 2, extra: '附加：护盾 · 减伤 30% · 1 回合' },
     ];
     menu.entries.forEach((entry, index) => {
       const e = expectedRows[index]!;
@@ -998,7 +1014,9 @@ test.describe('V2.4.1 战斗图标与附加效果演出（E2E）', () => {
     const upChip = wukong.statusChips?.find((c) => c.kind === 'attackUp');
     const shieldChip = wukong.statusChips?.find((c) => c.kind === 'shield');
     expect(upChip, '悟空应有攻击提升徽章').toBeTruthy();
-    expect(upChip).toMatchObject({ kind: 'attackUp', label: '攻击提升', glyph: '升', turns: 1 });
+    // V2.4.2 审核修复：attackUp/blind 施加时 +1，保证跨过回合末 tick 后仍覆盖受影响单位的下一次行动；
+    // 徽章 turns 为存储值（法天象地配置 1 回合 → 施加后 2），描述/飘字仍按配置文案显示「1 回合」。
+    expect(upChip).toMatchObject({ kind: 'attackUp', label: '攻击提升', glyph: '升', turns: 2 });
     expect(shieldChip, '悟空应有护盾徽章').toBeTruthy();
     expect(shieldChip).toMatchObject({ kind: 'shield', label: '护盾', glyph: '盾', turns: 1 });
     // 其余队员不受法天象地影响（self）。
@@ -1109,7 +1127,7 @@ test.describe('V2.4.1 战斗图标与附加效果演出（E2E）', () => {
     const burnChip = enemyAfter.statusChips?.find((c) => c.kind === 'burn');
     expect(burnChip, '快速战斗下 burn 徽章仍生效').toBeTruthy();
     expect(burnChip).toMatchObject({ kind: 'burn', label: '灼烧', glyph: '火', turns: 2 });
-    expect(snap.combat!.activeActorId).toBe(WUKONG);
+    expect(snap.combat!.activeActorId).toBe(NEXT_AFTER_WUKONG);
     await page.waitForTimeout(220);
     await saveScreenshot(page, testInfo, 'v241-12-fast-status-badge');
     expectNoErrors(collector);

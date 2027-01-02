@@ -100,7 +100,8 @@ test.describe('打斗表现体系（issue #1）', () => {
     await waitForPresentationIdle(page);
     let snap = await snapshot(page);
     expect(snap.combat?.presentationBusy).toBe(false);
-    expect(snap.combat?.fxAssetsTotal).toBe(170);
+    // V2.4 技能系统：asset_map.fx 170 → 257（+69 敌技 +1 敌方施法共享 +19 技能/形态/被动 −2 删除）。
+    expect(snap.combat?.fxAssetsTotal).toBe(257);
 
     const seenMotions = new Set<string>();
     const seenSfx = new Set<string>();
@@ -170,7 +171,8 @@ test.describe('打斗表现体系（issue #1）', () => {
     expect(combatTrace.length).toBeGreaterThan(0);
     expect(combatTrace.every((entry) => entry.lazy === false), '不应出现懒加载排队音效').toBe(true);
     const playedTrace = snap.combat!.sfxTrace.filter((entry) => entry.status === 'played');
-    expect(playedTrace.some((entry) => entry.id === 'atk-tang-t1' && entry.lateMs !== null && entry.lateMs < 150)).toBe(true);
+    // V2.4（docs/22 §10）：觔斗云 firstStrike 生效，首段连对由悟空打出（原口径为唐僧 atk-tang-t1）。
+    expect(playedTrace.some((entry) => entry.id === 'atk-wukong-t1' && entry.lateMs !== null && entry.lateMs < 150)).toBe(true);
     // 命中帧日志（最近 4 次普攻均记录招式签名音）
     const attackMarkers = snap.combat!.hitMarkers.slice(-4);
     expect(attackMarkers).toHaveLength(4);
@@ -437,15 +439,17 @@ test.describe('打斗表现体系（issue #1）', () => {
     expect(plan.hitFrame).toBe(Math.round(lowMotion.windup.duration * lowScale));
     expect(plan.beats.find((b) => b.channel === 'motion' && b.phase === 'windup')?.duration).toBe(Math.round(lowMotion.windup.duration * lowScale));
     expect(plan.beats.find((b) => b.channel === 'motion' && b.phase === 'strike')?.duration).toBe(Math.round(lowMotion.strike.duration * lowScale));
-    expect(actorId).toBe('tang-sanzang');
+    // V2.4（docs/22 §10）：觔斗云 firstStrike 生效，首动为悟空（原口径唐僧先动已随技能系统接线更新）；
+    // 悟空 motion 配置 afterimages>0，低端机下仍不得生成残影；静态被动身份提示仍保留。
+    expect(actorId).toBe('sun-wukong');
+    expect(plan.passiveCues.some((cue) => cue.entryId === 'jindou-yun' && cue.mode === 'static')).toBe(true);
     snap = await snapshot(page);
     expect(snap.combat?.presentationBusy).toBe(false);
     expect(snap.combat?.afterimages.spawned).toBe(0);
-    // 下一位悟空（motion 配置 afterimages>0）在低端机下仍不得生成残影；静态被动身份提示仍保留。
-    const second = await performAttackCapture(page, testInfo, '24b-low-end-wukong');
-    expect(second.actorId).toBe('sun-wukong');
+    // 下一位白龙马（motion 配置 afterimages>0）在低端机下同样不得生成残影。
+    const second = await performAttackCapture(page, testInfo, '24b-low-end-bailongma');
+    expect(second.actorId).toBe('bailongma');
     expect(second.plan.lowEnd).toBe(true);
-    expect(second.plan.passiveCues.some((cue) => cue.entryId === 'jindou-yun' && cue.mode === 'static')).toBe(true);
     snap = await snapshot(page);
     expect(snap.combat?.afterimages.spawned).toBe(0);
     expectNoErrors(collector);

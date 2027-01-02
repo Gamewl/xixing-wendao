@@ -1,7 +1,7 @@
 {
   "name": "西行问道",
   "nameEn": "XixingWenDao",
-  "version": "2.4.1",
+  "version": "2.4.2",
   "engine": "Phaser3 + TypeScript + Vite",
   "orientation": "landscape",
   "designResolution": {

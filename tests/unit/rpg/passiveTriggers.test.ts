@@ -139,14 +139,14 @@ describe('被动触发归因（仅元数据，不改变数值）', () => {
     expect(state.passiveSources).toEqual({});
   });
 
-  it('元素减伤：bihuo-bishui 只在火系伤害实际减伤时归因', () => {
+  it('元素减伤：bihuo-jue 只在火系伤害实际减伤时归因', () => {
     const withSources = runFire(true);
     const without = runFire(false);
     const damageEvent = [...withSources.events].reverse().find((e) => e.type === 'damage' && e.targetId === 'sun-wukong')!;
     expect(damageEvent.amount).toBe(50); // 100 × (1 − 0.5)
     expect(damageEvent.passiveTriggers).toEqual([
       {
-        entryId: 'bihuo-bishui',
+        entryId: 'bihuo-jue',
         on: 'elementReduce',
         holderId: 'sun-wukong',
         reason: 'element-reduce',
@@ -283,7 +283,7 @@ describe('被动触发归因（仅元数据，不改变数值）', () => {
 
   it('数值金测试：是否带归因元数据，HP/气/事件 amount/事件序列完全一致', () => {
     const scenarios: [string, (withSources: boolean) => CombatState][] = [
-      ['bihuo-bishui', runFire],
+      ['bihuo-jue', runFire],
       ['dingfeng-dan', runWind],
       ['jingubang', runCombo],
       ['jiuhuan-xizhang', runQi],

@@ -81,21 +81,9 @@ describe('V2.4.1 附加效果 cue：真实配置映射', () => {
     expect(cues[0]!.popupText).toBeUndefined();
   });
 
-  it('神通：七十二变 extra dodge(self) / 法天象地 extra shield(self) / 三十六变 extra dodge(self)', () => {
-    expect(divineExtra('qishier-bian')).toEqual([{ kind: 'buff', status: 'dodge', turns: 1, scope: 'self' }]);
-    expect(buildExtraEffectCues(divineExtra('qishier-bian'))).toEqual([
-      {
-        kind: 'status',
-        status: 'dodge',
-        label: '闪避',
-        detail: '1 回合',
-        icon: 'dodge',
-        tone: 'buff',
-        target: 'self',
-        popupText: '闪避 1 回合',
-      },
-    ]);
-
+  it('神通：法天象地 extra shield(self)；迁入技能的七十二变/三十六变不再叠旧 extra dodge', () => {
+    expect(divineExtra('qishier-bian')).toBeUndefined();
+    expect(divineExtra('sanshiliu-bian')).toBeUndefined();
     expect(divineExtra('fatian-xiangdi')).toEqual([
       { kind: 'buff', status: 'shield', magnitude: 0.3, turns: 1, scope: 'self' },
     ]);
@@ -112,19 +100,6 @@ describe('V2.4.1 附加效果 cue：真实配置映射', () => {
       },
     ]);
 
-    expect(divineExtra('sanshiliu-bian')).toEqual([{ kind: 'buff', status: 'dodge', turns: 1, scope: 'self' }]);
-    expect(buildExtraEffectCues(divineExtra('sanshiliu-bian'))).toEqual([
-      {
-        kind: 'status',
-        status: 'dodge',
-        label: '闪避',
-        detail: '1 回合',
-        icon: 'dodge',
-        tone: 'buff',
-        target: 'self',
-        popupText: '闪避 1 回合',
-      },
-    ]);
   });
 
   it('无 extraEffects 的条目（紫金红葫芦等）→ 空数组；空/缺省/非数组稳健', () => {

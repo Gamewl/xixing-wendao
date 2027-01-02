@@ -946,11 +946,12 @@ test.describe('V2.4 宝物战斗与掉落', () => {
     const hongBefore = enemyHp(snap, '红孩儿');
     const niuBefore = enemyHp(snap, '牛魔王');
 
-    // ---- 第 1 件：紫金红葫芦（唐僧，答对）→ 红孩儿眩晕，次数 +1，无伤害。
+    // V2.4.2：悟空持觔斗云 firstStrike，第 1 回合顺序为 悟空 → 白龙马 → 猪八戒 → 沙僧 → 唐僧（第 2 回合起从队首唐僧开始）。
+    // ---- 第 1 件：紫金红葫芦（悟空，答对）→ 红孩儿眩晕，次数 +1，无伤害。
     snap = await chooseArtifact(page, 'zijin-honghulu');
     let question = snap.combat!.question!;
     expect(question.kind).toBe('action');
-    expect(question.header).toContain('唐僧');
+    expect(question.header).toContain('孙悟空');
     expect(question.header).toContain('宝物');
     expect(question.header).toContain('紫金红葫芦');
     expect(question.locked).toBe(false);
@@ -971,7 +972,7 @@ test.describe('V2.4 宝物战斗与掉落', () => {
     expect(snap.combat!.judgments).toEqual({ correct: 1, total: 1 });
     expect(snap.combat!.combo).toBe(1);
     expect(snap.combat!.round).toBe(1);
-    expect(snap.combat!.activeActorId).toBe('sun-wukong');
+    expect(snap.combat!.activeActorId).toBe('bailongma');
     expect(snap.combat!.enemies.find((e) => e.name === '红孩儿')!.statuses).toContain('stun');
     expect(enemyHp(snap, '红孩儿')).toBe(hongBefore);
     expect(enemyHp(snap, '牛魔王')).toBe(niuBefore);
@@ -980,7 +981,7 @@ test.describe('V2.4 宝物战斗与掉落', () => {
     expect(snap.combat!.lastPlan?.entryId).toBe('zijin-honghulu');
     expect(snap.combat!.lastPlan?.entryName).toBe('紫金红葫芦');
 
-    // ---- 第 2 件：火尖枪（悟空，答错）→ 次数仍消耗（+1），无伤害/无灼烧、我方不受反击。
+    // ---- 第 2 件：火尖枪（白龙马，答错）→ 次数仍消耗（+1），无伤害/无灼烧、我方不受反击。
     snap = await openArtifactMenu(page);
     menu = snap.combat!.menu!;
     expect(menu.entries.find((e) => e.id === 'zijin-honghulu')).toMatchObject({ enabled: false, usesLeft: 0, maxUses: 1, slot: 0 });
@@ -997,7 +998,7 @@ test.describe('V2.4 宝物战斗与掉落', () => {
     expect(snap.combat!.judgments).toEqual({ correct: 1, total: 1 });
     snap = await chooseArtifact(page, 'huojian-qiang');
     question = snap.combat!.question!;
-    expect(question.header).toContain('孙悟空');
+    expect(question.header).toContain('白龙马');
     expect(question.header).toContain('宝物');
     expect(question.header).toContain('火尖枪');
     await chooseCombatOption(page, false);
@@ -1005,7 +1006,7 @@ test.describe('V2.4 宝物战斗与掉落', () => {
     expect(snap.combat!.artifactUses).toEqual({ 'zijin-honghulu': 1, 'huojian-qiang': 1 });
     expect(snap.combat!.judgments).toEqual({ correct: 1, total: 2 });
     expect(snap.combat!.combo).toBe(0);
-    expect(snap.combat!.activeActorId).toBe('bailongma');
+    expect(snap.combat!.activeActorId).toBe('zhu-bajie');
     // 答错：无伤害、无 burn；宝物落空不触发敌方反击。
     expect(enemyHp(snap, '红孩儿')).toBe(hongBefore);
     expect(snap.combat!.enemies.find((e) => e.name === '红孩儿')!.statuses).not.toContain('burn');
@@ -1013,13 +1014,13 @@ test.describe('V2.4 宝物战斗与掉落', () => {
     expect(snap.combat!.lastPlan?.action).toBe('artifact');
     expect(snap.combat!.lastPlan?.entryId).toBe('huojian-qiang');
 
-    // ---- 第 3 件：金铙（白龙马，答对）→ 红孩儿眩晕加深（仍为 stun），次数 +1。
+    // ---- 第 3 件：金铙（猪八戒，答对）→ 红孩儿眩晕加深（仍为 stun），次数 +1。
     snap = await openArtifactMenu(page);
     expect(snap.combat!.menu!.entries.find((e) => e.id === 'huojian-qiang')).toMatchObject({ enabled: false, usesLeft: 0 });
     expect(snap.combat!.menu!.entries.find((e) => e.id === 'jinnao')).toMatchObject({ enabled: true, usesLeft: 1 });
     snap = await chooseArtifact(page, 'jinnao');
     question = snap.combat!.question!;
-    expect(question.header).toContain('白龙马');
+    expect(question.header).toContain('猪八戒');
     expect(question.header).toContain('宝物');
     expect(question.header).toContain('金铙');
     await chooseCombatOption(page, true);
@@ -1027,11 +1028,11 @@ test.describe('V2.4 宝物战斗与掉落', () => {
     expect(snap.combat!.artifactUses).toEqual({ 'zijin-honghulu': 1, 'huojian-qiang': 1, jinnao: 1 });
     expect(snap.combat!.judgments).toEqual({ correct: 2, total: 3 });
     expect(snap.combat!.combo).toBe(1);
-    expect(snap.combat!.activeActorId).toBe('zhu-bajie');
+    expect(snap.combat!.activeActorId).toBe('sha-wujing');
     expect(snap.combat!.enemies.find((e) => e.name === '红孩儿')!.statuses).toContain('stun');
     expect(enemyHp(snap, '红孩儿')).toBe(hongBefore);
 
-    // ---- 三件用尽：八戒打开菜单，全部 disabled +「次数已尽」，连点/点条目均无效。
+    // ---- 三件用尽：轮到沙僧，打开菜单全部 disabled +「次数已尽」，连点/点条目均无效。
     snap = await openArtifactMenu(page);
     menu = snap.combat!.menu!;
     expect(menu.entries).toHaveLength(3);
@@ -1050,12 +1051,12 @@ test.describe('V2.4 宝物战斗与掉落', () => {
     expect(snap.combat!.question).toBeNull();
     expect(snap.combat!.judgments.total).toBe(totalBefore);
     expect(snap.combat!.activeActorId, '菜单打开时 activeActorId=null').toBeNull();
-    // Esc 关闭菜单 → 行动菜单恢复，仍是八戒的回合（未推进）。
+    // Esc 关闭菜单 → 行动菜单恢复，仍是沙僧的回合（未推进）。
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => window.__XIXING__?.getSnapshot().combat?.menu === null, null, { timeout: 6000 });
     await page.waitForTimeout(240);
     snap = await snapshot(page);
-    expect(snap.combat!.activeActorId).toBe('zhu-bajie');
+    expect(snap.combat!.activeActorId).toBe('sha-wujing');
     expect(snap.combat!.actions.find((a) => a.kind === 'attack')!.enabled).toBe(true);
     expect(snap.buttons['action-attack']!.enabled).toBe(true);
     expect(snap.combat!.judgments.total).toBe(totalBefore);
@@ -1140,12 +1141,12 @@ test.describe('V2.4 宝物战斗与掉落', () => {
     expect(snap.combat!.activeActorId).toBe(before.actor);
     expect(snap.combat!.judgments).toEqual(before.judgments);
     expect(snap.combat!.round).toBe(before.round);
-    // 再点可用的普攻仍能正常出题（未携带提示不阻塞其他行动）。
+    // 再点可用的普攻仍能正常出题（未携带提示不阻塞其他行动）；第 1 回合首动为悟空。
     await clickButton(page, snap.buttons['action-attack']!, 200);
     await page.waitForFunction(() => window.__XIXING__?.getSnapshot().combat?.question?.kind === 'action', null, { timeout: 8000 });
     snap = await snapshot(page);
     expect(snap.combat!.question).not.toBeNull();
-    expect(snap.combat!.question!.header).toContain('唐僧');
+    expect(snap.combat!.question!.header).toContain('孙悟空');
     expect(snap.combat!.question!.header).toContain('攻击');
     expectNoErrors(collector);
   });

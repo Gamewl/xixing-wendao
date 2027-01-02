@@ -44,6 +44,9 @@ const STATUS_META: Record<string, StatusMeta> = {
   defenseUp: { glyph: '防', label: '防御提升', color: '#6fb7ff', tone: 'buff' },
   dodge: { glyph: '闪', label: '闪避', color: '#c9a7ff', tone: 'buff' },
   sealed: { glyph: '封', label: '封印', color: '#9aa7b8', tone: 'control' },
+  blind: { glyph: '盲', label: '失明', color: '#b79cff', tone: 'control' },
+  poison: { glyph: '毒', label: '中毒', color: '#9be06f', tone: 'damage' },
+  capture: { glyph: '擒', label: '被擒', color: '#ffb347', tone: 'control' },
 };
 
 const DEFAULT_STATUS_META: StatusMeta = { glyph: '状', label: '状态', color: '#cfc8b8', tone: 'buff' };

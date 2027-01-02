@@ -5,7 +5,7 @@
  * 读取并交叉校验：
  *   config/anims.json、config/combat_presentation.json、config/enemy_presentation.json、
  *   config/enemies.json、config/skills_rpg.json、config/treasures.json、config/divine_arts.json、
- *   config/equipment.json、config/audio_manifest.json
+ *   config/equipment.json、config/combat_forms.json、config/audio_manifest.json
  * 以及共享类型 src/domain/rpg/presentationTypes.ts（用于解析 FX_SHAPES / REACTION_KINDS 等锁定枚举）。
  *
  * 用法：
@@ -40,9 +40,96 @@ const THEME_FALLBACK = ['ink', 'river', 'forest', 'fire', 'wind', 'gold', 'cloud
 const FX_SHAPE_FALLBACK = ['slash-arc', 'thrust-streak', 'sweep-arc', 'spin-ring', 'smash', 'impact-star', 'ring-pulse', 'flame', 'water-wave', 'wind-lines', 'gold-cloud', 'dark-mist', 'seal-ring', 'heal-plus', 'shield-bubble', 'revive-rays', 'stun-stars', 'burn-flames', 'roots', 'claw-rake', 'feather-burst', 'lightning', 'orbs', 'dissolve', 'lotus', 'eye', 'bell', 'bag', 'mirror', 'gourd', 'rope', 'fan', 'staff', 'rake', 'crescent', 'sigil', 'flash', 'dust', 'sparkle', 'aura', 'pillar', 'blade-storm', 'barrier'];
 const TARGET_MODE_FALLBACK = ['enemy', 'all-enemies', 'self', 'party', 'lowest', 'ally', 'fallen', 'none'];
 
-const OUR_SIG_IDS = ['jingubang-fa', 'fenshen-tuxi', 'jiuchi-hengpa', 'daoda-yipa', 'xiangyao-pibo', 'juanlian-hufa', 'jiasha-huti', 'yinzong-chongzhen', 'hualong-huzhu', 'jingang-zhuo', 'bajiao-shan', 'zijin-honghulu', 'yangzhi-yujingping', 'huangjin-sheng', 'zhaoyao-jing', 'zijin-ling', 'renzhong-dai', 'jinnao', 'qixing-jian', 'heiying-qiang', 'huojian-qiang', 'jiuban-chitong-chui', 'panlong-guaizhang', 'huntie-gun', 'yinyang-erqi-ping', 'daoyao-chu', 'suixin-tieguan-bing', 'qishier-bian', 'shenwai-shenfa', 'dingshen-fa', 'fatian-xiangdi', 'santou-liubi', 'sanshiliu-bian', 'jinguzhou', 'jiuming-haomao', 'pantao', 'renshen-guo'];
-const ENEMY_SKILL_SLUGS = { 三昧神风: 'sanmei-shenfeng', 三昧真火: 'sanmei-zhenhuo', 金刚琢收兵: 'jingang-zhuo', 分身棍法: 'fenshen-gunfa', 魔躯横扫: 'moqu-hengsao', 人种袋: 'renzhong-dai', 紫金铃: 'zijin-ling', 吞人: 'tunren', 卷鼻: 'juanbi', 双翅席卷: 'shuangchi-xijuan', 九口擒人: 'jiukou-qinren' };
+const OUR_SIG_IDS = ['jingubang-fa', 'shenwai-shenfa', 'qishier-bian', 'dingshen-fa', 'jiuchi-hengpa', 'daoda-yipa', 'sanshiliu-bian', 'jinguzhou', 'duoxin-jing', 'duwang-zhenyan', 'jiasha-huti', 'xiangyao-pibo', 'xiangyao-hengjiang', 'juanlian-hufa', 'hualong-huzhu', 'yinzong-chongzhen', 'gonge-feidao', 'bishui-fa', 'shuishe-dun', 'longma-lingyao', 'jingang-zhuo', 'bajiao-shan', 'zijin-honghulu', 'yangzhi-yujingping', 'huangjin-sheng', 'zhaoyao-jing', 'zijin-ling', 'renzhong-dai', 'jinnao', 'qixing-jian', 'heiying-qiang', 'huojian-qiang', 'jiuban-chitong-chui', 'panlong-guaizhang', 'huntie-gun', 'yinyang-erqi-ping', 'daoyao-chu', 'suixin-tieguan-bing', 'fatian-xiangdi', 'santou-liubi', 'jiuming-haomao', 'pantao', 'renshen-guo'];
+// 变化形态（issue #4 / docs/31 §4）：combat_forms.json 七形态，表现条目 id=form-<formId>，签名音 sig-form-<formId>。
+const FORM_IDS = ['wukong-sparrow', 'wukong-fish', 'wukong-temple', 'wukong-bug', 'wukong-fake-ox', 'bajie-boar', 'bajie-rock'];
+const ENEMY_SKILL_SLUGS = {
+  三昧神风: 'sanmei-shenfeng',
+  三昧真火: 'sanmei-zhenhuo',
+  金刚琢收兵: 'jingang-zhuo',
+  分身棍法: 'fenshen-gunfa',
+  魔躯横扫: 'moqu-hengsao',
+  人种袋: 'renzhong-dai',
+  紫金铃: 'zijin-ling',
+  吞人: 'tunren',
+  卷鼻: 'juanbi',
+  双翅席卷: 'shuangchi-xijuan',
+  九口擒人: 'jiukou-qinren',
+  轻慢之障: 'qingman-zhizhang',
+  妄念幻象: 'wangnian-huanxiang',
+  虎扑: 'hupu',
+  虎噬: 'hushi',
+  伏击: 'fuji',
+  黑缨枪: 'heiying-qiang',
+  化风遁: 'huafeng-dun',
+  点钢叉: 'diangang-cha',
+  白骨爪: 'baigu-zhua',
+  怨气缠身: 'yuanqi-chanshen',
+  黑眼定身法: 'heiyan-dingshenfa',
+  蘸钢刀: 'zhangang-dao',
+  羊脂玉净瓶: 'yangzhi-yujingping',
+  七星剑: 'qixing-jian',
+  老君芭蕉扇: 'laojun-bajiaoshan',
+  紫金红葫芦: 'zijin-honghulu',
+  移山倒海: 'yishan-daohai',
+  钢刀: 'gang-dao',
+  火尖枪: 'huojian-qiang',
+  烈火浓烟: 'liehuo-nongyan',
+  竹节钢鞭: 'zhujie-gangbian',
+  黑水翻波: 'heishui-fanbo',
+  五雷法: 'wulei-fa',
+  云梯显圣: 'yunti-xiansheng',
+  隔板猜枚: 'geban-caimei',
+  九瓣赤铜锤: 'jiuban-chitongchui',
+  寒风大雪: 'hanfeng-daxue',
+  青牛冲撞: 'qingniu-chongzhuang',
+  如意金钩: 'ruyi-jingou',
+  落胎泉水击: 'luotai-quanshuiji',
+  倒马毒桩: 'daoma-duzhuang',
+  三股钢叉: 'sangu-gangcha',
+  六耳聆音: 'liuer-lingyin',
+  铁杆兵·乱棒: 'tiegan-luanbang',
+  芭蕉扇·挥扇: 'bajiaoshan-huishan',
+  青锋双剑: 'qingfeng-shuangjian',
+  混铁棍: 'huntie-gun',
+  白牛巨角: 'bainiu-jujiao',
+  九头齐攻: 'jiutou-qigong',
+  月牙铲: 'yueya-chan',
+  木仙诗会: 'muxian-shihui',
+  缠根: 'chan-gen',
+  狼牙棒: 'langya-bang',
+  金铙合罩: 'jinnao-hezhao',
+  吞吸: 'tunxi',
+  盘绞: 'panjiao',
+  紫金铃·烟: 'zijinling-yan',
+  紫金铃·沙: 'zijinling-sha',
+  金毛犼扑击: 'jinmaohou-puji',
+  丝绳缠缚: 'sisheng-chanfu',
+  蛛网困敌: 'zhuwang-kundi',
+  千眼金光: 'qianyan-jinguang',
+  蜈蚣毒: 'wugong-du',
+  长枪: 'changqiang',
+  阴阳二气瓶: 'yinyang-erqiping',
+  方天戟: 'fangtian-ji',
+  蟠龙拐杖: 'panlong-guaizhang',
+  寒光遁: 'hanguang-dun',
+  双剑: 'shuang-jian',
+  遗鞋计: 'yixie-ji',
+  拿云手: 'nayun-shou',
+  分瓣梅花计: 'fenban-meihuaji',
+  四明铲: 'siming-chan',
+  设会窃兵: 'shehui-qiebing',
+  九灵圣爪: 'jiuling-shengzhao',
+  三犀合击: 'sanxi-heji',
+  假佛盗油: 'jafo-daoyou',
+  捣药杵: 'daoyao-chu',
+  假公主·抛绣球: 'jiagongzhu-paoxiuqiu',
+};
 const EXPECTED_ENEMY_SKILLS = Object.keys(ENEMY_SKILL_SLUGS);
+const ENEMY_SKILL_COUNT = EXPECTED_ENEMY_SKILLS.length; // 80（既有 11 + issue #4 M3 新增 69）
+const COMBAT_SFX_TOTAL = 20 + 11 + 43 + 7 + ENEMY_SKILL_COUNT + 25 + 4; // 190
+const SIGIL_TOTAL = 43 + ENEMY_SKILL_COUNT + 7 + 12; // 142
+const BURST_TOTAL = 43 + ENEMY_SKILL_COUNT + 7; // 130（我方 43 + 敌方 80 + 形态 7）
 const COMBAT_SFX_UTILITY = ['combat2-cast', 'combat2-enemy-cast', 'combat2-whoosh', 'combat2-hit', 'combat2-hurt-ally', 'combat2-hurt-enemy', 'combat2-block', 'combat2-perfect-block', 'combat2-dodge', 'combat2-shield', 'combat2-heal', 'combat2-revive', 'combat2-burn', 'combat2-stun', 'combat2-seal', 'combat2-buff', 'combat2-debuff', 'combat2-guard', 'combat2-defend', 'combat2-counter', 'combat2-miss', 'combat2-death-enemy', 'combat2-death-ally', 'combat2-captured', 'combat2-boss-ult'];
 const NEW_BOSS_ENTER_IDS = ['boss-honghai-er-enter', 'boss-huangmei-enter', 'boss-saitaisui-enter', 'boss-jiuling-enter'];
 const EXPECTED_BOSSES = ['黄风怪', '白骨精', '红孩儿', '青牛精', '六耳猕猴', '牛魔王', '黄眉怪', '赛太岁', '青狮精', '白象精', '大鹏金翅雕', '九灵元圣'];
@@ -51,25 +138,94 @@ const EXISTING_BOSS_ENTER = { 黄风怪: 'boss-huangfeng-enter', 白骨精: 'bos
 const NEW_BOSS_ENTER = { 红孩儿: 'boss-honghai-er-enter', 黄眉怪: 'boss-huangmei-enter', 赛太岁: 'boss-saitaisui-enter', 九灵元圣: 'boss-jiuling-enter' };
 const EXPECTED_LEVEL_COUNT = 81;
 const EXPECTED_ENTRY_GROUPS = [
-  { group: 'skill', file: 'skills_rpg.json', total: 9, active: 9, passive: 0, arrayKey: 'skills' },
+  { group: 'skill', file: 'skills_rpg.json', total: 20, active: 20, passive: 0, arrayKey: 'skills' },
   { group: 'treasure', file: 'treasures.json', total: 18, active: 18, passive: 0, arrayKey: 'treasures' },
-  { group: 'divine', file: 'divine_arts.json', total: 10, active: 7, passive: 3, arrayKey: 'divineArts' },
+  { group: 'divine', file: 'divine_arts.json', total: 9, active: 2, passive: 7, arrayKey: 'divineArts' },
   { group: 'equipment', file: 'equipment.json', total: 13, active: 3, passive: 10, arrayKey: 'equipment' },
 ];
-const GROUP_LABEL = { skill: '技能', treasure: '宝物', divine: '神通', equipment: '装备/道具', 'enemy-skill': '敌方技能' };
-const EXPECTED_PASSIVE_TRIGGER = { 'jindou-yun': 'firstStrike', 'bihuo-bishui': 'elementReduce', 'huoyan-jinjing': 'seeThrough', jingubang: 'onHit', 'jiuchi-dingpa': 'onHit', 'xiangyao-baozhang': 'onHit', 'jiuhuan-xizhang': 'passive', 'suozi-huangjinjia': 'passive', 'fengchi-zijinguan': 'passive', 'ousi-buyunlv': 'passive', 'jinlan-jiasha': 'deathSave', 'jingu-er': 'passive', 'dingfeng-dan': 'elementReduce' };
+const GROUP_LABEL = { skill: '技能', treasure: '宝物', divine: '神通', equipment: '装备/道具', form: '形态', 'enemy-skill': '敌方技能' };
+const EXPECTED_PASSIVE_TRIGGER = { 'jindou-yun': 'firstStrike', 'bihuo-jue': 'elementReduce', 'bishui-jue': 'elementReduce', 'tongtou-tiebi': 'physicalReduce', 'tianpeng-shuizhan': 'waterBattle', 'liusha-shuijiang': 'waterBattle', 'huoyan-jinjing': 'seeThrough', jingubang: 'onHit', 'jiuchi-dingpa': 'onHit', 'xiangyao-baozhang': 'onHit', 'jiuhuan-xizhang': 'passive', 'suozi-huangjinjia': 'passive', 'fengchi-zijinguan': 'passive', 'ousi-buyunlv': 'passive', 'jinlan-jiasha': 'deathSave', 'jingu-er': 'passive', 'dingfeng-dan': 'elementReduce' };
 const EXPECTED_ENEMY_TARGETS = {
-  三昧神风: ['enemy', 'all-enemies'],
+  三昧神风: ['all-enemies'],
   三昧真火: ['enemy'],
   金刚琢收兵: ['enemy'],
   分身棍法: ['enemy'],
   魔躯横扫: ['all-enemies'],
-  人种袋: ['enemy'],
+  人种袋: ['all-enemies'],
   紫金铃: ['all-enemies'],
   吞人: ['enemy'],
   卷鼻: ['enemy'],
-  双翅席卷: ['enemy', 'all-enemies'],
-  九口擒人: ['enemy', 'all-enemies'],
+  双翅席卷: ['all-enemies'],
+  九口擒人: ['all-enemies'],
+  轻慢之障: ['enemy'],
+  妄念幻象: ['enemy'],
+  虎扑: ['enemy'],
+  虎噬: ['enemy'],
+  伏击: ['enemy'],
+  黑缨枪: ['enemy'],
+  化风遁: ['enemy'],
+  点钢叉: ['enemy'],
+  白骨爪: ['enemy'],
+  怨气缠身: ['enemy'],
+  黑眼定身法: ['enemy'],
+  蘸钢刀: ['enemy'],
+  羊脂玉净瓶: ['enemy'],
+  七星剑: ['enemy'],
+  老君芭蕉扇: ['all-enemies'],
+  紫金红葫芦: ['enemy'],
+  移山倒海: ['enemy'],
+  钢刀: ['enemy'],
+  火尖枪: ['enemy'],
+  烈火浓烟: ['all-enemies'],
+  竹节钢鞭: ['enemy'],
+  黑水翻波: ['all-enemies'],
+  五雷法: ['enemy'],
+  云梯显圣: ['enemy'],
+  隔板猜枚: ['enemy'],
+  九瓣赤铜锤: ['enemy'],
+  寒风大雪: ['all-enemies'],
+  青牛冲撞: ['enemy'],
+  如意金钩: ['enemy'],
+  落胎泉水击: ['enemy'],
+  倒马毒桩: ['enemy'],
+  三股钢叉: ['enemy'],
+  六耳聆音: ['enemy'],
+  铁杆兵·乱棒: ['enemy'],
+  芭蕉扇·挥扇: ['all-enemies'],
+  青锋双剑: ['enemy'],
+  混铁棍: ['enemy'],
+  白牛巨角: ['enemy'],
+  九头齐攻: ['all-enemies'],
+  月牙铲: ['enemy'],
+  木仙诗会: ['enemy'],
+  缠根: ['enemy'],
+  狼牙棒: ['enemy'],
+  金铙合罩: ['enemy'],
+  吞吸: ['enemy'],
+  盘绞: ['enemy'],
+  紫金铃·烟: ['enemy'],
+  紫金铃·沙: ['all-enemies'],
+  金毛犼扑击: ['enemy'],
+  丝绳缠缚: ['enemy'],
+  蛛网困敌: ['all-enemies'],
+  千眼金光: ['all-enemies'],
+  蜈蚣毒: ['enemy'],
+  长枪: ['enemy'],
+  阴阳二气瓶: ['enemy'],
+  方天戟: ['enemy'],
+  蟠龙拐杖: ['enemy'],
+  寒光遁: ['enemy'],
+  双剑: ['enemy'],
+  遗鞋计: ['enemy'],
+  拿云手: ['enemy'],
+  分瓣梅花计: ['enemy'],
+  四明铲: ['enemy'],
+  设会窃兵: ['enemy'],
+  九灵圣爪: ['enemy'],
+  三犀合击: ['enemy'],
+  假佛盗油: ['all-enemies'],
+  捣药杵: ['enemy'],
+  假公主·抛绣球: ['enemy'],
 };
 const REACTION_ALIASES = new Set(['hurt', 'guard', 'dodge', 'down', 'death', 'revive', 'cast', 'victory', 'attack', 'defend']);
 const POPUP_KINDS = ['damage', 'heal', 'crit', 'miss', 'block', 'perfect', 'dodge', 'shield', 'revive', 'status'];
@@ -120,6 +276,7 @@ function main() {
     ['treasures', 'treasures.json'],
     ['divineArts', 'divine_arts.json'],
     ['equipment', 'equipment.json'],
+    ['combatForms', 'combat_forms.json'],
     ['audio', 'audio_manifest.json'],
   ];
   const data = {};
@@ -216,8 +373,9 @@ function main() {
   const combatSfxGroups = [
     { key: 'party-attack', label: '我方普攻（5 人 × 连对段位 1–4）', expect: 20, ids: EXPECTED_PARTY.flatMap((id) => [1, 2, 3, 4].map((t) => `atk-${PARTY_ATK_PREFIX[id]}-t${t}`)), file: 'audio/combat/<id>.wav' },
     { key: 'enemy-attack', label: '敌方普攻（11 种族）', expect: 11, ids: ARCHETYPES.map((x) => `atk-enemy-${x}`), file: 'audio/combat/<id>.wav' },
-    { key: 'ally-signature', label: '我方招式签名（37 active）', expect: 37, ids: OUR_SIG_IDS.map((id) => `sig-${id}`), file: 'audio/combat/<id>.wav' },
-    { key: 'enemy-signature', label: '敌方技能签名（11）', expect: 11, ids: Object.values(ENEMY_SKILL_SLUGS).map((slug) => `sig-enemy-${slug}`), file: 'audio/combat/<id>.wav' },
+    { key: 'ally-signature', label: '我方招式签名（43 active）', expect: 43, ids: OUR_SIG_IDS.map((id) => `sig-${id}`), file: 'audio/combat/<id>.wav' },
+    { key: 'form-signature', label: '变化形态签名（7）', expect: 7, ids: FORM_IDS.map((id) => `sig-form-${id}`), file: 'audio/combat/<id>.wav' },
+    { key: 'enemy-signature', label: `敌方技能签名（${ENEMY_SKILL_COUNT}）`, expect: ENEMY_SKILL_COUNT, ids: Object.values(ENEMY_SKILL_SLUGS).map((slug) => `sig-enemy-${slug}`), file: 'audio/combat/<id>.wav' },
     { key: 'utility', label: '角色分工通用音', expect: 25, ids: [...COMBAT_SFX_UTILITY], file: 'audio/combat/<id>.wav' },
     { key: 'boss-enter', label: 'Boss 入场补充（其余 8 个用既有 boss-*-enter）', expect: 4, ids: [...NEW_BOSS_ENTER_IDS], file: 'audio/combat/<id>.wav' },
   ];
@@ -229,7 +387,7 @@ function main() {
       expectedCombatSfx.set(id, g);
     }
   }
-  if (expectedCombatSfx.size !== 108) fail(`combatSfx 期望清单应为 108 条，实际 ${expectedCombatSfx.size}`);
+  if (expectedCombatSfx.size !== COMBAT_SFX_TOTAL) fail(`combatSfx 期望清单应为 ${COMBAT_SFX_TOTAL} 条，实际 ${expectedCombatSfx.size}`);
   const missingCombatSfx = [...expectedCombatSfx.keys()].filter((id) => !(id in combatSfx));
   if (missingCombatSfx.length) fail(`audio_manifest.combatSfx 缺少 ${missingCombatSfx.length} 条锁定 ID：${missingCombatSfx.join('、')}`);
   const extraCombatSfx = Object.keys(combatSfx).filter((id) => !expectedCombatSfx.has(id));
@@ -629,19 +787,23 @@ function main() {
       if (isNum(skill.power)) info.powers.push(skill.power);
       if (skill.status !== undefined && skill.status !== null) {
         info.statusRaw.push(skill.status);
-        info.statuses.add(skill.status === 'sealed' ? 'seal' : skill.status);
+        // 引擎状态 → 表现反应：sealed→seal；capture→captured；blind/poison→debuff（ReactionKind 无对应专类）
+        const mapped = { sealed: 'seal', capture: 'captured', blind: 'debuff', poison: 'debuff' }[skill.status] ?? skill.status;
+        info.statuses.add(mapped);
       }
     }
   }
   const derivedSkillNames = [...skillInfo.keys()];
   for (const name of EXPECTED_ENEMY_SKILLS) if (!skillInfo.has(name)) fail(`enemies.json 未出现锁定敌方技能：${name}`);
   for (const name of derivedSkillNames) if (!EXPECTED_ENEMY_SKILLS.includes(name)) fail(`enemies.json 出现预期外敌方技能：${name}`);
-  if (derivedSkillNames.length !== 11) fail(`enemies.json 敌方技能应为 11 个（当前 ${derivedSkillNames.length}）`);
-  for (const [name, info] of skillInfo) {
-    if (!info.levels.some((x) => x.kind === 'boss')) fail(`敌方技能「${name}」未挂在任何 Boss 关（kind=boss）上`);
+  if (derivedSkillNames.length !== ENEMY_SKILL_COUNT) fail(`enemies.json 敌方技能应为 ${ENEMY_SKILL_COUNT} 个（当前 ${derivedSkillNames.length}）`);
+  // issue #4 M3：38 个妖/精/兽敌将全部配技能后，仅 12 个 Boss 关，不再要求每条技能都挂在 Boss 关；
+  // 保留的语义是「每个 kind=boss 关卡必须至少有一个技能」（Boss 招牌技在 §8 逐 Boss 复核）。
+  for (const item of bossSourceLevels) {
+    if (!Array.isArray(item.lv.skills) || item.lv.skills.length === 0) fail(`Boss 关「${item.lv.foe}」（第 ${item.key} 难）未配置任何技能`);
   }
 
-  // ── 6. combat_presentation.json：entries 50 条 ──────────────────────────────
+  // ── 6. combat_presentation.json：entries 60 条（active 43 / passive 17）────────
   const entries = isRecord(cp.entries) ? cp.entries : {};
   if (!isRecord(cp.entries)) fail('combat_presentation.entries 缺失');
   const sources = [];
@@ -692,11 +854,11 @@ function main() {
   const expectedSourceById = new Map(sources.map((s) => [s.id, s]));
   for (const s of sources) if (!isRecord(entries[s.id])) fail(`combat_presentation.entries 缺少条目：${s.id}（${s.name}）`);
   for (const id of Object.keys(entries)) if (!expectedSourceById.has(id)) fail(`combat_presentation.entries 出现源配置中不存在的条目：${id}`);
-  if (Object.keys(entries).length !== 50) fail(`combat_presentation.entries 应为 50 条（当前 ${Object.keys(entries).length}）`);
+  if (Object.keys(entries).length !== 60) fail(`combat_presentation.entries 应为 60 条（当前 ${Object.keys(entries).length}）`);
   const activeSources = sources.filter((s) => s.active);
   const passiveSources = sources.filter((s) => !s.active);
-  if (activeSources.length !== 37) fail(`四体系 active 应为 37 条（当前 ${activeSources.length}）`);
-  if (passiveSources.length !== 13) fail(`四体系 passive 应为 13 条（当前 ${passiveSources.length}）`);
+  if (activeSources.length !== 43) fail(`四体系 active 应为 43 条（当前 ${activeSources.length}）`);
+  if (passiveSources.length !== 17) fail(`四体系 passive 应为 17 条（当前 ${passiveSources.length}）`);
 
   // 由源配置推导状态与目标口径。
   const mapSourceStatus = (status) => (status === 'sealed' ? 'seal' : status);
@@ -704,6 +866,8 @@ function main() {
     if (def.group === 'equipment') return def.source.active ? [def.source.active] : [];
     const list = [];
     if (isRecord(def.source.effect)) list.push(def.source.effect);
+    // issue #4：SkillRpgDef.effects 多效果与 effect 并存（推导状态/目标时一并计入）
+    if (Array.isArray(def.source.effects)) for (const e of def.source.effects) if (isRecord(e)) list.push(e);
     if (Array.isArray(def.source.extraEffects)) for (const e of def.source.extraEffects) if (isRecord(e)) list.push(e);
     return list;
   };
@@ -717,13 +881,17 @@ function main() {
     if (['counter', 'guard', 'reveal', 'purify', 'heal', 'revive'].includes(eff.kind)) return [eff.kind];
     return [];
   };
-  const allowedTargetsForStatusEffect = (eff) => {
+  const allowedTargetsForStatusEffect = (eff, def) => {
     if (!isRecord(eff)) return [...TARGET_MODES];
     if (eff.scope === 'all-enemies') return ['all-enemies'];
     if (eff.scope === 'party') return ['party'];
     if (eff.scope === 'self') return ['self'];
     if (eff.scope === 'lowest') return ['lowest'];
-    if (eff.scope === 'target') return eff.targetHolder ? ['ally'] : ['enemy'];
+    if (eff.scope === 'target') {
+      if (eff.targetHolder) return ['ally'];
+      if (def?.group === 'skill' && def.source.target === 'single-ally') return ['ally'];
+      return ['enemy'];
+    }
     if (eff.kind === 'reveal') return ['enemy', 'all-enemies', 'self', 'party', 'ally'];
     // 护法类 guard 状态只挂在施法者自身（systems.ts）；拦截队友伤害由 combat.ts 查找带 guard 的队友并播 guard-intercept。
     if (eff.kind === 'guard') return ['self'];
@@ -835,7 +1003,7 @@ function main() {
 
     // 状态集合与每个状态的目标口径
     const expectedStatusMap = new Map();
-    for (const eff of effectsOf(def)) for (const s of statusesOfEffect(eff)) expectedStatusMap.set(s, allowedTargetsForStatusEffect(eff));
+    for (const eff of effectsOf(def)) for (const s of statusesOfEffect(eff)) expectedStatusMap.set(s, allowedTargetsForStatusEffect(eff, def));
     const actualStatuses = entry.statuses === undefined ? [] : entry.statuses;
     if (!Array.isArray(actualStatuses)) {
       fail(`${where}.statuses 应为数组`);
@@ -898,20 +1066,89 @@ function main() {
   const ourBurstFx2 = activeMeta.map((m) => m.entry.burst?.fx2).filter(isStr);
   const ourBurstSfx = activeMeta.map((m) => m.entry.burst?.sfx).filter(isStr);
   const ourSigExpected = OUR_SIG_IDS.map((id) => `sig-${id}`);
-  if (ourBurstFx.length !== 37) fail(`我方 active 专属 burst.fx 应为 37 个（当前 ${ourBurstFx.length}）`);
+  if (ourBurstFx.length !== 43) fail(`我方 active 专属 burst.fx 应为 43 个（当前 ${ourBurstFx.length}）`);
   if (new Set(ourBurstFx).size !== ourBurstFx.length) fail(`我方 active 的 burst.fx 存在共用：${ourBurstFx.filter((x, i) => ourBurstFx.indexOf(x) !== i).join('、')}`);
-  if (ourBurstSfx.length !== 37) fail(`我方 active 的 burst.sfx 应为 37 个（当前 ${ourBurstSfx.length}）`);
+  if (ourBurstSfx.length !== 43) fail(`我方 active 的 burst.sfx 应为 43 个（当前 ${ourBurstSfx.length}）`);
   if (new Set(ourBurstSfx).size !== ourBurstSfx.length) fail(`我方 active 的 burst.sfx 存在共用：${ourBurstSfx.filter((x, i) => ourBurstSfx.indexOf(x) !== i).join('、')}`);
   for (const sig of ourSigExpected) if (!ourBurstSfx.includes(sig)) fail(`缺少锁定签名音：${sig}`);
   for (const sig of ourBurstSfx) if (!ourSigExpected.includes(sig)) fail(`出现锁定清单外的签名音：${sig}`);
 
-  // ── 7. 敌方技能 11 条 ───────────────────────────────────────────────────────
+  // ── 6b. combat_presentation.forms：变化形态 7 条（issue #4，对应 combat_forms.json） ──
+  const formDefs = isRecord(data.combatForms) && Array.isArray(data.combatForms.forms) ? data.combatForms.forms : [];
+  if (formDefs.length !== 7) fail(`combat_forms.json 应为 7 个形态（当前 ${formDefs.length}）`);
+  const formDefById = new Map(formDefs.filter(isRecord).map((form) => [form.id, form]));
+  for (const id of FORM_IDS) if (!formDefById.has(id)) fail(`combat_forms.json 缺少锁定形态：${id}`);
+  const formEntries = isRecord(cp.forms) ? cp.forms : {};
+  if (!isRecord(cp.forms)) fail('combat_presentation.forms 缺失');
+  for (const key of Object.keys(formEntries)) {
+    if (!key.startsWith('form-') || !formDefById.has(key.slice(5))) fail(`combat_presentation.forms 出现未在 combat_forms.json 登记的条目：${key}`);
+  }
+  if (Object.keys(formEntries).length !== 7) fail(`combat_presentation.forms 应为 7 条（当前 ${Object.keys(formEntries).length}）`);
+  const formMeta = [];
+  for (const [formId, formDef] of formDefById) {
+    const entryId = `form-${formId}`;
+    const entry = formEntries[entryId];
+    const where = `forms.${entryId}`;
+    if (!isRecord(entry)) {
+      fail(`combat_presentation.forms 缺少条目：${entryId}`);
+      continue;
+    }
+    if (entry.name !== formDef.name) fail(`${where}.name 应为形态名「${formDef.name}」，实际「${raw(entry.name)}」`);
+    if (entry.group !== 'form') fail(`${where}.group 应为 form，实际 ${raw(entry.group)}`);
+    if (entry.active !== true) fail(`${where}.active 应为 true`);
+    if (!ELEMENTS.includes(entry.element)) fail(`${where}.element 非法：${raw(entry.element)}`);
+    if (entry.target !== 'self') fail(`${where}.target 应为 self（入形作用于自身），实际 ${raw(entry.target)}`);
+    if (!isRecord(entry.windup)) fail(`${where}.windup 缺失`);
+    if (!isRecord(entry.burst)) fail(`${where}.burst 缺失`);
+    if (!isRecord(entry.recover)) fail(`${where}.recover 缺失`);
+    validatePhase(`${where}.windup`, entry.windup);
+    validatePhase(`${where}.recover`, entry.recover);
+    if (isRecord(entry.windup)) {
+      if (!isStr(entry.windup.fx)) fail(`${where}.windup.fx 缺失（形态起手必须有共享起手特效）`);
+      else checkFxRef(`${where}.windup.fx`, entry.windup.fx);
+      if (entry.windup.sfx !== 'combat2-cast') fail(`${where}.windup.sfx 应为 combat2-cast（实际 ${raw(entry.windup.sfx)}）`);
+      else checkSfxRef(`${where}.windup.sfx`, entry.windup.sfx);
+      if (!isNum(entry.windup.duration) || entry.windup.duration < 160 || entry.windup.duration > 260) {
+        fail(`${where}.windup.duration=${raw(entry.windup.duration)}ms 超出合理区间 160–260ms`);
+      }
+    }
+    if (isRecord(entry.recover)) {
+      if (!isNum(entry.recover.duration) || entry.recover.duration < 160 || entry.recover.duration > 260) {
+        fail(`${where}.recover.duration=${raw(entry.recover.duration)}ms 超出合理区间 160–260ms`);
+      }
+    }
+    const b = isRecord(entry.burst) ? entry.burst : {};
+    const expectedFormSig = `sig-form-${formId}`;
+    if (!isStr(b.fx)) fail(`${where}.burst.fx 缺失`);
+    else if (!(b.fx in cpFx)) fail(`${where}.burst.fx 必须为 combat_presentation.fx 中的专属 preset：${b.fx}`);
+    if (!isStr(b.fx2)) fail(`${where}.burst.fx2 缺失（形态必须有 sigil 符印）`);
+    else checkFxRef(`${where}.burst.fx2`, b.fx2);
+    if (b.sfx !== expectedFormSig) fail(`${where}.burst.sfx 应为 ${expectedFormSig}（实际 ${raw(b.sfx)}）`);
+    else checkSfxRef(`${where}.burst.sfx`, b.sfx);
+    if (!isStr(b.camera)) fail(`${where}.burst.camera 缺失`);
+    else if (!['hit', 'crit', 'boss', 'guard'].includes(b.camera)) fail(`${where}.burst.camera 应为 hit/crit/boss/guard（实际 ${b.camera}）`);
+    else checkCameraRef(`${where}.burst.camera`, b.camera);
+    if (!isNum(b.intensity) || b.intensity < 1.0 || b.intensity > 1.8) fail(`${where}.burst.intensity 应在 1.0–1.8（当前 ${raw(b.intensity)}）`);
+    if (b.label !== undefined && !isStr(b.label)) fail(`${where}.burst.label 应为非空字符串`);
+    if (entry.note !== undefined && !isStr(entry.note)) fail(`${where}.note 应为非空字符串`);
+    formMeta.push({ formId, formDef, entry });
+  }
+  const formBurstFx = formMeta.map((m) => m.entry.burst?.fx).filter(isStr);
+  const formBurstFx2 = formMeta.map((m) => m.entry.burst?.fx2).filter(isStr);
+  const formBurstSfx = formMeta.map((m) => m.entry.burst?.sfx).filter(isStr);
+  if (formBurstFx.length !== 7) fail(`形态专属 burst.fx 应为 7 个（当前 ${formBurstFx.length}）`);
+  if (new Set(formBurstFx).size !== formBurstFx.length) fail(`形态的 burst.fx 存在共用：${formBurstFx.filter((x, i) => formBurstFx.indexOf(x) !== i).join('、')}`);
+  if (new Set(formBurstSfx).size !== formBurstSfx.length) fail(`形态的 burst.sfx 存在共用：${formBurstSfx.filter((x, i) => formBurstSfx.indexOf(x) !== i).join('、')}`);
+  const expectedFormSigs = FORM_IDS.map((id) => `sig-form-${id}`);
+  for (const sig of expectedFormSigs) if (!formBurstSfx.includes(sig)) fail(`缺少形态锁定签名音：${sig}`);
+
+  // ── 7. 敌方技能 80 条 ───────────────────────────────────────────────────────
   const enemySkills = isRecord(cp.enemySkills) ? cp.enemySkills : {};
   if (!isRecord(cp.enemySkills)) fail('combat_presentation.enemySkills 缺失');
   const expectedSkillNames = EXPECTED_ENEMY_SKILLS;
   for (const name of expectedSkillNames) if (!isRecord(enemySkills[name])) fail(`combat_presentation.enemySkills 缺少：${name}`);
   for (const name of Object.keys(enemySkills)) if (!expectedSkillNames.includes(name)) fail(`combat_presentation.enemySkills 出现预期外技能：${name}`);
-  if (Object.keys(enemySkills).length !== 11) fail(`combat_presentation.enemySkills 应为 11 条（当前 ${Object.keys(enemySkills).length}）`);
+  if (Object.keys(enemySkills).length !== ENEMY_SKILL_COUNT) fail(`combat_presentation.enemySkills 应为 ${ENEMY_SKILL_COUNT} 条（当前 ${Object.keys(enemySkills).length}）`);
   const enemyMeta = [];
   for (const name of expectedSkillNames) {
     const entry = enemySkills[name];
@@ -989,7 +1226,7 @@ function main() {
   const enemyBurstFx2 = enemyMeta.map((m) => m.entry.burst?.fx2).filter(isStr);
   const enemyBurstSfx = enemyMeta.map((m) => m.entry.burst?.sfx).filter(isStr);
   const expectedEnemySigs = Object.values(ENEMY_SKILL_SLUGS).map((slug) => `sig-enemy-${slug}`);
-  if (enemyBurstFx.length !== 11) fail(`敌方技能专属 burst.fx 应为 11 个（当前 ${enemyBurstFx.length}）`);
+  if (enemyBurstFx.length !== ENEMY_SKILL_COUNT) fail(`敌方技能专属 burst.fx 应为 ${ENEMY_SKILL_COUNT} 个（当前 ${enemyBurstFx.length}）`);
   if (new Set(enemyBurstFx).size !== enemyBurstFx.length) fail(`敌方技能的 burst.fx 存在共用：${enemyBurstFx.filter((x, i) => enemyBurstFx.indexOf(x) !== i).join('、')}`);
   if (new Set(enemyBurstSfx).size !== enemyBurstSfx.length) fail(`敌方技能的 burst.sfx 存在共用：${enemyBurstSfx.filter((x, i) => enemyBurstSfx.indexOf(x) !== i).join('、')}`);
   for (const sig of expectedEnemySigs) if (!enemyBurstSfx.includes(sig)) fail(`缺少敌方技能锁定签名音：${sig}`);
@@ -1072,6 +1309,10 @@ function main() {
     claimDedicated(entry.burst?.fx, `enemySkills.${name}.burst.fx`);
     claimDedicated(entry.burst?.fx2, `enemySkills.${name}.burst.fx2`);
   }
+  for (const { formId, entry } of formMeta) {
+    claimDedicated(entry.burst?.fx, `forms.form-${formId}.burst.fx`);
+    claimDedicated(entry.burst?.fx2, `forms.form-${formId}.burst.fx2`);
+  }
   for (const name of EXPECTED_BOSSES) {
     const b = bosses[name];
     if (!isRecord(b)) continue;
@@ -1097,8 +1338,13 @@ function main() {
       if (isStr(id) && dedicatedSet.has(id) && !(entry.burst && (id === entry.burst.fx || id === entry.burst.fx2))) fail(`enemySkills.${name}.${field} 复用了专属特效 ${id}`);
     }
   }
-  const sigilList = [...ourBurstFx2, ...enemyBurstFx2, ...bossFx2List];
-  if (sigilList.length !== 60) fail(`专属符印（fx2）应为 60 个（我方 37 + 敌方 11 + Boss 12，当前 ${sigilList.length}）`);
+  for (const { formId, entry } of formMeta) {
+    for (const [field, id] of [['windup.fx', entry.windup?.fx], ['recover.fx', entry.recover?.fx], ['recover.fx2', entry.recover?.fx2]]) {
+      if (isStr(id) && dedicatedSet.has(id) && !(entry.burst && (id === entry.burst.fx || id === entry.burst.fx2))) fail(`forms.form-${formId}.${field} 复用了专属特效 ${id}`);
+    }
+  }
+  const sigilList = [...ourBurstFx2, ...enemyBurstFx2, ...formBurstFx2, ...bossFx2List];
+  if (sigilList.length !== SIGIL_TOTAL) fail(`专属符印（fx2）应为 ${SIGIL_TOTAL} 个（我方 34 + 敌方 ${ENEMY_SKILL_COUNT} + 形态 7 + Boss 12，当前 ${sigilList.length}）`);
   if (new Set(sigilList).size !== sigilList.length) fail(`专属符印 fx2 存在共用：${sigilList.filter((x, i) => sigilList.indexOf(x) !== i).join('、')}`);
   for (const id of sigilList) {
     if (!isRecord(cpFx[id])) fail(`符印 preset 未定义于 combat_presentation.fx：${id}`);
@@ -1107,7 +1353,7 @@ function main() {
   const bossEnterSfxList = EXPECTED_BOSSES.map((n) => bosses[n]?.sfx).filter(isStr);
   if (new Set(bossEnterSfxList).size !== 12) fail(`Boss 入场 sfx 应 12 个且唯一（当前唯一 ${new Set(bossEnterSfxList).size}）`);
   for (const id of [...bossFxList, ...bossFx2List]) if (isStr(id) && !(id in cpFx)) fail(`Boss 专属 preset 未定义于 combat_presentation.fx：${id}`);
-  for (const id of [...ourBurstFx, ...ourBurstFx2, ...enemyBurstFx, ...enemyBurstFx2, ...bossFxList, ...bossFx2List]) {
+  for (const id of [...ourBurstFx, ...ourBurstFx2, ...enemyBurstFx, ...enemyBurstFx2, ...formBurstFx, ...formBurstFx2, ...bossFxList, ...bossFx2List]) {
     if (isStr(id) && id in animsFx && !(id in cpFx)) fail(`专属特效 ${id} 与 anims.fx 重名或未在 combat_presentation.fx 中定义`);
   }
 
@@ -1261,7 +1507,7 @@ function main() {
   wavDigestRows.sort((a, b) => a.id.localeCompare(b.id));
   const wavHashUnique = new Set(wavDigestRows.map((x) => x.hash)).size;
   const wavDigest = createHash('sha256').update(wavDigestRows.map((x) => `${x.id}:${x.hash}`).join('\n')).digest('hex');
-  if (wavDigestRows.length !== 108) fail(`combatSfx WAV 摘要基数应为 108（当前 ${wavDigestRows.length}）`);
+  if (wavDigestRows.length !== COMBAT_SFX_TOTAL) fail(`combatSfx WAV 摘要基数应为 ${COMBAT_SFX_TOTAL}（当前 ${wavDigestRows.length}）`);
   if (wavHashUnique !== wavDigestRows.length) fail(`combatSfx WAV SHA-256 存在重复（唯一 ${wavHashUnique}/${wavDigestRows.length}）`);
   const combatSfxUsed = [...expectedCombatSfx.keys()].filter((id) => sfxRefs.has(id));
   const combatSfxUnused = [...expectedCombatSfx.keys()].filter((id) => !sfxRefs.has(id));
@@ -1292,9 +1538,9 @@ function main() {
     '> - 生成：`node scripts/build-combat-matrix.mjs`；仅校验：`node scripts/build-combat-matrix.mjs --check`（退出码 0=全部通过，1=缺失/引用/唯一性错误）。',
     `> - 配置版本：anims v${a.version} · combat_presentation v${cp.version} · enemy_presentation v${ep.version}；实效枚举：FX_SHAPES ${SHAPES.length} 种、motion ${Object.keys(motions).length} 个、anims.fx ${animsFxCount} 个、combat_presentation.fx ${cpFxCount} 个、ReactionKind ${REACTIONS.length} 种、场景主题 ${THEMES.length} 个。`,
     '> - 命中帧：我方 active 条目 = `entry.windup.duration`；我方普攻/角色动作 = `anims.motions[motion].windup.duration`。',
-    '> - 配置口径说明：`target=all-enemies`、`hits>1` 仅存在于 `combat_presentation.enemySkills` 表现配置（按语义预留）；`enemies.json` 的敌方技能没有结构化 `target`/`hits` 字段（描述文字只含“群伤/三连/多段”意图）。截至 V2.3.0，战斗引擎实际按单体、单段结算，运行时不会产生多目标/多段伤害或对应多目标反应（见 docs/19 §5.4）。',
+    '> - 配置口径说明：`target=all-enemies`、`hits>1` 仅存在于 `combat_presentation.enemySkills` 表现配置（按语义预留）；`enemies.json` 敌方技能以结构化 `scope`（single/all）、`weight`、`cooldownTurns`、`usesPerBattle`、气血/阶段条件表达 AI 参数。V2.4.2 战斗引擎支持单目标与 `scope=all` 群体一次结算，`hits>1` 多段仍仅为表现语义、未在敌方技能引擎实现（见 docs/19 §5.4）。',
     '> - 音效顺序：`windupSfx`（前摇）→ `sfx`（命中/主体）→ 目标反应；`reactions[kind].sfx2` 见 §7。运行时时间轴另会自动叠加：命中/暴击等伤害类反应叠阵营受击音 `combat2-hurt-ally` / `combat2-hurt-enemy`，敌方技能爆发帧叠 `combat2-boss-ult`（animator `extraHitSfx`）。',
-    '> - 章节导航：§1 覆盖总览 · §2 我方 5 人动作 · §3 81 难敌人 · §4 四体系 50 条（宝物 18） · §5 敌方技能 · §6 Boss 入场 · §7 受击/状态反应 · §8 场景主题 · §9 音效素材 · §10 覆盖结论。',
+    '> - 章节导航：§1 覆盖总览 · §2 我方 5 人动作 · §3 81 难敌人 · §4 四体系 60 条（宝物 18） · §5 敌方技能 · §6 Boss 入场 · §7 受击/状态反应 · §8 场景主题 · §9 音效素材 · §10 覆盖结论。',
     ''
   );
 
@@ -1308,13 +1554,14 @@ function main() {
         ['我方角色动作', '5 人 × 13 动作（待机 + 连对 1–4 + 防御/施法/受击/格挡/闪避/胜利/倒地/复活）', `${partyCount} 人 × 13 = ${partyActionRows} 行；除待机外 ${ourMotionUnique}/${partyMotionList.length} 个 motion 独立`, '✅'],
         ['81 难敌人', 'enemies.levels 1–81 逐关 + enemy_presentation 1–81 逐关', `${enemyLevelRows}/${EXPECTED_LEVEL_COUNT} 行；种族模板 ${Object.keys(enemyArchetypes).length}/11；主题 ${themesCovered}/8`, '✅'],
         ['Boss 入场', '12 个 kind=boss 敌方', `${Object.keys(bosses).length}/12；入场 sfx 唯一 ${new Set(bossEnterSfxList).size}/12；专属 fx ${bossFxList.length}+${bossFx2List.length}`, '✅'],
-        ['四体系条目', 'skills 9 + treasures 18 + divine 10 + equipment 13 = 50（active 37 / passive 13；宝物 = 17 可掉落 + 旧版照妖镜）', `${sources.length}/50；active ${activeCount}；passive ${passiveCount}`, '✅'],
-        ['敌方技能', 'enemies.json 全部技能名 11 条', `${enemyMeta.length}/11；均由 Boss 关施放`, '✅'],
+        ['四体系条目', 'skills 20 + treasures 18 + divine 9 + equipment 13 = 60（active 43 / passive 17；宝物 = 17 可掉落 + 旧版照妖镜）', `${sources.length}/60；active ${activeCount}；passive ${passiveCount}`, '✅'],
+        ['变化形态', 'combat_forms 7 形态（七十二变 5 + 三十六变 2）', `${formMeta.length}/7；签名音/专属 fx/sigil 唯一`, '✅'],
+        ['敌方技能', `enemies.json 全部技能名 ${ENEMY_SKILL_COUNT} 条（38 妖类全覆盖）`, `${enemyMeta.length}/${ENEMY_SKILL_COUNT}；12 个 Boss 关全部有招牌技`, '✅'],
         ['受击 / 状态反应', 'REACTION_KINDS 29 种', `${REACTIONS.filter((k) => isRecord(reactions[k])).length}/${REACTIONS.length}`, '✅'],
         ['场景主题', 'ink / river / forest / fire / wind / gold / cloud / spirit', `${themesCovered}/8`, '✅'],
-        ['专属特效', 'active 37 × (burst.fx + sigil) + 敌方 11 × 2 + Boss 12 × 2', `${dedicatedCount} 个专属（含 sigil ${sigilList.length} 个），唯一性通过；V2.4 新增 9 个宝物 burst.fx 为程序化形状（不设 asset）`, '✅'],
-        ['共享 / 被动特效', '起手（元素 7 + 敌方 4） + passive 13', `${cpFxCount - dedicatedCount} 个（起手 ${cpFxCount - dedicatedCount - passiveMeta.length} + 被动 ${passiveMeta.length}）`, '✅'],
-        ['combatSfx', '108 条锁定 ID（6 组）', `${combatSfxCount}/108 在册（wav ${wavCount}/108 落盘）；配置直引 ${combatSfxUsed.length}/108 + 运行时自动叠加 ${combatSfxAutoUsed.length}（${combatSfxAutoUsed.map(C).join('、') || '—'}）= ${combatSfxEffectiveUsed}/108 使用；保留未用 ${combatSfxReservedUnused.length}`, '✅'],
+        ['专属特效', `active 43 × (burst.fx + sigil) + 形态 7 × 2 + 敌方 ${ENEMY_SKILL_COUNT} × 2 + Boss 12 × 2`, `${dedicatedCount} 个专属（含 sigil ${sigilList.length} 个），唯一性通过`, '✅'],
+        ['共享 / 被动特效', '起手（元素 7 + 敌方 4） + passive 17', `${cpFxCount - dedicatedCount} 个（起手 ${cpFxCount - dedicatedCount - passiveMeta.length} + 被动 ${passiveMeta.length}）`, '✅'],
+        ['combatSfx', `${COMBAT_SFX_TOTAL} 条锁定 ID（7 组）`, `${combatSfxCount}/${COMBAT_SFX_TOTAL} 在册（wav ${wavCount}/${COMBAT_SFX_TOTAL} 落盘）；配置直引 ${combatSfxUsed.length}/${COMBAT_SFX_TOTAL} + 运行时自动叠加 ${combatSfxAutoUsed.length}（${combatSfxAutoUsed.map(C).join('、') || '—'}）= ${combatSfxEffectiveUsed}/${COMBAT_SFX_TOTAL} 使用；保留未用 ${combatSfxReservedUnused.length}`, '✅'],
         ['既有音频资产', '9 BGM / 38 精灵帧 / 16 Boss 独立 sfx', `${Object.keys(existingBgm).length} / ${Object.keys(spriteFrames).length} / ${Object.keys(bossSfxMap).length}` , '✅'],
         ['引用完整性', '全部 fx / sfx / motion / camera 引用存在', `FX 引用 ${fxRefs.size} 个唯一 id / SFX 引用 ${sfxRefs.size} 个唯一 id，缺失 0`, '✅'],
       ].map((r) => [r[0], r[1], r[2], r[3]])
@@ -1441,8 +1688,8 @@ function main() {
   push(table(['难号', '敌人', 'kind', '数量', '种族模板', '场景主题', 'attackVariant / scale', '普通攻击（motion / fx / sfx / 命中帧）', '受击（motion / fx / sfx）', '应对（格挡 / 闪避）', '阵亡（motion / fx / sfx）', '备注'], levelRows), '');
   push('> 说明：`attackVariant` 取 `anims.actors.enemyArchetypes[archetype].attacks[variant]`；受击/格挡/闪避/阵亡取对应种族模板的 `hurt/guard/dodge/death`。敌方各族 `attacks` 均有 2 个变体（v0/v1），81 关全部有有效映射。`敌人` 列为该关实际出场的 `enemies.json.levels.<难>.foes` 阵容（首项为主敌 `foe`，`数量=阵容长度`）；同一角色在单关内只出现一次，多敌关卡由本关其他角色组成，若本关没有足够的其他角色则只保留实际存在的角色（不复制同名敌人）。', '');
 
-  // §4 四体系 50 条（宝物 18）
-  push('## 4. 四体系 50 条技能 / 宝物 / 神通 / 装备表现矩阵', '', '### 4.1 分组统计', '');
+  // §4 四体系 60 条（宝物 18）
+  push('## 4. 四体系 60 条技能 / 宝物 / 神通 / 装备表现矩阵', '', '### 4.1 分组统计', '');
   const groupStatRows = [];
   const allActiveDurations = { windup: [], recover: [], intensity: [] };
   for (const g of EXPECTED_ENTRY_GROUPS) {
@@ -1473,7 +1720,7 @@ function main() {
     '**合计**', '4 份源配置', sources.length, activeCount, passiveCount, activeCount, activeCount, allRange(allActiveDurations.windup), allRange(allActiveDurations.recover), allRange(allActiveDurations.intensity, ''),
   ]);
   push(table(['体系', '源文件', '条目', 'active', 'passive', '专属 burst.fx', '专属 sigil', 'windup 时长', 'recover 时长', 'intensity 区间'], groupStatRows), '');
-  push('### 4.2 逐条明细（50 条：active 37 + passive 13）', '');
+  push('### 4.2 逐条明细（60 条：active 43 + passive 17）', '');
   const entryRows = [];
   for (const def of sources) {
     const entry = entries[def.id];
@@ -1494,8 +1741,26 @@ function main() {
     ]);
   }
   push(table(['id', '名称', 'group', '类型', '元素', '目标', 'windup / 触发', 'burst', '命中帧', 'recover', '状态 → 反应（目标）', '备注'], entryRows), '');
-  push(`> 说明：共 ${entryRows.length} 行 = active ${activeCount} + passive ${passiveCount}（技能 9、宝物 18、神通 10、装备/道具 13）。所有 active 条目均有 windup/burst/recover；windup ${allRange(allActiveDurations.windup)}、recover ${allRange(allActiveDurations.recover)}，均在规范 160–260ms 内；intensity ${allRange(allActiveDurations.intensity, '')}，在 1.0–1.8 内；burst.sfx 为唯一 \`sig-<entryId>\`，burst.fx 为专属 preset，不在其它条目/Boss 间共用。`, '');
-  push('> 被动 trigger 运行时口径（V2.3 定稿）：13 条均已接入运行时播放（每场首次触发/展示一次，label/fx/sfx 来自 `combat_presentation.entries.<id>.trigger`）。其中 5 条由真实规则事件 `CombatEvent.passiveTriggers` 驱动：避火避水（元素减伤）、定风免疫（元素免疫）、神珍显威（连对加成）、九环聚气（回合回气）、袈裟免死（免死复活）；7 条装备/被动仅作「被动 · 名称」身份展示（觔斗云、火眼金睛、九齿钉钯、降妖宝杖、锁子黄金甲、凤翅紫金冠、藕丝步云履——对应数值机制尚未接入规则，不宣称生效）；紧箍儿在首次施放「紧箍儿咒 / 定心真言」时联动展示。', '');
+  push(`> 说明：共 ${entryRows.length} 行 = active ${activeCount} + passive ${passiveCount}（技能 20、宝物 18、神通 9、装备/道具 13）。所有 active 条目均有 windup/burst/recover；windup ${allRange(allActiveDurations.windup)}、recover ${allRange(allActiveDurations.recover)}，均在规范 160–260ms 内；intensity ${allRange(allActiveDurations.intensity, '')}，在 1.0–1.8 内；burst.sfx 为唯一 \`sig-<entryId>\`，burst.fx 为专属 preset，不在其它条目/Boss 间共用。issue #4：fenshen-tuxi 删除并入 shenwai-shenfa；bihuo-bishui 拆为 bihuo-jue / bishui-jue；qishier-bian / sanshiliu-bian / dingshen-fa / jinguzhou / shenwai-shenfa 自神通迁入技能；新增 7 主动技能 + 3 被动。`, '');
+  push('> 被动 trigger 运行时口径（V2.3 定稿 + issue #4 + V2.4）：17 条均已在表现矩阵登记（每场首次触发/展示一次，label/fx/sfx 来自 `combat_presentation.entries.<id>.trigger`）；规则侧触发与数值接线详见 docs/31 与单元测试。原有宝物/装备被动（神珍显威、九环聚气、袈裟免死等）保持 V2.4 口径。', '');
+  push('### 4.3 变化形态 7 条（issue #4 · combat_forms.json）', '');
+  const formRows = [];
+  for (const { formId, formDef, entry } of formMeta) {
+    formRows.push([
+      C(formId),
+      formDef.name,
+      formDef.owner === 'sun-wukong' ? '孙悟空' : '猪八戒',
+      C(formDef.viaSkill),
+      `${raw(formDef.durationOwnTurns)} 行动`,
+      entry.element,
+      windupCell({ ...entry, active: true }),
+      burstCell(entry),
+      recoverCell(entry),
+      isStr(entry.note) ? entry.note : '—',
+    ]);
+  }
+  push(table(['形态 id', '名称', '持有者', '入形技能', '持续', '元素', 'windup', 'burst', 'recover', '备注'], formRows), '');
+  push('> 说明：形态条目 `group=form`、`id=form-<formId>`、`target=self`，与四体系 active 同享三段结构与专属 `burst.fx` + sigil 符印；签名音 `sig-form-<formId>` 全局唯一。形态机制（入形/替换/收法/属性修正）由引擎接入，见 docs/31。', '');
 
   // §4.3 宝物 18 件逐条映射（V2.4 / issue #3）
   push('### 4.3 宝物 18 件逐条映射（含旧版珍藏照妖镜）', '');
@@ -1552,7 +1817,7 @@ function main() {
   push(`> 说明：宝物 ${treasureMeta.length} 件 = ${treasureMeta.length - legacyTreasureCount} 件可掉落（${droppableRarityText}）+ ${legacyTreasureCount} 件旧版珍藏（zhaoyao-jing 照妖镜，legacy、不入掉落池，但保留表现条目、专属特效/签名音与 attackDown 效果——自 V2.4 最终修订起由未接线的 reveal 改为已实现的「敌方全体攻击下降 35%、持续 2 回合」，旧档仍可携带使用）。旧 ${treasureMeta.length - proceduralBurstNames.length} 件的专属 burst.fx 沿用 #1 已交付的独立 PNG 特效（\`asset\`=自身 ID）；**V2.4 新增 ${proceduralBurstNames.length} 件宝物的专属 burst.fx 为程序化像素特效（复用 #1 的 43 种 \`FX_SHAPES\` 程序化回退，不设 asset、不新增外部图，\`asset_map.fx\` 保持 170 项）**：${proceduralBurstNames.join('、')}。${proceduralBurstNames.length} 个新 sigil 与既有 ${allSigilCount - proceduralBurstNames.length} 个 sigil（合计 ${allSigilCount} 个）一样保持程序化（仅 glyph/配色区分）；每件宝物的 \`burst.fx\`、\`fx2\`、签名音 \`sig-<id>\` 逐条唯一；9 条新宝物条目的 windup/recover 在既有宝物 180–240ms / 200–250ms 风格上错开为 170–245ms / 190–255ms（轻刺 170/190、中段 185–225ms、重击 235–245ms、极品收势 255ms），camera/intensity 与稀有度、定位相称（凡品偏 hit、珍品/重击偏 crit、极品偏 boss、护身招架用 guard），label 与 37 条 active 条目均不重复。`, '');
 
   // §5 敌方技能
-  push('## 5. 敌方技能矩阵（11 条）', '');
+  push(`## 5. 敌方技能矩阵（${ENEMY_SKILL_COUNT} 条）`, '');
   const enemyRows = [];
   for (const { name, entry, info } of enemyMeta) {
     const slug = ENEMY_SKILL_SLUGS[name];
@@ -1574,7 +1839,7 @@ function main() {
     ]);
   }
   push(table(['技能名', 'slug', '施放者（关号）', '元素', '目标', 'hits', 'windup', 'burst', '命中帧', 'recover', '状态 → 反应（目标）', '备注'], enemyRows), '');
-  push('> 说明：敌方技能 `target`/`hits` 是 `combat_presentation.enemySkills` 的表现配置预留语义（`enemy` = 打向我方单体、`all-enemies` = 指向我方全体、`hits>1` = 多段预留）；`enemies.json` 无这些结构化字段。控制类（`stun`/`seal`）统一 `target=enemy`。**截至 V2.3.0，战斗引擎实际为单体、单段结算**（见 docs/19 §5.4），矩阵列不代表运行时会产生群体/多段伤害。`windup.sfx` 统一 `combat2-enemy-cast`，`burst.sfx` 为唯一 `sig-enemy-<slug>`。源配置 `status: "sealed"` 映射到反应 `seal`（`anims.reactions.seal`）。', '');
+  push('> 说明：issue #4 M3 起敌方技能扩至 80 条（38 个妖/精/兽敌将全覆盖）。`target`/`hits` 是 `combat_presentation.enemySkills` 的表现配置语义（`enemy` = 打向我方单体、`all-enemies` = 指向我方全体）；`enemies.json` 以 `scope` 表达单体/群体，引擎按 scope 结算（群体技一次防守判定作用于全体存活我方）。控制类（`stun`/`seal`）统一 `target=enemy`；捕获类单体技 `target=enemy`，群体捕获（人种袋/九口擒人）`target=all-enemies`。`windup.sfx` 统一 `combat2-enemy-cast`，`burst.sfx` 为唯一 `sig-enemy-<slug>`。源配置状态映射到反应：`sealed`→`seal`、`capture`→`captured`、`blind`/`poison`→`debuff`（ReactionKind 无专类）。', '');
 
   // §6 Boss 入场
   push('## 6. Boss 入场演出与招牌技能（12 条）', '');
@@ -1678,7 +1943,7 @@ function main() {
     ? [ [ '清单外额外 ID', `${extraCombatSfx.length}`, [...new Set(extraCombatSfx.map((id) => combatSfx[id]?.role).filter(isStr))].join('、') || '—', extraCombatSfx.map(C).join('、'), '—', lic.status ?? '—'] ]
     : [];
   push(table(['组', '数量（在册/期望）', 'role 分布', 'ID 范围（首 … 末，完整清单见 9.2）', '文件名', '授权'], [...groupStatAudioRows, ...extras]), '');
-  push(`### 9.2 combatSfx 逐条清单（${Object.keys(combatSfx).length} 条）`, '');
+  push(`### 9.2 combatSfx 逐条清单（${COMBAT_SFX_TOTAL} 条）`, '');
   const audioRows = [];
   let audioNo = 0;
   for (const g of combatSfxGroups) {
@@ -1728,10 +1993,10 @@ function main() {
   const autoText = combatSfxAutoUsed.length
     ? `${combatSfxAutoUsed.map(C).join('、')}（animator 对所有敌方技能在爆发帧额外叠 \`combat2-boss-ult\`）`
     : '（无）';
-  push(`- combatSfx：在册 ${combatSfxCount} 条。配置直接引用 ${combatSfxUsed.length} 条；其余 ${combatSfxUnused.length} 条由运行时自动叠加：${autoText}。此外，命中/暴击等伤害类反应由时间轴自动叠加阵营受击音 \`combat2-hurt-ally\` / \`combat2-hurt-enemy\`（这两个 ID 同时已由角色 hurt 配置直接引用）。合计 **${combatSfxUsed.length}（配置直引）+ ${combatSfxAutoUsed.length}（运行时自动）= ${combatSfxEffectiveUsed}/${combatSfxCount} 使用**；保留未用 ${combatSfxReservedUnused.length} 条${combatSfxReservedUnused.length ? `：${combatSfxReservedUnused.map(C).join('、')}` : '（无）'}。`);
+  push(`- combatSfx：在册 ${combatSfxCount} 条。配置直接引用 ${combatSfxUsed.length} 条；其余 ${combatSfxUnused.length} 条由运行时自动叠加：${autoText}。此外，命中/暴击等伤害类反应由时间轴自动叠加阵营受击音 \`combat2-hurt-ally\` / \`combat2-hurt-enemy\`（这两个 ID 同时已由角色 hurt 配置直接引用）。合计 **${combatSfxUsed.length}（配置直引）+ ${combatSfxAutoUsed.length}（运行时自动）= ${combatSfxEffectiveUsed}/${COMBAT_SFX_TOTAL} 使用**；保留未用 ${combatSfxReservedUnused.length} 条${combatSfxReservedUnused.length ? `：${combatSfxReservedUnused.map(C).join('、')}` : '（无）'}。`);
   push(`- 既有 sprite 帧：${spriteUsed.length}/${Object.keys(spriteFrames).length} 被引用；既有 Boss 独立 sfx：${bossSfxUsed.length}/${Object.keys(bossSfxMap).length} 被引用${bossSfxUnused.length ? `，未引用：${bossSfxUnused.map(C).join('、')}` : ''}。`);
   push(`- BGM：既有 ${Object.keys(existingBgm).length} 首未改动（Boss 关保留「妖王临世」BGM；BGM 配置不在本次矩阵映射范围）。`, '');
-  push(`> 说明：\`combatSfx\` 的配置直引只出现在 \`atk-*\`（普攻）、\`sig-*\`（招式/敌方签名）、\`combat2-*\`（分工通用，其中 \`combat2-boss-ult\` 仅由运行时时间轴叠加）与 4 个新增 \`boss-*-enter\`；既有 \`boss-*-enter\`/\`boss-*-roar\` 与精灵帧（如 \`enemy-see-through\`、\`enemy-boss-roar\`、武器音 \`combat-staff\` 等）继续按原 ID 引用。V2.4 新增 9 条宝物签名音 \`sig-qixing-jian\`、\`sig-heiying-qiang\`、\`sig-huojian-qiang\`、\`sig-jiuban-chitong-chui\`、\`sig-panlong-guaizhang\`、\`sig-huntie-gun\`、\`sig-yinyang-erqi-ping\`、\`sig-daoyao-chu\`、\`sig-suixin-tieguan-bing\` 均由 \`combat_presentation.entries.<id>.burst.sfx\` 直接引用。验收统计口径：**配置直引 ${combatSfxUsed.length}/${combatSfxCount} + 运行时自动叠加 ${combatSfxAutoUsed.length}（${combatSfxAutoUsed.map(C).join('、') || '—'}）= ${combatSfxEffectiveUsed}/${combatSfxCount} 使用，无保留未用项**。`, '');
+  push(`> 说明：\`combatSfx\` 的配置直引只出现在 \`atk-*\`（普攻）、\`sig-*\`（招式/形态/敌方签名）、\`combat2-*\`（分工通用，其中 \`combat2-boss-ult\` 仅由运行时时间轴叠加）与 4 个新增 \`boss-*-enter\`；既有 \`boss-*-enter\`/\`boss-*-roar\` 与精灵帧（如 \`enemy-see-through\`、\`enemy-boss-roar\`、武器音 \`combat-staff\` 等）继续按原 ID 引用。验收统计口径：**配置直引 ${combatSfxUsed.length}/${combatSfxCount} + 运行时自动叠加 ${combatSfxAutoUsed.length}（combat2-boss-ult）= ${combatSfxEffectiveUsed}/${combatSfxCount} 使用${combatSfxReservedUnused.length ? '' : '，无保留未用项'}**。`, '');
 
   // §10 覆盖统计与无遗漏结论
   push('## 10. 覆盖统计与校验结论', '');
@@ -1739,20 +2004,21 @@ function main() {
     ['我方 5 人 × 13 动作', `${partyCount}/5 人，${partyActionRows}/65 行；除待机外 ${ourMotionUnique}/${partyMotionList.length} 个 motion 独立`, '✅'],
     ['81 难敌人', `${enemyLevelRows}/81 行；12 列均有实际值（难号/敌人/kind/数量/种族/主题/变体缩放/普攻/受击/应对/阵亡/备注）`, '✅'],
     ['12 Boss 入场', `${Object.keys(bosses).length}/12；入场 sfx 唯一 ${new Set(bossEnterSfxList).size}/12；label 唯一 ${bossLabelSet.size}/12`, '✅'],
-    ['四体系 50 条', `${sources.length}/50（skill 9、treasure 18、divine 10、equipment 13）；active ${activeCount}/37、passive ${passiveCount}/13；宝物 18 = 17 可掉落 + 旧版照妖镜`, '✅'],
-    ['敌方技能 11 条', `${enemyMeta.length}/11；均由 Boss 关施放；签名 11/11`, '✅'],
+    ['四体系 60 条', `${sources.length}/60（skill 20、treasure 18、divine 9、equipment 13）；active ${activeCount}/43、passive ${passiveCount}/17；宝物 18 = 17 可掉落 + 旧版照妖镜`, '✅'],
+    ['变化形态 7 条', `${formMeta.length}/7；group=form、三段结构、签名音与专属 fx/sigil 唯一`, '✅'],
+    [`敌方技能 ${ENEMY_SKILL_COUNT} 条`, `${enemyMeta.length}/${ENEMY_SKILL_COUNT}；签名 ${enemyBurstSfx.length}/${ENEMY_SKILL_COUNT} 唯一`, '✅'],
     ['29 种受击/状态反应', `${REACTIONS.filter((k) => isRecord(reactions[k])).length}/29；含 motion/fx/fx2/sfx/sfx2/camera/flash/popup 口径`, '✅'],
     ['8 大场景主题', `${themesCovered}/8；关卡归属 ${Object.values(epLevels).filter((v) => isRecord(v) && THEMES.includes(v.theme)).length}/81`, '✅'],
-    ['专属唯一性', `burst.fx 48/48；burst.sfx 48/48；专属 fx（含 Boss 入场/符印）${dedicatedCount}/${dedicatedCount}；符印 60/60；Boss 入场音 12/12`, '✅'],
+    ['专属唯一性', `burst.fx ${BURST_TOTAL}/${BURST_TOTAL}；burst.sfx ${BURST_TOTAL}/${BURST_TOTAL}；专属 fx（含形态/Boss 入场/符印）${dedicatedCount}/${dedicatedCount}；符印 ${sigilList.length}/${SIGIL_TOTAL}；Boss 入场音 12/12`, '✅'],
     ['引用完整性', `FX 引用 ${fxRefs.size} 个唯一 id / ${[...fxRefs.values()].reduce((n, l) => n + l.length, 0)} 处；SFX 引用 ${sfxRefs.size} 个唯一 id / ${[...sfxRefs.values()].reduce((n, l) => n + l.length, 0)} 处；缺失 0`, '✅'],
     ['枚举与形状', `FX_SHAPES ${SHAPES.length}/43 合法；camera ${CAMERA_KEYS.length}/4 预设在册；motion ${Object.keys(motions).length} 个全部可解析`, '✅'],
-    ['音效清单', `combatSfx ${combatSfxCount}/108 在册、WAV ${wavCount}/108 落盘；配置直引 ${combatSfxUsed.length} + 运行时自动叠加 ${combatSfxAutoUsed.length}（${combatSfxAutoUsed.map(C).join('、') || '—'}）= ${combatSfxEffectiveUsed}/108 使用（保留未用 ${combatSfxReservedUnused.length}）；既有 BGM 9 / sprite 38 / Boss sfx 16 完整`, '✅'],
+    ['音效清单', `combatSfx ${combatSfxCount}/${COMBAT_SFX_TOTAL} 在册、WAV ${wavCount}/${COMBAT_SFX_TOTAL} 落盘；配置直引 ${combatSfxUsed.length} + 运行时自动叠加 ${combatSfxAutoUsed.length}（${combatSfxAutoUsed.map(C).join('、') || '—'}）= ${combatSfxEffectiveUsed}/${COMBAT_SFX_TOTAL} 使用（保留未用 ${combatSfxReservedUnused.length}）；既有 BGM 9 / sprite 38 / Boss sfx 16 完整`, '✅'],
     ['缺失项', '（无）', '✅'],
   ];
   push(table(['校验项', '结果', '状态'], conclusionRows), '');
   push(
     '',
-    `**结论：无遗漏。** 矩阵覆盖 **5 人**（${partyCount}/5）、**81 关**（${enemyLevelRows}/81）、**12 Boss**（${Object.keys(bosses).length}/12）、**50 条四体系条目**（${sources.length}/50：active ${activeCount} + passive ${passiveCount}，含宝物 ${treasureMeta.length} 件 = ${treasureMeta.length - legacyTreasureCount} 可掉落 + ${legacyTreasureCount} 旧版照妖镜）、**11 个敌方技能**（${enemyMeta.length}/11）、**29 种受击/状态反应**（${REACTIONS.filter((k) => isRecord(reactions[k])).length}/29）、**8 个场景主题**（${themesCovered}/8）与 **${combatSfxCount} 条 combatSfx**（配置直引 ${combatSfxUsed.length} + 运行时自动叠加 ${combatSfxAutoUsed.length} = ${combatSfxEffectiveUsed}/${combatSfxCount} 使用，保留未用 ${combatSfxReservedUnused.length}）；所有 \`burst.sfx\` 签名与 \`burst.fx\` 专属特效逐条唯一，全部 \`fx\` / \`sfx\` / \`motion\` / \`camera\` 引用均已解析。脚本自检通过（缺失 0、唯一性通过、覆盖完整），本文件由配置确定性生成。`,
+    `**结论：无遗漏。** 矩阵覆盖 **5 人**（${partyCount}/5）、**81 关**（${enemyLevelRows}/81）、**12 Boss**（${Object.keys(bosses).length}/12）、**60 条四体系条目**（${sources.length}/60：active ${activeCount} + passive ${passiveCount}，含宝物 ${treasureMeta.length} 件 = ${treasureMeta.length - legacyTreasureCount} 可掉落 + ${legacyTreasureCount} 旧版照妖镜）、**7 个变化形态**（${formMeta.length}/7）、**${ENEMY_SKILL_COUNT} 个敌方技能**（${enemyMeta.length}/${ENEMY_SKILL_COUNT}）、**29 种受击/状态反应**（${REACTIONS.filter((k) => isRecord(reactions[k])).length}/29）、**8 个场景主题**（${themesCovered}/8）与 **${COMBAT_SFX_TOTAL} 条 combatSfx**（配置直引 ${combatSfxUsed.length} + 运行时自动叠加 ${combatSfxAutoUsed.length} = ${combatSfxEffectiveUsed}/${COMBAT_SFX_TOTAL} 使用，保留未用 ${combatSfxReservedUnused.length}）；所有 \`burst.sfx\` 签名与 \`burst.fx\` 专属特效逐条唯一，全部 \`fx\` / \`sfx\` / \`motion\` / \`camera\` 引用均已解析。脚本自检通过（缺失 0、唯一性通过、覆盖完整），本文件由配置确定性生成。`,
     '',
     `> 复现：\`node scripts/build-combat-matrix.mjs --check\`（仅校验，退出码 0）；\`node scripts/build-combat-matrix.mjs\`（校验并重写本文件，内容逐字节一致）。`,
     ''
@@ -1761,9 +2027,9 @@ function main() {
   const markdown = `${lines.join('\n')}\n`;
   if (CHECK_ONLY) {
     console.log('[通过] 校验全部通过（--check，不写文件）');
-    console.log(`  - 我方 ${partyCount} 人 / ${partyActionRows} 行动作；${enemyLevelRows} 难；${Object.keys(bosses).length} Boss；${sources.length} 条四体系（active ${activeCount} / passive ${passiveCount}）；${enemyMeta.length} 敌方技能；${REACTIONS.length} 反应；${themesCovered} 主题`);
-    console.log(`  - 唯一性：burst.fx ${new Set(ourBurstFx).size + new Set(enemyBurstFx).size}/48；burst.sfx ${new Set(ourBurstSfx).size + new Set(enemyBurstSfx).size}/48；专属 fx ${dedicatedCount}/${dedicatedCount}；sigil ${sigilList.length}/60`);
-    console.log(`  - FX 引用 ${fxRefs.size} 个唯一 id；SFX 引用 ${sfxRefs.size} 个唯一 id；combatSfx ${combatSfxCount}/108（WAV ${wavCount}/108 落盘；配置直引 ${combatSfxUsed.length} + 运行时自动叠加 ${combatSfxAutoUsed.length} = ${combatSfxEffectiveUsed}/108 使用，保留未用 ${combatSfxReservedUnused.length}）`);
+    console.log(`  - 我方 ${partyCount} 人 / ${partyActionRows} 行动作；${enemyLevelRows} 难；${Object.keys(bosses).length} Boss；${sources.length} 条四体系（active ${activeCount} / passive ${passiveCount}）；${formMeta.length} 形态；${enemyMeta.length} 敌方技能；${REACTIONS.length} 反应；${themesCovered} 主题`);
+    console.log(`  - 唯一性：burst.fx ${new Set(ourBurstFx).size + new Set(enemyBurstFx).size + new Set(formBurstFx).size}/${BURST_TOTAL}；burst.sfx ${new Set(ourBurstSfx).size + new Set(enemyBurstSfx).size + new Set(formBurstSfx).size}/${BURST_TOTAL}；专属 fx ${dedicatedCount}/${dedicatedCount}；sigil ${sigilList.length}/${SIGIL_TOTAL}`);
+    console.log(`  - FX 引用 ${fxRefs.size} 个唯一 id；SFX 引用 ${sfxRefs.size} 个唯一 id；combatSfx ${combatSfxCount}/${COMBAT_SFX_TOTAL}（WAV ${wavCount}/${COMBAT_SFX_TOTAL} 落盘；配置直引 ${combatSfxUsed.length} + 运行时自动叠加 ${combatSfxAutoUsed.length} = ${combatSfxEffectiveUsed}/${COMBAT_SFX_TOTAL} 使用，保留未用 ${combatSfxReservedUnused.length}）`);
     if (warnings.length) {
       console.log(`  - 提示 ${warnings.length} 项（见上）`);
     }
@@ -1774,10 +2040,10 @@ function main() {
   const lineCount = markdown.split('\n').length - 1;
   console.log('[完成] 已生成 docs/18_打斗表现矩阵.md');
   console.log(`  - 文件：${lineCount} 行 / ${bytes} 字节（${(bytes / 1024).toFixed(1)} KB）`);
-  console.log(`  - 覆盖：我方 ${partyCount} 人 / ${partyActionRows} 行动作；${enemyLevelRows} 难；${Object.keys(bosses).length} Boss；${sources.length} 条四体系（active ${activeCount} / passive ${passiveCount}）；${enemyMeta.length} 敌方技能；${REACTIONS.length} 反应；${themesCovered} 主题`);
-  console.log(`  - 唯一性：burst.fx 48/48；burst.sfx 48/48；专属 fx ${dedicatedCount}/${dedicatedCount}；sigil ${sigilList.length}/60；Boss 入场音 12/12`);
-  console.log(`  - 引用：FX ${fxRefs.size} 唯一 id；SFX ${sfxRefs.size} 唯一 id；combatSfx ${combatSfxCount}/108（WAV ${wavCount}/108 落盘；配置直引 ${combatSfxUsed.length} + 运行时自动叠加 ${combatSfxAutoUsed.length} = ${combatSfxEffectiveUsed}/108 使用，保留未用 ${combatSfxReservedUnused.length}）；缺失 0`);
-  console.log('  - 结论：无遗漏（5 人 / 81 关 / 12 Boss / 50 条 / 11 技能 / 29 反应 / 8 主题）');
+  console.log(`  - 覆盖：我方 ${partyCount} 人 / ${partyActionRows} 行动作；${enemyLevelRows} 难；${Object.keys(bosses).length} Boss；${sources.length} 条四体系（active ${activeCount} / passive ${passiveCount}）；${formMeta.length} 形态；${enemyMeta.length} 敌方技能；${REACTIONS.length} 反应；${themesCovered} 主题`);
+  console.log(`  - 唯一性：burst.fx ${BURST_TOTAL}/${BURST_TOTAL}；burst.sfx ${BURST_TOTAL}/${BURST_TOTAL}；专属 fx ${dedicatedCount}/${dedicatedCount}；sigil ${sigilList.length}/${SIGIL_TOTAL}；Boss 入场音 12/12`);
+  console.log(`  - 引用：FX ${fxRefs.size} 唯一 id；SFX 引用 ${sfxRefs.size} 唯一 id；combatSfx ${combatSfxCount}/${COMBAT_SFX_TOTAL}（WAV ${wavCount}/${COMBAT_SFX_TOTAL} 落盘；配置直引 ${combatSfxUsed.length} + 运行时自动叠加 ${combatSfxAutoUsed.length} = ${combatSfxEffectiveUsed}/${COMBAT_SFX_TOTAL} 使用，保留未用 ${combatSfxReservedUnused.length}）；缺失 0`);
+  console.log(`  - 结论：无遗漏（5 人 / 81 关 / 12 Boss / 60 条 / 7 形态 / ${ENEMY_SKILL_COUNT} 技能 / 29 反应 / 8 主题）`);
   if (warnings.length) console.log(`  - 提示 ${warnings.length} 项（见上，不阻断）`);
 }
 

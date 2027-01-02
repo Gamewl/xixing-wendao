@@ -327,7 +327,9 @@ test.describe('V2.4 题卷 · 固定题卷与作答体验（E2E）', () => {
   }, testInfo) => {
     test.setTimeout(170_000);
     const collector = collectErrors(page);
-    await gotoCombat(page, 1, '基础');
+    // V2.4.2：第 1 难心魔已配置「轻慢之障」技能（power 0.8）与 Boss 阶段，不再是「无技能倍率」的普攻沙包；
+    // 为保持本用例的确定性全额受击口径，改用第 2 难刘洪（同样只有唐僧、单敌、无技能/阶段）。
+    await gotoCombat(page, 2, '基础');
     let snap = await waitCombatReady(page);
     expect(snap.combat!.party).toHaveLength(1);
     const enemyName = snap.combat!.enemies[0]!.name;
@@ -452,6 +454,7 @@ test.describe('V2.4 题卷 · 固定题卷与作答体验（E2E）', () => {
     expect(startTotal).toBe(0);
 
     // ---- 第 1 题：字母键答对 → 盖章反馈 correct；锁定期间错误键/连点/Esc 全部无效。
+    // V2.4.2：悟空持觔斗云 firstStrike，首轮顺序为 悟空 → 白龙马 → 猪八戒 → 唐僧（第 2 回合起从队首唐僧开始）。
     snap = await openAttackQuestion(page);
     let q = snap.combat!.question!;
     const correct = q.options.find((o) => o.isCorrect)!;
@@ -472,7 +475,7 @@ test.describe('V2.4 题卷 · 固定题卷与作答体验（E2E）', () => {
     snap = await waitNextReady(page);
     expect(snap.combat!.judgments, '连点/连按只结算一次').toEqual({ correct: 1, total: 1 });
     expect(snap.combat!.combo).toBe(1);
-    expect(snap.combat!.activeActorId).toBe('sun-wukong');
+    expect(snap.combat!.activeActorId).toBe('bailongma');
     expect(snap.combat!.lastPlan?.action).toBe('attack');
     expect(snap.combat!.round).toBe(1);
 
@@ -483,10 +486,10 @@ test.describe('V2.4 题卷 · 固定题卷与作答体验（E2E）', () => {
     expect(q.feedback, '新题应清空反馈').toBe('none');
     const wrong2 = q.options.find((o) => !o.isCorrect)!;
     const wrongIndex = q.options.indexOf(wrong2);
-    const wukongBefore = snap.combat!.party.find((u) => u.id === 'sun-wukong')!;
-    const hpBeforeWrong = wukongBefore.hp;
-    const maxHpWukong = wukongBefore.maxHp;
-    const counter = Math.max(1, Math.ceil(maxHpWukong * 0.08));
+    const bailongBefore = snap.combat!.party.find((u) => u.id === 'bailongma')!;
+    const hpBeforeWrong = bailongBefore.hp;
+    const maxHpBailong = bailongBefore.maxHp;
+    const counter = Math.max(1, Math.ceil(maxHpBailong * 0.08));
     await page.keyboard.press(String(wrongIndex + 1)); // 1–4
     const lockedWrong = await snapshot(page);
     await captureNow(cdp, testInfo, 'v24-q3-feedback-wrong');
@@ -500,8 +503,8 @@ test.describe('V2.4 题卷 · 固定题卷与作答体验（E2E）', () => {
     snap = await waitNextReady(page);
     expect(snap.combat!.judgments, '答错连按只结算一次').toEqual({ correct: 1, total: 2 });
     expect(snap.combat!.combo).toBe(0);
-    expect(snap.combat!.activeActorId).toBe('bailongma');
-    expect(snap.combat!.party.find((u) => u.id === 'sun-wukong')!.hp, '答错被反击').toBe(hpBeforeWrong - counter);
+    expect(snap.combat!.activeActorId).toBe('zhu-bajie');
+    expect(snap.combat!.party.find((u) => u.id === 'bailongma')!.hp, '答错被反击').toBe(hpBeforeWrong - counter);
     expect(snap.combat!.round).toBe(1);
 
     // ---- 第 3 题：Esc 行动收卷（旧语义）→ 不结算、不换人、不推进回合；可再次出题。
@@ -517,7 +520,7 @@ test.describe('V2.4 题卷 · 固定题卷与作答体验（E2E）', () => {
     expect(snap.combat!.judgments.total, 'Esc 收卷不结算').toBe(totalBeforeEsc);
     expect(snap.combat!.judgments.correct).toBe(1);
     expect(snap.combat!.combo).toBe(comboBeforeEsc);
-    expect(snap.combat!.activeActorId, 'Esc 收卷后仍是同一位行动者').toBe('bailongma');
+    expect(snap.combat!.activeActorId, 'Esc 收卷后仍是同一位行动者').toBe('zhu-bajie');
     expect(snap.combat!.actions.find((a) => a.kind === 'attack')!.enabled, '收卷后行动菜单恢复').toBe(true);
     expect(snap.buttons['action-attack']!.enabled).toBe(true);
     expect(snap.combat!.round).toBe(1);
@@ -536,7 +539,8 @@ test.describe('V2.4 题卷 · 固定题卷与作答体验（E2E）', () => {
   }, testInfo) => {
     test.setTimeout(100_000);
     const collector = collectErrors(page);
-    await gotoCombat(page, 1, '基础');
+    // 同 q2：第 2 难刘洪为无技能单敌，避免第 1 难心魔的带名技能改变「跳过=全额受击」数值。
+    await gotoCombat(page, 2, '基础');
     let snap = await waitCombatReady(page);
     const maxHp = snap.combat!.party[0]!.maxHp;
     const raw = Math.max(1, Math.ceil(maxHp * 0.12));
@@ -709,7 +713,8 @@ test.describe('V2.4 题卷 · 固定题卷与作答体验（E2E）', () => {
         .filter(([key]) => key.startsWith('action-'))
         .map(([key, b]) => [key, { x: b.x, y: b.y, width: b.width, height: b.height }]),
     );
-    const expectedActors = ['tang-sanzang', 'sun-wukong', 'bailongma', 'zhu-bajie'];
+    // V2.4.2：觔斗云 firstStrike → 第 1 回合从悟空开始，随后白龙马、猪八戒、唐僧；第 2 回合从队首唐僧开始。
+    const expectedActors = ['sun-wukong', 'bailongma', 'zhu-bajie', 'tang-sanzang'];
     const maxHpBefore = Object.fromEntries(snap.combat!.party.map((u) => [u.id, u.maxHp]));
     const enemyMaxHp = snap.combat!.enemies[0]!.maxHp;
     let panelRect: Rect | null = null;
@@ -766,8 +771,10 @@ test.describe('V2.4 题卷 · 固定题卷与作答体验（E2E）', () => {
     for (const [key, rect] of Object.entries(initialButtons)) {
       const btn = snap.buttons[key]!;
       expect({ x: btn.x, y: btn.y, width: btn.width, height: btn.height }, `${key} 回合切换后位置漂移`).toEqual(rect);
-      // 新档未携带宝物 → 宝物行动按设计保持置灰；其余行动恢复可点。
+      // 新档未携带宝物 → 宝物行动按设计保持置灰；V2.4.2 紧箍咒迁入技能后唐僧没有主动神通，
+      // action-divine 对无主动神通角色按设计置灰；其余行动恢复可点。
       if (key === 'action-artifact') expect(btn.enabled, '未携带宝物时 action-artifact 保持置灰').toBe(false);
+      else if (key === 'action-divine') expect(btn.enabled, '唐僧无主动神通时 action-divine 按设计置灰').toBe(false);
       else expect(btn.enabled, `${key} 新回合应恢复可点`).toBe(true);
     }
     expect(snap.combat!.qi).toBeGreaterThan(0);

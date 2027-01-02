@@ -73,31 +73,41 @@ export function iconToneColors(tone: IconTone): IconToneColors {
 // 条目字形映射（逐条；取技能/神通/道具意象）
 // ---------------------------------------------------------------------------
 
-/** 技能 9 条（与 config/skills_rpg.json 对齐）。 */
+/** 技能 20 条（与 config/skills_rpg.json 对齐）。 */
 export const SKILL_ICON_GLYPHS: Record<string, EntryIconGlyphMeta> = {
   'jingubang-fa': { glyph: '棒', tone: 'gold' },
-  'fenshen-tuxi': { glyph: '影', tone: 'violet' },
+  'shenwai-shenfa': { glyph: '毛', tone: 'gold' },
+  'qishier-bian': { glyph: '变', tone: 'violet' },
+  'dingshen-fa': { glyph: '定', tone: 'gold' },
   'jiuchi-hengpa': { glyph: '耙', tone: 'gold' },
   'daoda-yipa': { glyph: '倒', tone: 'jade' },
-  'xiangyao-pibo': { glyph: '杖', tone: 'water' },
-  'juanlian-hufa': { glyph: '帘', tone: 'jade' },
+  'sanshiliu-bian': { glyph: '罡', tone: 'azure' },
+  jinguzhou: { glyph: '箍', tone: 'gold' },
+  'duoxin-jing': { glyph: '经', tone: 'azure' },
+  'duwang-zhenyan': { glyph: '度', tone: 'gold' },
   'jiasha-huti': { glyph: '袈', tone: 'gold' },
-  'yinzong-chongzhen': { glyph: '冲', tone: 'wind' },
+  'xiangyao-pibo': { glyph: '杖', tone: 'water' },
+  'xiangyao-hengjiang': { glyph: '江', tone: 'water' },
+  'juanlian-hufa': { glyph: '帘', tone: 'jade' },
   'hualong-huzhu': { glyph: '龙', tone: 'jade' },
+  'yinzong-chongzhen': { glyph: '冲', tone: 'wind' },
+  'gonge-feidao': { glyph: '刀', tone: 'rose' },
+  'bishui-fa': { glyph: '水', tone: 'water' },
+  'shuishe-dun': { glyph: '遁', tone: 'azure' },
+  'longma-lingyao': { glyph: '药', tone: 'jade' },
 };
 
-/** 神通 10 条（与 config/divine_arts.json 对齐）。 */
+/** 神通 9 条（与 config/divine_arts.json 对齐：2 主动 + 7 被动）。 */
 export const DIVINE_ICON_GLYPHS: Record<string, EntryIconGlyphMeta> = {
-  'qishier-bian': { glyph: '变', tone: 'violet' },
-  'shenwai-shenfa': { glyph: '毛', tone: 'gold' },
-  'dingshen-fa': { glyph: '定', tone: 'gold' },
   'fatian-xiangdi': { glyph: '法', tone: 'gold' },
   'santou-liubi': { glyph: '臂', tone: 'rose' },
-  jinguzhou: { glyph: '箍', tone: 'gold' },
-  'sanshiliu-bian': { glyph: '罡', tone: 'azure' },
-  'bihuo-bishui': { glyph: '避', tone: 'water' },
+  'bihuo-jue': { glyph: '火', tone: 'fire' },
+  'bishui-jue': { glyph: '水', tone: 'water' },
+  'tongtou-tiebi': { glyph: '铁', tone: 'steel' },
   'huoyan-jinjing': { glyph: '眼', tone: 'fire' },
   'jindou-yun': { glyph: '云', tone: 'azure' },
+  'tianpeng-shuizhan': { glyph: '蓬', tone: 'water' },
+  'liusha-shuijiang': { glyph: '将', tone: 'water' },
 };
 
 /** 道具 4 条（与 config/equipment.json 的 type=item 对齐）。 */
@@ -202,7 +212,7 @@ export interface StatusIconMeta {
 }
 
 /**
- * 10 种战斗状态：与领域 effectCues.statusDisplayMeta 同字/近色（本模块为唯一实现口径）。
+ * 13 种战斗状态：与领域 effectCues.statusDisplayMeta 同字/近色（本模块为唯一实现口径）。
  * 顺序：燃烧/控制/防护/增益/减益/闪避/封印。
  */
 export const STATUS_ICON_META: Record<string, StatusIconMeta> = {
@@ -216,6 +226,9 @@ export const STATUS_ICON_META: Record<string, StatusIconMeta> = {
   defenseUp: { glyph: '防', label: '防御提升', color: 0x6fb7ff, css: '#6fb7ff', tone: 'azure' },
   dodge: { glyph: '闪', label: '闪避', color: 0xc9a7ff, css: '#c9a7ff', tone: 'violet' },
   sealed: { glyph: '封', label: '封印', color: 0x9aa7b8, css: '#9aa7b8', tone: 'steel' },
+  blind: { glyph: '盲', label: '失明', color: 0xb79cff, css: '#b79cff', tone: 'violet' },
+  poison: { glyph: '毒', label: '中毒', color: 0x9be06f, css: '#9be06f', tone: 'jade' },
+  capture: { glyph: '擒', label: '被擒', color: 0xffb347, css: '#ffb347', tone: 'gold' },
 };
 
 /** 未知状态回退：字形「效」、近色 #b0c4de、tone steel；label 回显原 kind。 */

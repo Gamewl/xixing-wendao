@@ -47,7 +47,7 @@ describe('V2.4.1 系统菜单效果胶囊', () => {
     }
   });
 
-  it('技能/神通同样生成胶囊：袈裟护体主护盾；法天象地主攻击提升＋附加护盾；七十二变主净化＋附加闪避', () => {
+  it('技能/神通同样生成胶囊：袈裟护体主护盾；法天象地主攻击提升＋附加护盾；七十二变主净化（形态属性走形态面板）', () => {
     const jiasha = entryEffectChips(getSkillEntries().find((s) => s.id === 'jiasha-huti')!);
     expect(jiasha.length).toBe(1);
     expect(jiasha[0]!.text).toContain('护盾');
@@ -58,9 +58,9 @@ describe('V2.4.1 系统菜单效果胶囊', () => {
     expect(fatian[1]!.text).toBe('附加：护盾 · 减伤 30% · 1 回合');
     expect(fatian[1]).toMatchObject({ tone: 'buff', icon: 'shield' });
 
-    const qishier = entryEffectChips(getDivineArtEntries().find((d) => d.id === 'qishier-bian')!);
-    expect(qishier.map((c) => c.key)).toEqual(['main', 'extra']);
-    expect(qishier[1]!.text).toBe('附加：闪避 · 1 回合');
+    const qishier = entryEffectChips(getSkillEntries().find((s) => s.id === 'qishier-bian')!);
+    expect(qishier.map((c) => c.key)).toEqual(['main']);
+    expect(qishier[0]!.text).toContain('净化');
   });
 
   it('道具：有 active 效果才生成主胶囊；空对象/无效果返回空数组（不抛错）', () => {

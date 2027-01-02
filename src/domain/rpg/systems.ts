@@ -17,11 +17,15 @@ import type {
 import {
   addStatus,
   alive,
+  applyControlStatus,
   damageUnit,
   emptyMods,
+  enterForm,
   healUnit,
+  maybeCloneFollowUp,
   push,
   registerSystemActionExecutor,
+  registerSystemActionValidator,
   removeStatus,
   reviveUnit,
   rhythmicDamage,
@@ -224,6 +228,23 @@ export function passiveTotalsFor(holderId: string, catalogs: SystemCatalogs = DE
         }
       }
     }
+    // 铜头铁臂：物理（无元素）伤害减免
+    if (art.passive.physicalReduce && art.passive.physicalReduce > 0) {
+      totals.mods.physicalReduce = Math.max(totals.mods.physicalReduce, art.passive.physicalReduce);
+      if (!totals.passiveSources.physicalReduce.some((source) => source.entryId === art.id)) {
+        totals.passiveSources.physicalReduce.push({ entryId: art.id, value: art.passive.physicalReduce });
+      }
+    }
+    // 天蓬水战/流沙水将：水域战斗攻防加成
+    if (art.passive.waterBattle) {
+      const atkPct = art.passive.waterBattle.atkPct ?? 0;
+      const dmgTakenPct = art.passive.waterBattle.dmgTakenPct ?? 0;
+      totals.mods.waterBattleAtkPct += atkPct;
+      totals.mods.waterBattleTakenPct += dmgTakenPct;
+      if (atkPct > 0 || dmgTakenPct > 0) {
+        totals.passiveSources.waterBattle.push({ entryId: art.id, value: Math.max(atkPct, dmgTakenPct) });
+      }
+    }
   }
   return totals;
 }
@@ -357,6 +378,10 @@ function usesOf(entry: ResolvedEntry['entry']): number | undefined {
 }
 
 function effectsOf(entry: ResolvedEntry['entry']): SystemEffectSpec[] {
+  // 技能多效果：与旧 effect 并存时优先 effects
+  if ('effects' in entry && Array.isArray(entry.effects) && entry.effects.length > 0) {
+    return entry.effects.filter((e): e is SystemEffectSpec => Boolean(e));
+  }
   if ('extraEffects' in entry && Array.isArray(entry.extraEffects)) {
     return [entry.effect, ...entry.extraEffects].filter((e): e is SystemEffectSpec => Boolean(e));
   }
@@ -375,6 +400,10 @@ export function executeSystemAction(
   correct: boolean,
   catalogs: SystemCatalogs = DEFAULT_CATALOGS,
 ): boolean {
+  // 形态招式入口：formskill:<formId>:<index>（气耗 0、无冷却/次数、走正常 1 题判定）
+  if (intent.kind === 'skill' && intent.entryId?.startsWith('formskill:')) {
+    return executeFormSkill(state, intent, correct);
+  }
   const actor = unitById(state, intent.actorId);
   // V2.4 宝物兜底：必须在本场携带列表中；未携带/伪造/缺 entryId 一律拒绝，
   // 不消耗次数、不触发效果（含 extraEffects），由引擎消耗该角色本回合。
@@ -393,25 +422,76 @@ export function executeSystemAction(
   const target = intent.targetId ? unitById(state, intent.targetId) : null;
   const { group, entry } = resolved;
 
-  // 次数检查（宝物/道具/神通每场限次）。
-  const perBattle = usesOf(entry);
-  if (perBattle !== undefined && intent.entryId) {
-    const usedKey = group === 'artifact' ? state.artifactUses : group === 'item' ? state.itemUses : null;
-    if (usedKey) {
-      const used = usedKey[intent.entryId] ?? 0;
-      if (used >= perBattle) {
-        push(state, { type: 'info', actorId: actor.id, text: `「${entry.name}」次数已尽` });
+  // 技能门禁（引擎兜底；UI 会提前禁用）：形态禁用 → 次数 → 冷却 → 目标 → 气。
+  let effectTarget = target;
+  if (group === 'skill') {
+    const skill = entry as SkillRpgDef;
+    const actorForm = state.forms[actor.id];
+    const actorFormDef = actorForm ? state.formDefs[actorForm.formId] : undefined;
+    if (actorFormDef) {
+      const limitations = actorFormDef.limitations;
+      const category = skill.category ?? '招式';
+      if ((limitations.disabledSkillIds ?? []).includes(skill.id) || (limitations.disabledCategories ?? []).includes(category)) {
+        push(state, { type: 'info', actorId: actor.id, text: `「${skill.name}」在「${actorFormDef.name}」形态中无法施展` });
         return true;
       }
-      usedKey[intent.entryId] = used + 1;
-    } else {
-      // 神通按已行动回合计次（简化：每场限次也走 itemUses 之外的独立计数 → 复用 artifactUses）。
-      const used = state.artifactUses[intent.entryId] ?? 0;
-      if (used >= perBattle) {
-        push(state, { type: 'info', actorId: actor.id, text: `「${entry.name}」次数已尽` });
+    }
+    if (actor.statuses.some((s) => s.kind === 'sealed') && (skill.category ?? '招式') === '招式') {
+      push(state, { type: 'info', actorId: actor.id, text: `${actor.name} 兵器被收，无法施展「${skill.name}」` });
+      return true;
+    }
+    if (skill.usesPerBattle !== undefined && (state.skillUses[actor.id]?.[skill.id] ?? 0) >= skill.usesPerBattle) {
+      push(state, { type: 'info', actorId: actor.id, text: `「${skill.name}」次数已尽` });
+      return true;
+    }
+    if ((state.skillCooldowns[actor.id]?.[skill.id] ?? 0) > 0) {
+      push(state, { type: 'info', actorId: actor.id, text: `「${skill.name}」尚在冷却中` });
+      return true;
+    }
+    const resolution = resolveSkillTarget(state, actor, skill, target);
+    if (!resolution.ok) {
+      push(state, { type: 'info', actorId: actor.id, text: `「${skill.name}」没有合法目标` });
+      return true;
+    }
+    effectTarget = resolution.primary;
+    // 变化类必须选择合法形态：未指定/非法时不扣气、不登记冷却与次数。
+    if (skill.category === '变化' && (skill.formChoices?.length ?? 0) > 0) {
+      const formId = intent.formId ?? null;
+      if (!formId || !(skill.formChoices ?? []).includes(formId) || !state.formDefs[formId]) {
+        push(state, { type: 'info', actorId: actor.id, text: `${actor.name} 未指定有效形态，变化未成` });
         return true;
       }
-      state.artifactUses[intent.entryId] = used + 1;
+    }
+  } else {
+    if (group === 'divine') {
+      const art = entry as DivineArtDef;
+      const actorForm = state.forms[actor.id];
+      const actorFormDef = actorForm ? state.formDefs[actorForm.formId] : undefined;
+      if (actorFormDef?.limitations.disabledDivineIds?.includes(art.id)) {
+        push(state, { type: 'info', actorId: actor.id, text: `「${art.name}」在「${actorFormDef.name}」形态中无法施展` });
+        return true;
+      }
+    }
+    // 次数检查（法宝/道具/神通每场限次）。
+    const perBattle = usesOf(entry);
+    if (perBattle !== undefined && intent.entryId) {
+      const usedKey = group === 'artifact' ? state.artifactUses : group === 'item' ? state.itemUses : null;
+      if (usedKey) {
+        const used = usedKey[intent.entryId] ?? 0;
+        if (used >= perBattle) {
+          push(state, { type: 'info', actorId: actor.id, text: `「${entry.name}」次数已尽` });
+          return true;
+        }
+        usedKey[intent.entryId] = used + 1;
+      } else {
+        // 神通按已行动回合计次（简化：每场限次也走 itemUses 之外的独立计数 → 复用 artifactUses）。
+        const used = state.artifactUses[intent.entryId] ?? 0;
+        if (used >= perBattle) {
+          push(state, { type: 'info', actorId: actor.id, text: `「${entry.name}」次数已尽` });
+          return true;
+        }
+        state.artifactUses[intent.entryId] = used + 1;
+      }
     }
   }
 
@@ -443,14 +523,168 @@ export function executeSystemAction(
     return true;
   }
 
+  // 技能成功：登记冷却（cooldownTurns+1，当回合结束 tick 后恰为 cooldownTurns）与次数。
+  if (group === 'skill') {
+    const skill = entry as SkillRpgDef;
+    if (skill.cooldownTurns !== undefined) {
+      (state.skillCooldowns[actor.id] ??= {})[skill.id] = skill.cooldownTurns + 1;
+    }
+    if (skill.usesPerBattle !== undefined) {
+      const uses = (state.skillUses[actor.id] ??= {});
+      uses[skill.id] = (uses[skill.id] ?? 0) + 1;
+    }
+  }
+
   const combo = state.combo;
   // 带索引遍历：index 0 为主效果，index > 0 为 extraEffects 附加效果（仅表现层归因，规则数值/事件数量不变）。
   const effects = effectsOf(entry);
   for (let index = 0; index < effects.length; index += 1) {
-    applyEffect(state, actor, target, effects[index]!, { combo, skillCombo: group === 'skill', extra: index > 0 });
+    applyEffect(state, actor, effectTarget, effects[index]!, {
+      combo,
+      skillCombo: group === 'skill',
+      extra: index > 0,
+    });
   }
   push(state, { type: 'status', actorId: actor.id, text: `${actor.name} 施展「${entry.name}」` });
+
+  if (group === 'skill') {
+    const skill = entry as SkillRpgDef;
+    // 变化入形：按 intent.formId（须 ∈ formChoices）
+    if (skill.category === '变化') {
+      const formId = intent.formId ?? null;
+      if (formId && (skill.formChoices ?? []).includes(formId)) {
+        if (!enterForm(state, actor, formId)) {
+          push(state, { type: 'info', actorId: actor.id, text: `${actor.name} 变化未成（未知形态）` });
+        }
+      } else {
+        push(state, { type: 'info', actorId: actor.id, text: `${actor.name} 未指定形态，变化未成` });
+      }
+    }
+    // 毫毛分身：召唤/刷新并补到上限（召唤当回合不触发追加攻击）
+    if (skill.clones) {
+      const spec = skill.clones;
+      const current = state.clones[actor.id];
+      const count = Math.min(spec.maxCount, (current?.count ?? 0) + spec.count);
+      state.clones[actor.id] = { count, remaining: spec.durationOwnTurns + 1, power: spec.power };
+      push(state, { type: 'info', actorId: actor.id, infoKind: 'clone', text: `${actor.name} 唤出 ${count} 个毫毛分身` });
+    } else if (effects.some((effect) => effect.kind === 'damage')) {
+      // 答对且造成伤害的主动技结算后触发分身追加攻击（每次行动最多一轮）
+      const followTarget = effectTarget && effectTarget.isEnemy ? effectTarget : alive(state.enemies)[0];
+      maybeCloneFollowUp(state, actor, followTarget);
+    }
+  }
   return true;
+}
+
+/**
+ * 形态招式：从 state.formDefs 解析 intent.entryId=formskill:<formId>:<index>，
+ * 气耗 0、无冷却/次数，答错仅落空。
+ */
+function executeFormSkill(state: CombatState, intent: ActionIntent, correct: boolean): boolean {
+  const actor = unitById(state, intent.actorId);
+  if (!actor || actor.hp <= 0) return true;
+  const match = /^formskill:([^:]+):(\d+)$/.exec(intent.entryId ?? '');
+  const formId = match?.[1];
+  const index = match ? Number(match[2]) : Number.NaN;
+  const current = state.forms[actor.id];
+  const def = formId ? state.formDefs[formId] : undefined;
+  const spec = def?.formSkills[index];
+  if (!current || current.formId !== formId || !def || !spec) {
+    push(state, { type: 'info', actorId: actor.id, text: '形态招式当前不可用' });
+    return true;
+  }
+  const target = intent.targetId ? unitById(state, intent.targetId) : null;
+  if (formEffectNeedsEnemyTarget(spec.effect) && (!target || !target.isEnemy || target.hp <= 0)) {
+    push(state, { type: 'info', actorId: actor.id, text: `「${spec.name}」没有合法目标` });
+    return true;
+  }
+  if (!correct) {
+    push(state, { type: 'miss', actorId: actor.id, text: `「${spec.name}」失败` });
+    return true;
+  }
+  applyEffect(state, actor, target, spec.effect, { combo: state.combo, skillCombo: true });
+  push(state, { type: 'status', actorId: actor.id, entryId: `formskill:${formId}:${index}`, text: `${actor.name} 施展「${spec.name}」` });
+  if (spec.effect.kind === 'damage') {
+    maybeCloneFollowUp(state, actor, target ?? alive(state.enemies)[0]);
+  }
+  return true;
+}
+
+/** 形态招式是否必须选中存活敌方（单体伤害/减益/控制）。 */
+function formEffectNeedsEnemyTarget(effect: SystemEffectSpec): boolean {
+  if (effect.kind !== 'damage' && effect.kind !== 'debuff' && effect.kind !== 'control') return false;
+  return effect.scope !== 'self' && effect.scope !== 'all-enemies' && effect.scope !== 'party';
+}
+
+/** 技能目标解析结果：primary 为传给各 effect 的主目标（scope 语义由各 effect 维持）。 */
+interface SkillTargetResolution {
+  ok: boolean;
+  primary: UnitStats | null;
+}
+
+/** 缺省 target 推导：按首个效果的 scope/kind 推断（向后兼容旧配置）。 */
+function deriveSkillTarget(skill: SkillRpgDef): NonNullable<SkillRpgDef['target']> {
+  const effect = (skill.effects?.length ? skill.effects : [skill.effect])[0];
+  const scope = effect?.scope;
+  if (scope === 'all-enemies') return 'all-enemies';
+  if (scope === 'party') return 'all-allies';
+  if (scope === 'lowest') return 'lowest-ally';
+  if (scope === 'self') return 'self';
+  if (effect && (effect.kind === 'heal' || effect.kind === 'buff' || effect.kind === 'revive')) return 'single-ally';
+  return 'single-enemy';
+}
+
+/** 按 SkillRpgDef.target 校验/选择目标；无合法目标时 ok=false（不消耗资源）。 */
+function resolveSkillTarget(
+  state: CombatState,
+  actor: UnitStats,
+  skill: SkillRpgDef,
+  intentTarget: UnitStats | null,
+): SkillTargetResolution {
+  const fail: SkillTargetResolution = { ok: false, primary: null };
+  const targetType = skill.target ?? deriveSkillTarget(skill);
+  const foes = alive(state.enemies);
+  const allies = alive(state.party);
+  switch (targetType) {
+    case 'single-enemy': {
+      // 单体技能必须明确选中存活敌方；非法/缺失目标不再静默回退首敌。
+      if (!intentTarget || !intentTarget.isEnemy || intentTarget.hp <= 0) return fail;
+      return { ok: true, primary: intentTarget };
+    }
+    case 'all-enemies': {
+      if (foes.length === 0) return fail;
+      const primary = intentTarget && intentTarget.isEnemy && intentTarget.hp > 0 ? intentTarget : foes[0]!;
+      return { ok: true, primary };
+    }
+    case 'random-enemy': {
+      if (foes.length === 0) return fail;
+      const chosen = foes[Math.floor(state.rng() * foes.length)] ?? foes[0]!;
+      return { ok: true, primary: chosen };
+    }
+    case 'self':
+      return { ok: true, primary: actor };
+    case 'single-ally': {
+      // 尊重 effect.targetHolder（如紧箍咒只能对 sun-wukong）
+      const effects = skill.effects?.length ? skill.effects : [skill.effect];
+      const holder = effects.find((effect) => effect?.targetHolder)?.targetHolder;
+      let chosen = intentTarget && !intentTarget.isEnemy && intentTarget.hp > 0 ? intentTarget : null;
+      if (!chosen) chosen = holder ? allies.find((u) => u.id === holder) ?? null : actor;
+      if (!chosen) return fail;
+      if (holder && chosen.id !== holder) return fail;
+      return { ok: true, primary: chosen };
+    }
+    case 'all-allies':
+      return allies.length > 0 ? { ok: true, primary: actor } : fail;
+    case 'lowest-ally': {
+      const lowest = allies.reduce<UnitStats | null>(
+        (acc, u) => (acc === null || u.hp / u.maxHp < acc.hp / acc.maxHp ? u : acc),
+        null,
+      );
+      return lowest ? { ok: true, primary: lowest } : fail;
+    }
+    case 'none':
+      return { ok: true, primary: null };
+  }
 }
 
 interface EffectContext {
@@ -472,12 +706,17 @@ function applyEffect(
       const enemies = effect.scope === 'all-enemies' ? alive(state.enemies) : [target ?? alive(state.enemies)[0]].filter((u): u is UnitStats => Boolean(u));
       const hits = Math.max(1, Math.min(6, effect.hits ?? 1));
       const skillBonus = ctx.skillCombo ? 1 + COMBAT_RULES.skillComboBonusPerLayer * Math.max(0, ctx.combo - 1) : 1;
+      // 度亡真言特攻：命中带指定 traits 的敌人时倍率提升（引擎侧结构兼容读取）
+      const vsTrait = (effect as SystemEffectSpec & { vsTrait?: { trait: string; powerMultiplier: number } }).vsTrait;
       for (const enemy of enemies) {
         if (enemy.hp <= 0) continue;
+        // 度亡真言等带 vsTrait 的效果只对匹配特性/复活机制的敌人造成伤害；非目标仅执行后续净化。
+        if (vsTrait && !enemy.traits?.includes(vsTrait.trait)) continue;
+        const traitMult = vsTrait && enemy.traits?.includes(vsTrait.trait) ? vsTrait.powerMultiplier : 1;
         for (let hit = 0; hit < hits; hit += 1) {
           if (enemy.hp <= 0) break;
           const passiveTriggers: PassiveTriggerRef[] = [];
-          const raw = rhythmicDamage(state, actor, enemy, (effect.power ?? 1) * skillBonus, 1, passiveTriggers);
+          const raw = rhythmicDamage(state, actor, enemy, (effect.power ?? 1) * skillBonus * traitMult, 1, passiveTriggers);
           damageUnit(
             state,
             enemy,
@@ -519,8 +758,20 @@ function applyEffect(
               : [target && state.party.includes(target) ? target : actor];
         for (const unit of units) addStatus(unit, status);
       } else {
-        const units = effect.scope === 'all-enemies' ? alive(state.enemies) : [target].filter((u): u is UnitStats => Boolean(u));
-        for (const unit of units) addStatus(unit, status);
+        const units =
+          effect.scope === 'all-enemies'
+            ? alive(state.enemies)
+            : effect.scope === 'self'
+              ? [actor]
+              : [target].filter((u): u is UnitStats => Boolean(u));
+        for (const unit of units) {
+          // attackDown 若施加给我方（如变宫娥的代价），同样需要覆盖下一次我方行动；
+          // 施加给敌方时保持 turns 原值（由敌方回合末 tick 消耗）。
+          const adjusted = status.kind === 'attackDown' && !unit.isEnemy
+            ? { ...status, turnsLeft: status.turnsLeft + 1 }
+            : status;
+          applyControlStatus(state, unit, adjusted);
+        }
       }
       break;
     }
@@ -528,7 +779,9 @@ function applyEffect(
       const status = makeStatus(effect);
       if (!status) return;
       const units = effect.scope === 'all-enemies' ? alive(state.enemies) : [target].filter((u): u is UnitStats => Boolean(u));
-      for (const unit of units) addStatus(unit, status);
+      for (const unit of units) {
+        applyControlStatus(state, unit, status.kind === 'capture' ? { ...status, sourceId: actor.id } : status);
+      }
       break;
     }
     case 'guard': {
@@ -551,12 +804,32 @@ function applyEffect(
       break;
     }
     case 'purify': {
-      const units = effect.scope === 'all-enemies' ? state.enemies : [target].filter((u): u is UnitStats => Boolean(u));
+      // 阵营分路：对友方驱散减益/控制，对敌方驱散增益。
+      let units: UnitStats[];
+      if (effect.scope === 'all-enemies') units = state.enemies;
+      else if (effect.scope === 'party') units = alive(state.party);
+      else if (effect.scope === 'self') units = [actor];
+      else if (effect.scope === 'lowest') {
+        const lowest = alive(state.party).reduce<UnitStats | null>(
+          (acc, u) => (acc === null || u.hp / u.maxHp < acc.hp / acc.maxHp ? u : acc),
+          null,
+        );
+        units = lowest ? [lowest] : [];
+      } else units = [target].filter((u): u is UnitStats => Boolean(u));
       for (const unit of units) {
-        for (const kind of ['attackUp', 'defenseUp', 'shield', 'dodge', 'counter', 'guard'] as const) {
-          if (unit.statuses.some((s) => s.kind === kind)) {
-            removeStatus(unit, kind);
-            push(state, { type: 'status', targetId: unit.id, text: `${unit.name} 的增益被变化化解` });
+        if (unit.isEnemy) {
+          for (const kind of ['attackUp', 'defenseUp', 'shield', 'dodge', 'counter', 'guard'] as const) {
+            if (unit.statuses.some((s) => s.kind === kind)) {
+              removeStatus(unit, kind);
+              push(state, { type: 'status', targetId: unit.id, text: `${unit.name} 的增益被变化化解` });
+            }
+          }
+        } else {
+          for (const kind of ['burn', 'poison', 'blind', 'attackDown', 'stun', 'sealed', 'capture'] as const) {
+            if (unit.statuses.some((s) => s.kind === kind)) {
+              removeStatus(unit, kind);
+              push(state, { type: 'status', targetId: unit.id, text: `${unit.name} 的异常被净化` });
+            }
           }
         }
       }
@@ -582,10 +855,113 @@ function makeStatus(effect: SystemEffectSpec): StatusEffect | null {
     'attackDown',
     'counter',
     'guard',
+    'blind',
+    'poison',
+    'capture',
   ];
   if (!effect.status || !kinds.includes(effect.status as StatusKind)) return null;
-  return { kind: effect.status as StatusKind, turnsLeft: effect.turns ?? 1, magnitude: effect.magnitude ?? 0.3 };
+  const kind = effect.status as StatusKind;
+  const turns = effect.turns ?? 1;
+  // attackUp/blind 由受影响单位下一次行动消费；回合末统一 tick −1，
+  // 故施加时 +1，确保配置的 turns 真正覆盖相应次数的行动（法天象地、变宫娥代价等）。
+  const adjusted = kind === 'attackUp' || kind === 'blind' ? turns + 1 : turns;
+  return { kind, turnsLeft: adjusted, magnitude: effect.magnitude ?? 0.3 };
+}
+
+/**
+ * 四体系行动只读前置校验（与 executeSystemAction 的门禁同序）：
+ * 形态限制/封禁 → 次数 → 冷却 → 形态选择 → 目标 → 气。
+ * 返回 ok=false 时由引擎拒绝且不消耗行动、不记判定、不回气。
+ */
+export function validateSystemActionIntent(
+  state: CombatState,
+  intent: ActionIntent,
+  catalogs: SystemCatalogs = runtimeCatalogs,
+): { ok: boolean; reason?: string } {
+  const actor = unitById(state, intent.actorId);
+  if (!actor || actor.hp <= 0) return { ok: false, reason: '行动角色不可用' };
+  if (intent.kind === 'skill' && intent.entryId?.startsWith('formskill:')) {
+    const match = /^formskill:([^:]+):(\d+)$/.exec(intent.entryId);
+    const formId = match?.[1];
+    const index = match ? Number(match[2]) : Number.NaN;
+    const current = state.forms[actor.id];
+    const def = formId ? state.formDefs[formId] : undefined;
+    const spec = def?.formSkills[index];
+    if (!current || current.formId !== formId || !def || !spec) {
+      return { ok: false, reason: '形态招式当前不可用' };
+    }
+    if (formEffectNeedsEnemyTarget(spec.effect)) {
+      const target = intent.targetId ? unitById(state, intent.targetId) : null;
+      if (!target || !target.isEnemy || target.hp <= 0) return { ok: false, reason: `「${spec.name}」没有合法目标` };
+    }
+    return { ok: true };
+  }
+  if (intent.dismissForm) return { ok: true };
+  const resolved = resolveEntry(intent, catalogs);
+  // 未找到 approved 条目时沿用既有兜底（普攻）；由执行器决定。
+  if (!resolved) return { ok: true };
+  const { group, entry } = resolved;
+  const target = intent.targetId ? unitById(state, intent.targetId) : null;
+  if (group === 'skill') {
+    const skill = entry as SkillRpgDef;
+    const actorForm = state.forms[actor.id];
+    const formDef = actorForm ? state.formDefs[actorForm.formId] : undefined;
+    if (formDef) {
+      const category = skill.category ?? '招式';
+      if (
+        (formDef.limitations.disabledSkillIds ?? []).includes(skill.id) ||
+        (formDef.limitations.disabledCategories ?? []).includes(category)
+      ) {
+        return { ok: false, reason: `「${skill.name}」在「${formDef.name}」形态中无法施展` };
+      }
+    }
+    if (actor.statuses.some((s) => s.kind === 'sealed') && (skill.category ?? '招式') === '招式') {
+      return { ok: false, reason: `${actor.name} 兵器被收，无法施展「${skill.name}」` };
+    }
+    if (skill.usesPerBattle !== undefined && (state.skillUses[actor.id]?.[skill.id] ?? 0) >= skill.usesPerBattle) {
+      return { ok: false, reason: `「${skill.name}」次数已尽` };
+    }
+    if ((state.skillCooldowns[actor.id]?.[skill.id] ?? 0) > 0) {
+      return { ok: false, reason: `「${skill.name}」尚在冷却中` };
+    }
+    if (skill.category === '变化' && (skill.formChoices?.length ?? 0) > 0) {
+      const formId = intent.formId ?? null;
+      if (!formId || !(skill.formChoices ?? []).includes(formId) || !state.formDefs[formId]) {
+        return { ok: false, reason: `${actor.name} 未指定有效形态，变化未成` };
+      }
+    }
+    const targetType = skill.target ?? deriveSkillTarget(skill);
+    if (targetType === 'random-enemy') {
+      if (alive(state.enemies).length === 0) return { ok: false, reason: `「${skill.name}」没有合法目标` };
+    } else {
+      const resolution = resolveSkillTarget(state, actor, skill, target);
+      if (!resolution.ok) return { ok: false, reason: `「${skill.name}」没有合法目标` };
+    }
+    if (state.qi < costOf(entry)) return { ok: false, reason: '气不足，无法施展' };
+    return { ok: true };
+  }
+  if (group === 'divine') {
+    const art = entry as DivineArtDef;
+    const actorForm = state.forms[actor.id];
+    const formDef = actorForm ? state.formDefs[actorForm.formId] : undefined;
+    if (formDef?.limitations.disabledDivineIds?.includes(art.id)) {
+      return { ok: false, reason: `「${art.name}」在「${formDef.name}」形态中无法施展` };
+    }
+    const perBattle = usesOf(entry);
+    if (perBattle !== undefined && intent.entryId && (state.artifactUses[intent.entryId] ?? 0) >= perBattle) {
+      return { ok: false, reason: `「${entry.name}」次数已尽` };
+    }
+    if (state.qi < costOf(entry)) return { ok: false, reason: '气不足，无法施展' };
+    return { ok: true };
+  }
+  const perBattle = usesOf(entry);
+  if (perBattle !== undefined && intent.entryId) {
+    const usedKey = group === 'artifact' ? state.artifactUses : state.itemUses;
+    if ((usedKey[intent.entryId] ?? 0) >= perBattle) return { ok: false, reason: `「${entry.name}」次数已尽` };
+  }
+  return { ok: true };
 }
 
 // 注册到引擎：resolvePartyAction 的 skill/artifact/divine/item 分支由此执行。
 registerSystemActionExecutor((state, intent, correct) => executeSystemAction(state, intent, correct, runtimeCatalogs));
+registerSystemActionValidator((state, intent) => validateSystemActionIntent(state, intent, runtimeCatalogs));

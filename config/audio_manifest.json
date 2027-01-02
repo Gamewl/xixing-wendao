@@ -480,10 +480,20 @@
       "role": "signature",
       "wav": "audio/combat/sig-jingubang-fa.wav"
     },
-    "sig-fenshen-tuxi": {
-      "name": "分身突袭",
+    "sig-shenwai-shenfa": {
+      "name": "身外身法·毫毛化身",
       "role": "signature",
-      "wav": "audio/combat/sig-fenshen-tuxi.wav"
+      "wav": "audio/combat/sig-shenwai-shenfa.wav"
+    },
+    "sig-qishier-bian": {
+      "name": "七十二变",
+      "role": "signature",
+      "wav": "audio/combat/sig-qishier-bian.wav"
+    },
+    "sig-dingshen-fa": {
+      "name": "定身法",
+      "role": "signature",
+      "wav": "audio/combat/sig-dingshen-fa.wav"
     },
     "sig-jiuchi-hengpa": {
       "name": "九齿钉钯横耙",
@@ -495,30 +505,75 @@
       "role": "signature",
       "wav": "audio/combat/sig-daoda-yipa.wav"
     },
-    "sig-xiangyao-pibo": {
-      "name": "降妖宝杖劈波",
+    "sig-sanshiliu-bian": {
+      "name": "三十六变",
       "role": "signature",
-      "wav": "audio/combat/sig-xiangyao-pibo.wav"
+      "wav": "audio/combat/sig-sanshiliu-bian.wav"
     },
-    "sig-juanlian-hufa": {
-      "name": "卷帘护法",
+    "sig-jinguzhou": {
+      "name": "定心真言·紧箍儿咒",
       "role": "signature",
-      "wav": "audio/combat/sig-juanlian-hufa.wav"
+      "wav": "audio/combat/sig-jinguzhou.wav"
+    },
+    "sig-duoxin-jing": {
+      "name": "诵《多心经》",
+      "role": "signature",
+      "wav": "audio/combat/sig-duoxin-jing.wav"
+    },
+    "sig-duwang-zhenyan": {
+      "name": "度亡真言",
+      "role": "signature",
+      "wav": "audio/combat/sig-duwang-zhenyan.wav"
     },
     "sig-jiasha-huti": {
       "name": "袈裟护体",
       "role": "signature",
       "wav": "audio/combat/sig-jiasha-huti.wav"
     },
-    "sig-yinzong-chongzhen": {
-      "name": "银鬃冲阵",
+    "sig-xiangyao-pibo": {
+      "name": "降妖宝杖劈波",
       "role": "signature",
-      "wav": "audio/combat/sig-yinzong-chongzhen.wav"
+      "wav": "audio/combat/sig-xiangyao-pibo.wav"
+    },
+    "sig-xiangyao-hengjiang": {
+      "name": "降妖宝杖横江",
+      "role": "signature",
+      "wav": "audio/combat/sig-xiangyao-hengjiang.wav"
+    },
+    "sig-juanlian-hufa": {
+      "name": "卷帘护法",
+      "role": "signature",
+      "wav": "audio/combat/sig-juanlian-hufa.wav"
     },
     "sig-hualong-huzhu": {
       "name": "化龙护主",
       "role": "signature",
       "wav": "audio/combat/sig-hualong-huzhu.wav"
+    },
+    "sig-yinzong-chongzhen": {
+      "name": "银鬃冲阵",
+      "role": "signature",
+      "wav": "audio/combat/sig-yinzong-chongzhen.wav"
+    },
+    "sig-gonge-feidao": {
+      "name": "变宫娥·飞刀",
+      "role": "signature",
+      "wav": "audio/combat/sig-gonge-feidao.wav"
+    },
+    "sig-bishui-fa": {
+      "name": "逼水法",
+      "role": "signature",
+      "wav": "audio/combat/sig-bishui-fa.wav"
+    },
+    "sig-shuishe-dun": {
+      "name": "水蛇遁",
+      "role": "signature",
+      "wav": "audio/combat/sig-shuishe-dun.wav"
+    },
+    "sig-longma-lingyao": {
+      "name": "龙马灵药",
+      "role": "signature",
+      "wav": "audio/combat/sig-longma-lingyao.wav"
     },
     "sig-jingang-zhuo": {
       "name": "金刚琢",
@@ -635,16 +690,6 @@
       "role": "signature",
       "wav": "audio/combat/sig-santou-liubi.wav"
     },
-    "sig-sanshiliu-bian": {
-      "name": "三十六变",
-      "role": "signature",
-      "wav": "audio/combat/sig-sanshiliu-bian.wav"
-    },
-    "sig-jinguzhou": {
-      "name": "紧箍儿咒",
-      "role": "signature",
-      "wav": "audio/combat/sig-jinguzhou.wav"
-    },
     "sig-jiuming-haomao": {
       "name": "救命毫毛",
       "role": "signature",
@@ -659,6 +704,41 @@
       "name": "人参果",
       "role": "signature",
       "wav": "audio/combat/sig-renshen-guo.wav"
+    },
+    "sig-form-wukong-sparrow": {
+      "name": "形态·麻雀",
+      "role": "signature",
+      "wav": "audio/combat/sig-form-wukong-sparrow.wav"
+    },
+    "sig-form-wukong-fish": {
+      "name": "形态·游鱼",
+      "role": "signature",
+      "wav": "audio/combat/sig-form-wukong-fish.wav"
+    },
+    "sig-form-wukong-temple": {
+      "name": "形态·土地庙",
+      "role": "signature",
+      "wav": "audio/combat/sig-form-wukong-temple.wav"
+    },
+    "sig-form-wukong-bug": {
+      "name": "形态·蟭蟟虫",
+      "role": "signature",
+      "wav": "audio/combat/sig-form-wukong-bug.wav"
+    },
+    "sig-form-wukong-fake-ox": {
+      "name": "形态·假牛魔王",
+      "role": "signature",
+      "wav": "audio/combat/sig-form-wukong-fake-ox.wav"
+    },
+    "sig-form-bajie-boar": {
+      "name": "形态·巨猪",
+      "role": "signature",
+      "wav": "audio/combat/sig-form-bajie-boar.wav"
+    },
+    "sig-form-bajie-rock": {
+      "name": "形态·山石",
+      "role": "signature",
+      "wav": "audio/combat/sig-form-bajie-rock.wav"
     },
     "sig-enemy-sanmei-shenfeng": {
       "name": "三昧神风",
@@ -714,6 +794,351 @@
       "name": "九口擒人",
       "role": "signature",
       "wav": "audio/combat/sig-enemy-jiukou-qinren.wav"
+    },
+    "sig-enemy-qingman-zhizhang": {
+      "name": "轻慢之障",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-qingman-zhizhang.wav"
+    },
+    "sig-enemy-wangnian-huanxiang": {
+      "name": "妄念幻象",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-wangnian-huanxiang.wav"
+    },
+    "sig-enemy-hupu": {
+      "name": "虎扑",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-hupu.wav"
+    },
+    "sig-enemy-hushi": {
+      "name": "虎噬",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-hushi.wav"
+    },
+    "sig-enemy-fuji": {
+      "name": "伏击",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-fuji.wav"
+    },
+    "sig-enemy-heiying-qiang": {
+      "name": "黑缨枪",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-heiying-qiang.wav"
+    },
+    "sig-enemy-huafeng-dun": {
+      "name": "化风遁",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-huafeng-dun.wav"
+    },
+    "sig-enemy-diangang-cha": {
+      "name": "点钢叉",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-diangang-cha.wav"
+    },
+    "sig-enemy-baigu-zhua": {
+      "name": "白骨爪",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-baigu-zhua.wav"
+    },
+    "sig-enemy-yuanqi-chanshen": {
+      "name": "怨气缠身",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-yuanqi-chanshen.wav"
+    },
+    "sig-enemy-heiyan-dingshenfa": {
+      "name": "黑眼定身法",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-heiyan-dingshenfa.wav"
+    },
+    "sig-enemy-zhangang-dao": {
+      "name": "蘸钢刀",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-zhangang-dao.wav"
+    },
+    "sig-enemy-yangzhi-yujingping": {
+      "name": "羊脂玉净瓶",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-yangzhi-yujingping.wav"
+    },
+    "sig-enemy-qixing-jian": {
+      "name": "七星剑",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-qixing-jian.wav"
+    },
+    "sig-enemy-laojun-bajiaoshan": {
+      "name": "老君芭蕉扇",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-laojun-bajiaoshan.wav"
+    },
+    "sig-enemy-zijin-honghulu": {
+      "name": "紫金红葫芦",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-zijin-honghulu.wav"
+    },
+    "sig-enemy-yishan-daohai": {
+      "name": "移山倒海",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-yishan-daohai.wav"
+    },
+    "sig-enemy-gang-dao": {
+      "name": "钢刀",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-gang-dao.wav"
+    },
+    "sig-enemy-huojian-qiang": {
+      "name": "火尖枪",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-huojian-qiang.wav"
+    },
+    "sig-enemy-liehuo-nongyan": {
+      "name": "烈火浓烟",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-liehuo-nongyan.wav"
+    },
+    "sig-enemy-zhujie-gangbian": {
+      "name": "竹节钢鞭",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-zhujie-gangbian.wav"
+    },
+    "sig-enemy-heishui-fanbo": {
+      "name": "黑水翻波",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-heishui-fanbo.wav"
+    },
+    "sig-enemy-wulei-fa": {
+      "name": "五雷法",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-wulei-fa.wav"
+    },
+    "sig-enemy-yunti-xiansheng": {
+      "name": "云梯显圣",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-yunti-xiansheng.wav"
+    },
+    "sig-enemy-geban-caimei": {
+      "name": "隔板猜枚",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-geban-caimei.wav"
+    },
+    "sig-enemy-jiuban-chitongchui": {
+      "name": "九瓣赤铜锤",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-jiuban-chitongchui.wav"
+    },
+    "sig-enemy-hanfeng-daxue": {
+      "name": "寒风大雪",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-hanfeng-daxue.wav"
+    },
+    "sig-enemy-qingniu-chongzhuang": {
+      "name": "青牛冲撞",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-qingniu-chongzhuang.wav"
+    },
+    "sig-enemy-ruyi-jingou": {
+      "name": "如意金钩",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-ruyi-jingou.wav"
+    },
+    "sig-enemy-luotai-quanshuiji": {
+      "name": "落胎泉水击",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-luotai-quanshuiji.wav"
+    },
+    "sig-enemy-daoma-duzhuang": {
+      "name": "倒马毒桩",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-daoma-duzhuang.wav"
+    },
+    "sig-enemy-sangu-gangcha": {
+      "name": "三股钢叉",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-sangu-gangcha.wav"
+    },
+    "sig-enemy-liuer-lingyin": {
+      "name": "六耳聆音",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-liuer-lingyin.wav"
+    },
+    "sig-enemy-tiegan-luanbang": {
+      "name": "铁杆兵·乱棒",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-tiegan-luanbang.wav"
+    },
+    "sig-enemy-bajiaoshan-huishan": {
+      "name": "芭蕉扇·挥扇",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-bajiaoshan-huishan.wav"
+    },
+    "sig-enemy-qingfeng-shuangjian": {
+      "name": "青锋双剑",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-qingfeng-shuangjian.wav"
+    },
+    "sig-enemy-huntie-gun": {
+      "name": "混铁棍",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-huntie-gun.wav"
+    },
+    "sig-enemy-bainiu-jujiao": {
+      "name": "白牛巨角",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-bainiu-jujiao.wav"
+    },
+    "sig-enemy-jiutou-qigong": {
+      "name": "九头齐攻",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-jiutou-qigong.wav"
+    },
+    "sig-enemy-yueya-chan": {
+      "name": "月牙铲",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-yueya-chan.wav"
+    },
+    "sig-enemy-muxian-shihui": {
+      "name": "木仙诗会",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-muxian-shihui.wav"
+    },
+    "sig-enemy-chan-gen": {
+      "name": "缠根",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-chan-gen.wav"
+    },
+    "sig-enemy-langya-bang": {
+      "name": "狼牙棒",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-langya-bang.wav"
+    },
+    "sig-enemy-jinnao-hezhao": {
+      "name": "金铙合罩",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-jinnao-hezhao.wav"
+    },
+    "sig-enemy-tunxi": {
+      "name": "吞吸",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-tunxi.wav"
+    },
+    "sig-enemy-panjiao": {
+      "name": "盘绞",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-panjiao.wav"
+    },
+    "sig-enemy-zijinling-yan": {
+      "name": "紫金铃·烟",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-zijinling-yan.wav"
+    },
+    "sig-enemy-zijinling-sha": {
+      "name": "紫金铃·沙",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-zijinling-sha.wav"
+    },
+    "sig-enemy-jinmaohou-puji": {
+      "name": "金毛犼扑击",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-jinmaohou-puji.wav"
+    },
+    "sig-enemy-sisheng-chanfu": {
+      "name": "丝绳缠缚",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-sisheng-chanfu.wav"
+    },
+    "sig-enemy-zhuwang-kundi": {
+      "name": "蛛网困敌",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-zhuwang-kundi.wav"
+    },
+    "sig-enemy-qianyan-jinguang": {
+      "name": "千眼金光",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-qianyan-jinguang.wav"
+    },
+    "sig-enemy-wugong-du": {
+      "name": "蜈蚣毒",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-wugong-du.wav"
+    },
+    "sig-enemy-changqiang": {
+      "name": "长枪",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-changqiang.wav"
+    },
+    "sig-enemy-yinyang-erqiping": {
+      "name": "阴阳二气瓶",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-yinyang-erqiping.wav"
+    },
+    "sig-enemy-fangtian-ji": {
+      "name": "方天戟",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-fangtian-ji.wav"
+    },
+    "sig-enemy-panlong-guaizhang": {
+      "name": "蟠龙拐杖",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-panlong-guaizhang.wav"
+    },
+    "sig-enemy-hanguang-dun": {
+      "name": "寒光遁",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-hanguang-dun.wav"
+    },
+    "sig-enemy-shuang-jian": {
+      "name": "双剑",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-shuang-jian.wav"
+    },
+    "sig-enemy-yixie-ji": {
+      "name": "遗鞋计",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-yixie-ji.wav"
+    },
+    "sig-enemy-nayun-shou": {
+      "name": "拿云手",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-nayun-shou.wav"
+    },
+    "sig-enemy-fenban-meihuaji": {
+      "name": "分瓣梅花计",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-fenban-meihuaji.wav"
+    },
+    "sig-enemy-siming-chan": {
+      "name": "四明铲",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-siming-chan.wav"
+    },
+    "sig-enemy-shehui-qiebing": {
+      "name": "设会窃兵",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-shehui-qiebing.wav"
+    },
+    "sig-enemy-jiuling-shengzhao": {
+      "name": "九灵圣爪",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-jiuling-shengzhao.wav"
+    },
+    "sig-enemy-sanxi-heji": {
+      "name": "三犀合击",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-sanxi-heji.wav"
+    },
+    "sig-enemy-jafo-daoyou": {
+      "name": "假佛盗油",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-jafo-daoyou.wav"
+    },
+    "sig-enemy-daoyao-chu": {
+      "name": "捣药杵",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-daoyao-chu.wav"
+    },
+    "sig-enemy-jiagongzhu-paoxiuqiu": {
+      "name": "假公主·抛绣球",
+      "role": "signature",
+      "wav": "audio/combat/sig-enemy-jiagongzhu-paoxiuqiu.wav"
     },
     "combat2-cast": {
       "name": "聚气起手",
@@ -864,6 +1289,6 @@
   "combatLicense": {
     "status": "原创（程序化合成）",
     "source": "scripts/generate-combat-sfx.mjs",
-    "note": "无外部采样/无第三方版权素材；全部 108 条由 scripts/generate-combat-sfx.mjs 确定性程序化合成（V2.4 新增 9 件宝物签名音：七星剑/黑缨枪/火尖枪/九瓣赤铜锤/蟠龙拐杖/混铁棍/阴阳二气瓶/捣药杵/随心铁杆兵）"
+    "note": "无外部采样/无第三方版权素材；全部 190 条由 scripts/generate-combat-sfx.mjs 确定性程序化合成（V2.4 新增 9 件宝物签名音；V2.4.2 并入 20 技能/7 形态/80 敌技签名音）"
   }
 }

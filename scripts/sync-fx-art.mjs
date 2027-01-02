@@ -2,13 +2,14 @@
 /**
  * 打斗特效图一键同步（V2.3.0 后续）：
  *   角色创建/特效/fx/<fx-id>.png → assets/fx/<fx-id>.png
- *   同时把需要出图的非 sigil fx（显式设了 asset 的 170 项）preset.asset 设为自身 ID，并重建 asset_map.fx。
+ *   同时把需要出图的非 sigil fx（显式设了 asset 的 257 项）preset.asset 设为自身 ID，并重建 asset_map.fx。
  *
- * - 62 个 `shape=sigil` 汉字符印（#1 的 53 个 + V2.4 宝物新增 9 个）保持程序化绘制，不要求图片、不写 asset；
+ * - 144 个 `shape=sigil` 汉字符印保持程序化绘制，不要求图片、不写 asset；
  * - V2.4（issue #3）：新增 9 个宝物专属 burst.fx 为非 sigil 的程序化像素特效（不设 asset），
- *   复用 #1 程序化回退，不要求源图；它们与 62 个 sigil 合计 71 个程序化 preset；
+ *   复用 #1 程序化回退，不要求源图；它们与 144 个 sigil 合计 153 个程序化 preset；
+ * - issue #4（V2.4.2）：新增 89 张敌方技能/共享特效占位图（源图与运行图同源，正式美术后续可替换源图再同步）；
  * - 源目录只读；运行目录 `assets/fx` 为生成物，可重复执行；
- * - 校验源图 170 张齐全（仅设 asset 的非 sigil fx）、文件名与 preset 一一对应、512×512 8-bit RGBA PNG；
+ * - 校验源图 257 张齐全（仅设 asset 的非 sigil fx）、文件名与 preset 一一对应、512×512 8-bit RGBA PNG；
  * - 用法：node scripts/sync-fx-art.mjs [--check]
  *   `--check` 只校验（不写文件）：退出码 0=全部通过，1=有缺口/不一致。
  */
@@ -92,8 +93,8 @@ function main() {
   const expectedIdSet = new Set(expectedIds);
   const expectedFiles = new Set(expectedIds.map((id) => `${id}.png`));
 
-  if (imageEntries.length !== 170) fail(`需要出图的非 sigil fx（设 asset）应为 170，实际 ${imageEntries.length}`);
-  if (sigils.length !== 62) fail(`程序化 sigil fx 应为 62（#1 的 53 + V2.4 宝物 9），实际 ${sigils.length}`);
+if (imageEntries.length !== 257) fail(`需要出图的非 sigil fx（设 asset）应为 257，实际 ${imageEntries.length}`);
+if (sigils.length !== 144) fail(`程序化 sigil fx 应为 144，实际 ${sigils.length}`);
   if (proceduralBursts.length !== 9) fail(`程序化非 sigil 专属 fx（未设 asset，V2.4 宝物新增）应为 9，实际 ${proceduralBursts.length}`);
 
   // 源目录与运行目录清单

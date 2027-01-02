@@ -14,7 +14,7 @@ export type PassiveTriggerOn =
   | 'passive'
   | 'deathSave';
 
-/** 真实生效原因；后两项为后续规则工单预留，当前不会产生。 */
+/** 真实生效原因；see-through/jinguzhou-link 为后续规则工单预留，当前不会产生。 */
 export type PassiveTriggerReason =
   | 'element-reduce'
   | 'element-immune'
@@ -22,7 +22,11 @@ export type PassiveTriggerReason =
   | 'qi-regen'
   | 'death-save'
   | 'see-through'
-  | 'jinguzhou-link';
+  | 'jinguzhou-link'
+  /** 铜头铁臂：物理（无元素）伤害减免 */
+  | 'physical-reduce'
+  /** 天蓬水战/流沙水将：水域战斗攻防加成 */
+  | 'water-battle';
 
 export type PassiveGroup = 'equipment' | 'divine';
 
@@ -54,6 +58,10 @@ export interface PassiveSourceMap {
   comboDamagePct: PassiveSourceRef[];
   dmgVsDemonPct: PassiveSourceRef[];
   qiRegenPct: PassiveSourceRef[];
+  /** 物理（无元素）伤害减免来源（铜头铁臂）。 */
+  physicalReduce: PassiveSourceRef[];
+  /** 水域战斗攻防加成来源（天蓬水战/流沙水将）；value 为 atkPct 与 dmgTakenPct 中较大者，仅作条目归因。 */
+  waterBattle: PassiveSourceRef[];
   /** 元素 → 实际取得该减免上限的来源（当前为避火/避水）。 */
   elementReduce: Record<string, PassiveSourceRef[]>;
   /** 元素 → 提供该免疫的来源 entryId 列表（当前为定风丹）。 */
@@ -94,6 +102,8 @@ export function createEmptyPassiveSourceMap(): PassiveSourceMap {
     comboDamagePct: [],
     dmgVsDemonPct: [],
     qiRegenPct: [],
+    physicalReduce: [],
+    waterBattle: [],
     elementReduce: {},
     immuneTo: {},
   };

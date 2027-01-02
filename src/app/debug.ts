@@ -498,6 +498,9 @@ export interface DebugCombatMenuEntry {
   iconTone?: string;
   rarity?: string;
   effectChips?: { key: 'main' | 'extra'; text: string; tone: string }[];
+  /** 技能菜单（issue #4 M2-UI）：禁用原因/分组标记（只增字段） */
+  reason?: string | null;
+  group?: string;
 }
 
 export interface DebugCombatPlanBeat {
@@ -622,6 +625,18 @@ export interface DebugCombat {
   extraCuesShown: number;
   /** V2.4.1：当前存活飘字（图标药丸/文字）的初始矩形与文案——用于断言多目标/多状态不重叠、在安全区 */
   popups: DebugCombatPopup[];
+  /** 技能系统（issue #4 M2-UI，只增字段）：目标选择态（可选目标 id 列表） */
+  targetPick?: { entryId: string; formId: string | null; legalTargetIds: string[] } | null;
+  /** 形态选择面板（可选形态 id 列表） */
+  formPick?: { skillId: string; formIds: string[] } | null;
+  /** 单位状态徽标数据（unitId → 徽标文案：状态/形态/分身，与 HUD 同口径） */
+  unitBadges?: Record<string, string[]>;
+  /** 敌方技能预警文案（防守题题干板上方一行；无则为 null） */
+  enemySkillWarn?: string | null;
+  /** Boss 当前阶段名（未进入阶段/Boss 关以外为 null） */
+  bossPhaseName?: string | null;
+  /** 战斗环境（水域；非水战为 null） */
+  environment?: 'water' | null;
 }
 
 /** V2.4.1：单枚飘字（坐标/宽高为生成时的初始包围盒；飘字只向上浮动，相对间距保持不变）。 */

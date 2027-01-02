@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+  chooseCombatOption,
   clickButton,
   clickRect,
   collectErrors,
@@ -12,6 +13,21 @@ import {
 import type { DebugSnapshot } from '../../src/app/debug';
 
 type Plan = NonNullable<NonNullable<DebugSnapshot['combat']>['lastPlan']>;
+
+/** 跨回合时推进敌方阶段：防守题一律答对，直到我方行动再次可用。 */
+async function advanceEnemyPhase(page: Page): Promise<void> {
+  for (let step = 0; step < 12; step += 1) {
+    const snap = await snapshot(page);
+    const combat = snap.combat!;
+    if (combat.result) return;
+    if (combat.question) {
+      await chooseCombatOption(page, true);
+      continue;
+    }
+    if (snap.buttons['action-attack']?.enabled) return;
+    await page.waitForTimeout(200);
+  }
+}
 
 /** 固定桌面高配环境：避免不同机器/CI 的 hardwareConcurrency/deviceMemory 差异触发低端机降级。 */
 async function forceFullPerformanceEnv(page: Page): Promise<void> {
@@ -84,41 +100,57 @@ test.describe('V2.3 定稿 · 打斗表现收口（E2E）', () => {
     await gotoCombat(page, 17, '基础');
     await waitForPresentationIdle(page);
 
-    // 唐僧先动：无残影、无静态被动提示（其被动为事件驱动）。
+    // V2.4（docs/22 §10）：觔斗云 firstStrike 生效，首动为悟空（原口径唐僧先动已随技能系统接线更新）。
+    // 悟空首动（连对 1）：5 条静态身份提示（神珍显威为事件归因、需连对≥2，本击不播）；残影实际生成。
     const first = await startAttack(page, true);
-    expect(first.actorId).toBe('tang-sanzang');
-    expect(first.plan.beats.some((b) => b.source === 'passive')).toBe(false);
-    await finishAttack(page);
-
-    // 悟空第一次行动：5 条静态身份提示 + 连对≥2 的神珍显威（真实归因）；残影实际生成。
-    const second = await startAttack(page, true);
-    expect(second.actorId).toBe('sun-wukong');
-    expect(second.plan.passiveCues.map((cue) => cue.entryId).sort()).toEqual(
-      ['fengchi-zijinguan', 'huoyan-jinjing', 'jindou-yun', 'jingubang', 'ousi-buyunlv', 'suozi-huangjinjia'],
+    expect(first.actorId).toBe('sun-wukong');
+    expect(first.plan.passiveCues.map((cue) => cue.entryId).sort()).toEqual(
+      ['fengchi-zijinguan', 'huoyan-jinjing', 'jindou-yun', 'ousi-buyunlv', 'suozi-huangjinjia'],
     );
-    expect(second.plan.passiveCues.filter((cue) => cue.mode === 'static')).toHaveLength(5);
-    expect(second.plan.passiveCues.find((cue) => cue.entryId === 'jingubang')?.mode).toBe('event');
-    expect(second.plan.beats.some((b) => b.channel === 'label' && b.source === 'passive' && b.text === '被动 · 觔斗云')).toBe(true);
-    expect(second.plan.beats.some((b) => b.channel === 'fx' && b.source === 'passive' && b.fx === 'fx-passive-jindou-yun')).toBe(true);
-    expect(second.plan.beats.some((b) => b.channel === 'sfx' && b.source === 'passive' && b.sfx === 'combat2-whoosh')).toBe(true);
+    expect(first.plan.passiveCues.filter((cue) => cue.mode === 'static')).toHaveLength(5);
+    expect(first.plan.beats.some((b) => b.channel === 'label' && b.source === 'passive' && b.text === '被动 · 觔斗云')).toBe(true);
+    expect(first.plan.beats.some((b) => b.channel === 'fx' && b.source === 'passive' && b.fx === 'fx-passive-jindou-yun')).toBe(true);
+    expect(first.plan.beats.some((b) => b.channel === 'sfx' && b.source === 'passive' && b.sfx === 'combat2-whoosh')).toBe(true);
     // 残影：等幽灵图真正生成后截图（位于 strike 阶段），并核对调试统计。
     await page.waitForFunction(() => (window.__XIXING__?.getSnapshot().combat?.afterimages.spawned ?? 0) > 0, null, { timeout: 5000 });
     await saveScreenshot(page, testInfo, '27-afterimages-wukong');
     await finishAttack(page);
     let snap = await snapshot(page);
     expect(snap.combat!.afterimages.spawned).toBeGreaterThan(0);
-    expect(snap.combat!.afterimages.lastMotion).toBe(second.plan.actorMotion);
+    expect(snap.combat!.afterimages.lastMotion).toBe(first.plan.actorMotion);
     expect(snap.combat!.passiveTriggered).toEqual(
-      expect.arrayContaining(['fengchi-zijinguan', 'huoyan-jinjing', 'jindou-yun', 'jingubang', 'ousi-buyunlv', 'suozi-huangjinjia']),
+      expect.arrayContaining(['fengchi-zijinguan', 'huoyan-jinjing', 'jindou-yun', 'ousi-buyunlv', 'suozi-huangjinjia']),
     );
     expect(snap.combat!.combatFx.runsStarted).toBeGreaterThan(0);
     expect(snap.combat!.combatFx.objectsActive).toBeGreaterThanOrEqual(0);
 
-    // 第三位白龙马：不重复任何已播被动（无新被动提示）。
-    const third = await startAttack(page, true);
-    expect(third.actorId).toBe('bailongma');
-    expect(third.plan.passiveCues).toHaveLength(0);
-    expect(third.plan.beats.some((b) => b.source === 'passive')).toBe(false);
+    // 白龙马/八戒/沙僧：只播本人尚未播过的静态身份提示（八戒九齿钉钯等首动各播一次），不重复他人已播被动。
+    for (const actorId of ['bailongma', 'zhu-bajie', 'sha-wujing']) {
+      const attack = await startAttack(page, true);
+      expect(attack.actorId).toBe(actorId);
+      expect(
+        attack.plan.passiveCues.every((cue) => cue.holderId === actorId && cue.mode === 'static'),
+        `${actorId} 只应播本人静态身份提示`,
+      ).toBe(true);
+      await finishAttack(page);
+    }
+
+    // 唐僧：其被动为事件驱动，普攻无残影、无静态被动提示。
+    const tang = await startAttack(page, true);
+    expect(tang.actorId).toBe('tang-sanzang');
+    expect(tang.plan.beats.some((b) => b.source === 'passive')).toBe(false);
+    await finishAttack(page);
+
+    // 敌方回合（防守题答对）后进入第二轮（唐僧 → 悟空，连对≥2）：
+    // 神珍显威事件归因补播一次，静态身份提示不重复。
+    await advanceEnemyPhase(page);
+    const tangSecondRound = await startAttack(page, true);
+    expect(tangSecondRound.actorId).toBe('tang-sanzang');
+    await finishAttack(page);
+    const wukongSecondRound = await startAttack(page, true);
+    expect(wukongSecondRound.actorId).toBe('sun-wukong');
+    expect(wukongSecondRound.plan.passiveCues.map((cue) => cue.entryId)).toEqual(['jingubang']);
+    expect(wukongSecondRound.plan.passiveCues[0]?.mode).toBe('event');
     await finishAttack(page);
     snap = await snapshot(page);
     expect(snap.combat!.passiveTriggered).toEqual(expect.arrayContaining(['jindou-yun', 'jingubang']));
@@ -126,8 +158,9 @@ test.describe('V2.3 定稿 · 打斗表现收口（E2E）', () => {
   });
 
   test('f2 · 音效预加载时序：延迟 WAV 下首击音效仍准时播放，无 lazy 排队/迟到补播', async ({ page }) => {
-    // 只延迟唐僧一段攻击音：若未预加载会走懒加载并在 500ms 后才响（trace.lazy=true / lateMs 很大）。
-    await page.route(/atk-tang-t1\.wav(?:\?.*)?$/, async (route) => {
+    // 只延迟首动者一段攻击音（V2.4 起首动为悟空·觔斗云 firstStrike，原为唐僧）：
+    // 若未预加载会走懒加载并在 500ms 后才响（trace.lazy=true / lateMs 很大）。
+    await page.route(/atk-wukong-t1\.wav(?:\?.*)?$/, async (route) => {
       await new Promise((resolve) => setTimeout(resolve, 500));
       await route.continue();
     });
@@ -136,14 +169,14 @@ test.describe('V2.3 定稿 · 打斗表现收口（E2E）', () => {
     await gotoCombat(page, 17, '基础');
     await waitForPresentationIdle(page);
     const started = await startAttack(page, true);
-    expect(started.plan.sfx).toContain('atk-tang-t1');
+    expect(started.plan.sfx).toContain('atk-wukong-t1');
     const snap = await finishAttack(page);
     const trace = snap.combat!.sfxTrace;
     expect(trace.length).toBeGreaterThan(0);
     const combatTrace = trace.filter((entry) => !entry.id.startsWith('ui-'));
     expect(combatTrace.every((entry) => entry.lazy === false), '所有战斗音效都应在播放前就绪（无懒加载排队）').toBe(true);
     expect(combatTrace.some((entry) => entry.status === 'queued')).toBe(false);
-    for (const id of ['atk-tang-t1', 'combat2-hit', 'combat2-hurt-enemy']) {
+    for (const id of ['atk-wukong-t1', 'combat2-hit', 'combat2-hurt-enemy']) {
       const entry = [...trace].reverse().find((item) => item.id === id && item.status === 'played');
       expect(entry, `${id} 应实际播放`).toBeTruthy();
       expect(entry!.lazy).toBe(false);
@@ -164,20 +197,25 @@ test.describe('V2.3 定稿 · 打斗表现收口（E2E）', () => {
     expect(snap.combat!.reducedMotion).toBe(true);
     expect(snap.combat!.ambient.paused).toBe(snap.combat!.ambient.tweens);
 
+    // V2.4（docs/22 §10）：觔斗云 firstStrike 生效，首动为悟空（原口径唐僧先动已随技能系统接线更新）。
     const first = await startAttack(page, true);
-    expect(first.actorId).toBe('tang-sanzang');
+    expect(first.actorId).toBe('sun-wukong');
+    expect(first.plan.mode).toBe('reduced');
+    expect(first.plan.reduced).toBe(true);
+    expect(first.plan.beats.every((b) => ['label', 'sfx', 'flash', 'popup', 'sync'].includes(b.channel))).toBe(true);
+    expect(first.plan.beats.some((b) => b.channel === 'fx' && b.source === 'passive')).toBe(false);
+    expect(first.plan.beats.some((b) => b.channel === 'label' && b.source === 'passive' && b.text === '被动 · 觔斗云')).toBe(true);
+    expect(first.plan.passiveCues.some((cue) => cue.entryId === 'jindou-yun' && cue.mode === 'static')).toBe(true);
+    expect(first.plan.sfx).toContain('combat2-whoosh');
     await finishAttack(page);
 
-    const second = await startAttack(page, true);
-    expect(second.actorId).toBe('sun-wukong');
-    expect(second.plan.mode).toBe('reduced');
-    expect(second.plan.reduced).toBe(true);
-    expect(second.plan.beats.every((b) => ['label', 'sfx', 'flash', 'popup', 'sync'].includes(b.channel))).toBe(true);
-    expect(second.plan.beats.some((b) => b.channel === 'fx' && b.source === 'passive')).toBe(false);
-    expect(second.plan.beats.some((b) => b.channel === 'label' && b.source === 'passive' && b.text === '被动 · 觔斗云')).toBe(true);
-    expect(second.plan.passiveCues.some((cue) => cue.entryId === 'jindou-yun' && cue.mode === 'static')).toBe(true);
-    expect(second.plan.sfx).toContain('combat2-whoosh');
-    await finishAttack(page);
+    // 其余角色依次行动（含唐僧），均为减弱模式且不生成残影。
+    for (const actorId of ['bailongma', 'zhu-bajie', 'sha-wujing', 'tang-sanzang']) {
+      const attack = await startAttack(page, true);
+      expect(attack.actorId).toBe(actorId);
+      expect(attack.plan.reduced).toBe(true);
+      await finishAttack(page);
+    }
     snap = await snapshot(page);
     expect(snap.combat!.afterimages.spawned).toBe(0);
     expect(snap.combat!.ambient.paused).toBe(snap.combat!.ambient.tweens);
@@ -190,41 +228,43 @@ test.describe('V2.3 定稿 · 打斗表现收口（E2E）', () => {
     await gotoCombat(page, 17, '基础');
     await waitForPresentationIdle(page);
     const before = await snapshot(page);
-    const tangBefore = before.combat!.party.find((unit) => unit.id === 'tang-sanzang')!.hp;
+    // V2.4（docs/22 §10）：觔斗云 firstStrike 生效，首动为悟空（原口径唐僧先动已随技能系统接线更新）；
+    // 答错反击作用于行动者本人，故投影断言跟随悟空。
+    const wukongBefore = before.combat!.party.find((unit) => unit.id === 'sun-wukong')!.hp;
 
     const started = await startAttack(page, false);
-    const finalHp = started.running.combat!.party.find((unit) => unit.id === 'tang-sanzang')!.hp;
-    expect(started.actorId).toBe('tang-sanzang');
-    expect(finalHp).toBeLessThan(tangBefore);
+    const finalHp = started.running.combat!.party.find((unit) => unit.id === 'sun-wukong')!.hp;
+    expect(started.actorId).toBe('sun-wukong');
+    expect(finalHp).toBeLessThan(wukongBefore);
     expect(started.plan.reactions.some((r) => r.kind === 'countered')).toBe(true);
     // 规则已在点击瞬间扣血（真实状态），但演出刚开始时显示仍是旧血：
-    expect(started.running.combat!.displayedHp['tang-sanzang']).toBe(tangBefore);
-    expect(started.running.combat!.lastSyncView?.hp['tang-sanzang']).toBe(tangBefore);
+    expect(started.running.combat!.displayedHp['sun-wukong']).toBe(wukongBefore);
+    expect(started.running.combat!.lastSyncView?.hp['sun-wukong']).toBe(wukongBefore);
     // 计划内每个 sync beat 都有投影：首个 sync 仍是旧血，最后一个 sync 才是反击后的血量。
     const syncBeats = started.plan.beats.filter((b) => b.channel === 'sync');
     expect(syncBeats.length).toBeGreaterThanOrEqual(2);
     expect(syncBeats.every((b) => Boolean(b.view))).toBe(true);
-    expect(syncBeats[0]!.view!.hp['tang-sanzang']).toBe(tangBefore);
-    expect(syncBeats[syncBeats.length - 1]!.view!.hp['tang-sanzang']).toBe(finalHp);
+    expect(syncBeats[0]!.view!.hp['sun-wukong']).toBe(wukongBefore);
+    expect(syncBeats[syncBeats.length - 1]!.view!.hp['sun-wukong']).toBe(finalHp);
 
     // 命中帧（落空反应）之后：仍未显示反击扣血。
     await page.waitForTimeout(started.plan.hitFrame + 40);
     let mid = await snapshot(page);
-    expect(mid.combat!.displayedHp['tang-sanzang']).toBe(tangBefore);
+    expect(mid.combat!.displayedHp['sun-wukong']).toBe(wukongBefore);
 
     // 反击反应时刻（约 hitFrame+210ms）之后：屏幕血量才更新为真实扣血值，且这时演出尚未结束。
     await page.waitForFunction(
-      (target) => window.__XIXING__?.getSnapshot().combat?.displayedHp['tang-sanzang'] === target,
+      (target) => window.__XIXING__?.getSnapshot().combat?.displayedHp['sun-wukong'] === target,
       finalHp,
       { timeout: 4000 },
     );
     mid = await snapshot(page);
     expect(mid.combat!.presentationBusy).toBe(true);
-    expect(mid.combat!.displayedHp['tang-sanzang']).toBe(finalHp);
+    expect(mid.combat!.displayedHp['sun-wukong']).toBe(finalHp);
 
     const after = await finishAttack(page);
     expect(after.combat!.presentationBusy).toBe(false);
-    expect(after.combat!.displayedHp['tang-sanzang']).toBe(finalHp);
+    expect(after.combat!.displayedHp['sun-wukong']).toBe(finalHp);
     // 演出结束对齐真实状态：投影视图清空，之后显示真实气血。
     expect(after.combat!.lastSyncView).toBeNull();
     expectNoErrors(collector);
