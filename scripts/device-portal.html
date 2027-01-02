@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#06121f" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title>真机测试台 · 西行问道 V2.4.1 定稿</title>
+    <title>真机测试台 · 西行问道 V2.4.3</title>
     <style>
       :root {
         color-scheme: dark;
@@ -820,7 +820,9 @@
     </style>
   </head>
 <body>
-<div style="margin:0;padding:10px 16px;background:#1e3a2a;border-bottom:2px solid #d4a017;color:#fff3c9;font-size:14px;line-height:1.6"><strong>V2.4.1 定稿「战斗图标 + 附加效果演出」（2027-01-01）：</strong>按用户试玩反馈，行动栏 7 按钮 / 技能·宝物·神通·道具子菜单 / 题卷头 / 招式名 / 状态飘字新增图标（宝物=真实序列帧首帧，缺素材回退印章字；技能=八角符印、神通=圆形法印、道具=锦囊牌）；系统菜单加宽 680 / 行 620 + 「主：…」「附加：…」效果胶囊；<code>extraEffects</code> 条目成功时显示「附加效果」提示卡（火尖枪灼烧、蟠龙护法、阴阳二气瓶火伤等；常规 1.75s / 减弱静态 1.5s / 快速不显示）；阴阳二气瓶附加火伤独立延迟演出（<code>hitFrame+220</code>，击杀倒地晚于附加伤害）；主效果与附加效果状态飘字统一带回合数（定身 2 回合 / 护盾 1 回合 / 攻击提升 1 回合 / 攻击下降 2 回合 / 护法 2 回合 / 反击 2 回合 / 闪避 1 回合）；多目标/多状态飘字自动错层避让（38px、先下后上、安全区 clamp；QA 验收 Major 修复）；血条下方持久状态徽章（10 种状态 + 剩余回合）。本测试台：<strong>8 个预设 / 22 项清单数量不变</strong>（19–22 补观察点）；<strong>已实测：typecheck 0、Vitest 45 文件 / 729 项；E2E <strong>64/64 通过（12.5 分钟 / 749.2s，10 文件 = 原 55 + 9）</strong>、<code>docs/combat-icons/</code> <strong>22 张</strong>、build <strong>88 modules / 2.92s</strong>、矩阵/音效/素材/sync 全通过</strong>；验收中 QA 实拍 Major（主效果状态飘字药丸重叠）已由 <code>popupLayout</code> 修复并由 QA 全量复验（起点下移/药丸 900ms/前 420ms 全亮/5 人护盾两排 y=358/396；E2E <code>expectPopupsClean</code> + i1 nan=16 + i8 fast <code>popups=[]</code>；QA 目检 i1/i3/i4/i6/p3 通过）；附带 Minor（<code>headerIcon</code> 色调）已修；<strong>真机结果仍全部「未测」</strong>。见 <code>docs/26_V2.4.1_战斗图标与附加效果优化说明.md</code>；<strong>不改</strong> config / 矩阵 / 音效 / 素材 / 存档 v4 / 题卷几何。<strong>发布：PR #6 已合并（merge <code>0fb89c9</code>，2027-01-01 20:47）· issue #3 已关闭 · tag <code>v2.4.1</code> 指向定稿提交（见 git log）；8080 已部署 V2.4.1 定稿。</strong></div>
+<div style="margin:0;padding:10px 16px;background:#0f2e3a;border-bottom:2px solid #58c795;color:#e8f6ef;font-size:14px;line-height:1.6"><strong>V2.4.3（2027-01-02，当前版本）：</strong>GitHub issue #5 正文已按 V2.4.2 主线进度更新（#4 已合并关闭；#5 设计已确认，P1 在 PR #7 分支未合并，P2–P5 未实现），随后仓库版本号升至 <strong>2.4.3</strong>。本版本<strong>无游戏功能、规则、配置或资源变更</strong>，功能与门禁沿用 V2.4.2；PR #7 仍未合并，issue #5 保持打开。详见 <code>PROGRESS.md</code> D-20270102-03。</div>
+<div style="margin:0;padding:10px 16px;background:#123a2a;border-bottom:2px solid #58c795;color:#e8f6ef;font-size:14px;line-height:1.6"><strong>V2.4.2 集成发布（2027-01-02，功能基线）：</strong>在 V2.4.1 主线上整合 PR #8（issue #4 西游神通录）并按审核记录修复：20 主动技 / 7 变化形态 / 毫毛分身 / 80 敌方技能 / 13 Boss 阶段 / 盲·毒·擒状态原语；四体系 <strong>60 条</strong>（active 43 / passive 17）、<strong>combatSfx 190</strong>、外部图 257（含 89 张占位）＋程序化专属 9＋sigil 144；测试台仍 8 预设 / 22 项（V2.4.2 未新增预设/清单项）；真机 S1–S10 与占位美术仍「未测/占位」。详见 <code>docs/31_技能系统设计与考据冻结.md</code>、<code>docs/14 §十四</code>、<code>PROGRESS.md</code>。</div>
+<div style="margin:0;padding:10px 16px;background:#1a2e24;border-bottom:2px solid #58c795;color:#cfe8dc;font-size:14px;line-height:1.6"><strong>V2.4.1 历史定稿「战斗图标 + 附加效果演出」（2027-01-01，保留）：</strong>按用户试玩反馈，行动栏 7 按钮 / 技能·宝物·神通·道具子菜单 / 题卷头 / 招式名 / 状态飘字新增图标（宝物=真实序列帧首帧，缺素材回退印章字；技能=八角符印、神通=圆形法印、道具=锦囊牌）；系统菜单加宽 680 / 行 620 + 「主：…」「附加：…」效果胶囊；<code>extraEffects</code> 条目成功时显示「附加效果」提示卡（火尖枪灼烧、蟠龙护法、阴阳二气瓶火伤等；常规 1.75s / 减弱静态 1.5s / 快速不显示）；阴阳二气瓶附加火伤独立延迟演出（<code>hitFrame+220</code>，击杀倒地晚于附加伤害）；主效果与附加效果状态飘字统一带回合数（定身 2 回合 / 护盾 1 回合 / 攻击提升 1 回合 / 攻击下降 2 回合 / 护法 2 回合 / 反击 2 回合 / 闪避 1 回合）；多目标/多状态飘字自动错层避让（38px、先下后上、安全区 clamp；QA 验收 Major 修复）；血条下方持久状态徽章（10 种状态 + 剩余回合）。本测试台：<strong>8 个预设 / 22 项清单数量不变</strong>（19–22 补观察点）；<strong>已实测：typecheck 0、Vitest 45 文件 / 729 项；E2E <strong>64/64 通过（12.5 分钟 / 749.2s，10 文件 = 原 55 + 9）</strong>、<code>docs/combat-icons/</code> <strong>22 张</strong>、build <strong>88 modules / 2.92s</strong>、矩阵/音效/素材/sync 全通过</strong>；验收中 QA 实拍 Major（主效果状态飘字药丸重叠）已由 <code>popupLayout</code> 修复并由 QA 全量复验（起点下移/药丸 900ms/前 420ms 全亮/5 人护盾两排 y=358/396；E2E <code>expectPopupsClean</code> + i1 nan=16 + i8 fast <code>popups=[]</code>；QA 目检 i1/i3/i4/i6/p3 通过）；附带 Minor（<code>headerIcon</code> 色调）已修；<strong>真机结果仍全部「未测」</strong>。见 <code>docs/26_V2.4.1_战斗图标与附加效果优化说明.md</code>；<strong>不改</strong> config / 矩阵 / 音效 / 素材 / 存档 v4 / 题卷几何。<strong>发布：PR #6 已合并（merge <code>0fb89c9</code>，2027-01-01 20:47）· issue #3 已关闭 · tag <code>v2.4.1</code> 指向定稿提交（见 git log）；8080 已部署 V2.4.1 定稿。</strong></div>
 <div style="margin:0;padding:10px 16px;background:#2a3a1a;border-bottom:2px solid #d4a017;color:#fff3c9;font-size:14px;line-height:1.6"><strong>V2.4.0 历史定稿（2027-01-01，保留）· 西游法宝录（issue #3）：</strong>新增 <strong>18 件宝物</strong>（17 可掉落 + 旧版珍藏照妖镜）、五档稀有度、3 槽携带、首通保底掉落与战斗使用；图鉴新增「西游法宝录」页签（4×2 动态序列帧 / 筛选 / 详情）；答题改为<strong>固定题卷</strong>；存档升级 <code>schemaVersion 4</code>（新档空宝物；v1/v2/v3 旧档保留进度 + 旧 9 件 + 默认前 3 件）；云合并 owned 并集、loadout 较新有效、旧客户端 v3 PUT 不清空云端；四体系扩至 <strong>50 条</strong>（宝物 18）、战斗音效 <strong>108 条</strong>。本测试台：<strong>8 个预设</strong>（新增 <code>fresh-v4</code> 清档全新 v4、<code>treasures-v4</code> 宝物试玩；旧 6 个 v3 预设保留作迁移验证）与 <strong>22 项</strong>验收清单（新增 19–22）。<strong>已实测</strong>：typecheck 0、Vitest 41 文件 / 673 项、build 成功、E2E **55/55 通过（11.1 分钟 / 667.9s，最终冻结树）**（9 文件：原 34 + 新 21；B1 长题干/长选项渲染行距溢出已修复并复验）、矩阵/音效/素材校验通过；截图 33 张。<strong>真机结果仍全部「未测」</strong>；门禁 / 截图 / 未测项以 <code>docs/25_V2.4宝物与题卷验收报告.md</code> 为准；设计见 <code>docs/24</code>。</div>
 <div style="margin:0;padding:10px 16px;background:#2a3a1a;border-bottom:2px solid #d4a017;color:#fff3c9;font-size:14px;line-height:1.6"><strong>V2.3.0 历史发布（2027-01-01，保留）：</strong>PR #2（issue #1 打斗表现体系）已合并；验收修复主动防御特效锚点、防守跳过/答错区分、定身/封禁自动让位、待机叠播与防御失败重复 popup；新增 p8 防守分支 E2E；当时自动化 394 单测 / 29 E2E 通过。未闭合项（独立动作帧/特效帧、被动 trigger 接线、预结算口径、真机/低端机）见 <code>docs/19_打斗表现体系验收报告.md</code>；V2.4 已把四体系扩为 50 条、音效扩为 108 条、特效图口径扩为 170 外部图 + 71 程序化，见 <code>docs/18_打斗表现矩阵.md</code>。</div>
 <div style="margin:0;padding:10px 16px;background:#123047;border-bottom:2px solid #58c795;color:#e8f6ef;font-size:14px;line-height:1.6"><strong>V2.2.0 历史变更（2027-01-01，保留；四体系/音效计数已被 V2.4 扩展）：</strong>打斗表现体系（issue #1）已启用——我方 5 人/敌方 11 种族独立动作、连对 1–4 段位递进、四体系 41 条 + 11 敌方技能 + 12 Boss 入场逐条动作/特效/音效、29 种受击/状态反应、8 场景主题环境层、命中帧同步、Boss 专属入场、快速战斗/减弱动效/低端机/无素材回退、99 条原创战斗音效；《打斗表现矩阵》见 <code>docs/18_打斗表现矩阵.md</code>，真机听感/动作观感/真实低端机未测（E2E 新增 p1–p7 环境模拟）。<strong>V2.1.0 变更（2026-12-31）：</strong>① 用户系统与西行榜已启用：服务器账号 + 云存档（本服务器 SQLite，非第三方云）+ 总榜/单关榜；游客仍可离线游玩，登录后可选并入本机游客进度；验收清单新增 15–18（账号、游客并入、跨真实设备、西行榜），共 18 项（15 E2E + 3 MANUAL）。② 正式服务 <code>npm run serve</code> 与真机测试服务 <code>npm run serve:device</code> 共用同一套 <code>/api</code> 与默认数据库 <code>server-data/xixing.sqlite</code>（与浏览器存档 key 分开；两者不建议同时写同一默认库），需要 <strong>Node.js ≥ 24</strong>；旧版仅静态的 8080 进程没有 <code>/api</code>，请重启。③ 普通 HTTP 仅适用于可信局域网；公网/不可信网络必须经 HTTPS 反向代理并设置 <code>XIXING_COOKIE_SECURE=1</code>；无自助找回密码，遗忘密码由管理员 <code>npm run account:admin -- reset-password &lt;用户名&gt;</code> 重置。④ 账号与排行真机项 15–18 当前全部「未测」；E2E 仅覆盖桌面浏览器场景，不能替代真机与两台真实设备的验证，详见 docs/15、docs/17；其下 V2.0 变更块保留为历史注记。</div>
@@ -831,8 +833,8 @@
         <div class="brand">
           <div class="seal" aria-hidden="true">测</div>
           <div>
-            <h1>西行问道 · 真机测试台（V2.4.1 定稿）</h1>
-            <p>XIXING WENDAO · DEVICE TEST ENVIRONMENT · V2.4.1 定稿 · PR #6 已合并（merge 0fb89c9）· issue #3 已关闭</p>
+            <h1>西行问道 · 真机测试台（V2.4.3）</h1>
+            <p>XIXING WENDAO · DEVICE TEST ENVIRONMENT · V2.4.3 · 功能基线 V2.4.2（PR #8 / issue #4 已整合）· 本版本同步 issue #5 进度与版本号</p>
           </div>
         </div>
         <span class="env-pill">测试服务运行中 · 仅限本机测试</span>
@@ -840,21 +842,22 @@
 
       <section class="hero" aria-labelledby="hero-title">
         <div class="hero-main">
-          <p class="eyebrow">TEST FLIGHT · V2.4.1 定稿 · 横屏回合制 RPG · 战斗图标 + 附加效果演出</p>
+          <p class="eyebrow">TEST FLIGHT · V2.4.3 · 横屏回合制 RPG · 西游神通录 × 西游法宝录（功能基线 V2.4.2）</p>
           <h2 id="hero-title">横屏回合制真机测试，从这里开始</h2>
           <p>
-            当前服务托管的是 V2.4.1 定稿横屏回合制生产构建（1280×720，FIT 适配；含战斗图标与附加效果演出、西游法宝录与宝物掉落、固定题卷、打斗表现体系、用户系统与西行榜）。请让手机与电脑连接同一 Wi-Fi，然后扫码或输入下方地址。
+            当前服务托管的是 V2.4.3 构建（功能与门禁沿用 V2.4.2；1280×720，FIT 适配；含 20 主动技 / 7 变化形态 / 80 敌方技能 / 13 Boss 阶段、西游法宝录 18 件与宝物掉落、固定题卷、战斗图标与附加效果、打斗表现体系、用户系统与西行榜）。请让手机与电脑连接同一 Wi-Fi，然后扫码或输入下方地址。
             本页只在测试服务器上提供，不属于游戏正式构建。<br />
-            <strong>发布</strong>：PR #6 已合并（merge <code>0fb89c9</code>，2027-01-01 20:47）· issue #3 已关闭 · tag <code>v2.4.1</code> 指向定稿提交（见 git log）· 8080 已部署 V2.4.1 定稿。
+            <strong>发布</strong>：V2.4.3（2027-01-02；GitHub issue #5 正文按 V2.4.2 主线进度同步后，仓库版本号升至 2.4.3；无游戏功能/规则/配置/资源变更）· 功能基线：V2.4.2 集成发布（PR #8 / issue #4，2027-01-02）· 版本 <code>2.4.3</code> · 存档 schema v4 不变 · 历史：V2.4.1 定稿（PR #6 merge <code>0fb89c9</code>，2027-01-01 20:47；issue #3 已关闭；tag <code>v2.4.1</code> 指向定稿提交）。
           </p>
           <p class="hint">
-            <strong>V2.4.1 定稿新内容（战斗图标 + 附加效果演出）</strong>：行动栏 7 按钮左侧图标（剑/四芒星/葫芦/祥云/锦囊/盾/令旗）· 系统子菜单每行图标（宝物=真实序列帧首帧，缺素材回退印章字；技能=八角符印、神通=圆形法印、道具=锦囊牌）+「主：…」「附加：…」效果胶囊 + 次数/气 · 题卷头四体系题 28px 条目图标（攻击/防守不显示，题卷仍固定 600×550）· 四体系招式名图标徽章 · 状态飘字图标药丸（主效果与附加效果统一带回合数：定身 2 回合 / 护盾 1 回合 / 攻击提升 1 回合 / 攻击下降 2 回合 / 护法 2 回合 / 反击 2 回合…）· 多目标/多状态飘字自动错层避让（38px、先下后上、安全区 clamp；<code>combat.popups</code> 可断言）· <span style="color:#ffe2a0">「附加效果」提示卡</span>（火尖枪「灼烧 12/回合」、蟠龙「护法 2 回合」、阴阳二气瓶独立「附加火伤 -N」；常规 1.75s / 减弱静态 1.5s / 快速不显示）· 血条下方「状态字 + 剩余回合」持久徽章（10 种状态）· 无素材回退印章字、不崩溃；不改 config / 矩阵 / 音效 / 108 条战斗音效 / 素材 / 存档 v4 / 题卷几何。<br />
+            <strong>V2.4.2 功能基线（西游神通录 / issue #4；V2.4.3 沿用）</strong>：技能册分组（招式 / 变化 / 口诵 / 分身 / 装备护持）+ 气耗 / 冷却 / 次数 / 目标 / 禁用原因 · 七十二变 5 形态 + 三十六变 2 形态（换普攻 / 属性 / 形态招式、可收法回常身）· 毫毛分身追加攻击 · 唐僧口诵三技 / 白龙马 6 技 / 沙僧 3 技 · 80 条敌方技能（权重 / 冷却 / 次数 / 血量 / 阶段）· 13 Boss 阶段（含心魔；致命跨阶段留 1 血、每次受击只进下一阶段）· 盲 / 毒 / 擒状态与徽章 · 火眼金睛识破伪装阶段 · 四体系 <strong>60 条</strong>、<code>combatSfx</code> <strong>190 条</strong>、外部 FX 257（含 89 张占位）+ 程序化专属 9 + sigil 144。真机 S1–S10 见 <code>docs/15 §13</code>（全部未测）。<br />
+            <strong>V2.4.1 历史内容（战斗图标 + 附加效果演出）</strong>：行动栏 7 按钮左侧图标（剑/四芒星/葫芦/祥云/锦囊/盾/令旗）· 系统子菜单每行图标（宝物=真实序列帧首帧，缺素材回退印章字；技能=八角符印、神通=圆形法印、道具=锦囊牌）+「主：…」「附加：…」效果胶囊 + 次数/气 · 题卷头四体系题 28px 条目图标（攻击/防守不显示，题卷仍固定 600×550）· 四体系招式名图标徽章 · 状态飘字图标药丸（主效果与附加效果统一带回合数：定身 2 回合 / 护盾 1 回合 / 攻击提升 1 回合 / 攻击下降 2 回合 / 护法 2 回合 / 反击 2 回合…）· 多目标/多状态飘字自动错层避让（38px、先下后上、安全区 clamp；<code>combat.popups</code> 可断言）· <span style="color:#ffe2a0">「附加效果」提示卡</span>（火尖枪「灼烧 12/回合」、蟠龙「护法 2 回合」、阴阳二气瓶独立「附加火伤 -N」；常规 1.75s / 减弱静态 1.5s / 快速不显示）· 血条下方「状态字 + 剩余回合」持久徽章（10 种状态）· 无素材回退印章字、不崩溃；不改 config / 矩阵 / 音效 / 108 条战斗音效 / 素材 / 存档 v4 / 题卷几何。<br />
             <strong>V2.4.0 历史内容（西游法宝录 / issue #3，保留）</strong>：<span style="color:#ffe2a0">宝物</span> 18 件（17 可掉 + 旧版珍藏照妖镜）· 五档稀有度（凡/良/珍/灵/极）· 图鉴顶层页签「八十一难图鉴 / 西游法宝录」（4×2 动态序列帧、筛选、详情、3 槽宝物栏）· 战斗行动菜单「宝物」只列本场携带（答对生效 / 答错消耗次数 / 每场重置；旧版照妖镜为敌方全体攻击 −35% 2 回合）· 首通保底掉落与结算「获得新宝物」卡 · <span style="color:#ffe2a0">固定题卷</span>（不跟随角色、不截断、作答即锁、答对/答错盖章）· <span style="color:#ffe2a0">存档 v4</span>（新档空宝物；v1/v2/v3 迁移旧 9 件 + 默认前 3 件；云合并 owned 并集 / loadout 较新）· 四体系 50 条（宝物 18）· 战斗音效 108 条。<br />
             <strong>V2.3.0 内容（保留）</strong>：<span style="color:#ffe2a0">打斗表现体系（issue #1）</span>——5 人/11 种族独立动作、连对 1–4 段位（直击→横扫→旋转重击→高连击重击）、29 种受击/状态反应、8 场景主题环境层、Boss 专属入场、减弱动效开关（右上「减弱动效」）与低端机/无素材回退；外部特效图 170 张、程序化特效 71 个（62 sigil + 9 条宝物专属 FX）。<br />
             <strong>V2.1.0 内容（保留）</strong>：<span style="color:#ffe2a0">用户系统</span>（服务器账号 + 云存档；游客可选、进度并入、跨设备续玩）·
-            <span style="color:#ffe2a0">西行榜</span>（总榜 / 单关榜，可关闭上榜）· 主菜单左上账号入口与底部「西行榜」· 验收清单 22 项。<br />
+            <span style="color:#ffe2a0">西行榜</span>（总榜 / 单关榜，可关闭上榜）· 主菜单左上账号入口与底部「西行榜」· 验收清单 22 项（V2.4.2 任务书另见 docs/15 §13 技能 S1–S10）。<br />
             v0.3.0 基线：<span style="color:#ffe2a0">1280×720 横屏</span>（竖屏自动提示旋转）· 81 难回合制战斗（每行动 1 题判定：答对命中、连对 ×1.25/1.5/2.0、答错落空遭反击；敌方回合防守判定：答对减伤 60%、连对 ≥3 完美格挡、可跳过）·
-            四体系（技能 / 装备 / 宝物 / 神通，V2.0 起全部启用，V2.4 共 50 条）· 9 首 BGM + 38 帧音效精灵 + 16 条 Boss 独立音效 + 108 条原创战斗音效 · 音频三轨开关（主菜单右下「音」）· <span style="color:#ffe2a0">存档 v4</span>（同 key，旧 v1/v2/v3 读取时自动迁移）。<br />
+            四体系（技能 / 装备 / 宝物 / 神通，V2.0 起全部启用；V2.4.2 功能基线 60 条，V2.4.3 沿用）· 9 首 BGM + 38 帧音效精灵 + 16 条 Boss 独立音效 + 190 条原创战斗音效 · 音频三轨开关（主菜单右下「音」）· <span style="color:#ffe2a0">存档 v4</span>（同 key，旧 v1/v2/v3 读取时自动迁移）。<br />
             存档 key 仍为 <code>xixing_wendao_save_v1</code>，<span style="color:#ffe2a0">schemaVersion 4</span>；账号数据在服务器 <code>server-data/xixing.sqlite</code>，与 localStorage 存档分开；音频设置独立 key <code>xixing_wendao_audio_settings_v1</code>。
           </p>
           <div class="btn-row">
@@ -867,7 +870,7 @@
           </div>
           <p class="hint">
             如果手机打不开：请确认连接的是同一 Wi-Fi（当前为 <code id="lanPrefix">192.168.11.x</code>），关闭 VPN/代理后重试；仍不行请查看电脑终端访问日志，或联系 lead 排查路由器 AP 隔离。
-            真机步骤、音频专项与未测项见 <code>docs/15_横屏回合制真机测试指南.md</code>；<strong>V2.4.1 图标/附加效果见 <code>docs/26_V2.4.1_战斗图标与附加效果优化说明.md</code>（截图归档 <code>docs/combat-icons/</code>，22 张）</strong>；宝物/题卷设计见 <code>docs/24_宝物系统与题卷设计说明.md</code>；考据见 <code>docs/22_宝物考据台账.md</code>；美术见 <code>docs/23_宝物美术任务书.md</code>；V2.4.0 验收证据见 <code>docs/25_V2.4宝物与题卷验收报告.md</code>。
+            真机步骤、音频专项与未测项见 <code>docs/15_横屏回合制真机测试指南.md</code>；<strong>V2.4.2 技能系统见 <code>docs/31_技能系统设计与考据冻结.md</code> 与 <code>docs/14 §十四</code></strong>；<strong>V2.4.1 图标/附加效果见 <code>docs/26_V2.4.1_战斗图标与附加效果优化说明.md</code>（截图归档 <code>docs/combat-icons/</code>，22 张）</strong>；宝物/题卷设计见 <code>docs/24_宝物系统与题卷设计说明.md</code>；考据见 <code>docs/22_宝物考据台账.md</code>；美术见 <code>docs/23_宝物美术任务书.md</code>；V2.4.0 验收证据见 <code>docs/25_V2.4宝物与题卷验收报告.md</code>。
           </p>
         </div>
         <aside class="qr-card" aria-label="游戏直达二维码">
@@ -1068,8 +1071,8 @@ finaleSeen: true · updatedAt: 2026-12-30T14:00:00.000Z</pre></details>
         </div>
         <p class="note" style="margin-top: 0">
           勾选状态仅保存在本测试台（独立 key <code>xixing_device_checklist_v1</code>），不会影响游戏存档与音频设置。每项标题已标覆盖来源：
-          <span class="coverage e2e">【E2E】</span>＝由 <code>tests/e2e</code> 覆盖（V2.4.1 共 <strong>10 文件</strong>，新增 <code>combat-icons.spec.ts</code> 9 条 i1–i9（i1 为 nan=16 四人袈裟护体；i1/i3/i4/i5/i6 <code>expectPopupsClean</code>；i8 fast <code>popups=[]</code>）；最终全量 <strong>64/64 通过（原 55 + 9 = 64 条 / 10 文件；12.5 分钟 / 749.2s；20:00–20:12 最终冻结树；日志 <code>.tmp-qa-v241-all.log</code>）</strong>。V2.4.0 历史：<strong>55 条 / 9 文件、55/55 通过（11.1 分钟 / 667.9s，最终冻结树）</strong>：原 34 条 + 新 21 条（<code>treasure.spec.ts</code> 13、<code>question-panel.spec.ts</code> 7、<code>no-assets</code> t6c 1）；原账号、排行、打斗、画框用例保留回归；详见 <code>docs/25 §3.2</code>）；
-          <span class="coverage manual">【manual】</span>＝只能真机人工确认（音频听感、首次手势与第 17 项跨真实设备）；部分项另有单测 / 静态核查，已写在项内。V2.4 新增 19–22 项为 E2E 覆盖（19 E2E + 3 MANUAL = 22 项）；<strong>V2.4.1 不新增清单项（仍 22 项 / 8 预设）</strong>，只在 5 / 6 / 19–22 与全链路补图标与附加效果观察点，真机触控全链路另见 docs/15 的全链路记录表。
+          <span class="coverage e2e">【E2E】</span>＝由 <code>tests/e2e</code> 覆盖（V2.4.3 复跑与 V2.4.2 功能基线共 <strong>11 文件 / 74 条</strong>，新增 <code>skill-system.spec.ts</code> 10 条 s1–s10（V2.4.1 的 <code>combat-icons.spec.ts</code> 9 条保留）；V2.4.3 最终全量 <strong>74/74 通过（原 64 + 10 = 74 条 / 11 文件；16.7 分钟；日志 <code>.team/work/e2e-v243.log</code>）</strong>（V2.4.2 基线复跑 17.4 分钟，日志 <code>.team/work/e2e-final.log</code>）；14 条旧口径断言已按 V2.4.2 更新（firstStrike / 技能菜单 / 心魔技能 / 度亡真言 / 白骨精单步 / 宝物行动者）。V2.4.0 历史：<strong>55 条 / 9 文件、55/55 通过（11.1 分钟 / 667.9s，最终冻结树）</strong>：原 34 条 + 新 21 条（<code>treasure.spec.ts</code> 13、<code>question-panel.spec.ts</code> 7、<code>no-assets</code> t6c 1）；原账号、排行、打斗、画框用例保留回归；详见 <code>docs/25 §3.2</code>）；
+          <span class="coverage manual">【manual】</span>＝只能真机人工确认（音频听感、首次手势与第 17 项跨真实设备）；部分项另有单测 / 静态核查，已写在项内。V2.4 新增 19–22 项为 E2E 覆盖（19 E2E + 3 MANUAL = 22 项）；<strong>V2.4.1 不新增清单项（仍 22 项 / 8 预设）</strong>，只在 5 / 6 / 19–22 与全链路补图标与附加效果观察点；<strong>V2.4.2 同样不新增预设 / 清单项（仍 8 预设 / 22 项）</strong>，技能系统真机 S1–S10 另见 docs/15 §13，真机触控全链路见 docs/15 全链路记录表。
           <strong>E2E 通过不等于真机通过；未测项必须如实记为「未测」</strong>，不能以自动化、桌面 Chromium 或模拟器结果替代真机结论。步骤与预期详见 <code>docs/15_横屏回合制真机测试指南.md</code>，V2.4 宝物/题卷口径见 <code>docs/24_宝物系统与题卷设计说明.md</code>，V2.4.0 验收证据见 <code>docs/25_V2.4宝物与题卷验收报告.md</code>，<strong>V2.4.1 图标/附加效果见 <code>docs/26_V2.4.1_战斗图标与附加效果优化说明.md</code></strong>。
         </p>
         <ul class="checklist" id="checklist">
@@ -1148,7 +1151,7 @@ finaleSeen: true · updatedAt: 2026-12-30T14:00:00.000Z</pre></details>
       </div>
 
       <footer class="footer">
-        <p>西行问道 · V2.4.1 定稿横屏回合制 · 真机测试台（仅测试环境） · PR #6 已合并（merge 0fb89c9，2027-01-01 20:47）· issue #3 已关闭 · tag v2.4.1 指向定稿提交（见 git log）· 8080 已部署 V2.4.1 · 存档 key：<code>xixing_wendao_save_v1</code> · schemaVersion 4 · 账号数据：<code>server-data/xixing.sqlite</code> · 音频设置 key：<code>xixing_wendao_audio_settings_v1</code> · 动效设置 key：<code>xixing_wendao_fx_settings_v1</code> · 清单 key：<code>xixing_device_checklist_v1</code></p>
+        <p>西行问道 · V2.4.3 横屏回合制（功能基线 V2.4.2）· 真机测试台（仅测试环境） · 版本 2.4.3（2027-01-02，issue #5 进度同步 + 版本更新；无功能变更）· 功能基线 V2.4.2（PR #8 / issue #4 整合并审核修复）· 最近发布 V2.4.1（PR #6 merge 0fb89c9，2027-01-01 20:47）· tag v2.4.1 指向定稿提交（见 git log）· 存档 key：<code>xixing_wendao_save_v1</code> · schemaVersion 4 · 账号数据：<code>server-data/xixing.sqlite</code> · 音频设置 key：<code>xixing_wendao_audio_settings_v1</code> · 动效设置 key：<code>xixing_wendao_fx_settings_v1</code> · 清单 key：<code>xixing_device_checklist_v1</code></p>
         <p>返回 <a href="/">游戏</a> · 查看 <a href="/health">服务健康检查</a> · 真机指南 <code>docs/15_横屏回合制真机测试指南.md</code> · 宝物/题卷设计 <code>docs/24_宝物系统与题卷设计说明.md</code> · 考据台账 <code>docs/22_宝物考据台账.md</code> · 美术任务书 <code>docs/23_宝物美术任务书.md</code> · 验收报告（V2.4.0 历史）<code>docs/25_V2.4宝物与题卷验收报告.md</code> · <strong>V2.4.1 图标/附加效果说明 <code>docs/26_V2.4.1_战斗图标与附加效果优化说明.md</code>（截图 <code>docs/combat-icons/</code>，22 张）</strong> · 实现说明 <code>docs/14_横屏回合制实现说明.md</code> · 用户与排名 <code>docs/17_用户与排名系统说明.md</code> · 表现矩阵 <code>docs/18_打斗表现矩阵.md</code></p>
       </footer>
     </div>
@@ -1917,7 +1920,7 @@ finaleSeen: true · updatedAt: 2026-12-30T14:00:00.000Z</pre></details>
 
         // 只读辅助：自动化 / 排查可取预设 JSON、查看推导摘要与音频设置（不提供写接口）。
         window.__XIXING_DEVICE_PORTAL__ = Object.freeze({
-          version: '2.4.1',
+          version: '2.4.3',
           saveKey: SAVE_KEY,
           audioKey: AUDIO_KEY,
           checklistKey: CHECK_KEY,

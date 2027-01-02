@@ -147,8 +147,10 @@ describe('四大体系：目录与候选语义', () => {
       }
     }
     expect(activeSkillsFor('sun-wukong').map((s) => s.id)).toContain('jingubang-fa');
+    // issue #4：定身法等五条自神通迁入技能；主动神通只剩法天象地/三头六臂
+    expect(activeSkillsFor('sun-wukong').map((s) => s.id)).toContain('dingshen-fa');
     expect(activeTreasures()).toHaveLength(18);
-    expect(activeDivineArtsFor('sun-wukong').map((d) => d.id)).toContain('dingshen-fa');
+    expect(activeDivineArtsFor('sun-wukong').map((d) => d.id)).toEqual(['santou-liubi', 'fatian-xiangdi']);
     expect(activeItemsFor('sun-wukong').map((e) => e.id)).toEqual(['jiuming-haomao', 'dingfeng-dan', 'pantao', 'renshen-guo']);
   });
 
@@ -263,10 +265,11 @@ describe('四大体系：技能/宝物/神通/道具执行', () => {
     const s = battle();
     s.qi = 100;
     const before = s.party[1]!.hp;
-    resolvePartyAction(s, { kind: 'divine', actorId: 'wukong', targetId: 'e1', entryId: 'dingshen-fa' }, false);
-    // round(18 × 0.6 × (1 − 12/142)) = 10
+    // issue #4：dingshen-fa 已迁入技能（答错不遭反击）；神通失败规则用留存的三头六臂验证
+    resolvePartyAction(s, { kind: 'divine', actorId: 'wukong', targetId: 'e1', entryId: 'santou-liubi' }, false);
+    // 反击 = round(18 × 0.6 × (1 − 12/142)) = 10（属性公式）
     expect(s.party[1]!.hp).toBe(before - 10);
-    expect(s.qi).toBe(100 - Math.ceil(80 * 0.2));
+    expect(s.qi).toBe(100 - Math.ceil(70 * 0.2));
   });
 
   it('道具：蟠桃全队回血 50% 上限封顶，次数消耗', () => {
@@ -381,9 +384,9 @@ describe('四大体系：装备被动与免死/识破', () => {
 });
 
 describe('被动 loadout 与来源归因（仅元数据）', () => {
-  it('prepareParty 返回完整 14 条 loadout（entryId/holderId/group）', () => {
+  it('prepareParty 返回完整 18 条 loadout（entryId/holderId/group）', () => {
     const prepared = prepareParty(partyUnitsForNan(17, 1));
-    expect(prepared.passiveLoadout).toHaveLength(14);
+    expect(prepared.passiveLoadout).toHaveLength(18);
     expect(
       prepared.passiveLoadout.map((entry) => `${entry.entryId}|${entry.holderId}|${entry.group}`),
     ).toEqual([
@@ -397,12 +400,16 @@ describe('被动 loadout 与来源归因（仅元数据）', () => {
       'jingu-er|sun-wukong|equipment',
       'dingfeng-dan|sun-wukong|equipment',
       'jindou-yun|sun-wukong|divine',
-      'bihuo-bishui|sun-wukong|divine',
+      'bihuo-jue|sun-wukong|divine',
+      'bishui-jue|sun-wukong|divine',
+      'tongtou-tiebi|sun-wukong|divine',
       'huoyan-jinjing|sun-wukong|divine',
       'jiuchi-dingpa|zhu-bajie|equipment',
+      'tianpeng-shuizhan|zhu-bajie|divine',
       'xiangyao-baozhang|sha-wujing|equipment',
+      'liusha-shuijiang|sha-wujing|divine',
     ]);
-    expect(new Set(prepared.passiveLoadout.map((entry) => entry.entryId)).size).toBe(14);
+    expect(new Set(prepared.passiveLoadout.map((entry) => entry.entryId)).size).toBe(18);
     // 候选目录不应进入 loadout
     expect(prepareParty(partyUnitsForNan(17, 1), candidateCatalogs()).passiveLoadout).toHaveLength(0);
   });
@@ -419,8 +426,8 @@ describe('被动 loadout 与来源归因（仅元数据）', () => {
     expect(wukong.dmgVsDemonPct).toEqual([]);
     expect(wukong.qiRegenPct).toEqual([]);
     expect(wukong.elementReduce).toEqual({
-      fire: [{ entryId: 'bihuo-bishui', value: 0.5 }],
-      water: [{ entryId: 'bihuo-bishui', value: 0.5 }],
+      fire: [{ entryId: 'bihuo-jue', value: 0.5 }],
+      water: [{ entryId: 'bishui-jue', value: 0.5 }],
     });
     expect(wukong.immuneTo).toEqual({ wind: ['dingfeng-dan'] });
     expect(wukong.firstStrike).toBe('jindou-yun');
@@ -592,8 +599,8 @@ describe('V2.4 宝物：prepareParty 携带与属性', () => {
     expect(units).toEqual(snapshot);
     expect(prepared.deathSaves.some((d) => d.holderId === 'tang-sanzang' && d.entryId === 'jinlan-jiasha')).toBe(true);
     expect(prepared.seeThrough).toEqual({ usesLeft: 3, maxPerBattle: 3 });
-    // 第 16 难尚未收沙僧：唐僧 3（含紫金钵盂）+ 悟空 9 + 八戒 1 = 13 条被动（与宝物无关）。
-    expect(prepared.passiveLoadout).toHaveLength(13);
+    // 第 16 难尚未收沙僧：唐僧 3（含紫金钵盂）+ 悟空 11（4 装备 + 定风丹/紧箍儿 + 5 被动神通）+ 八戒 2 = 16 条被动（与宝物无关）。
+    expect(prepared.passiveLoadout).toHaveLength(16);
   });
 
   it('单件属性超过 8% 按 8% 封顶；三件合计超过 20% 按 20% 封顶', () => {
@@ -689,7 +696,8 @@ describe('V2.4 宝物：prepareParty 携带与属性', () => {
     expect(w.def).toBe(14);
     expect(w.maxHp).toBe(108);
     expect(w.hp).toBe(108);
-    expect(prepared.passiveLoadout).toHaveLength(14);
+    // 五人齐：3 + 11 + 2 + 2 + 0 = 18（与宝物无关）
+    expect(prepared.passiveLoadout).toHaveLength(18);
     expect(prepared.deathSaves).toHaveLength(1);
 
     // 传空 loadout / 空 owned 也不改变数值。

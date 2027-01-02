@@ -39,10 +39,10 @@ describe('素材映射与兜底', () => {
     }
   });
 
-  it('V2.3.0 后续：170 张打斗特效图接入 asset_map.fx 并落盘为 512×512 8-bit RGBA PNG', () => {
+  it('V2.3.0 后续 + issue #4：257 张打斗特效图接入 asset_map.fx 并落盘为 512×512 8-bit RGBA PNG', () => {
     const fxMap = ASSET_MAP_CONFIG.fx ?? {};
-    expect(Object.keys(fxMap)).toHaveLength(170);
-    expect(lookup.fxKeys()).toHaveLength(170);
+    expect(Object.keys(fxMap)).toHaveLength(257);
+    expect(lookup.fxKeys()).toHaveLength(257);
     expect(lookup.fxPath('fx-hit-spark')).toBe('fx/fx-hit-spark.png');
     const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
     const assetsDir = path.join(root, 'assets', 'fx');

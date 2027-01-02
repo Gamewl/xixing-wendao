@@ -13,6 +13,7 @@ import treasuresConfig from '../../config/treasures.json';
 import treasureDropRulesConfig from '../../config/treasure_drop_rules.json';
 import divineArtsConfig from '../../config/divine_arts.json';
 import enemiesConfig from '../../config/enemies.json';
+import combatFormsConfig from '../../config/combat_forms.json';
 import type { Difficulty } from '../data/types';
 
 export interface DifficultyRule {
@@ -276,10 +277,15 @@ export const PARTY_CONFIG = partyConfig as { version: number; maxLevel: number; 
 
 export type SystemAudit = 'candidate' | 'approved';
 
+/** 考据分级（docs/31 §2）：原典两类要求 quote 非空；改编/补全/原创须在 description 写明依据。 */
+export type SystemOrigin = '原典明载' | '原典行为' | '游戏化补全' | '游戏原创' | '改编';
+
 export interface SystemSourceRef {
   chapter: string;
   quote: string;
   audit: SystemAudit;
+  /** 技能系统（issue #4）起新条目必填；旧条目补录中，校验器按体系强制。 */
+  origin?: SystemOrigin;
 }
 
 export type EffectKind =
@@ -316,6 +322,33 @@ export interface SystemEffectSpec {
   healPct?: number;
   /** buff 指定目标角色 id（如紧箍咒 → sun-wukong） */
   targetHolder?: string;
+  /** 特攻限定：仅对带指定 trait 的敌人生效并乘以倍率（如度亡真言 → undead） */
+  vsTrait?: { trait: string; powerMultiplier: number };
+}
+
+/** 技能册分组（docs/31 §3）；缺省视为「招式」。 */
+export type SkillCategory = '招式' | '变化' | '口诵' | '分身' | '装备护持';
+
+/** 显式目标类型；缺省按 effect.scope 推导。 */
+export type SkillTarget =
+  | 'single-enemy'
+  | 'all-enemies'
+  | 'random-enemy'
+  | 'self'
+  | 'single-ally'
+  | 'all-allies'
+  | 'lowest-ally'
+  | 'none';
+
+export interface SkillCloneSpec {
+  /** 施放成功立即召唤的分身数 */
+  count: number;
+  /** 场上分身上限 */
+  maxCount: number;
+  /** 每个分身追加攻击的倍率 */
+  power: number;
+  /** 持续 N 个自己的行动（入形/施放当回合不扣） */
+  durationOwnTurns: number;
 }
 
 export interface SkillRpgDef {
@@ -326,6 +359,18 @@ export interface SkillRpgDef {
   cost: number;
   description: string;
   effect: SystemEffectSpec;
+  /** 多效果依次执行；与旧 effect 并存时优先 effects（引擎波次接入） */
+  effects?: SystemEffectSpec[];
+  category?: SkillCategory;
+  target?: SkillTarget;
+  /** 冷却回合数（按行动者自己的行动回合计） */
+  cooldownTurns?: number;
+  /** 每场次数，答错不扣 */
+  usesPerBattle?: number;
+  /** 变化类专用：可选形态 id 列表（引用 combat_forms.json） */
+  formChoices?: string[];
+  /** 分身类专用（身外身法·毫毛化身） */
+  clones?: SkillCloneSpec;
   source: SystemSourceRef;
 }
 
@@ -448,6 +493,10 @@ export interface DivineArtDef {
     firstStrike?: boolean;
     seeThrough?: number;
     elementReduce?: Record<string, number>;
+    /** 铜头铁臂：受物理（无元素）伤害减免比例 0–1 */
+    physicalReduce?: number;
+    /** 天蓬水战/流沙水将：水域战斗时持有者的攻防加成 */
+    waterBattle?: { atkPct?: number; dmgTakenPct?: number };
   };
   source: SystemSourceRef;
 }
@@ -463,6 +512,8 @@ export const DIVINE_ARTS_CONFIG = divineArtsConfig as { version: number; divineA
 // ---------------------------------------------------------------------------
 
 export interface EnemySkillDef {
+  /** 技能 slug（表现矩阵签名音 sig-enemy-<id>；旧条目以技能名登记，后续波次补全） */
+  id?: string;
   name: string;
   element?: 'fire' | 'water' | 'wind' | null;
   power: number;
@@ -471,8 +522,34 @@ export interface EnemySkillDef {
   turns?: number;
   status?: string | null;
   magnitude?: number;
+  /** 作用范围；缺省 single */
+  scope?: 'single' | 'all';
+  /** AI 抽取权重；缺省视为 1 */
+  weight?: number;
+  /** 冷却回合数（按敌方自己的行动回合计） */
+  cooldownTurns?: number;
+  /** 每场次数 */
+  usesPerBattle?: number;
+  /** 气血低于该比例（0–1）才可用 */
+  hpBelowPct?: number;
+  /** 气血高于该比例（0–1）才可用 */
+  hpAbovePct?: number;
+  /** 至少进入第几阶段才可用 */
+  phaseMin?: number;
   description: string;
   source: SystemSourceRef;
+}
+
+/** Boss 阶段：气血阈值跨越时进入（每场每阈值一次），可解锁技能与调整攻防。 */
+export interface EnemyPhaseDef {
+  thresholdPct: number;
+  name: string;
+  text: string;
+  atkPct?: number;
+  dmgTakenPct?: number;
+  unlockSkillIds?: string[];
+  /** 伪装/假身/斗法阶段：可被火眼金睛或照妖镜识破，识破后该阶段不再提供攻防加成 */
+  disguise?: boolean;
 }
 
 export interface EnemyLevelDef {
@@ -485,9 +562,42 @@ export interface EnemyLevelDef {
   base: { hp: number; atk: number; def: number; mag?: number; mdef?: number; spd?: number };
   element: 'fire' | 'water' | 'wind' | null;
   weakness: string | null;
-  mechanic: { name: string; description: string; breakBy: string } | null;
+  mechanic: ({ name: string; description: string; breakBy: string } & { phases?: EnemyPhaseDef[] }) | null;
+  /** 单位特性标签（如 undead：度亡真言特攻对象） */
+  traits?: string[];
   skills: EnemySkillDef[];
   source: SystemSourceRef;
 }
 
 export const ENEMIES_CONFIG = enemiesConfig as { version: number; levels: Record<string, EnemyLevelDef> };
+
+// ---------------------------------------------------------------------------
+// 技能系统（issue #4）：变化形态定义（docs/31 §4）
+// ---------------------------------------------------------------------------
+
+export interface CombatFormDef {
+  /** slug，如 wukong-sparrow */
+  id: string;
+  name: string;
+  owner: 'sun-wukong' | 'zhu-bajie';
+  /** 入形技能 id（qishier-bian / sanshiliu-bian） */
+  viaSkill: string;
+  /** 持续 N 个自己的行动（入形当回合不扣） */
+  durationOwnTurns: number;
+  statMods: { atkPct?: number; dmgTakenPct?: number; dodgeFirstHit?: boolean };
+  basicAttack: { name: string; power: number; element?: 'fire' | 'water' | 'wind' };
+  /** 1–2 个形态招式 */
+  formSkills: { name: string; description: string; effect: SystemEffectSpec }[];
+  limitations: {
+    disabledSkillIds?: string[];
+    disabledCategories?: SkillCategory[];
+    /** 形态中禁用的主动神通（如三头六臂/法天象地等常身法相） */
+    disabledDivineIds?: string[];
+    allowDefend?: boolean;
+  };
+  source: SystemSourceRef;
+  /** 表现矩阵条目 id（form-<id>） */
+  presentation: { entryId: string };
+}
+
+export const COMBAT_FORMS_CONFIG = combatFormsConfig as { version: number; forms: CombatFormDef[] };

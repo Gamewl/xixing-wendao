@@ -16,31 +16,41 @@ import {
 } from '../../src/ui/entryIconMeta';
 import type { IconTone } from '../../src/ui/entryIconMeta';
 
-/** 技能 9 条：id → [字, 色调]（逐条与任务口径一致）。 */
+/** 技能 20 条：id → [字, 色调]（与 config/skills_rpg.json 对齐）。 */
 const SKILL_EXPECTED: [string, string, IconTone][] = [
   ['jingubang-fa', '棒', 'gold'],
-  ['fenshen-tuxi', '影', 'violet'],
+  ['shenwai-shenfa', '毛', 'gold'],
+  ['qishier-bian', '变', 'violet'],
+  ['dingshen-fa', '定', 'gold'],
   ['jiuchi-hengpa', '耙', 'gold'],
   ['daoda-yipa', '倒', 'jade'],
-  ['xiangyao-pibo', '杖', 'water'],
-  ['juanlian-hufa', '帘', 'jade'],
+  ['sanshiliu-bian', '罡', 'azure'],
+  ['jinguzhou', '箍', 'gold'],
+  ['duoxin-jing', '经', 'azure'],
+  ['duwang-zhenyan', '度', 'gold'],
   ['jiasha-huti', '袈', 'gold'],
-  ['yinzong-chongzhen', '冲', 'wind'],
+  ['xiangyao-pibo', '杖', 'water'],
+  ['xiangyao-hengjiang', '江', 'water'],
+  ['juanlian-hufa', '帘', 'jade'],
   ['hualong-huzhu', '龙', 'jade'],
+  ['yinzong-chongzhen', '冲', 'wind'],
+  ['gonge-feidao', '刀', 'rose'],
+  ['bishui-fa', '水', 'water'],
+  ['shuishe-dun', '遁', 'azure'],
+  ['longma-lingyao', '药', 'jade'],
 ];
 
-/** 神通 10 条。 */
+/** 神通 9 条（2 主动 + 7 被动）。 */
 const DIVINE_EXPECTED: [string, string, IconTone][] = [
-  ['qishier-bian', '变', 'violet'],
-  ['shenwai-shenfa', '毛', 'gold'],
-  ['dingshen-fa', '定', 'gold'],
   ['fatian-xiangdi', '法', 'gold'],
   ['santou-liubi', '臂', 'rose'],
-  ['jinguzhou', '箍', 'gold'],
-  ['sanshiliu-bian', '罡', 'azure'],
-  ['bihuo-bishui', '避', 'water'],
+  ['bihuo-jue', '火', 'fire'],
+  ['bishui-jue', '水', 'water'],
+  ['tongtou-tiebi', '铁', 'steel'],
   ['huoyan-jinjing', '眼', 'fire'],
   ['jindou-yun', '云', 'azure'],
+  ['tianpeng-shuizhan', '蓬', 'water'],
+  ['liusha-shuijiang', '将', 'water'],
 ];
 
 /** 道具 4 条。 */
@@ -51,7 +61,7 @@ const ITEM_EXPECTED: [string, string, IconTone][] = [
   ['renshen-guo', '果', 'jade'],
 ];
 
-/** 状态 10 种：[kind, 字, 标签, css]。 */
+/** 状态 13 种：[kind, 字, 标签, css]。 */
 const STATUS_EXPECTED: [string, string, string, string][] = [
   ['burn', '火', '灼烧', '#ff8a3d'],
   ['stun', '定', '定身', '#ffd76b'],
@@ -63,13 +73,16 @@ const STATUS_EXPECTED: [string, string, string, string][] = [
   ['defenseUp', '防', '防御提升', '#6fb7ff'],
   ['dodge', '闪', '闪避', '#c9a7ff'],
   ['sealed', '封', '封印', '#9aa7b8'],
+  ['blind', '盲', '失明', '#b79cff'],
+  ['poison', '毒', '中毒', '#9be06f'],
+  ['capture', '擒', '被擒', '#ffb347'],
 ];
 
 const ALL_TONES: IconTone[] = ['gold', 'fire', 'water', 'wind', 'jade', 'violet', 'steel', 'rose', 'azure'];
 
 describe('V2.4.1 战斗图标元数据 · entryIconMeta', () => {
-  it('技能 9 条 glyph/tone 逐条映射正确（含映射表本身）', () => {
-    expect(Object.keys(SKILL_ICON_GLYPHS)).toHaveLength(9);
+  it('技能 20 条 glyph/tone 逐条映射正确（含映射表本身）', () => {
+    expect(Object.keys(SKILL_ICON_GLYPHS)).toHaveLength(20);
     for (const [id, glyph, tone] of SKILL_EXPECTED) {
       expect(SKILL_ICON_GLYPHS[id], `缺少技能 ${id}`).toEqual({ glyph, tone });
       // 显式给 name 也不应干扰已知 id 的映射。
@@ -77,8 +90,8 @@ describe('V2.4.1 战斗图标元数据 · entryIconMeta', () => {
     }
   });
 
-  it('神通 10 条 glyph/tone 逐条映射正确（含映射表本身）', () => {
-    expect(Object.keys(DIVINE_ICON_GLYPHS)).toHaveLength(10);
+  it('神通 9 条 glyph/tone 逐条映射正确（含映射表本身）', () => {
+    expect(Object.keys(DIVINE_ICON_GLYPHS)).toHaveLength(9);
     for (const [id, glyph, tone] of DIVINE_EXPECTED) {
       expect(DIVINE_ICON_GLYPHS[id], `缺少神通 ${id}`).toEqual({ glyph, tone });
       expect(entryIconGlyph({ kind: 'divine', id, name: '不应采用的名字' })).toEqual({ glyph, tone });
@@ -199,9 +212,9 @@ describe('V2.4.1 战斗图标元数据 · entryIconMeta', () => {
     expect(iconToneColors('gold')).toBe(ICON_TONES.gold);
   });
 
-  it('STATUS_ICON_META 与 statusIconMeta：10 种状态的字/标签/色/tone 一致', () => {
+  it('STATUS_ICON_META 与 statusIconMeta：13 种状态的字/标签/色/tone 一致', () => {
     expect(STATUS_ICON_KEYS).toEqual(STATUS_EXPECTED.map(([kind]) => kind));
-    expect(Object.keys(STATUS_ICON_META)).toHaveLength(10);
+    expect(Object.keys(STATUS_ICON_META)).toHaveLength(13);
     for (const [kind, glyph, label, css] of STATUS_EXPECTED) {
       const meta = statusIconMeta(kind);
       expect(meta, `缺少状态 ${kind}`).toBe(STATUS_ICON_META[kind]);
@@ -214,9 +227,9 @@ describe('V2.4.1 战斗图标元数据 · entryIconMeta', () => {
   });
 
   it('未知状态回退：效 / 原 kind / #b0c4de / steel', () => {
-    expect(statusIconMeta('poison')).toEqual({
+    expect(statusIconMeta('unknown-status')).toEqual({
       glyph: '效',
-      label: 'poison',
+      label: 'unknown-status',
       color: 0xb0c4de,
       css: '#b0c4de',
       tone: 'steel',
@@ -250,9 +263,9 @@ describe('V2.4.1 战斗图标元数据 · entryIconMeta', () => {
       expect(meta.tone).toBe(tone);
       expect(meta.label.length).toBeGreaterThan(0);
     }
-    // 别名不污染真实状态清单：STATUS_ICON_META / STATUS_ICON_KEYS 仍为 10 项。
-    expect(STATUS_ICON_KEYS).toHaveLength(10);
-    expect(Object.keys(STATUS_ICON_META)).toHaveLength(10);
+    // 别名不污染真实状态清单：STATUS_ICON_META / STATUS_ICON_KEYS 仍为 13 项。
+    expect(STATUS_ICON_KEYS).toHaveLength(13);
+    expect(Object.keys(STATUS_ICON_META)).toHaveLength(13);
     for (const [key] of expected) {
       expect(STATUS_ICON_META[key], `别名 ${key} 不应写入 STATUS_ICON_META`).toBeUndefined();
       expect(STATUS_ICON_KEYS).not.toContain(key);
@@ -261,8 +274,8 @@ describe('V2.4.1 战斗图标元数据 · entryIconMeta', () => {
     expect(statusIconMeta('burn')).toBe(STATUS_ICON_META.burn);
     expect(statusIconMeta('burn').label).toBe('灼烧');
     // 未知 key 仍回退「效」+ 原 kind。
-    expect(statusIconMeta('poison').glyph).toBe('效');
-    expect(statusIconMeta('poison').label).toBe('poison');
+    expect(statusIconMeta('unknown-status').glyph).toBe('效');
+    expect(statusIconMeta('unknown-status').label).toBe('unknown-status');
   });
 
   it('模块纯函数无 Phaser/DOM 依赖（可在 Node 直接执行）', () => {

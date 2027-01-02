@@ -1227,6 +1227,33 @@ function buildBlueprint(
   if (input.kind === 'party-action') {
     const actionKind = input.actionKind ?? 'attack';
     if (actionKind === 'attack') {
+      // 变化形态中的普攻：entryId='form-<id>'（引擎按形态注入 action-start），用 forms 区块做形态专属表现
+      const formEntryId = input.entryId ?? events.find((e) => e.type === 'action-start')?.entryId ?? null;
+      const formEntry = formEntryId ? presentation.forms?.[formEntryId] : undefined;
+      if (formEntry && formEntry.active && formEntry.burst) {
+        const tier = resolveComboTier(input.combo, config);
+        const tierIndex = Math.max(0, Math.min(3, tier.tier - 1));
+        const atk = view?.attacks[tierIndex] ?? view?.attacks[0];
+        const isCrit = input.combo >= 4 || events.some((e) => e.type === 'critical');
+        return {
+          action: 'attack',
+          entry: formEntry,
+          motionId: formEntry.windup?.motion ?? atk?.motion ?? 'fallback',
+          windupOverride: formEntry.windup?.duration,
+          windupSfx: formEntry.windup?.sfx ?? atk?.windupSfx ?? 'combat2-whoosh',
+          windupFx: formEntry.windup?.fx ?? null,
+          burstFx: formEntry.burst.fx,
+          burstFx2: formEntry.burst.fx2,
+          burstSfx: formEntry.burst.sfx,
+          burstCamera: formEntry.burst.camera ?? (isCrit ? 'crit' : 'hit'),
+          burstIntensity: formEntry.burst.intensity ?? tier.intensity,
+          tier,
+          element: formEntry.element,
+          label: input.entryName ?? formEntry.name,
+          fallback: !atk,
+          extraHitSfx: input.combo >= 2 ? [isCrit ? 'combat-crit' : 'combat-combo'] : [],
+        };
+      }
       const tier = resolveComboTier(input.combo, config);
       const tierIndex = Math.max(0, Math.min(3, tier.tier - 1));
       const atk = view?.attacks[tierIndex] ?? view?.attacks[0];
@@ -1271,8 +1298,11 @@ function buildBlueprint(
         fallback: !defend,
       };
     }
-    // 四体系主动条目
-    const entry = input.entryId ? presentation.entries[input.entryId] : undefined;
+    // 四体系主动条目（形态招式 formskill:<formId>:<i> 映射到该形态的 forms 条目表现）
+    const formSkillFormId = input.entryId ? /^formskill:([^:]+):(\d+)$/.exec(input.entryId)?.[1] : undefined;
+    const entry = input.entryId
+      ? presentation.entries[input.entryId] ?? (formSkillFormId ? presentation.forms?.[`form-${formSkillFormId}`] : undefined)
+      : undefined;
     if (entry && entry.active && entry.burst) {
       const cast = view?.cast;
       return {
@@ -1289,7 +1319,8 @@ function buildBlueprint(
         burstIntensity: entry.burst.intensity ?? 1.2,
         tier: null,
         element: entry.element,
-        label: entry.name,
+        // 形态招式共享形态条目表现，但标签用场景传入的招式名
+        label: input.entryName ?? entry.name,
         fallback: false,
       };
     }
@@ -1587,6 +1618,8 @@ function burstAnchorTarget(
     // 防御是自身姿态（护身光环落在施术者身上），不能锚到敌人。
     if (action === 'defend') return input.actorId;
     if (!entry) return input.targetId ?? input.actorId;
+    // 形态招式共享形态条目（target=self），但伤害/控制类招式的爆发应锚到所选目标
+    if (input.entryId?.startsWith('formskill:')) return input.targetId ?? input.actorId;
     switch (entry.target) {
       case 'self':
       case 'party':
@@ -1846,6 +1879,15 @@ export function planPerformance(
     addReaction(builder, hitFrame, targetId, 'perfect-block', { source: 'reaction' });
     markReaction(targetId, hitFrame);
   }
+  // 毫毛分身追加攻击：伤害走主受击反应，这里追加签名单元的弱化版（既有残影 fx，低强度，不新增配置条目）
+  let cloneFollowUpIdx = 0;
+  for (const ev of eventsList) {
+    if (ev.type !== 'hit' || ev.cause !== 'skill' || ev.skillName !== '毫毛化身' || !ev.targetId) continue;
+    const at = hitFrame + 120 + cloneFollowUpIdx * 60;
+    addFx(builder, at, 'fx-dodge-afterimage', { actorId: ev.actorId ?? input.actorId, targetId: ev.targetId, source: 'action', intensity: 0.6 });
+    addSfx(builder, at, 'combat2-whoosh', { actorId: ev.actorId ?? input.actorId, targetId: ev.targetId, source: 'action' });
+    cloneFollowUpIdx += 1;
+  }
   // 敌方“应对/防御”：攻击被格挡或完美格挡时，攻击者用自身种族模板的 guard 动作后撤/收招（仅表现，不改判定）。
   if (!isPartyAction && (perfectBlockedTargets.size > 0 || partialBlockedTargets.size > 0)) {
     const attackerUnit = builder.units[input.actorId] ?? { id: input.actorId, team: 'enemy' as const };
@@ -1980,6 +2022,36 @@ export function planPerformance(
         markReaction(ev.targetId, hitFrame);
       } else if (ev.infoKind === 'guard-intercept' && ev.actorId) {
         addPopup(builder, hitFrame, ev.actorId, ev.text ?? '护法挡伤', 'info', { actorId: ev.actorId, source: 'info' });
+      } else if (ev.infoKind === 'form-enter' && ev.actorId) {
+        // 入形：形态专属 fx/签名音（combat_presentation.forms）+ 形态名横幅
+        const formEntry = ev.entryId ? presentation.forms?.[ev.entryId] : undefined;
+        addLabel(builder, hitFrame + 30, ev.actorId, ev.text ?? formEntry?.name ?? '变化');
+        addFx(builder, hitFrame + 30, formEntry?.burst?.fx, { targetId: ev.actorId, source: 'info', intensity: formEntry?.burst?.intensity ?? 1.1 });
+        addFx(builder, hitFrame + 60, formEntry?.burst?.fx2, { targetId: ev.actorId, source: 'info' });
+        addSfx(builder, hitFrame + 30, formEntry?.burst?.sfx, { targetId: ev.actorId, source: 'info' });
+        builder.lastImpactAt = Math.max(builder.lastImpactAt, hitFrame + 120);
+      } else if (ev.infoKind === 'form-exit' && ev.actorId) {
+        // 收法/形态到期：轻量提示（形态 fx 已在入形时展示）
+        addLabel(builder, hitFrame + 30, ev.actorId, ev.text ?? '现出本相');
+        addPopup(builder, hitFrame + 30, ev.actorId, ev.text ?? '现出本相', 'info', { actorId: ev.actorId, source: 'info' });
+      } else if (ev.infoKind === 'clone' && (ev.actorId ?? ev.targetId)) {
+        // 毫毛分身出现/击散/消散：复用残影特效的轻量辨识（不新增配置条目）
+        const anchor = (ev.actorId ?? ev.targetId)!;
+        addPopup(builder, hitFrame + 40, anchor, ev.text ?? '毫毛分身', 'info', { actorId: ev.actorId, source: 'info' });
+        addFx(builder, hitFrame + 40, 'fx-dodge-afterimage', { targetId: anchor, source: 'info', intensity: 0.8 });
+      } else if (ev.infoKind === 'phase' && ev.targetId) {
+        // Boss 阶段转换：阶段名横幅 + Boss 级镜头 + 金色闪光 + 台词浮字
+        addLabel(builder, hitFrame + 60, ev.targetId, ev.skillName ? `「${ev.skillName}」` : (ev.text ?? '阶段转换'));
+        addCamera(builder, hitFrame + 60, 'boss', { targetId: ev.targetId, source: 'info' });
+        addFlash(builder, hitFrame + 60, ev.targetId, '0xffd76b');
+        addPopup(builder, hitFrame + 90, ev.targetId, ev.text ?? ev.skillName ?? '阶段转换', 'info', { source: 'info' });
+        builder.lastImpactAt = Math.max(builder.lastImpactAt, hitFrame + 160);
+      } else if (ev.infoKind === 'resist' && ev.targetId) {
+        // 控制抗性：映射 immune 反应（文案用引擎提供的抗性提示）
+        addReaction(builder, hitFrame + 40, ev.targetId, 'immune', { text: ev.text ?? '抗性', source: 'info', hurtSfx: false });
+        markReaction(ev.targetId, hitFrame + 40);
+      } else if (ev.infoKind === 'capture' && (ev.targetId ?? ev.actorId)) {
+        addPopup(builder, hitFrame + 40, ev.targetId ?? ev.actorId, ev.text ?? '擒获', 'info', { actorId: ev.actorId, source: 'info' });
       } else if (
         (ev.actorId || ev.targetId) &&
         ev.text &&
@@ -2103,7 +2175,8 @@ export function planPerformance(
     for (const cue of input.passiveCues) {
       if (cue.entryId === 'jingu-er') {
         // 紧箍儿联动只在首次施放「紧箍儿咒 / 定心真言」时展示（即使调用方误传也不会提前/错误播出）。
-        if (!(input.actionKind === 'divine' && input.entryId === 'jinguzhou')) continue;
+        // 紧箍已迁入技能（docs/22 §11），兼容旧的 divine 调用。
+        if (!((input.actionKind === 'skill' || input.actionKind === 'divine') && input.entryId === 'jinguzhou')) continue;
       } else if (cue.holderId !== input.actorId) {
         continue;
       }
@@ -2221,6 +2294,19 @@ export function planPhaseEvents(
         });
       }
       idx += 1;
+    } else if (ev.type === 'info' && ev.infoKind && ev.text && (ev.actorId ?? ev.targetId)) {
+      // 形态收放/分身消散/阶段/抗性/擒获（收法回常身、形态到期、KO 解除等场景事件）：
+      // 只给横幅与信息浮字，不生成受击反应；普通回合提示（无 infoKind）仍不产出计划。
+      const anchor = (ev.actorId ?? ev.targetId)!;
+      const at = 60 + idx * 120;
+      if (ev.infoKind === 'form-enter' || ev.infoKind === 'form-exit' || ev.infoKind === 'phase') {
+        addLabel(builder, at, anchor, ev.infoKind === 'phase' && ev.skillName ? `「${ev.skillName}」` : ev.text);
+      }
+      if (ev.infoKind === 'form-enter' || ev.infoKind === 'clone') {
+        addFx(builder, at, 'fx-dodge-afterimage', { targetId: anchor, source: 'info', intensity: 0.8 });
+      }
+      addPopup(builder, at, anchor, ev.text, 'info', { actorId: ev.actorId, source: 'info' });
+      idx += 1;
     } else if (ev.type === 'status' && !ev.skillName && (ev.targetId || ev.actorId)) {
       // 回合阶段/行动让位时的定身、封禁：事件可能只有 actorId（自身无法行动）。
       // 定身 → stun 反应；封禁（兵器被收）→ seal 反应，均不造成伤害。
@@ -2243,7 +2329,7 @@ export function planPhaseEvents(
     addReaction(builder, 220 + idx * 100, ev.targetId, kind, { source: 'reaction', hurtSfx: false });
     idx += 1;
   }
-  if (builder.reactions.length === 0 && builder.passiveCues.length === 0) return null;
+  if (builder.reactions.length === 0 && builder.passiveCues.length === 0 && builder.beats.length === 0) return null;
   const end = finalizeReactionRecoveries(builder, 90, 120);
   builder.lastImpactAt = Math.max(builder.lastImpactAt, 90);
   plan.duration = Math.round(Math.max(end, builder.lastImpactAt + 260));

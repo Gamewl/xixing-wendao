@@ -10,6 +10,7 @@ import { TrainingScene } from './scenes/TrainingScene';
 import { WorldMapScene } from './scenes/WorldMapScene';
 import { CombatScene } from './scenes/CombatScene';
 import { installAudioGestureUnlock } from './services/audio';
+import { initMobileDisplay } from './app/mobileDisplay';
 
 async function bootGame(): Promise<void> {
   // 等待系统字体（Noto Serif SC / Noto Sans SC）就绪后再生成 Canvas 标题与文字，避免首帧字体回退。
@@ -63,4 +64,5 @@ async function bootGame(): Promise<void> {
   });
 }
 
+initMobileDisplay();
 void bootGame();

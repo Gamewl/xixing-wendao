@@ -15,11 +15,13 @@ import {
 import { runtime } from '../app/runtime';
 import type { CombatData } from '../app/sceneData';
 import {
+  COMBAT_FORMS_CONFIG,
   DIFFICULTY_ORDER,
   ENEMIES_CONFIG,
   GAME_HEIGHT,
   GAME_WIDTH,
 } from '../config/gameConfig';
+import type { CombatFormDef, SkillCategory, SkillRpgDef, SkillTarget } from '../config/gameConfig';
 import type { Difficulty } from '../data/types';
 import {
   applyEnemyStep,
@@ -43,7 +45,7 @@ import {
   getTreasureEntries,
   prepareParty,
 } from '../domain/rpg/systems';
-import { buildEnemyUnits } from '../domain/rpg/enemies';
+import { buildEnemyUnits, getEnemyConfig } from '../domain/rpg/enemies';
 import { battleBackgroundKeysForNan } from '../domain/rpg/sceneMap';
 import { createBattlePool, type BattleQuestionPool } from '../domain/rpg/questionPools';
 import { tagForActionKind } from '../domain/rpg/actionTags';
@@ -138,7 +140,7 @@ const QUESTION_FEEDBACK_MS = 200;
 const SYSTEM_KINDS: ActionKind[] = ['skill', 'artifact', 'divine', 'item'];
 /**
  * 规则数值尚未接入的装备/被动：仅做「被动 · 名称」身份展示（不宣称未生效效果）。
- * 事件归因已真实生效的 5 条（bihuo-bishui/jingubang/jiuhuan-xizhang/jinlan-jiasha/dingfeng-dan）
+ * 事件归因已真实生效的条目（避火诀/避水诀/铜头铁臂/水战被动/jingubang/jiuhuan-xizhang/jinlan-jiasha/dingfeng-dan）
  * 由 CombatEvent.passiveTriggers 驱动；jingu-er 在首次施放紧箍儿咒时展示。
  */
 const STATIC_PASSIVE_ENTRIES = new Set([
@@ -202,6 +204,8 @@ interface UnitView {
   artHeight: number;
   hpBar: Phaser.GameObjects.Graphics;
   hpText: Phaser.GameObjects.Text;
+  /** 状态徽标行（灼/毒/盲/定/封/擒/盾/避 + 形态/分身；血条下方小字） */
+  badges: Phaser.GameObjects.Text;
   frame: Phaser.GameObjects.Graphics;
   /** V2.4.1：持久状态徽章行（图标字 + 剩余回合；位于血条下方） */
   statusRow: Phaser.GameObjects.Container;
@@ -281,7 +285,7 @@ interface QuestionUi {
   headerIcon: { kind: 'skill' | 'artifact' | 'divine' | 'item'; id: string; name?: string } | null;
   /** 作答后立即锁定（连点/键盘重复只结算一次） */
   locked: boolean;
-  pending: { intent: { kind: ActionKind; actorId: string; targetId: string | null; entryId?: string }; correct?: undefined } | { defense: Parameters<typeof applyEnemyStep>[1] } | null;
+  pending: { intent: { kind: ActionKind; actorId: string; targetId: string | null; entryId?: string; formId?: string | null }; correct?: undefined } | { defense: Parameters<typeof applyEnemyStep>[1] } | null;
 }
 
 /**
@@ -354,9 +358,27 @@ export class CombatScene extends Phaser.Scene {
       iconTone?: string;
       rarity?: string;
       effectChips?: { key: 'main' | 'extra'; text: string; tone: string }[];
+      reason?: string | null;
+      group?: string;
     }[];
     closeRect: Rect;
   } | null = null;
+  /** 技能目标选择态（issue #4 §8.1）：合法目标高亮可点，Esc/点空白取消不耗资源 */
+  private targetPickUi: {
+    root: Phaser.GameObjects.Container;
+    entryId: string;
+    formId: string | null;
+    legalTargetIds: string[];
+  } | null = null;
+  /** 变化形态选择面板（选技能后、答题前；取消不耗资源） */
+  private formPickUi: {
+    root: Phaser.GameObjects.Container;
+    skillId: string;
+    formIds: string[];
+  } | null = null;
+  /** Boss 行 HUD（阶段名追加）与敌方技能预警文案 */
+  private bossLineText: Phaser.GameObjects.Text | null = null;
+  private enemySkillWarn: string | null = null;
   private animator!: AnimatorState;
   private playedEventCount = 0;
   private reducedMotion = false;
@@ -452,6 +474,10 @@ export class CombatScene extends Phaser.Scene {
     this.fleeing = false;
     this.fastCombat = false;
     this.menuUi = null;
+    this.targetPickUi = null;
+    this.formPickUi = null;
+    this.bossLineText = null;
+    this.enemySkillWarn = null;
     this.bossName = null;
     this.bossMechanic = null;
     this.ticker = undefined;
@@ -544,6 +570,13 @@ export class CombatScene extends Phaser.Scene {
       owned: this.save.treasures.owned,
     });
     const enemies = buildEnemyUnits(nan, enemyLevel, difficulty as Difficulty);
+    // 觔斗云 firstStrike：从被动归因找持有者；水战环境：本关敌将或带名招式含水系
+    const firstStrikeHolderId = Object.entries(prepared.passiveSources).find(([, map]) => Boolean(map.firstStrike))?.[0];
+    const levelConfig = getEnemyConfig(nan);
+    const levelElement = levelConfig?.element ?? null;
+    const hasWaterSkill = (levelConfig?.skills ?? []).some(
+      (skill) => skill.element === 'water' && skill.source?.audit === 'approved',
+    );
     this.state = createCombat({
       nan,
       difficulty: difficulty as Difficulty,
@@ -551,6 +584,8 @@ export class CombatScene extends Phaser.Scene {
       enemies: enemies.units,
       // Boss 关拉长节奏：约 4.5 回合全对可击杀（普通关 3 回合）
       roundsFactor: enemies.isBoss ? 1.5 : 1,
+      environment: levelElement === 'water' || hasWaterSkill ? 'water' : null,
+      firstStrikeHolderId,
     });
     // V2.4：本场携带宝物与属性合计（由 prepareParty 规范化后注入；领域层兜底只认 state.treasureLoadout）
     this.state.treasureLoadout = [...prepared.treasureLoadout];
@@ -569,6 +604,9 @@ export class CombatScene extends Phaser.Scene {
     this.state.passiveLoadout = prepared.passiveLoadout;
     this.state.passiveSources = prepared.passiveSources;
     this.state.enemySkills = enemies.skills;
+    // 变化形态定义表（issue #4：菜单/形态选择/表现共用同一份配置）
+    this.state.formDefs = Object.fromEntries(COMBAT_FORMS_CONFIG.forms.map((form) => [form.id, form]));
+    this.state.bossPhaseSpecs = enemies.phases;
     this.bossName = enemies.bossName;
     this.bossMechanic = enemies.mechanic;
     this.isBossLevel = enemies.isBoss;
@@ -788,8 +826,8 @@ export class CombatScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
     if (this.bossName) {
-      this.add
-        .text(640, 92, `妖王临世 · ${this.bossName}${this.bossMechanic ? ` ｜ 机制「${this.bossMechanic.name}」` : ''}`, {
+      this.bossLineText = this.add
+        .text(640, 92, this.bossLineContent(), {
           fontFamily: FONTS.kai, fontSize: '15px', color: '#ff9d8a',
         })
         .setOrigin(0.5);
@@ -984,6 +1022,10 @@ export class CombatScene extends Phaser.Scene {
       .text(0, 58, '', { fontFamily: FONTS.body, fontSize: '13px', color: '#e8e0cc' })
       .setOrigin(0.5)
       .setShadow(0, 1, 'rgba(0,0,0,0.85)', 3);
+    const badges = this.add
+      .text(0, 74, '', { fontFamily: FONTS.body, fontSize: '12px', fontStyle: 'bold', color: '#ffd98a' })
+      .setOrigin(0.5, 0)
+      .setShadow(0, 1, 'rgba(0,0,0,0.85)', 3);
     const coreMark = this.add
       .text(-46, -artHeight - 8, unit.isCore ? '核' : '', { fontFamily: FONTS.kai, fontSize: '16px', fontStyle: 'bold', color: '#ff9d8a' })
       .setOrigin(0.5);
@@ -1005,6 +1047,7 @@ export class CombatScene extends Phaser.Scene {
       artHeight,
       hpBar,
       hpText,
+      badges,
       frame,
       statusRow,
       baseScale: 1,
@@ -1173,7 +1216,26 @@ export class CombatScene extends Phaser.Scene {
     showToast(this, NO_TREASURE_HINT, { y: 604, duration: 1600 });
   }
 
+  /** Boss HUD 行：机制名 + 当前阶段名（阶段事件后刷新）。 */
+  private bossLineContent(): string {
+    const base = `妖王临世 · ${this.bossName}${this.bossMechanic ? ` ｜ 机制「${this.bossMechanic.name}」` : ''}`;
+    const phase = this.currentBossPhaseName();
+    return phase ? `${base} ｜ 阶段「${phase}」` : base;
+  }
+
+  /** Boss 当前已进入的最高阶段名（无阶段/非 Boss 为 null）。 */
+  private currentBossPhaseName(): string | null {
+    if (!this.state) return null;
+    for (const enemy of this.state.enemies) {
+      const index = this.state.bossPhaseIndex[enemy.id] ?? 0;
+      const specs = this.state.bossPhaseSpecs[enemy.id];
+      if (index > 0 && specs?.[index - 1]) return specs[index - 1]!.name;
+    }
+    return null;
+  }
+
   private updateHud(syncView?: PlannedSyncView | null): void {
+    if (this.bossLineText) this.bossLineText.setText(this.bossLineContent());
     const g = this.qiBar;
     g.clear();
     g.fillStyle(0x0a1a2a, 0.9);
@@ -1213,6 +1275,7 @@ export class CombatScene extends Phaser.Scene {
         view.hpBar.fillRoundedRect(-w / 2 + 1, 36, (w - 2) * ratio, 6, 3);
       }
       view.hpText.setText(`${Math.max(0, Math.round(shownHp))} / ${unit.maxHp}`);
+      view.badges.setText(this.unitBadgeTexts(unit).join(' '));
       const down = shownHp <= 0;
       view.container.setAlpha(down ? 0.4 : 1);
       if (view.art) {
@@ -1278,6 +1341,42 @@ export class CombatScene extends Phaser.Scene {
     view.statusRow.setY(78);
   }
 
+  /** 状态徽标单字（灼/毒/盲/定/封/擒/盾/避/增减益），与剩余回合同行。 */
+  private static readonly STATUS_BADGES: Record<string, string> = {
+    burn: '灼',
+    poison: '毒',
+    blind: '盲',
+    stun: '定',
+    sealed: '封',
+    capture: '擒',
+    shield: '盾',
+    dodge: '避',
+    attackUp: '攻↑',
+    defenseUp: '防↑',
+    attackDown: '攻↓',
+    counter: '反',
+    guard: '护',
+  };
+
+  /** 单位徽标文案：状态（带剩余回合）+ 当前形态（剩余行动数）+ 毫毛分身（数量与剩余）。 */
+  private unitBadgeTexts(unit: UnitStats): string[] {
+    const badges: string[] = [];
+    for (const status of unit.statuses) {
+      const label = CombatScene.STATUS_BADGES[status.kind];
+      if (label) badges.push(`${label}${status.turnsLeft}`);
+    }
+    const form = this.state?.forms[unit.id];
+    if (form) {
+      const def = this.state.formDefs[form.formId];
+      badges.push(`「${def?.name ?? form.formId}」剩${Math.max(0, form.remaining - 1)}`);
+    }
+    const clone = this.state?.clones[unit.id];
+    if (clone && clone.count > 0) {
+      badges.push(`毫毛×${clone.count}·剩${Math.max(0, clone.remaining - 1)}`);
+    }
+    return badges;
+  }
+
   private paintActiveActor(): void {
     const active = this.state.party[this.state.activePartyIndex];
     for (const [id, view] of this.unitViews) {
@@ -1299,7 +1398,7 @@ export class CombatScene extends Phaser.Scene {
 
   private chooseAction(kind: ActionKind): void {
     if (this.transitioning || this.state.phase !== 'party' || this.state.result || this.presentationBusy) return;
-    if (this.questionUi || this.menuUi) return;
+    if (this.questionUi || this.menuUi || this.targetPickUi || this.formPickUi) return;
     const activeActor = this.state.party[this.state.activePartyIndex];
     if (activeActor && this.isIncapacitated(activeActor)) {
       this.resolveIncapacitatedPartyTurn();
@@ -1311,6 +1410,16 @@ export class CombatScene extends Phaser.Scene {
     }
     const actor = this.state.party[this.state.activePartyIndex];
     if (!actor) return;
+    if (kind === 'attack' && actor.statuses.some((status) => status.kind === 'sealed')) {
+      audio.playSfx('ui-click');
+      showToast(this, `${actor.name} 兵器被收，无法普通攻击；可改用其他体系或防御`, { y: 700, duration: 1800 });
+      return;
+    }
+    if (kind === 'defend' && !this.baseActionEnabled('defend')) {
+      audio.playSfx('ui-click');
+      showToast(this, `${actor.name} 当前形态无法防御`, { y: 700, duration: 1600 });
+      return;
+    }
     if (SYSTEM_KINDS.includes(kind)) {
       if (kind === 'artifact' && !this.baseActionEnabled('artifact')) {
         // 未携带宝物：按钮已置灰；键盘触发只给提示，不打开菜单、不推进回合（领域层也会拒绝）。
@@ -1332,9 +1441,15 @@ export class CombatScene extends Phaser.Scene {
 
   /** 四体系行动是否可进入子菜单（含候选区条目；候选在菜单内标记待核不可选）。 */
   private baseActionEnabled(kind: ActionKind): boolean {
-    if (kind === 'attack' || kind === 'defend' || kind === 'flee') return true;
+    if (kind === 'flee') return true;
     const actor = this.state?.party[this.state.activePartyIndex];
     if (!actor) return false;
+    if (kind === 'attack') return !actor.statuses.some((status) => status.kind === 'sealed');
+    if (kind === 'defend') {
+      const form = this.state.forms[actor.id];
+      const formDef = form ? this.state.formDefs[form.formId] : undefined;
+      return formDef?.limitations.allowDefend !== false;
+    }
     if (kind === 'skill') return getSkillEntries().some((s) => s.holder === actor.id);
     // 宝物只认本场携带列表（state.treasureLoadout 由 prepareParty 清洗后注入）。
     if (kind === 'artifact') return (this.state?.treasureLoadout?.length ?? 0) > 0;
@@ -1373,7 +1488,7 @@ export class CombatScene extends Phaser.Scene {
   }
 
   private openSystemMenu(kind: 'skill' | 'artifact' | 'divine' | 'item'): void {
-    if (this.menuUi || this.questionUi || this.state.phase !== 'party' || this.state.result) return;
+    if (this.menuUi || this.questionUi || this.targetPickUi || this.formPickUi || this.state.phase !== 'party' || this.state.result) return;
     const actor = this.state.party[this.state.activePartyIndex];
     if (!actor) return;
     if (this.isIncapacitated(actor)) {
@@ -1403,26 +1518,102 @@ export class CombatScene extends Phaser.Scene {
       desc: string;
       descColor: string;
       rarity?: string;
+      reason?: string | null;
+      group?: string;
     }
-    const rows: MenuRow[] = [];
+    type RawSlot = { kind: 'header'; label: string } | { kind: 'row'; row: MenuRow };
+    const slots: RawSlot[] = [];
+    const pushRow = (row: MenuRow): void => {
+      slots.push({ kind: 'row', row });
+    };
     if (kind === 'skill') {
+      // 技能册：按 category 分组（招式/变化/口诵/分身/装备护持），禁用行显示原因（docs/31 §8.1）
       const approvedIds = new Set(activeSkillsFor(actor.id).map((s) => s.id));
+      const actorForm = this.state.forms[actor.id];
+      const actorFormDef = actorForm ? this.state.formDefs[actorForm.formId] : undefined;
+      const CATEGORY_ORDER: SkillCategory[] = ['招式', '变化', '口诵', '分身', '装备护持'];
+      const byCategory = new Map<string, SkillRpgDef[]>();
       for (const skill of getSkillEntries().filter((s) => s.holder === actor.id)) {
-        const approved = approvedIds.has(skill.id);
-        const afford = this.state.qi >= skill.cost;
-        rows.push({
-          id: skill.id,
-          label: skill.name,
-          enabled: approved && afford,
-          pending: !approved,
-          sub: approved ? (afford ? `气 ${skill.cost} · ${skill.description}` : `气不足（需 ${skill.cost}）`) : '待核（候选区 · 内容审核中）',
-          iconSpec: this.entryIconSpec('skill', skill.id, skill.name),
-          iconSize: 36,
-          titleRight: approved ? (afford ? `气 ${skill.cost}` : `气不足 · 需 ${skill.cost}`) : '待核',
-          titleRightTone: approved && afford ? 'normal' : 'warn',
-          chips: entryEffectChips(skill),
-          desc: approved ? skill.description : '候选区 · 内容审核中',
-          descColor: approved && afford ? CSS.mist : '#5f7487',
+        const category = skill.category ?? '招式';
+        const list = byCategory.get(category) ?? [];
+        list.push(skill);
+        byCategory.set(category, list);
+      }
+      for (const category of CATEGORY_ORDER) {
+        const skills = byCategory.get(category);
+        if (!skills || skills.length === 0) continue;
+        slots.push({ kind: 'header', label: category });
+        for (const skill of skills) {
+          const approved = approvedIds.has(skill.id);
+          const availability = approved
+            ? this.skillAvailability(skill, actor)
+            : { enabled: false, reason: '待核（候选区 · 内容审核中）' };
+          const reformNote = category === '变化' && actorFormDef && availability.enabled ? ` · 重选将替换「${actorFormDef.name}」` : '';
+          const enabled = availability.enabled;
+          const titleRight = !approved
+            ? '待核'
+            : enabled
+              ? `气 ${skill.cost}`
+              : availability.reason?.startsWith('形态限制')
+                ? '形态限制'
+                : availability.reason?.startsWith('气不足')
+                  ? `气不足 · 需 ${skill.cost}`
+                  : (availability.reason ?? '不可用');
+          pushRow({
+            id: skill.id,
+            label: skill.name,
+            enabled,
+            pending: !approved,
+            sub: enabled ? `${this.skillRowMeta(skill, actor)}${reformNote}` : (availability.reason ?? ''),
+            iconSpec: this.entryIconSpec('skill', skill.id, skill.name),
+            iconSize: 36,
+            titleRight,
+            titleRightTone: enabled ? 'normal' : 'warn',
+            chips: entryEffectChips(skill),
+            desc: '',
+            descColor: enabled ? CSS.mist : '#5f7487',
+            reason: availability.reason,
+            group: category,
+          });
+        }
+        // 已入形：变化组内追加「收法回常身」（不答题不耗气）
+        if (category === '变化' && actorFormDef) {
+          pushRow({
+            id: '__dismiss__',
+            label: `收法回常身（解除「${actorFormDef.name}」）`,
+            enabled: true,
+            sub: '不耗气不答题，解除形态并让位',
+            iconSpec: this.entryIconSpec('skill', '__dismiss__', '收法回常身'),
+            iconSize: 36,
+            titleRight: '不耗气',
+            titleRightTone: 'normal',
+            chips: [],
+            desc: '',
+            descColor: CSS.mist,
+            reason: null,
+            group: category,
+          });
+        }
+      }
+      // 形态招式（formskill:<formId>:<index>，气耗 0）
+      if (actorFormDef) {
+        slots.push({ kind: 'header', label: `形态招式 · ${actorFormDef.name}` });
+        actorFormDef.formSkills.forEach((formSkill, index) => {
+          pushRow({
+            id: `formskill:${actorFormDef.id}:${index}`,
+            label: formSkill.name,
+            enabled: true,
+            sub: `气 0 · ${formSkill.description}`,
+            iconSpec: this.entryIconSpec('skill', `formskill:${actorFormDef.id}:${index}`, formSkill.name),
+            iconSize: 36,
+            titleRight: '气 0',
+            titleRightTone: 'normal',
+            chips: [],
+            desc: '',
+            descColor: CSS.mist,
+            reason: null,
+            group: '形态招式',
+          });
         });
       }
     } else if (kind === 'artifact') {
@@ -1439,7 +1630,7 @@ export class CombatScene extends Phaser.Scene {
         const usesLeft = Math.max(0, maxUses - (this.state.artifactUses[treasure.id] ?? 0));
         const rarityMeta = TREASURE_RARITY_META[treasure.rarity];
         const slotIndex = this.battleTreasureSlots.indexOf(id);
-        rows.push({
+        pushRow({
           id: treasure.id,
           label: treasure.name,
           enabled: usesLeft > 0,
@@ -1463,34 +1654,41 @@ export class CombatScene extends Phaser.Scene {
       }
     } else if (kind === 'divine') {
       const approvedIds = new Set(activeDivineArtsFor(actor.id).map((d) => d.id));
+      const actorForm = this.state.forms[actor.id];
+      const actorFormDef = actorForm ? this.state.formDefs[actorForm.formId] : undefined;
       for (const art of getDivineArtEntries().filter((d) => d.holder === actor.id && d.mode === 'active')) {
         const approved = approvedIds.has(art.id);
         const cost = art.cost ?? 0;
         const maxUses = art.usesPerBattle ?? 0;
         const usesLeft = maxUses - (this.state.artifactUses[art.id] ?? 0);
         const afford = this.state.qi >= cost;
-        const ready = approved && usesLeft > 0 && afford;
-        rows.push({
+        const formBlocked = Boolean(actorFormDef?.limitations.disabledDivineIds?.includes(art.id));
+        const ready = approved && usesLeft > 0 && afford && !formBlocked;
+        pushRow({
           id: art.id,
           label: art.name,
           enabled: ready,
           pending: !approved,
-          sub: approved
-            ? usesLeft <= 0
-              ? '次数已尽'
-              : !afford
-                ? `气不足（需 ${cost}）`
-                : `气 ${cost} · 次数 ${usesLeft}/${maxUses}`
-            : '待核（候选区 · 内容审核中）',
+          sub: formBlocked
+            ? `形态限制（「${actorFormDef!.name}」中不可用）`
+            : approved
+              ? usesLeft <= 0
+                ? '次数已尽'
+                : !afford
+                  ? `气不足（需 ${cost}）`
+                  : `气 ${cost} · 次数 ${usesLeft}/${maxUses}`
+              : '待核（候选区 · 内容审核中）',
           iconSpec: this.entryIconSpec('divine', art.id, art.name),
           iconSize: 36,
-          titleRight: !approved
-            ? '待核'
-            : usesLeft <= 0
-              ? '次数已尽'
-              : afford
-                ? `气 ${cost} · 次数 ${usesLeft}/${maxUses}`
-                : `气不足 · 需 ${cost}`,
+          titleRight: formBlocked
+            ? '形态限制'
+            : !approved
+              ? '待核'
+              : usesLeft <= 0
+                ? '次数已尽'
+                : afford
+                  ? `气 ${cost} · 次数 ${usesLeft}/${maxUses}`
+                  : `气不足 · 需 ${cost}`,
           titleRightTone: ready ? 'normal' : 'warn',
           chips: entryEffectChips(art),
           desc: approved ? (art.description ?? '') : '候选区 · 内容审核中',
@@ -1504,7 +1702,7 @@ export class CombatScene extends Phaser.Scene {
         const maxUses = item.usesPerBattle ?? 0;
         const usesLeft = maxUses - (this.state.itemUses[item.id] ?? 0);
         const ready = approved && usesLeft > 0;
-        rows.push({
+        pushRow({
           id: item.id,
           label: item.name,
           enabled: ready,
@@ -1520,50 +1718,66 @@ export class CombatScene extends Phaser.Scene {
         });
       }
     }
-    if (kind === 'artifact' && rows.length === 0) return;
+    if (kind === 'artifact' && slots.length === 0) return;
 
     const titleMap: Record<string, string> = { skill: '技能', artifact: '宝物', divine: '神通', item: '道具' };
     const title = titleMap[kind] ?? '';
     const panelWidth = 680;
     const panelLeft = 640 - panelWidth / 2;
     const rowWidth = 620;
-    const rowGap = 8;
     const rowLeft = 640 - rowWidth / 2;
     const textX = rowLeft + 72;
     const textWidth = rowWidth - 72 - 16;
     const chipFont = { fontFamily: FONTS.body, fontSize: 11, fontStyle: 'bold' };
-    const preparedRows = rows.map((row) => {
-      const descLines = row.desc ? wrapTextByWidth(row.desc, textWidth, { fontFamily: FONTS.body, fontSize: 12 }) : [];
-      const chipWidths = row.chips.map((chip) => measureTextWidth(chip.text, chipFont) + 16);
-      // 效果胶囊折行（主效果 + 附加效果；超宽自动换行，不截断文案）
-      const chipLines: { chip: EntryEffectChip; x: number; width: number }[][] = [];
+    const rowGap = kind === 'skill' ? 4 : 8;
+    const headerHeight = 24;
+    const chipLinesFor = (chips: EntryEffectChip[]): { chip: EntryEffectChip; x: number; width: number }[][] => {
+      const chipWidths = chips.map((chip) => measureTextWidth(chip.text, chipFont) + 16);
+      const lines: { chip: EntryEffectChip; x: number; width: number }[][] = [];
       let current: { chip: EntryEffectChip; x: number; width: number }[] = [];
       let cursorX = 0;
-      row.chips.forEach((chip, index) => {
+      chips.forEach((chip, index) => {
         const width = chipWidths[index]!;
         if (current.length > 0 && cursorX + width > textWidth) {
-          chipLines.push(current);
+          lines.push(current);
           current = [];
           cursorX = 0;
         }
         current.push({ chip, x: cursorX, width });
         cursorX += width + 8;
       });
-      if (current.length > 0) chipLines.push(current);
+      if (current.length > 0) lines.push(current);
+      return lines;
+    };
+    const prepared = slots.map((slot) => {
+      if (slot.kind === 'header') {
+        return { kind: 'header' as const, label: slot.label, height: headerHeight };
+      }
+      const row = slot.row;
+      const chipLines = chipLinesFor(row.chips);
+      if (kind === 'skill') {
+        const chipsHeight = chipLines.length > 0 ? chipLines.length * 24 : 0;
+        const height = Math.max(56, row.iconSize + 16, 34 + chipsHeight + 4);
+        return { kind: 'row' as const, row, height, descLines: [] as string[], chipLines, descTop: 32 };
+      }
+      const descLines = row.desc ? wrapTextByWidth(row.desc, textWidth, { fontFamily: FONTS.body, fontSize: 12 }) : [];
       const chipsHeight = chipLines.length > 0 ? chipLines.length * 20 + (chipLines.length - 1) * 4 : 0;
       const descTop = 32 + (chipsHeight > 0 ? chipsHeight + 6 : 0);
       const descHeight = descLines.length * 16;
       const rowHeight = Math.max(56, descTop + descHeight + 8, row.iconSize + 16);
-      return { ...row, descLines, chipLines, descTop, rowHeight };
+      return { kind: 'row' as const, row, height: rowHeight, descLines, chipLines, descTop };
     });
-    // 面板保持在 720 安全区内：条目过多时按可用高度截取（当前配置最多 5 条，不会触发）。
-    const rowBlockHeight = (count: number): number =>
-      preparedRows.slice(0, count).reduce((sum, row) => sum + row.rowHeight, 0) + Math.max(0, count - 1) * rowGap;
-    let fitCount = Math.min(preparedRows.length, 10);
-    while (fitCount > 1 && 96 + rowBlockHeight(fitCount) + 70 > GAME_HEIGHT - 48) fitCount -= 1;
-    const fittedRows = preparedRows.slice(0, fitCount);
-    const rowsHeight = rowBlockHeight(fitCount);
-    const panelH = 96 + (fittedRows.length > 0 ? rowsHeight : 48) + 70;
+    const contentTop = kind === 'skill' ? 82 : 96;
+    const footerSpace = kind === 'skill' ? 62 : 70;
+    const blockHeight = (count: number): number =>
+      prepared
+        .slice(0, count)
+        .reduce((sum, slot, index) => sum + slot.height + (index > 0 ? rowGap : 0), 0);
+    let fitCount = prepared.length;
+    while (fitCount > 1 && contentTop + blockHeight(fitCount) + footerSpace > GAME_HEIGHT - 12) fitCount -= 1;
+    const fitted = prepared.slice(0, fitCount);
+    const rowsHeight = blockHeight(fitCount);
+    const panelH = contentTop + (fitted.length > 0 ? rowsHeight : 48) + footerSpace;
     const panelTop = Math.round((GAME_HEIGHT - panelH) / 2);
     const root = this.add.container(0, 0).setDepth(420).setAlpha(0);
     const scrim = this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x040b13, 0.7).setInteractive();
@@ -1588,7 +1802,7 @@ export class CombatScene extends Phaser.Scene {
     categoryIcon.setPosition(640 - titleObj.width / 2 - 22, panelTop + 46);
     root.add(categoryIcon);
     const menuRows: NonNullable<CombatScene['menuUi']>['rows'] = [];
-    if (fittedRows.length === 0) {
+    if (fitted.length === 0) {
       root.add(
         this.add
           .text(640, panelTop + 120, '该体系暂无条目（待内容审核入库）', {
@@ -1597,20 +1811,32 @@ export class CombatScene extends Phaser.Scene {
           .setOrigin(0.5),
       );
     } else {
-      let cursor = panelTop + 96;
-      for (const row of fittedRows) {
+      let cursor = panelTop + contentTop;
+      for (const slot of fitted) {
+        if (slot.kind === 'header') {
+          root.add(
+            this.add
+              .text(rowLeft + 6, cursor + slot.height / 2, `— ${slot.label} —`, {
+                fontFamily: FONTS.kai, fontSize: '14px', fontStyle: 'bold', color: CSS.goldPale,
+              })
+              .setOrigin(0, 0.5),
+          );
+          cursor += slot.height + rowGap;
+          continue;
+        }
+        const row = slot.row;
         const rowTop = cursor;
-        cursor += row.rowHeight + rowGap;
-        const rect = { x: 640, y: rowTop + row.rowHeight / 2, width: rowWidth, height: row.rowHeight };
+        cursor += slot.height + rowGap;
+        const rect = { x: 640, y: rowTop + slot.height / 2, width: rowWidth, height: slot.height };
         const rg = this.add.graphics();
         rg.fillStyle(row.enabled ? 0x1a3248 : 0x0e1d2c, 1);
-        rg.fillRoundedRect(rowLeft, rowTop, rowWidth, row.rowHeight, 10);
+        rg.fillRoundedRect(rowLeft, rowTop, rowWidth, slot.height, 10);
         rg.lineStyle(1.4, row.enabled ? 0xd4a017 : 0x3c4f63, row.enabled ? 0.9 : 0.5);
-        rg.strokeRoundedRect(rowLeft, rowTop, rowWidth, row.rowHeight, 10);
+        rg.strokeRoundedRect(rowLeft, rowTop, rowWidth, slot.height, 10);
         root.add(rg);
         // V2.4.1：条目图标（宝物真图徽章 / 技能·神通·道具印章字）；置灰条目整体降透明。
         const badge = createEntryBadge(this, row.iconSpec, row.iconSize, { dim: !row.enabled });
-        badge.container.setPosition(rowLeft + 12 + row.iconSize / 2, rowTop + 10 + row.iconSize / 2);
+        badge.container.setPosition(rowLeft + 12 + row.iconSize / 2, rowTop + 12 + row.iconSize / 2);
         root.add(badge.container);
         const labelText = row.label + (row.pending ? ' · 待核' : '');
         const titleColor = row.enabled ? CSS.paperWarm : '#8fa3b3';
@@ -1652,19 +1878,19 @@ export class CombatScene extends Phaser.Scene {
             .setOrigin(1, 0.5),
         );
         // 效果胶囊：主效果 + 附加效果（附加效果单独高亮，不再只埋在长描述里）
-        let chipTop = rowTop + 32;
-        for (const line of row.chipLines) {
-          for (const item of line) {
-            const colors = this.effectChipColors(item.chip.tone, row.enabled);
+        let chipTop = rowTop + 34;
+        for (const line of slot.chipLines) {
+          for (const chipItem of line) {
+            const colors = this.effectChipColors(chipItem.chip.tone, row.enabled);
             const cg = this.add.graphics();
             cg.fillStyle(colors.bg, 0.95);
-            cg.fillRoundedRect(textX + item.x, chipTop, item.width, 20, 5);
+            cg.fillRoundedRect(textX + chipItem.x, chipTop, chipItem.width, 20, 5);
             cg.lineStyle(1, colors.border, 0.9);
-            cg.strokeRoundedRect(textX + item.x, chipTop, item.width, 20, 5);
+            cg.strokeRoundedRect(textX + chipItem.x, chipTop, chipItem.width, 20, 5);
             root.add(cg);
             root.add(
               this.add
-                .text(textX + item.x + 8, chipTop + 10, item.chip.text, {
+                .text(textX + chipItem.x + 8, chipTop + 10, chipItem.chip.text, {
                   fontFamily: FONTS.body, fontSize: '11px', fontStyle: 'bold', color: colors.text,
                 })
                 .setOrigin(0, 0.5),
@@ -1672,18 +1898,18 @@ export class CombatScene extends Phaser.Scene {
           }
           chipTop += 24;
         }
-        if (row.descLines.length > 0) {
+        if (slot.descLines.length > 0) {
           const descText = this.add
-            .text(textX, rowTop + row.descTop, row.descLines.join('\n'), {
+            .text(textX, rowTop + slot.descTop, slot.descLines.join('\n'), {
               fontFamily: FONTS.body, fontSize: '12px', color: row.descColor, align: 'left', lineSpacing: 0,
             })
             .setOrigin(0, 0);
           // 行距校准到 16px（Phaser 自然行高≈15px；避免旧版 rowHeight 按 16 预留却实际 18px 的溢出）。
-          const naturalPitch = descText.height / row.descLines.length;
+          const naturalPitch = descText.height / slot.descLines.length;
           descText.setLineSpacing(Math.max(0, 16 - naturalPitch));
           root.add(descText);
         }
-        const zone = this.add.zone(640, rowTop + row.rowHeight / 2, rowWidth, row.rowHeight).setInteractive({ useHandCursor: row.enabled });
+        const zone = this.add.zone(640, rowTop + slot.height / 2, rowWidth, slot.height).setInteractive({ useHandCursor: row.enabled });
         root.add(zone);
         if (row.enabled) {
           zone.on('pointerup', () => this.chooseSystemEntry(kind, actor.id, row.id));
@@ -1703,6 +1929,8 @@ export class CombatScene extends Phaser.Scene {
           iconTone: badge.tone,
           ...(row.rarity ? { rarity: row.rarity } : {}),
           effectChips: row.chips.map((chip) => ({ key: chip.key, text: chip.text, tone: chip.tone })),
+          reason: row.reason ?? null,
+          group: row.group,
         });
       }
     }
@@ -1737,6 +1965,23 @@ export class CombatScene extends Phaser.Scene {
       return;
     }
     audio.playSfx('ui-confirm');
+    if (kind === 'skill') {
+      // 收法回常身：不答题不耗气
+      if (entryId === '__dismiss__') {
+        this.closeSystemMenu();
+        this.resolveDismissForm(actorId);
+        return;
+      }
+      const skill = getSkillEntries().find((s) => s.id === entryId);
+      this.closeSystemMenu();
+      // 变化类：先出形态选择子面板（取消不消耗）；其余技能进入目标/答题流程
+      if (skill && (skill.formChoices ?? []).length > 0) {
+        this.openFormPick(actorId, skill);
+        return;
+      }
+      this.beginSkillTargetFlow(actorId, entryId, null);
+      return;
+    }
     this.closeSystemMenu();
     const entryName = this.entryNameFor(kind, entryId);
     if (entryName) {
@@ -1746,6 +1991,365 @@ export class CombatScene extends Phaser.Scene {
     this.openQuestion(this.toDisplayQuestion(question), {
       intent: { kind, actorId, targetId: this.firstAliveEnemyId(), entryId },
     });
+  }
+
+  // ---------------------------------------------------------------------------
+  // 技能册：可用性 / 目标与形态选择流程（issue #4 §8.1）
+  // ---------------------------------------------------------------------------
+
+  /** 目标类型标签（菜单行显示用）。 */
+  private static readonly TARGET_LABELS: Record<SkillTarget, string> = {
+    'single-enemy': '单体敌方',
+    'all-enemies': '全体敌方',
+    'random-enemy': '随机敌方',
+    self: '自身',
+    'single-ally': '单体友方',
+    'all-allies': '全体友方',
+    'lowest-ally': '濒危友方',
+    none: '无目标',
+  };
+
+  /** 缺省 target 推导（与引擎 deriveSkillTarget 同口径；仅显示用，执行仍以引擎为准）。 */
+  private skillTargetType(skill: SkillRpgDef): SkillTarget {
+    if (skill.target) return skill.target;
+    const effect = (skill.effects?.length ? skill.effects : [skill.effect])[0];
+    const scope = effect?.scope;
+    if (scope === 'all-enemies') return 'all-enemies';
+    if (scope === 'party') return 'all-allies';
+    if (scope === 'lowest') return 'lowest-ally';
+    if (scope === 'self') return 'self';
+    if (effect && (effect.kind === 'heal' || effect.kind === 'buff' || effect.kind === 'revive')) return 'single-ally';
+    return 'single-enemy';
+  }
+
+  /** 技能合法目标（单体类）；targetHolder（紧箍咒 → 仅悟空）在此过滤。 */
+  private legalTargetsForSkill(skill: SkillRpgDef): { needsPick: boolean; ids: string[] } {
+    const type = this.skillTargetType(skill);
+    if (type === 'single-enemy') {
+      return { needsPick: true, ids: this.state.enemies.filter((u) => u.hp > 0).map((u) => u.id) };
+    }
+    if (type === 'single-ally') {
+      const holder = (skill.effects?.length ? skill.effects : [skill.effect]).find((effect) => effect?.targetHolder)?.targetHolder;
+      const ids = this.state.party.filter((u) => u.hp > 0 && (!holder || u.id === holder)).map((u) => u.id);
+      return { needsPick: true, ids };
+    }
+    return { needsPick: false, ids: [] };
+  }
+
+  /** 菜单行可用性与禁用原因（顺序与引擎门禁一致：形态 → 次数 → 冷却 → 目标 → 气）。 */
+  private skillAvailability(skill: SkillRpgDef, actor: UnitStats): { enabled: boolean; reason: string | null } {
+    const actorForm = this.state.forms[actor.id];
+    const formDef = actorForm ? this.state.formDefs[actorForm.formId] : undefined;
+    if (formDef) {
+      const category = skill.category ?? '招式';
+      const limited =
+        (formDef.limitations.disabledSkillIds ?? []).includes(skill.id) ||
+        (formDef.limitations.disabledCategories ?? []).includes(category);
+      if (limited) return { enabled: false, reason: `形态限制（「${formDef.name}」中不可用）` };
+    }
+    if (actor.statuses.some((status) => status.kind === 'sealed') && (skill.category ?? '招式') === '招式') {
+      return { enabled: false, reason: '兵器被收（无法使用招式）' };
+    }
+    if (skill.usesPerBattle !== undefined && (this.state.skillUses[actor.id]?.[skill.id] ?? 0) >= skill.usesPerBattle) {
+      return { enabled: false, reason: '次数已尽' };
+    }
+    const cooldown = this.state.skillCooldowns[actor.id]?.[skill.id] ?? 0;
+    if (cooldown > 0) return { enabled: false, reason: `冷却中（剩${cooldown}）` };
+    const targets = this.legalTargetsForSkill(skill);
+    if (targets.needsPick && targets.ids.length === 0) return { enabled: false, reason: '无合法目标' };
+    if (this.state.qi < skill.cost) return { enabled: false, reason: `气不足（需 ${skill.cost}）` };
+    return { enabled: true, reason: null };
+  }
+
+  /** 菜单行元信息：气耗 / 冷却（存储值即剩余自己行动数）/ 本场剩余次数 / 目标类型 / 一句话效果。 */
+  private skillRowMeta(skill: SkillRpgDef, actor: UnitStats): string {
+    const parts = [`气 ${skill.cost}`];
+    if (skill.cooldownTurns !== undefined) parts.push(`冷却 ${skill.cooldownTurns}`);
+    if (skill.usesPerBattle !== undefined) {
+      const used = this.state.skillUses[actor.id]?.[skill.id] ?? 0;
+      parts.push(`本场剩 ${Math.max(0, skill.usesPerBattle - used)}/${skill.usesPerBattle}`);
+    }
+    parts.push(CombatScene.TARGET_LABELS[this.skillTargetType(skill)]);
+    return `${parts.join(' · ')} · ${skill.description}`;
+  }
+
+  /** 形态招式是否需要敌方单体选择（damage/debuff/control 且非自身/全体）。 */
+  private formSkillNeedsTarget(effect: CombatFormDef['formSkills'][number]['effect']): boolean {
+    if (effect.kind !== 'damage' && effect.kind !== 'debuff' && effect.kind !== 'control') return false;
+    return effect.scope !== 'self' && effect.scope !== 'all-enemies';
+  }
+
+  /** 选技能（或选完形态）后的目标流程：单目标自动选中，多目标高亮点选，无目标直接答题。 */
+  private beginSkillTargetFlow(actorId: string, entryId: string, formId: string | null): void {
+    const actor = this.state.party.find((u) => u.id === actorId);
+    if (!actor) return;
+    let needsPick = false;
+    let legalIds: string[] = [];
+    const formSkillMatch = /^formskill:([^:]+):(\d+)$/.exec(entryId);
+    if (formSkillMatch) {
+      const formDef = this.state.formDefs[formSkillMatch[1]!];
+      const spec = formDef?.formSkills[Number(formSkillMatch[2])];
+      if (!spec) return;
+      if (this.formSkillNeedsTarget(spec.effect)) {
+        needsPick = true;
+        legalIds = this.state.enemies.filter((u) => u.hp > 0).map((u) => u.id);
+      }
+    } else {
+      const skill = getSkillEntries().find((s) => s.id === entryId);
+      if (!skill) return;
+      const targets = this.legalTargetsForSkill(skill);
+      needsPick = targets.needsPick;
+      legalIds = targets.ids;
+    }
+    if (needsPick && legalIds.length === 0) {
+      showToast(this, '无合法目标', { y: 700, duration: 1600 });
+      return;
+    }
+    if (needsPick && legalIds.length > 1) {
+      this.openTargetPick(actorId, entryId, formId, legalIds);
+      return;
+    }
+    const targetId = needsPick ? (legalIds[0] ?? null) : this.defaultSkillTargetId(actorId, entryId);
+    this.openSkillQuestion(actorId, entryId, targetId, formId);
+  }
+
+  /** 非单体选择的默认目标（保持旧行为：敌方类取首个存活敌人；自身取行动者；其余交给引擎解析）。 */
+  private defaultSkillTargetId(actorId: string, entryId: string): string | null {
+    const skill = getSkillEntries().find((s) => s.id === entryId);
+    if (!skill) return null;
+    const type = this.skillTargetType(skill);
+    if (type === 'all-enemies' || type === 'random-enemy') return this.firstAliveEnemyId();
+    if (type === 'self') return actorId;
+    return null;
+  }
+
+  /** 进入技能答题（intent 携带 targetId/formId；答错按技能失败规则结算）。 */
+  private openSkillQuestion(actorId: string, entryId: string, targetId: string | null, formId: string | null): void {
+    const actor = this.state.party.find((u) => u.id === actorId);
+    if (!actor) return;
+    const entryName = this.entryNameFor('skill', entryId);
+    this.setTicker(`第 ${this.state.round} 回合 · ${actor.name} 施展「${entryName}」—— 点击其头顶选项作答`);
+    const question = this.pool.draw(tagForActionKind('skill'));
+    this.openQuestion(this.toDisplayQuestion(question), {
+      intent: { kind: 'skill', actorId, targetId, entryId, ...(formId ? { formId } : {}) },
+    });
+  }
+
+  /** 目标选择态：合法目标加高亮框与可点 zone；Esc/点空白取消（不消耗任何资源）。 */
+  private openTargetPick(actorId: string, entryId: string, formId: string | null, legalIds: string[]): void {
+    const root = this.add.container(0, 0).setDepth(390);
+    // 点空白取消（后加的合法目标 zone 在其之上，优先响应）
+    const cancelZone = this.add.zone(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT).setInteractive();
+    cancelZone.on('pointerup', () => this.cancelTargetPick());
+    root.add(cancelZone);
+    const entryName = this.entryNameFor('skill', entryId);
+    for (const id of legalIds) {
+      const view = this.unitViews.get(id);
+      if (!view) continue;
+      const highlight = this.add.graphics();
+      highlight.fillStyle(0xffd76b, 0.12);
+      highlight.fillEllipse(view.baseX, view.baseY + 2, 126, 32);
+      highlight.lineStyle(2.4, 0xffd76b, 0.95);
+      highlight.strokeEllipse(view.baseX, view.baseY + 2, 126, 32);
+      root.add(highlight);
+      root.add(
+        this.add
+          .text(view.baseX, view.baseY - view.artHeight - 26, '目标', {
+            fontFamily: FONTS.title, fontSize: '16px', fontStyle: 'bold', color: '#ffe7ae',
+            stroke: '#1a0f08', strokeThickness: 3,
+          })
+          .setOrigin(0.5),
+      );
+      const zone = this.add
+        .zone(view.baseX, view.baseY - view.artHeight / 2, 130, view.artHeight + 46)
+        .setInteractive({ useHandCursor: true });
+      zone.on('pointerup', (_pointer: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData) => {
+        event.stopPropagation();
+        this.confirmTargetPick(actorId, entryId, formId, id);
+      });
+      root.add(zone);
+    }
+    root.add(
+      this.add
+        .text(640, 616, `选择「${entryName}」的目标 · 点高亮单位选定，Esc/点空白取消（不消耗）`, {
+          fontFamily: FONTS.body, fontSize: '15px', color: '#ffe7ae',
+          stroke: '#1a0f08', strokeThickness: 3,
+        })
+        .setOrigin(0.5),
+    );
+    this.targetPickUi = { root, entryId, formId, legalTargetIds: legalIds };
+    this.setTicker(`第 ${this.state.round} 回合 · 选择「${entryName}」的目标（取消不消耗气/次数）`);
+    this.updateDebug();
+  }
+
+  private confirmTargetPick(actorId: string, entryId: string, formId: string | null, targetId: string): void {
+    if (!this.targetPickUi) return;
+    audio.playSfx('ui-confirm');
+    this.targetPickUi.root.destroy(true);
+    this.targetPickUi = null;
+    this.openSkillQuestion(actorId, entryId, targetId, formId);
+  }
+
+  private cancelTargetPick(): void {
+    if (!this.targetPickUi) return;
+    audio.playSfx('ui-click');
+    this.targetPickUi.root.destroy(true);
+    this.targetPickUi = null;
+    this.updateDebug();
+  }
+
+  /** 形态选择子面板：名称/出处/持续/属性增减/形态招式/禁用提示；取消不消耗。 */
+  private openFormPick(actorId: string, skill: SkillRpgDef): void {
+    const forms = (skill.formChoices ?? [])
+      .map((id) => this.state.formDefs[id])
+      .filter((form): form is CombatFormDef => Boolean(form));
+    if (forms.length === 0) {
+      this.beginSkillTargetFlow(actorId, skill.id, null);
+      return;
+    }
+    const cardH = 96;
+    const gap = 8;
+    const panelH = 92 + forms.length * (cardH + gap) + 66;
+    const top = (GAME_HEIGHT - panelH) / 2;
+    const root = this.add.container(0, 0).setDepth(430).setAlpha(0);
+    const scrim = this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x040b13, 0.7).setInteractive();
+    scrim.on('pointerup', () => this.cancelFormPick());
+    root.add(scrim);
+    const g = this.add.graphics();
+    drawPanel(g, {
+      x: 280, y: top, width: 720, height: panelH, fill: COLORS.ink, fillAlpha: 0.98,
+      border: COLORS.gold, borderAlpha: 0.9, borderWidth: 2, radius: 18, shadow: true, shadowAlpha: 0.5,
+      innerBorder: true, innerBorderAlpha: 0.3, innerInset: 8, corners: true, cornerLength: 14,
+    });
+    root.add(g);
+    root.add(
+      this.add
+        .text(640, top + 36, spaced(`变化 · ${skill.name} · 选择形态`, ' '), {
+          fontFamily: FONTS.title, fontSize: '24px', fontStyle: 'bold', color: CSS.goldPale,
+        })
+        .setOrigin(0.5),
+    );
+    forms.forEach((form, index) => {
+      const cardTop = top + 62 + index * (cardH + gap);
+      const cg = this.add.graphics();
+      cg.fillStyle(0x1a3248, 1);
+      cg.fillRoundedRect(308, cardTop, 664, cardH, 12);
+      cg.lineStyle(1.4, 0xd4a017, 0.85);
+      cg.strokeRoundedRect(308, cardTop, 664, cardH, 12);
+      root.add(cg);
+      const chapter = form.source.chapter.split('「')[0] ?? form.source.chapter;
+      root.add(
+        this.add
+          .text(328, cardTop + 20, `${form.name} · ${chapter}`, {
+            fontFamily: FONTS.title, fontSize: '18px', fontStyle: 'bold', color: CSS.paperWarm,
+          })
+          .setOrigin(0, 0.5),
+      );
+      root.add(
+        this.add
+          .text(952, cardTop + 20, `持续 ${form.durationOwnTurns} 行动`, {
+            fontFamily: FONTS.body, fontSize: '13px', color: CSS.goldPale,
+          })
+          .setOrigin(1, 0.5),
+      );
+      const statParts: string[] = [];
+      if (form.statMods.atkPct) statParts.push(`攻 +${Math.round(form.statMods.atkPct * 100)}%`);
+      if (form.statMods.dmgTakenPct) statParts.push(`受击 −${Math.round(form.statMods.dmgTakenPct * 100)}%`);
+      if (form.statMods.dodgeFirstHit) statParts.push('首击必闪');
+      const stats = statParts.length > 0 ? statParts.join(' · ') : '无属性增减';
+      root.add(
+        this.add
+          .text(328, cardTop + 44, `${stats} · 普攻「${form.basicAttack.name}」`, {
+            fontFamily: FONTS.body, fontSize: '13px', color: CSS.mist,
+          })
+          .setOrigin(0, 0.5),
+      );
+      const skillNames = form.formSkills.map((formSkill) => formSkill.name).join('、') || '无';
+      const disabledNames = (form.limitations.disabledSkillIds ?? [])
+        .map((id) => getSkillEntries().find((s) => s.id === id)?.name ?? id)
+        .join('、');
+      const limitedParts = [
+        ...(form.limitations.disabledCategories ?? []).map((category) => `${category}类`),
+        ...(disabledNames ? [disabledNames] : []),
+        ...(form.limitations.allowDefend === false ? ['防御'] : []),
+      ];
+      root.add(
+        this.add
+          .text(328, cardTop + 66, `招式：${skillNames} ｜ 禁用：${limitedParts.length > 0 ? limitedParts.join('、') : '无'}`, {
+            fontFamily: FONTS.body, fontSize: '12px', color: CSS.mist,
+          })
+          .setOrigin(0, 0.5),
+      );
+      const zone = this.add.zone(640, cardTop + cardH / 2, 664, cardH).setInteractive({ useHandCursor: true });
+      root.add(zone);
+      zone.on('pointerup', () => this.confirmFormPick(actorId, skill.id, form.id));
+    });
+    createButton(this, {
+      x: 640, y: top + panelH - 34, width: 160, height: 40, label: '取消', variant: 'ghost', fontSize: 18, plain: true,
+      parent: root, onClick: () => this.cancelFormPick(),
+    });
+    this.formPickUi = { root, skillId: skill.id, formIds: forms.map((form) => form.id) };
+    this.tweens.add({ targets: root, alpha: 1, duration: 140, ease: 'Sine.easeOut' });
+    this.setTicker(`第 ${this.state.round} 回合 · 选择「${skill.name}」的变化形态（取消不消耗）`);
+    this.updateDebug();
+  }
+
+  private confirmFormPick(actorId: string, skillId: string, formId: string): void {
+    if (!this.formPickUi) return;
+    audio.playSfx('ui-confirm');
+    this.formPickUi.root.destroy(true);
+    this.formPickUi = null;
+    // 变化类 target 为 none：选定形态后直接进入答题（需要目标时仍走目标流程）
+    this.beginSkillTargetFlow(actorId, skillId, formId);
+  }
+
+  private cancelFormPick(): void {
+    if (!this.formPickUi) return;
+    audio.playSfx('ui-click');
+    this.formPickUi.root.destroy(true);
+    this.formPickUi = null;
+    this.updateDebug();
+  }
+
+  /** 收法回常身：不答题不耗气，直接解除形态并让位（事件走阶段演出管线）。 */
+  private resolveDismissForm(actorId: string): void {
+    if (this.state.phase !== 'party' || this.state.result || this.presentationBusy) return;
+    const eventsStart = this.state.events.length;
+    const snapshot = this.capturePerformanceSnapshot();
+    this.state = resolvePartyAction(this.state, { kind: 'skill', actorId, targetId: null, dismissForm: true }, false);
+    const newEvents = this.state.events.slice(eventsStart);
+    this.playedEventCount = this.state.events.length;
+    const latest = this.state.events[this.state.events.length - 1];
+    this.pendingTicker = latest?.text ?? null;
+    this.animator.fastCombat = this.fastCombat;
+    this.animator.reducedMotion = this.reducedMotion;
+    this.animator.lowEnd = this.lowEnd;
+    const phasePlan = planPhaseEvents(
+      this.animator,
+      { events: newEvents, units: this.buildUnits(), snapshot, triggeredPassives: [...this.passiveTriggered] },
+      ANIMS,
+      PRESENTATION,
+    );
+    this.notePlanPassiveCues(phasePlan);
+    if (phasePlan) {
+      this.lastSyncView = this.snapshotSyncView(snapshot);
+      this.playPerformance(phasePlan, () => this.afterPerformance());
+      return;
+    }
+    this.updateRoster();
+    this.updateHud();
+    this.paintActiveActor();
+    this.flushPendingTicker();
+    if (this.state.result) {
+      this.finishBattle();
+      return;
+    }
+    if (this.state.phase === 'enemy') {
+      this.runNextEnemyStep();
+      return;
+    }
+    if (this.resolveIncapacitatedPartyTurn()) return;
+    this.updateDebug();
   }
 
   private closeSystemMenu(): void {
@@ -2052,6 +2656,7 @@ export class CombatScene extends Phaser.Scene {
     const ui = this.questionUi;
     if (!ui) return;
     this.questionUi = null;
+    this.enemySkillWarn = null;
     try {
       ui.panel.destroy();
     } catch {
@@ -2101,7 +2706,13 @@ export class CombatScene extends Phaser.Scene {
     const targetId = intent ? intent.targetId : defense?.targetId ?? null;
     const entryId = intent?.entryId ?? null;
     const actionKind = intent?.kind;
-    const entryName = actionKind ? this.entryNameFor(actionKind, entryId) : '';
+    let entryName = actionKind ? this.entryNameFor(actionKind, entryId) : '';
+    // 形态中的普攻：标签用形态普攻名（表现层按 entryId='form-<id>' 走 forms 区块）
+    if (actionKind === 'attack') {
+      const form = this.state.forms[actorId];
+      const formDef = form ? this.state.formDefs[form.formId] : undefined;
+      if (formDef) entryName = formDef.basicAttack.name;
+    }
     // V2.4.1：附加效果（额外状态/额外伤害）清单——驱动时间轴「附加效果」提示与独立演出。
     const extraEffects = actionKind ? this.extraCuesForEntry(actionKind, entryId) : [];
     // V2.4.1：主效果状态飘字增强（如 定身 2 回合 / 护盾 1 回合 / 攻击提升 1 回合）；额外效果 cue 优先。
@@ -2248,7 +2859,8 @@ export class CombatScene extends Phaser.Scene {
       const label = `被动 · ${shortName}`;
       if (entry.entryId === 'jingu-er') {
         // 紧箍儿（剧情绑定）：首次施放「紧箍儿咒 / 定心真言」时联动展示（不虚构规则数值）。
-        if (actionKind === 'divine' && entryId === 'jinguzhou') {
+        // 紧箍已迁入技能（docs/22 §11），兼容旧的 divine 调用。
+        if ((actionKind === 'skill' || actionKind === 'divine') && entryId === 'jinguzhou') {
           cues.push({ entryId: entry.entryId, holderId: entry.holderId, label });
         }
         continue;
@@ -2267,7 +2879,15 @@ export class CombatScene extends Phaser.Scene {
 
   private entryNameFor(kind: ActionKind, entryId: string | null): string {
     if (!entryId) return '';
-    if (kind === 'skill') return getSkillEntries().find((s) => s.id === entryId)?.name ?? '';
+    if (kind === 'skill') {
+      // 形态招式：formskill:<formId>:<index> → 形态招式名
+      const formSkillMatch = /^formskill:([^:]+):(\d+)$/.exec(entryId);
+      if (formSkillMatch) {
+        const formDef = this.state.formDefs[formSkillMatch[1]!];
+        return formDef?.formSkills[Number(formSkillMatch[2])]?.name ?? '';
+      }
+      return getSkillEntries().find((s) => s.id === entryId)?.name ?? '';
+    }
     if (kind === 'artifact') {
       // 只认本场携带条目（未携带/未拥有的 id 不给出名称，领域层亦会拒绝）。
       if (!this.state.treasureLoadout.includes(entryId)) return '';
@@ -2338,7 +2958,8 @@ export class CombatScene extends Phaser.Scene {
   }
 
   private isIncapacitated(actor: UnitStats): boolean {
-    return actor.hp > 0 && actor.statuses.some((s) => s.kind === 'stun' || s.kind === 'sealed');
+    // 定身/擒获需跳过出题并在引擎消耗层数；封禁只封武器，不再让整回合无法行动。
+    return actor.hp > 0 && actor.statuses.some((s) => s.kind === 'stun' || s.kind === 'capture');
   }
 
   /**
@@ -2347,7 +2968,7 @@ export class CombatScene extends Phaser.Scene {
    */
   private resolveIncapacitatedPartyTurn(): boolean {
     if (this.state.phase !== 'party' || this.state.result || this.presentationBusy) return false;
-    if (this.questionUi || this.menuUi) return false;
+    if (this.questionUi || this.menuUi || this.targetPickUi || this.formPickUi) return false;
     const actor = this.state.party[this.state.activePartyIndex];
     if (!actor || !this.isIncapacitated(actor)) return false;
     const eventsStart = this.state.events.length;
@@ -2444,7 +3065,15 @@ export class CombatScene extends Phaser.Scene {
       return;
     }
     this.pendingStep = pending;
-    this.setTicker(`第 ${this.state.round} 回合 · 敌方来袭！答对减伤 60%，连对 3 次完美格挡；可跳过（全额受击）`);
+    // 敌方技能预警（issue #4 §8.2）：防守作答前可见技能名与范围提示，不遮挡选项
+    const enemy = this.state.enemies.find((u) => u.id === pending.enemyId);
+    this.enemySkillWarn = pending.skill
+      ? `${enemy?.name ?? '敌方'} 施展「${pending.skill.name}」${pending.skill.scope === 'all' ? '（全体）' : ''} —— 防守作答`
+      : null;
+    this.setTicker(
+      this.enemySkillWarn ??
+        `第 ${this.state.round} 回合 · 敌方来袭！答对减伤 60%，连对 3 次完美格挡；可跳过（全额受击）`,
+    );
     const question = this.pool.draw('defense');
     this.openQuestion(this.toDisplayQuestion(question), { defense: pending });
     this.updateDebug();
@@ -2578,6 +3207,8 @@ export class CombatScene extends Phaser.Scene {
       for (const item of activeItemsFor(unit.id)) addEntry(PRESENTATION.entries?.[item.id]);
     }
     for (const treasure of activeTreasures()) addEntry(PRESENTATION.entries?.[treasure.id]);
+    // 变化形态条目（入形/形态普攻/形态招式共用签名音）
+    for (const formEntry of Object.values(PRESENTATION.forms ?? {})) addEntry(formEntry);
     return [...ids];
   }
 
@@ -4137,6 +4768,28 @@ export class CombatScene extends Phaser.Scene {
       }
       return;
     }
+    if (this.formPickUi) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        this.cancelFormPick();
+        return;
+      }
+      // 数字键快捷选形态（顺序与面板一致）
+      const index = ['1', '2', '3', '4', '5', '6', '7', '8', '9'].indexOf(event.key);
+      if (index >= 0 && index < this.formPickUi.formIds.length) {
+        event.preventDefault();
+        const actor = this.state.party[this.state.activePartyIndex];
+        if (actor) this.confirmFormPick(actor.id, this.formPickUi.skillId, this.formPickUi.formIds[index]!);
+      }
+      return;
+    }
+    if (this.targetPickUi) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        this.cancelTargetPick();
+      }
+      return;
+    }
     if (this.menuUi) {
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -4284,6 +4937,8 @@ export class CombatScene extends Phaser.Scene {
           !this.questionUi &&
           !this.resultUi &&
           !this.menuUi &&
+          !this.targetPickUi &&
+          !this.formPickUi &&
           !this.presentationBusy,
         rect: { x: 103 + index * 176, y: 668, width: 158, height: 52 },
         icon: action.kind,
@@ -4292,6 +4947,19 @@ export class CombatScene extends Phaser.Scene {
       menu: this.menuUi
         ? { kind: this.menuUi.kind, title: this.menuUi.title, entries: this.menuUi.rows.map((row) => ({ ...row })) }
         : null,
+      // 技能系统（issue #4 M2-UI，只增字段）：目标/形态选择态、状态徽标、敌技预警、Boss 阶段
+      targetPick: this.targetPickUi
+        ? { entryId: this.targetPickUi.entryId, formId: this.targetPickUi.formId, legalTargetIds: [...this.targetPickUi.legalTargetIds] }
+        : null,
+      formPick: this.formPickUi
+        ? { skillId: this.formPickUi.skillId, formIds: [...this.formPickUi.formIds] }
+        : null,
+      unitBadges: Object.fromEntries(
+        [...this.state.party, ...this.state.enemies].map((unit) => [unit.id, this.unitBadgeTexts(unit)]),
+      ),
+      enemySkillWarn: this.enemySkillWarn,
+      bossPhaseName: this.currentBossPhaseName(),
+      environment: this.state.environment,
       targetOptions: this.state.enemies.filter((u) => u.hp > 0).map((u) => {
         const view = this.unitViews.get(u.id);
         const h = view?.artHeight ?? 128;
@@ -4392,6 +5060,8 @@ export class CombatScene extends Phaser.Scene {
           !this.questionUi &&
           !this.resultUi &&
           !this.menuUi &&
+          !this.targetPickUi &&
+          !this.formPickUi &&
           !this.presentationBusy,
       };
     });
@@ -4400,6 +5070,30 @@ export class CombatScene extends Phaser.Scene {
       for (const row of this.menuUi.rows) {
         buttons[`menu-${row.id}`] = { ...row.rect, label: row.label, enabled: row.enabled };
       }
+    }
+    if (this.targetPickUi) {
+      // 目标选择态可点目标（rect 以单位站位为中心）
+      for (const id of this.targetPickUi.legalTargetIds) {
+        const view = this.unitViews.get(id);
+        if (!view) continue;
+        buttons[`target-${id}`] = {
+          x: view.baseX, y: view.baseY - view.artHeight / 2, width: 130, height: view.artHeight + 46,
+          label: '目标', enabled: true,
+        };
+      }
+    }
+    if (this.formPickUi) {
+      // 形态选择面板卡片（与 openFormPick 布局一致）
+      const cardH = 96;
+      const gap = 8;
+      const panelH = 92 + this.formPickUi.formIds.length * (cardH + gap) + 66;
+      const top = (GAME_HEIGHT - panelH) / 2;
+      this.formPickUi.formIds.forEach((formId, index) => {
+        buttons[`form-${formId}`] = {
+          x: 640, y: top + 62 + index * (cardH + gap) + cardH / 2, width: 664, height: cardH,
+          label: this.state.formDefs[formId]?.name ?? formId, enabled: true,
+        };
+      });
     }
     if (this.resultUi) {
       const threeWay = this.resultUi.outcome === 'victory' && this.state.nan < 81;

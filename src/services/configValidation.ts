@@ -32,6 +32,7 @@ import {
 import type {
   AchievementDef,
   AssetMapConfig,
+  CombatFormDef,
   DivineArtDef,
   EnemyLevelDef,
   EquipmentDef,
@@ -50,6 +51,7 @@ import {
   TREASURE_RARITY_ORDER,
   TREASURE_STAT_ITEM_CAP,
 } from '../domain/rpg/treasureMeta';
+import combatFormsConfig from '../../config/combat_forms.json';
 
 /**
  * 新配置在启动时校验：结构、id 唯一、数值范围、引用完整性。
@@ -69,8 +71,29 @@ const ACHIEVEMENT_CONDITIONS = [
 ] as const;
 const EFFECT_KINDS = ['damage', 'heal', 'buff', 'debuff', 'control', 'guard', 'counter', 'revive', 'purify', 'reveal'] as const;
 const EFFECT_SCOPES = ['self', 'target', 'all-enemies', 'party', 'lowest'] as const;
-const STATUS_KINDS = ['stun', 'shield', 'attackUp', 'defenseUp', 'burn', 'dodge', 'sealed', 'attackDown', 'counter', 'guard'] as const;
+const STATUS_KINDS = [
+  'stun',
+  'shield',
+  'attackUp',
+  'defenseUp',
+  'burn',
+  'dodge',
+  'sealed',
+  'attackDown',
+  'counter',
+  'guard',
+  'blind',
+  'poison',
+  'capture',
+] as const;
 const PARTY_HOLDER_IDS = new Set<string>(['party', ...PARTY_CONFIG.characters.map((c) => c.id)]);
+// 技能系统（issue #4 / docs/22 §2-§4）新增枚举与迁移守卫。
+const SOURCE_ORIGINS = ['原典明载', '原典行为', '游戏化补全', '游戏原创', '改编'] as const;
+const QUOTE_REQUIRED_ORIGINS = new Set<string>(['原典明载', '原典行为']);
+const SKILL_CATEGORIES = ['招式', '变化', '口诵', '分身', '装备护持'] as const;
+const SKILL_TARGETS = ['single-enemy', 'all-enemies', 'random-enemy', 'self', 'single-ally', 'all-allies', 'lowest-ally', 'none'] as const;
+/** 已删除/合并的旧 id：任何体系配置中再出现即视为迁移遗漏。 */
+const RETIRED_SYSTEM_IDS = ['fenshen-tuxi', 'bihuo-bishui'] as const;
 
 function fail(message: string): never {
   throw new Error(`[配置] ${message}`);
@@ -480,17 +503,31 @@ export function validateAudioManifest(config: unknown): void {
 interface SystemSourceCarrier {
   id: string;
   name?: string;
-  source?: { chapter?: unknown; quote?: unknown; audit?: unknown };
+  source?: { chapter?: unknown; quote?: unknown; audit?: unknown; origin?: unknown };
 }
 
-function validateSystemEntry(entry: SystemSourceCarrier, where: string): void {
+function validateSystemEntry(entry: SystemSourceCarrier, where: string, options: { requireOrigin?: boolean } = {}): void {
   if (!entry || typeof entry.id !== 'string' || !SLUG.test(entry.id)) fail(`${where} id 非法：${String(entry?.id)}`);
+  if (RETIRED_SYSTEM_IDS.includes(entry.id as (typeof RETIRED_SYSTEM_IDS)[number])) {
+    fail(`${where}.${entry.id} 为已删除/合并的旧 id（见 docs/22 §11 迁移表），不得再出现`);
+  }
   if (!entry.source || typeof entry.source.chapter !== 'string' || !entry.source.chapter.trim()) {
     fail(`${where}.${entry.id} 缺少原著出处 source.chapter（无原文依据不进游戏）`);
   }
   if (typeof entry.source.quote !== 'string') fail(`${where}.${entry.id} source.quote 必须为字符串（可为空）`);
   if (entry.source.audit !== 'candidate' && entry.source.audit !== 'approved') {
     fail(`${where}.${entry.id} source.audit 必须为 candidate 或 approved`);
+  }
+  const origin = entry.source.origin;
+  if (origin === undefined) {
+    if (options.requireOrigin) fail(`${where}.${entry.id} 缺少 source.origin（考据分级必填）`);
+  } else {
+    if (!SOURCE_ORIGINS.includes(origin as (typeof SOURCE_ORIGINS)[number])) {
+      fail(`${where}.${entry.id} source.origin 非法：${String(origin)}`);
+    }
+    if (QUOTE_REQUIRED_ORIGINS.has(origin as string) && !(entry.source.quote as string).trim()) {
+      fail(`${where}.${entry.id} origin 为「${String(origin)}」时 source.quote 必须非空`);
+    }
   }
 }
 
@@ -535,14 +572,26 @@ export function validateSystemEffect(effect: SystemEffectSpec, where: string): v
   if (effect.targetHolder !== undefined && !PARTY_HOLDER_IDS.has(effect.targetHolder)) {
     fail(`${where}.effect.targetHolder 非法`);
   }
+  if (effect.vsTrait !== undefined) {
+    if (!effect.vsTrait || typeof effect.vsTrait.trait !== 'string' || !effect.vsTrait.trait.trim()) {
+      fail(`${where}.effect.vsTrait.trait 非法`);
+    }
+    if (typeof effect.vsTrait.powerMultiplier !== 'number' || effect.vsTrait.powerMultiplier <= 0) {
+      fail(`${where}.effect.vsTrait.powerMultiplier 必须为正数`);
+    }
+  }
 }
 
-export function validateSkillsRpg(config: { version: number; skills: SkillRpgDef[] }): void {
+export function validateSkillsRpg(
+  config: { version: number; skills: SkillRpgDef[] },
+  forms?: { version: number; forms: CombatFormDef[] },
+): void {
   if (!config || !Array.isArray(config.skills) || config.skills.length === 0) fail('skills_rpg 配置缺失');
   if (!isPositiveInt(config.version)) fail('skills_rpg.version 非法');
   const ids = new Set<string>();
+  const formIds = new Set((forms?.forms ?? []).map((form) => form.id));
   for (const skill of config.skills) {
-    validateSystemEntry(skill, 'skills_rpg.skills');
+    validateSystemEntry(skill, 'skills_rpg.skills', { requireOrigin: true });
     if (ids.has(skill.id)) fail(`skills_rpg.skills id 重复：${skill.id}`);
     ids.add(skill.id);
     if (typeof skill.name !== 'string' || !skill.name.trim()) fail(`skills_rpg.${skill.id} 缺少名称`);
@@ -550,6 +599,50 @@ export function validateSkillsRpg(config: { version: number; skills: SkillRpgDef
     if (!isPositiveInt(skill.cost) || skill.cost > 100) fail(`skills_rpg.${skill.id}.cost 必须为 1–100`);
     if (typeof skill.description !== 'string' || !skill.description.trim()) fail(`skills_rpg.${skill.id} 缺少描述`);
     validateSystemEffect(skill.effect, `skills_rpg.${skill.id}`);
+    if (skill.effects !== undefined) {
+      if (!Array.isArray(skill.effects) || skill.effects.length === 0) fail(`skills_rpg.${skill.id}.effects 应为非空数组`);
+      for (const [index, effect] of (skill.effects ?? []).entries()) {
+        validateSystemEffect(effect, `skills_rpg.${skill.id}.effects[${index}]`);
+      }
+    }
+    if (skill.category !== undefined && !SKILL_CATEGORIES.includes(skill.category)) {
+      fail(`skills_rpg.${skill.id}.category 非法：${String(skill.category)}`);
+    }
+    if (skill.target !== undefined && !SKILL_TARGETS.includes(skill.target)) {
+      fail(`skills_rpg.${skill.id}.target 非法：${String(skill.target)}`);
+    }
+    if (skill.cooldownTurns !== undefined && !isPositiveInt(skill.cooldownTurns)) {
+      fail(`skills_rpg.${skill.id}.cooldownTurns 必须为正整数`);
+    }
+    if (skill.usesPerBattle !== undefined && !isPositiveInt(skill.usesPerBattle)) {
+      fail(`skills_rpg.${skill.id}.usesPerBattle 必须为正整数`);
+    }
+    if (skill.formChoices !== undefined) {
+      if (skill.category !== '变化') fail(`skills_rpg.${skill.id} formChoices 仅限「变化」类技能`);
+      if (!Array.isArray(skill.formChoices) || skill.formChoices.length === 0) {
+        fail(`skills_rpg.${skill.id}.formChoices 应为非空数组`);
+      }
+      for (const formId of skill.formChoices ?? []) {
+        if (typeof formId !== 'string' || !SLUG.test(formId)) fail(`skills_rpg.${skill.id}.formChoices 含非法形态 id`);
+        if (forms && !formIds.has(formId)) fail(`skills_rpg.${skill.id}.formChoices 引用了不存在的形态：${formId}`);
+        const form = forms?.forms.find((candidate) => candidate.id === formId);
+        if (form && form.owner !== skill.holder) {
+          fail(`skills_rpg.${skill.id}.formChoices 形态 ${formId} 归属 ${form.owner}，与持有者 ${skill.holder} 不符`);
+        }
+      }
+    }
+    if (skill.clones !== undefined) {
+      if (skill.category !== '分身') fail(`skills_rpg.${skill.id} clones 仅限「分身」类技能`);
+      const clones = skill.clones;
+      if (!isPositiveInt(clones.count)) fail(`skills_rpg.${skill.id}.clones.count 必须为正整数`);
+      if (!isPositiveInt(clones.maxCount) || clones.maxCount < clones.count) {
+        fail(`skills_rpg.${skill.id}.clones.maxCount 必须为不小于 count 的正整数`);
+      }
+      if (typeof clones.power !== 'number' || clones.power <= 0 || clones.power > 1) {
+        fail(`skills_rpg.${skill.id}.clones.power 必须在 (0, 1]`);
+      }
+      if (!isPositiveInt(clones.durationOwnTurns)) fail(`skills_rpg.${skill.id}.clones.durationOwnTurns 必须为正整数`);
+    }
   }
 }
 
@@ -1003,7 +1096,7 @@ export function validateDivineArts(config: { version: number; divineArts: Divine
   if (!isPositiveInt(config.version)) fail('divine_arts.version 非法');
   const ids = new Set<string>();
   for (const art of config.divineArts) {
-    validateSystemEntry(art, 'divine_arts.divineArts');
+    validateSystemEntry(art, 'divine_arts.divineArts', { requireOrigin: true });
     if (ids.has(art.id)) fail(`divine_arts.divineArts id 重复：${art.id}`);
     ids.add(art.id);
     validateHolder(art.holder, `divine_arts.${art.id}`);
@@ -1025,6 +1118,101 @@ export function validateDivineArts(config: { version: number; divineArts: Divine
           fail(`divine_arts.${art.id}.passive.elementReduce.${element} 非法`);
         }
       }
+      if (passive.physicalReduce !== undefined && (typeof passive.physicalReduce !== 'number' || passive.physicalReduce < 0 || passive.physicalReduce > 1)) {
+        fail(`divine_arts.${art.id}.passive.physicalReduce 必须在 0–1`);
+      }
+      if (passive.waterBattle !== undefined) {
+        const wb = passive.waterBattle;
+        for (const key of ['atkPct', 'dmgTakenPct'] as const) {
+          const value = wb[key];
+          if (value !== undefined && (typeof value !== 'number' || value < 0 || value > 1)) {
+            fail(`divine_arts.${art.id}.passive.waterBattle.${key} 必须在 0–1`);
+          }
+        }
+        if (wb.atkPct === undefined && wb.dmgTakenPct === undefined) {
+          fail(`divine_arts.${art.id}.passive.waterBattle 至少需要一项加成`);
+        }
+      }
+    }
+  }
+}
+
+/** 变化形态（docs/22 §4）：id 唯一、owner/viaSkill 与技能 formChoices 双向引用、数值范围与形态招式合法。 */
+export function validateCombatForms(
+  config: { version: number; forms: CombatFormDef[] },
+  skills: { version: number; skills: SkillRpgDef[] },
+): void {
+  if (!config || !Array.isArray(config.forms) || config.forms.length === 0) fail('combat_forms 配置缺失');
+  if (!isPositiveInt(config.version)) fail('combat_forms.version 非法');
+  const skillIds = new Set(skills.skills.map((skill) => skill.id));
+  const ids = new Set<string>();
+  for (const form of config.forms) {
+    validateSystemEntry(form, 'combat_forms.forms', { requireOrigin: true });
+    if (ids.has(form.id)) fail(`combat_forms.forms id 重复：${form.id}`);
+    ids.add(form.id);
+    if (typeof form.name !== 'string' || !form.name.trim()) fail(`combat_forms.${form.id} 缺少名称`);
+    if (form.owner !== 'sun-wukong' && form.owner !== 'zhu-bajie') fail(`combat_forms.${form.id}.owner 非法：${String(form.owner)}`);
+    const viaSkill = skills.skills.find((skill) => skill.id === form.viaSkill);
+    if (!viaSkill) fail(`combat_forms.${form.id}.viaSkill 引用了不存在的技能：${String(form.viaSkill)}`);
+    else {
+      if (viaSkill.category !== '变化') fail(`combat_forms.${form.id}.viaSkill ${viaSkill.id} 不是「变化」类技能`);
+      if (!(viaSkill.formChoices ?? []).includes(form.id)) fail(`combat_forms.${form.id} 未列入 ${viaSkill.id}.formChoices`);
+      if (viaSkill.holder !== form.owner) fail(`combat_forms.${form.id}.owner 与 ${viaSkill.id}.holder 不符`);
+    }
+    if (!isPositiveInt(form.durationOwnTurns)) fail(`combat_forms.${form.id}.durationOwnTurns 必须为正整数`);
+    const statMods = form.statMods ?? {};
+    for (const key of ['atkPct', 'dmgTakenPct'] as const) {
+      const value = statMods[key];
+      if (value !== undefined && (typeof value !== 'number' || value < 0 || value > 1)) {
+        fail(`combat_forms.${form.id}.statMods.${key} 必须在 0–1`);
+      }
+    }
+    if (statMods.dodgeFirstHit !== undefined && typeof statMods.dodgeFirstHit !== 'boolean') {
+      fail(`combat_forms.${form.id}.statMods.dodgeFirstHit 应为布尔值`);
+    }
+    if (!form.basicAttack || typeof form.basicAttack.name !== 'string' || !form.basicAttack.name.trim()) {
+      fail(`combat_forms.${form.id}.basicAttack.name 缺失`);
+    }
+    if (typeof form.basicAttack?.power !== 'number' || form.basicAttack.power <= 0) {
+      fail(`combat_forms.${form.id}.basicAttack.power 必须为正数`);
+    }
+    if (form.basicAttack?.element !== undefined && !['fire', 'water', 'wind'].includes(form.basicAttack.element)) {
+      fail(`combat_forms.${form.id}.basicAttack.element 非法`);
+    }
+    if (!Array.isArray(form.formSkills) || form.formSkills.length < 1 || form.formSkills.length > 2) {
+      fail(`combat_forms.${form.id}.formSkills 应为 1–2 个形态招式`);
+    }
+    for (const [index, formSkill] of (form.formSkills ?? []).entries()) {
+      if (typeof formSkill?.name !== 'string' || !formSkill.name.trim()) fail(`combat_forms.${form.id}.formSkills[${index}].name 缺失`);
+      if (typeof formSkill?.description !== 'string' || !formSkill.description.trim()) {
+        fail(`combat_forms.${form.id}.formSkills[${index}].description 缺失`);
+      }
+      validateSystemEffect(formSkill.effect, `combat_forms.${form.id}.formSkills[${index}]`);
+    }
+    const limitations = form.limitations ?? {};
+    for (const skillId of limitations.disabledSkillIds ?? []) {
+      if (typeof skillId !== 'string' || !skillIds.has(skillId)) {
+        fail(`combat_forms.${form.id}.limitations.disabledSkillIds 引用了不存在的技能：${String(skillId)}`);
+      }
+    }
+    for (const category of limitations.disabledCategories ?? []) {
+      if (!SKILL_CATEGORIES.includes(category)) fail(`combat_forms.${form.id}.limitations.disabledCategories 非法：${String(category)}`);
+    }
+    const activeDivineIds = new Set(
+      (divineArtsConfig as { divineArts: DivineArtDef[] }).divineArts
+        .filter((art) => art.mode === 'active')
+        .map((art) => art.id),
+    );
+    for (const divineId of limitations.disabledDivineIds ?? []) {
+      if (typeof divineId !== 'string' || !activeDivineIds.has(divineId)) {
+        fail(`combat_forms.${form.id}.limitations.disabledDivineIds 引用了不存在的主动神通：${String(divineId)}`);
+      }
+    }
+    if (limitations.allowDefend !== undefined && typeof limitations.allowDefend !== 'boolean') {
+      fail(`combat_forms.${form.id}.limitations.allowDefend 应为布尔值`);
+    }
+    if (form.presentation?.entryId !== `form-${form.id}`) {
+      fail(`combat_forms.${form.id}.presentation.entryId 应为 form-${form.id}`);
     }
   }
 }
@@ -1078,11 +1266,94 @@ export function validateEnemies(config: { version: number; levels: Record<string
     if (entry.source.audit !== 'candidate' && entry.source.audit !== 'approved') {
       fail(`enemies.${nan}.source.audit 必须为 candidate 或 approved`);
     }
+    if (entry.traits !== undefined) {
+      if (!Array.isArray(entry.traits)) fail(`enemies.${nan}.traits 应为字符串数组`);
+      for (const trait of entry.traits ?? []) {
+        if (typeof trait !== 'string' || !SLUG.test(trait)) fail(`enemies.${nan}.traits 含非法标签：${String(trait)}`);
+      }
+    }
+    const skillIds = new Set<string>();
+    const phaseCount = entry.mechanic?.phases?.length ?? 0;
     for (const [index, skill] of (entry.skills ?? []).entries()) {
       if (!skill || typeof skill.name !== 'string' || !skill.name.trim()) fail(`enemies.${nan}.skills[${index}] 名称非法`);
       if (typeof skill.power !== 'number' || skill.power < 0) fail(`enemies.${nan}.skills[${index}].power 非法`);
       if (!skill.source || typeof skill.source.chapter !== 'string' || !skill.source.chapter.trim()) {
         fail(`enemies.${nan}.skills[${index}] 缺少原著出处 source.chapter`);
+      }
+      if (skill.id !== undefined) {
+        if (typeof skill.id !== 'string' || !SLUG.test(skill.id)) fail(`enemies.${nan}.skills[${index}].id 应为 slug：${String(skill.id)}`);
+        if (skillIds.has(skill.id)) fail(`enemies.${nan}.skills 出现重复 id：${skill.id}`);
+        skillIds.add(skill.id);
+      }
+      if (skill.scope !== undefined && skill.scope !== 'single' && skill.scope !== 'all') {
+        fail(`enemies.${nan}.skills[${index}].scope 非法：${String(skill.scope)}`);
+      }
+      if (skill.weight !== undefined && (typeof skill.weight !== 'number' || skill.weight < 0)) {
+        fail(`enemies.${nan}.skills[${index}].weight 必须为非负数`);
+      }
+      if (skill.cooldownTurns !== undefined && !isPositiveInt(skill.cooldownTurns)) {
+        fail(`enemies.${nan}.skills[${index}].cooldownTurns 必须为正整数`);
+      }
+      if (skill.usesPerBattle !== undefined && !isPositiveInt(skill.usesPerBattle)) {
+        fail(`enemies.${nan}.skills[${index}].usesPerBattle 必须为正整数`);
+      }
+      for (const key of ['hpBelowPct', 'hpAbovePct'] as const) {
+        const value = skill[key];
+        if (value !== undefined && (typeof value !== 'number' || value < 0 || value > 1)) {
+          fail(`enemies.${nan}.skills[${index}].${key} 必须在 0–1`);
+        }
+      }
+      if (skill.hpBelowPct !== undefined && skill.hpAbovePct !== undefined && !(skill.hpBelowPct > skill.hpAbovePct)) {
+        fail(`enemies.${nan}.skills[${index}] 的 hpBelowPct 必须大于 hpAbovePct`);
+      }
+      if (skill.phaseMin !== undefined && !isPositiveInt(skill.phaseMin)) {
+        fail(`enemies.${nan}.skills[${index}].phaseMin 必须为正整数`);
+      }
+      if (skill.phaseMin !== undefined && skill.phaseMin > phaseCount) {
+        fail(`enemies.${nan}.skills[${index}].phaseMin=${skill.phaseMin} 超过本关阶段数 ${phaseCount}（不可达）`);
+      }
+      if (skill.status !== undefined && skill.status !== null && !STATUS_KINDS.includes(skill.status as (typeof STATUS_KINDS)[number])) {
+        fail(`enemies.${nan}.skills[${index}].status 非法：${String(skill.status)}`);
+      }
+      if (skill.element !== undefined && skill.element !== null && !['fire', 'water', 'wind'].includes(skill.element)) {
+        fail(`enemies.${nan}.skills[${index}].element 非法：${String(skill.element)}`);
+      }
+      if (skill.turns !== undefined && !isPositiveInt(skill.turns)) {
+        fail(`enemies.${nan}.skills[${index}].turns 必须为正整数`);
+      }
+      if (skill.magnitude !== undefined && (typeof skill.magnitude !== 'number' || !Number.isFinite(skill.magnitude) || skill.magnitude < 0)) {
+        fail(`enemies.${nan}.skills[${index}].magnitude 必须为非负数`);
+      }
+      if (skill.source.audit !== 'candidate' && skill.source.audit !== 'approved') {
+        fail(`enemies.${nan}.skills[${index}].source.audit 必须为 candidate 或 approved`);
+      }
+    }
+    const phases = entry.mechanic?.phases;
+    if (phases !== undefined) {
+      if (!Array.isArray(phases) || phases.length === 0) fail(`enemies.${nan}.mechanic.phases 应为非空数组`);
+      let previous = 1;
+      for (const [index, phase] of (phases ?? []).entries()) {
+        if (typeof phase.thresholdPct !== 'number' || phase.thresholdPct <= 0 || phase.thresholdPct >= 1) {
+          fail(`enemies.${nan}.mechanic.phases[${index}].thresholdPct 必须在 (0, 1)`);
+        }
+        if (phase.thresholdPct >= previous) fail(`enemies.${nan}.mechanic.phases 的 thresholdPct 必须严格递减`);
+        previous = phase.thresholdPct;
+        if (typeof phase.name !== 'string' || !phase.name.trim()) fail(`enemies.${nan}.mechanic.phases[${index}].name 缺失`);
+        if (typeof phase.text !== 'string' || !phase.text.trim()) fail(`enemies.${nan}.mechanic.phases[${index}].text 缺失`);
+        for (const key of ['atkPct', 'dmgTakenPct'] as const) {
+          const value = phase[key];
+          if (value !== undefined && (typeof value !== 'number' || value < 0 || value > 1)) {
+            fail(`enemies.${nan}.mechanic.phases[${index}].${key} 必须在 0–1`);
+          }
+        }
+        if (phase.disguise !== undefined && typeof phase.disguise !== 'boolean') {
+          fail(`enemies.${nan}.mechanic.phases[${index}].disguise 应为布尔值`);
+        }
+        for (const skillId of phase.unlockSkillIds ?? []) {
+          if (typeof skillId !== 'string' || !skillIds.has(skillId)) {
+            fail(`enemies.${nan}.mechanic.phases[${index}].unlockSkillIds 引用了本关不存在的技能 id：${String(skillId)}`);
+          }
+        }
       }
     }
   }
@@ -1116,7 +1387,14 @@ export function validateGameConfigs(): void {
   validateCombatRules(combatRulesConfig as CombatRules);
   validateParty(partyConfig as { version: number; maxLevel: number; characters: PartyCharacterDef[] });
   validateAudioManifest(audioManifestConfig);
-  validateSkillsRpg(skillsRpgConfig as { version: number; skills: SkillRpgDef[] });
+  validateCombatForms(
+    combatFormsConfig as { version: number; forms: CombatFormDef[] },
+    skillsRpgConfig as { version: number; skills: SkillRpgDef[] },
+  );
+  validateSkillsRpg(
+    skillsRpgConfig as { version: number; skills: SkillRpgDef[] },
+    combatFormsConfig as { version: number; forms: CombatFormDef[] },
+  );
   validateEquipment(equipmentConfig as { version: number; equipment: EquipmentDef[] });
   // 宝物（V2.4 / issue #3）：新 schema、17 可掉 + 旧版照妖镜、掉落规则冻结表与 18 件动画映射全覆盖。
   validateTreasures(TREASURES_CONFIG);

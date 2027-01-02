@@ -9,6 +9,8 @@ import {
 } from '../../src/config/gameConfig';
 import type {
   AssetMapConfig,
+  EnemyPhaseDef,
+  EnemySkillDef,
   TreasureAnimationDef,
   TreasureDef,
   TreasureDropRules,
@@ -17,6 +19,7 @@ import type {
 import {
   validateAchievements,
   validateAssetMap,
+  validateEnemies,
   validateGameConfigs,
   validateProgressionRules,
   validateSkills,
@@ -28,6 +31,7 @@ import {
 } from '../../src/services/configValidation';
 import treasuresConfig from '../../config/treasures.json';
 import treasureDropRulesConfig from '../../config/treasure_drop_rules.json';
+import enemiesConfig from '../../config/enemies.json';
 import { TREASURE_RARITY_META, TREASURE_RARITY_ORDER } from '../../src/domain/rpg/treasureMeta';
 
 describe('配置启动校验', () => {
@@ -1123,5 +1127,70 @@ describe('宝物动画映射校验 validateAssetMap / validateTreasureAnimations
     }
     // 恢复后全部通过
     expect(() => validateGameConfigs()).not.toThrow();
+  });
+});
+
+describe('enemies 敌方技能/阶段校验（issue #4 M3 新规则）', () => {
+  type Level = (typeof enemiesConfig.levels)['1'];
+  const base = enemiesConfig.levels['30'] as unknown as Level; // 红孩儿 Boss 关：3 技能 + 1 phase
+  const withLevel = (patch: Partial<Level>) => ({
+    version: 1,
+    levels: { ...enemiesConfig.levels, '30': { ...structuredClone(base), ...patch } },
+  });
+
+  it('血量区间倒置（hpBelowPct ≤ hpAbovePct）被拦截', () => {
+    const skills = structuredClone(base.skills) as unknown as EnemySkillDef[];
+    skills[0]!.hpBelowPct = 0.3;
+    skills[0]!.hpAbovePct = 0.5;
+    expect(() => validateEnemies(withLevel({ skills: skills as never }) as never)).toThrow(/hpBelowPct 必须大于 hpAbovePct/);
+    // 正例：below > above 通过
+    const ok = structuredClone(base.skills) as unknown as EnemySkillDef[];
+    ok[0]!.hpBelowPct = 0.8;
+    ok[0]!.hpAbovePct = 0.3;
+    expect(() => validateEnemies(withLevel({ skills: ok as never }) as never)).not.toThrow();
+  });
+
+  it('phases 阈值必须严格递减，且 name/text 必填', () => {
+    const badPhases: EnemyPhaseDef[] = [
+      { thresholdPct: 0.4, name: '甲', text: '甲阶段' },
+      { thresholdPct: 0.6, name: '乙', text: '乙阶段' },
+    ];
+    const bad = withLevel({
+      mechanic: { ...structuredClone(base.mechanic!), phases: badPhases as never },
+    });
+    expect(() => validateEnemies(bad as never)).toThrow(/严格递减/);
+    const missingText = withLevel({
+      mechanic: { ...structuredClone(base.mechanic!), phases: [{ thresholdPct: 0.5, name: '甲', text: ' ' }] as never },
+    });
+    expect(() => validateEnemies(missingText as never)).toThrow(/text 缺失/);
+  });
+
+  it('unlockSkillIds 引用本关不存在的技能 id 被拦截；合法引用通过', () => {
+    const bad = withLevel({
+      mechanic: {
+        ...structuredClone(base.mechanic!),
+        phases: [{ thresholdPct: 0.5, name: '甲', text: '甲阶段', unlockSkillIds: ['not-a-skill'] }] as never,
+      },
+    });
+    expect(() => validateEnemies(bad as never)).toThrow(/不存在的技能 id/);
+    const ok = withLevel({
+      mechanic: {
+        ...structuredClone(base.mechanic!),
+        phases: [{ thresholdPct: 0.5, name: '甲', text: '甲阶段', unlockSkillIds: [base.skills[0]!.id!] }] as never,
+      },
+    });
+    expect(() => validateEnemies(ok as never)).not.toThrow();
+  });
+
+  it('技能 id 重复 / 非法 slug / phaseMin 非正整数被拦截', () => {
+    const dup = structuredClone(base.skills) as unknown as EnemySkillDef[];
+    dup[1]!.id = dup[0]!.id;
+    expect(() => validateEnemies(withLevel({ skills: dup as never }) as never)).toThrow(/重复 id/);
+    const badSlug = structuredClone(base.skills) as unknown as EnemySkillDef[];
+    badSlug[0]!.id = '三昧真火';
+    expect(() => validateEnemies(withLevel({ skills: badSlug as never }) as never)).toThrow(/slug/);
+    const badPhase = structuredClone(base.skills) as unknown as EnemySkillDef[];
+    badPhase[0]!.phaseMin = 0;
+    expect(() => validateEnemies(withLevel({ skills: badPhase as never }) as never)).toThrow(/phaseMin 必须为正整数/);
   });
 });

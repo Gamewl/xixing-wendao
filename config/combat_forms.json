@@ -1,0 +1,194 @@
+{
+  "version": 1,
+  "note": "变化形态定义（issue #4 / docs/31 §4）：七十二变 5 形态（孙悟空）+ 三十六变 2 形态（猪八戒）。形态为战中状态，不入存档；durationOwnTurns 按形态持有者自己的行动计。presentation.entryId 对应 combat_presentation.forms 区块条目。",
+  "forms": [
+    {
+      "id": "wukong-sparrow",
+      "name": "麻雀",
+      "owner": "sun-wukong",
+      "viaSkill": "qishier-bian",
+      "durationOwnTurns": 3,
+      "statMods": { "dodgeFirstHit": true },
+      "basicAttack": { "name": "啄击", "power": 0.6 },
+      "formSkills": [
+        {
+          "name": "穿林疾啄",
+          "description": "化雀穿林，快速连啄敌单体。",
+          "effect": { "kind": "damage", "power": 0.9 }
+        }
+      ],
+      "limitations": { "disabledSkillIds": ["jingubang-fa"], "disabledDivineIds": ["santou-liubi", "fatian-xiangdi"], "allowDefend": true },
+      "source": {
+        "chapter": "第六回「观音赴会问原因 小圣施威降大圣」",
+        "quote": "原文要点：大圣与二郎神斗法，「变作个麻雀儿，飞在树梢头钉住」。",
+        "origin": "原典明载",
+        "audit": "approved"
+      },
+      "presentation": { "entryId": "form-wukong-sparrow" }
+    },
+    {
+      "id": "wukong-fish",
+      "name": "游鱼",
+      "owner": "sun-wukong",
+      "viaSkill": "qishier-bian",
+      "durationOwnTurns": 3,
+      "statMods": { "dmgTakenPct": 0.15 },
+      "basicAttack": { "name": "摆尾水击", "power": 0.8, "element": "water" },
+      "formSkills": [
+        {
+          "name": "水遁穿梭",
+          "description": "入水遁走，规避下一次攻击。",
+          "effect": { "kind": "buff", "status": "dodge", "turns": 1, "scope": "self" }
+        }
+      ],
+      "limitations": { "disabledSkillIds": ["jingubang-fa"], "disabledDivineIds": ["santou-liubi", "fatian-xiangdi"], "allowDefend": true },
+      "source": {
+        "chapter": "第六回「观音赴会问原因 小圣施威降大圣」",
+        "quote": "原文要点：斗法中「他就变了鱼儿，淬入水内」，又变水蛇遁走。",
+        "origin": "原典明载",
+        "audit": "approved"
+      },
+      "presentation": { "entryId": "form-wukong-fish" }
+    },
+    {
+      "id": "wukong-temple",
+      "name": "土地庙",
+      "owner": "sun-wukong",
+      "viaSkill": "qishier-bian",
+      "durationOwnTurns": 3,
+      "statMods": { "dmgTakenPct": 0.5 },
+      "basicAttack": { "name": "庙门镇压", "power": 0.4 },
+      "formSkills": [
+        {
+          "name": "庙镇金钟",
+          "description": "庙身金光大作，自身获得高额护盾。",
+          "effect": { "kind": "buff", "status": "shield", "magnitude": 0.4, "turns": 2, "scope": "self" }
+        },
+        {
+          "name": "旗竿护友",
+          "description": "竖起尾巴旗竿标记庙门，替队友挡下伤害。",
+          "effect": { "kind": "guard", "turns": 2, "scope": "self" }
+        }
+      ],
+      "limitations": { "disabledSkillIds": ["jingubang-fa", "shenwai-shenfa", "dingshen-fa"], "disabledDivineIds": ["santou-liubi", "fatian-xiangdi"], "allowDefend": true },
+      "source": {
+        "chapter": "第六回「观音赴会问原因 小圣施威降大圣」",
+        "quote": "原文要点：「变一座土地庙儿：大张着口，似个庙门；牙齿变做门扇，舌头变做菩萨，眼睛变做窗棂。只有尾巴不好收拾，竖在后面，变做一根旗竿。」",
+        "origin": "原典明载",
+        "audit": "approved"
+      },
+      "presentation": { "entryId": "form-wukong-temple" }
+    },
+    {
+      "id": "wukong-bug",
+      "name": "蟭蟟虫",
+      "owner": "sun-wukong",
+      "viaSkill": "qishier-bian",
+      "durationOwnTurns": 2,
+      "statMods": {},
+      "basicAttack": { "name": "腹中翻腾", "power": 0.7 },
+      "formSkills": [
+        {
+          "name": "钻腹破防",
+          "description": "钻入敌腹内翻腾，无视半数防御。",
+          "effect": { "kind": "damage", "power": 1.0, "ignoreDefPct": 0.5 }
+        },
+        {
+          "name": "腹内搅海",
+          "description": "腹内搅闹令敌剧痛难支，短暂失神（Boss 受控制抗性约束）。",
+          "effect": { "kind": "control", "status": "stun", "turns": 1 }
+        }
+      ],
+      "limitations": { "disabledSkillIds": ["jingubang-fa"], "disabledDivineIds": ["santou-liubi", "fatian-xiangdi"], "allowDefend": true },
+      "source": {
+        "chapter": "第五十九回「唐三藏路阻火焰山 孙行者一调芭蕉扇」",
+        "quote": "原文要点：悟空「变作一个蟭蟟虫儿」，随茶进入罗刹女腹中，「在里面东砍西杀」。",
+        "origin": "原典明载",
+        "audit": "approved"
+      },
+      "presentation": { "entryId": "form-wukong-bug" }
+    },
+    {
+      "id": "wukong-fake-ox",
+      "name": "假牛魔王",
+      "owner": "sun-wukong",
+      "viaSkill": "qishier-bian",
+      "durationOwnTurns": 2,
+      "statMods": {},
+      "basicAttack": { "name": "假王挥角", "power": 0.9 },
+      "formSkills": [
+        {
+          "name": "欺心假令",
+          "description": "假作牛王号令，令敌单体一回合无法施展技能（封印）。",
+          "effect": { "kind": "control", "status": "sealed", "turns": 1 }
+        },
+        {
+          "name": "假形惑敌",
+          "description": "假形乱敌心神，敌单体攻击下降两回合。",
+          "effect": { "kind": "debuff", "status": "attackDown", "magnitude": 0.3, "turns": 2 }
+        }
+      ],
+      "limitations": { "disabledSkillIds": ["jingubang-fa"], "disabledDivineIds": ["santou-liubi", "fatian-xiangdi"], "allowDefend": true },
+      "source": {
+        "chapter": "第六十回「牛魔王罢战赴华筵 孙行者二调芭蕉扇」",
+        "quote": "原文要点：悟空偷得辟水金睛兽，「即现本相，又变作牛王的模样」，骗得芭蕉扇。",
+        "origin": "原典明载",
+        "audit": "approved"
+      },
+      "presentation": { "entryId": "form-wukong-fake-ox" }
+    },
+    {
+      "id": "bajie-boar",
+      "name": "巨猪",
+      "owner": "zhu-bajie",
+      "viaSkill": "sanshiliu-bian",
+      "durationOwnTurns": 2,
+      "statMods": { "atkPct": 0.4, "dmgTakenPct": 0.3 },
+      "basicAttack": { "name": "巨豕冲拱", "power": 1.5 },
+      "formSkills": [
+        {
+          "name": "拱开稀柿",
+          "description": "低头猛拱，如拱开稀柿衕旧路，重击破防。",
+          "effect": { "kind": "damage", "power": 1.8, "ignoreDefPct": 0.3 }
+        }
+      ],
+      "limitations": { "disabledSkillIds": ["jiuchi-hengpa", "daoda-yipa"], "disabledDivineIds": ["santou-liubi", "fatian-xiangdi"], "allowDefend": true },
+      "source": {
+        "chapter": "第六十七回「拯救驼罗禅性稳 脱离秽污道心清」",
+        "quote": "原文要点：稀柿衕前八戒「捻着诀，摇身一变，果然变做一个大猪」，拱开旧路。",
+        "origin": "原典明载",
+        "audit": "approved"
+      },
+      "presentation": { "entryId": "form-bajie-boar" }
+    },
+    {
+      "id": "bajie-rock",
+      "name": "山石",
+      "owner": "zhu-bajie",
+      "viaSkill": "sanshiliu-bian",
+      "durationOwnTurns": 3,
+      "statMods": { "dmgTakenPct": 0.4 },
+      "basicAttack": { "name": "山石碾压", "power": 0.6 },
+      "formSkills": [
+        {
+          "name": "岿然镇守",
+          "description": "如山石岿然，自身防御大幅提升。",
+          "effect": { "kind": "buff", "status": "defenseUp", "magnitude": 0.5, "turns": 2, "scope": "self" }
+        },
+        {
+          "name": "替友承伤",
+          "description": "横身挡在队友身前，替队友承受伤害。",
+          "effect": { "kind": "guard", "turns": 2, "scope": "self" }
+        }
+      ],
+      "limitations": { "disabledSkillIds": ["jiuchi-hengpa", "daoda-yipa"], "disabledDivineIds": ["santou-liubi", "fatian-xiangdi"], "allowDefend": true },
+      "source": {
+        "chapter": "第四十七回「圣僧夜阻通天水 金木垂慈救小童」",
+        "quote": "原文要点：八戒自述「我会变山、变树、变石头、变癞象、变水牛、变大胖汉」，「山石」为游戏化形态名。",
+        "origin": "改编",
+        "audit": "approved"
+      },
+      "presentation": { "entryId": "form-bajie-rock" }
+    }
+  ]
+}
