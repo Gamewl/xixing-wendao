@@ -3,7 +3,7 @@
  * 《西行问道》战斗音效程序化合成器（issue #1 · 打斗表现体系 §3）
  * ============================================================================
  * 用途：
- *   不依赖任何外部采样、第三方素材或 npm 依赖，纯 Node.js 用参数化 DSP 合成 99 条
+ *   不依赖任何外部采样、第三方素材或 npm 依赖，纯 Node.js 用参数化 DSP 合成 181 条
  *   原创战斗音效，落盘为 22050Hz / 单声道 / 16-bit PCM WAV：
  *     assets/audio/combat/<id>.wav
  *
@@ -27,7 +27,7 @@
  *        每人 1→4 段位由轻到重、更亮也更沉；
  *      - 敌方普攻 11：human/demon/beast/dragon/bird/tree/insect/snake/undead/celestial/spirit；
  *      - 我方签名 28：9 技能 + 9 法宝 + 7 主动神通 + 3 主动道具；
- *      - 敌方技能签名 11；
+ *      - 敌方技能签名 80（既有 11 + issue #4 M3 音色族配方 69）；
  *      - 通用分工音 25（起手/命中/受击/格挡/闪避/护盾/治疗/复活/灼烧/眩晕/封印/增益/减益/守护/防御/反击/落空/阵亡/被擒/绝技）；
  *      - Boss 入场补充 4：红孩儿 / 黄眉怪 / 赛太岁 / 九灵元圣。
  *   每条配方只写该 ID 的声部与时序；音高、时长、增益、滤波、噪声种子全部在脚本内可复现。
@@ -791,7 +791,7 @@ function buildEnemySpirit(m, dur) {
 }
 
 // ---------------------------------------------------------------------------
-// 我方招式签名（28 active：9 技能 + 9 法宝 + 7 主动神通 + 3 主动道具）
+// 我方招式签名（34 active：20 技能 + 9 法宝 + 2 主动神通 + 3 主动道具）
 // ---------------------------------------------------------------------------
 
 /** 如意金箍棒法：金箍棒起势 → 横扫破风 → 重击落点 + 金铁长鸣 + 金光铃串。 */
@@ -805,16 +805,130 @@ function buildJingubangFa(m, dur) {
   chimeRun(m, { start: 0.36, notes: [1568, 1976, 2349, 3136], step: 0.045, dur: 0.26, gain: 0.16, style: 'ping' });
 }
 
-/** 分身突袭：四道分身残影先后破风突刺，末段金芒收束。 */
-function buildFenshenTuxi(m) {
-  for (let i = 0; i < 4; i += 1) {
-    const at = 0.03 + i * 0.085;
-    whoosh(m, { start: at, dur: 0.1, gain: 0.5 + i * 0.06, from: 800 + i * 250, to: 3400 + i * 300, q: 1.6 });
-    thump(m, { start: at + 0.055, dur: 0.13 + 0.03 * i, gain: 0.42 + i * 0.1, freq: 165 + i * 8, freqEnd: 62, curve: 4, click: 0.55, clickFreq: 2000 + i * 180 });
-    m.tone({ wave: 'triangle', start: at + 0.055, dur: 0.1, gain: 0.32, freq: [800 + i * 70, 420], env: 'perc', attack: 0.001, curve: 7 });
+/** 诵《多心经》：诵经和声垫 + 白莲钟磬连音 + 碎光净瘴。 */
+function buildDuoxinJing(m) {
+  chord(m, { start: 0.03, notes: [261.63, 329.63, 392, 493.88], dur: 0.7, gain: 0.16, attack: 0.1, release: 0.26, detune: 4 });
+  chimeRun(m, { start: 0.08, notes: [523.25, 659.25, 783.99, 1046.5, 1318.5], step: 0.09, dur: 0.34, gain: 0.24, style: 'bell', decay: 4.2 });
+  m.tone({ wave: 'pink', start: 0.04, dur: 0.6, gain: 0.3, env: 'swell', power: 1.4, filter: { type: 'bandpass', freq: [700, 1600], q: 1.4 } });
+  shimmer(m, { start: 0.42, dur: 0.3, gain: 0.14, base: 1900, count: 6, spread: 0.03 });
+}
+
+/** 度亡真言：低沉引磬 + 幽蓝上扫 + 超度长钟与魂光碎铃。 */
+function buildDuwangZhenyan(m) {
+  gong(m, { start: 0.03, freq: 147, dur: 0.5, gain: 0.32, decay: 3.0 });
+  m.tone({ wave: 'sine', start: 0.06, dur: 0.5, gain: 0.3, freq: [392, 880], env: 'rise', power: 1.3, vibrato: { rate: 5, depth: 0.02 } });
+  riser(m, { start: 0.08, dur: 0.4, gain: 0.4, from: 500, to: 3600, q: 1.4 });
+  bell(m, { start: 0.4, freq: 587.33, dur: 0.44, gain: 0.3, decay: 3.4, partials: [[0.5, 0.35, 0.85], [1, 1, 1], [2.0, 0.4, 1.25], [2.76, 0.2, 1.6]] });
+  shimmer(m, { start: 0.44, dur: 0.26, gain: 0.12, base: 2100, count: 5, spread: 0.03 });
+}
+
+/** 降妖宝杖·横江：宽幅水浪横卷 + 群泡齐涌 + 重杖扫尾。 */
+function buildXiangyaoHengjiang(m) {
+  whoosh(m, { start: 0.02, dur: 0.5, gain: 0.85, from: 300, to: 2200, q: 0.9, power: 1.4 });
+  m.tone({ wave: 'noise', start: 0.06, dur: 0.48, gain: 0.5, env: 'swell', power: 1.2, filter: { type: 'highpass', freq: [2000, 3800], q: 0.8 } });
+  bubbles(m, { start: 0.1, count: 14, span: 0.5, gain: 0.24, freq: 340, rise: 1.7, dur: 0.055 });
+  thump(m, { start: 0.32, dur: 0.3, gain: 0.85, freq: 110, freqEnd: 40, curve: 3.0, click: 0.45, clickFreq: 1100 });
+  bell(m, { start: 0.32, freq: 659.25, dur: 0.4, gain: 0.26, decay: 4.4 });
+  whoosh(m, { start: 0.3, dur: 0.34, gain: 0.5, from: 2400, to: 380, q: 0.9 });
+}
+
+/** 变宫娥·飞刀：环佩轻响蓄势 + 袖底破风 + 金铁一线寒光。 */
+function buildGongeFeidao(m) {
+  chimeRun(m, { start: 0.02, notes: [1568, 1976, 2349], step: 0.05, dur: 0.16, gain: 0.14, style: 'ping' });
+  riser(m, { start: 0.06, dur: 0.2, gain: 0.45, from: 900, to: 4200, q: 1.5, power: 1.6 });
+  whoosh(m, { start: 0.2, dur: 0.16, gain: 0.8, from: 3400, to: 700, q: 1.6 });
+  metal(m, { start: 0.32, freq: 1420, dur: 0.26, gain: 0.32, decay: 6, partials: [1, 2.4, 3.7, 5.2], strike: 0.6 });
+  thump(m, { start: 0.32, dur: 0.2, gain: 0.7, freq: 150, freqEnd: 52, curve: 3.4, click: 0.5, clickFreq: 2200 });
+  ping(m, { start: 0.34, freq: 2637, dur: 0.22, gain: 0.16, decay: 7 });
+}
+
+/** 逼水法：逼浪成墙的水压 + 水刃一线 + 迟滞低鸣。 */
+function buildBishuiFa(m) {
+  whoosh(m, { start: 0.02, dur: 0.4, gain: 0.7, from: 260, to: 1900, q: 1.0, power: 1.4 });
+  bubbles(m, { start: 0.08, count: 8, span: 0.36, gain: 0.24, freq: 420, rise: 1.9, dur: 0.06 });
+  whoosh(m, { start: 0.26, dur: 0.18, gain: 0.65, from: 2800, to: 520, q: 1.3 });
+  thump(m, { start: 0.38, dur: 0.24, gain: 0.72, freq: 130, freqEnd: 48, curve: 3.2, click: 0.4, clickFreq: 1400 });
+  m.tone({ wave: 'sine', start: 0.38, dur: 0.3, gain: 0.24, freq: [520, 240], env: 'fall', power: 1.3, vibrato: { rate: 9, depth: 0.03 } });
+}
+
+/** 水蛇遁：贴地滑行水线 + 草窠窸窣 + 遁形晶铃。 */
+function buildShuisheDun(m) {
+  whoosh(m, { start: 0.02, dur: 0.4, gain: 0.6, from: 1600, to: 300, q: 1.2, power: 1.3 });
+  m.tone({ wave: 'pink', start: 0.04, dur: 0.36, gain: 0.4, env: 'swell', power: 1.5, filter: { type: 'bandpass', freq: [1200, 500], q: 1.6 }, tremolo: { rate: 16, depth: 0.5 } });
+  bubbles(m, { start: 0.1, count: 5, span: 0.3, gain: 0.18, freq: 520, rise: 1.6, dur: 0.05 });
+  rattle(m, { start: 0.14, count: 4, gap: 0.06, dur: 0.03, gain: 0.2, freq: 1800, freqEnd: 1200, noise: 0.3, noiseFreq: 3200 });
+  ping(m, { start: 0.42, freq: 1865, dur: 0.24, gain: 0.2, decay: 6.5, ratio: 2.8, index: 1.8 });
+}
+
+/** 龙马灵药：龙吟低引 + 药杵轻捣 + 回春和声与翠金碎光。 */
+function buildLongmaLingyao(m) {
+  m.tone({ wave: 'saw', start: 0.03, dur: 0.34, gain: 0.3, freq: [72, 132], env: 'rise', power: 1.3, vibrato: { rate: 9, depth: 0.05 }, filter: { type: 'lowpass', freq: [300, 900], q: 1.2 } });
+  rattle(m, { start: 0.08, count: 3, gap: 0.09, dur: 0.05, gain: 0.22, freq: 700, freqEnd: 480, noise: 0.2, noiseFreq: 2000 });
+  chord(m, { start: 0.22, notes: [329.63, 415.3, 493.88, 659.25], dur: 0.52, gain: 0.15, attack: 0.08, release: 0.22, detune: 4 });
+  bell(m, { start: 0.3, freq: 880, dur: 0.44, gain: 0.26, decay: 4.0 });
+  shimmer(m, { start: 0.4, dur: 0.3, gain: 0.14, base: 1700, count: 6, spread: 0.035 });
+}
+
+/** 形态·麻雀：雀鸣三连 + 扑翅碎响 + 轻风点地。 */
+function buildFormWukongSparrow(m) {
+  for (let i = 0; i < 3; i += 1) {
+    const at = 0.03 + i * 0.09;
+    ping(m, { start: at, freq: 2349 + i * 220, dur: 0.1, gain: 0.26, decay: 7, ratio: 3.5, index: 2.6 });
   }
-  bell(m, { start: 0.34, freq: 1318, dur: 0.28, gain: 0.26, decay: 5 });
-  riser(m, { start: 0.28, dur: 0.16, gain: 0.4, from: 1600, to: 4200, q: 1.2 });
+  rattle(m, { start: 0.08, count: 6, gap: 0.045, dur: 0.03, gain: 0.2, freq: 1400, freqEnd: 900, noise: 0.35, noiseFreq: 3000 });
+  whoosh(m, { start: 0.22, dur: 0.24, gain: 0.5, from: 1200, to: 3200, q: 1.4 });
+  thump(m, { start: 0.42, dur: 0.14, gain: 0.4, freq: 180, freqEnd: 90, curve: 4.5, click: 0.35, clickFreq: 2600 });
+}
+
+/** 形态·游鱼：入水一淬 + 摆尾水波 + 鱼群细泡。 */
+function buildFormWukongFish(m) {
+  whoosh(m, { start: 0.02, dur: 0.3, gain: 0.6, from: 900, to: 300, q: 1.1 });
+  thump(m, { start: 0.12, dur: 0.2, gain: 0.55, freq: 200, freqEnd: 80, curve: 3.6, click: 0.3, clickFreq: 1200, filterFreq: 900 });
+  bubbles(m, { start: 0.18, count: 9, span: 0.4, gain: 0.26, freq: 480, rise: 1.8, dur: 0.06 });
+  whoosh(m, { start: 0.34, dur: 0.24, gain: 0.45, from: 600, to: 2000, q: 1.2 });
+  ping(m, { start: 0.44, freq: 1568, dur: 0.22, gain: 0.16, decay: 7 });
+}
+
+/** 形态·土地庙：夯土立柱 + 庙钟一记 + 旗竿猎风。 */
+function buildFormWukongTemple(m) {
+  thump(m, { start: 0.03, dur: 0.34, gain: 0.9, freq: 96, freqEnd: 34, curve: 2.6, click: 0.4, clickFreq: 800 });
+  gong(m, { start: 0.03, freq: 98, dur: 0.5, gain: 0.36, decay: 2.6 });
+  bell(m, { start: 0.24, freq: 392, dur: 0.5, gain: 0.3, decay: 3.0, partials: [[0.5, 0.35, 0.85], [1, 1, 1], [1.5, 0.3, 1.1], [2.0, 0.4, 1.25], [2.76, 0.2, 1.6]] });
+  whoosh(m, { start: 0.3, dur: 0.3, gain: 0.4, from: 800, to: 2400, q: 1.3 });
+}
+
+/** 形态·蟭蟟虫：虫翅高频振鸣 + 钻腹细响 + 破腹一刺。 */
+function buildFormWukongBug(m) {
+  m.tone({ wave: 'saw', start: 0.02, dur: 0.4, gain: 0.3, freq: [320, 480], env: 'swell', power: 1.4, vibrato: { rate: 32, depth: 0.12 }, filter: { type: 'bandpass', freq: [900, 2400], q: 1.8 } });
+  rattle(m, { start: 0.06, count: 8, gap: 0.04, dur: 0.026, gain: 0.2, freq: 2200, freqEnd: 1400, noise: 0.3, noiseFreq: 3600 });
+  whoosh(m, { start: 0.3, dur: 0.16, gain: 0.5, from: 2400, to: 500, q: 1.5 });
+  thump(m, { start: 0.42, dur: 0.14, gain: 0.5, freq: 220, freqEnd: 90, curve: 4.2, click: 0.4, clickFreq: 2800 });
+}
+
+/** 形态·假牛魔王：魔王低吼 + 雾影变幻 + 金角沉鸣。 */
+function buildFormWukongFakeOx(m) {
+  growl(m, { start: 0.03, dur: 0.42, gain: 0.5, freq: 110, freqEnd: 82, rough: 0.4, noise: 0.3 });
+  whoosh(m, { start: 0.06, dur: 0.4, gain: 0.45, from: 500, to: 2600, q: 1.2 });
+  bell(m, { start: 0.32, freq: 220, dur: 0.42, gain: 0.3, decay: 3.4, partials: [[0.5, 0.4, 0.8], [1, 1, 1], [1.48, 0.4, 1.15], [2.03, 0.3, 1.3]] });
+  shimmer(m, { start: 0.36, dur: 0.2, gain: 0.1, base: 1500, count: 4, spread: 0.03 });
+}
+
+/** 形态·巨猪：巨豕哼吼 + 四蹄踏地 + 拱土重击。 */
+function buildFormBajieBoar(m) {
+  growl(m, { start: 0.03, dur: 0.4, gain: 0.6, freq: 130, freqEnd: 90, rough: 0.6, roughRate: 20, noise: 0.4 });
+  for (let i = 0; i < 4; i += 1) {
+    thump(m, { start: 0.06 + i * 0.09, dur: 0.09, gain: 0.45 + i * 0.05, freq: 150, freqEnd: 62, curve: 4.6, click: 0.4, clickFreq: 1100 });
+  }
+  thump(m, { start: 0.46, dur: 0.3, gain: 0.95, freq: 100, freqEnd: 32, curve: 2.6, click: 0.5, clickFreq: 900 });
+  gong(m, { start: 0.46, freq: 82, dur: 0.34, gain: 0.32, decay: 2.6 });
+}
+
+/** 形态·山石：岩骨落地 + 山体沉鸣 + 碎石滚落。 */
+function buildFormBajieRock(m) {
+  thump(m, { start: 0.03, dur: 0.36, gain: 0.95, freq: 88, freqEnd: 30, curve: 2.5, click: 0.45, clickFreq: 700 });
+  gong(m, { start: 0.03, freq: 74, dur: 0.52, gain: 0.4, decay: 2.4 });
+  rattle(m, { start: 0.2, count: 5, gap: 0.07, dur: 0.05, gain: 0.24, freq: 500, freqEnd: 300, noise: 0.4, noiseFreq: 1600 });
+  m.tone({ wave: 'brown', start: 0.1, dur: 0.44, gain: 0.35, env: 'perc', attack: 0.01, curve: 3, filter: { type: 'lowpass', freq: 220, q: 0.9 } });
 }
 
 /** 九齿钉钯横耙：长距重铁拖耙 + 九齿连响 + 深沉重击。 */
@@ -1228,6 +1342,213 @@ function buildEnemyJiukouQinren(m) {
 }
 
 // ---------------------------------------------------------------------------
+// 敌方技能签名·音色族（issue #4 M3：38 妖类扩充 69 条）
+// 每条新签名 = 音色族配方 × 由 slug 哈希派生的音高系数 p（确定性，无需逐条手写）。
+// ---------------------------------------------------------------------------
+
+/** 兵器（刀枪剑叉钩铲戟）：拔刃破风 + 金铁交击 + 落点。 */
+function buildM3Blade(m, p) {
+  whoosh(m, { start: 0.01, dur: 0.2, gain: 0.72, from: 2400 * p, to: 520, q: 1.5 });
+  riser(m, { start: 0.02, dur: 0.16, gain: 0.4, from: 700 * p, to: 3200 * p, q: 1.6, power: 1.7 });
+  metal(m, { start: 0.18, freq: 620 * p, dur: 0.26, gain: 0.32, decay: 5.5, partials: [1, 2.13, 3.42, 4.9], strike: 0.55 });
+  thump(m, { start: 0.18, dur: 0.22, gain: 0.85, freq: 150 * p, freqEnd: 52, curve: 3.4, click: 0.5, clickFreq: 1500 * p });
+  bell(m, { start: 0.2, freq: 1180 * p, dur: 0.24, gain: 0.18, decay: 6, partials: [[1, 1, 1], [2.0, 0.35, 1.2], [2.76, 0.24, 1.5]] });
+}
+
+/** 钝器（锤棍杖杵山）：重压风声 + 深沉砸落 + 低鸣。 */
+function buildM3Blunt(m, p) {
+  whoosh(m, { start: 0.01, dur: 0.3, gain: 0.7, from: 1500 * p, to: 260, q: 1.0, power: 1.3 });
+  thump(m, { start: 0.22, dur: 0.34, gain: 1.0, freq: 108 * p, freqEnd: 34, curve: 2.7, click: 0.55, clickFreq: 900 });
+  gong(m, { start: 0.22, freq: 84 * p, dur: 0.4, gain: 0.3, decay: 2.6 });
+  metal(m, { start: 0.23, freq: 300 * p, dur: 0.24, gain: 0.2, decay: 5, partials: [1, 2.4, 3.9, 5.5], strike: 0.4 });
+  m.tone({ wave: 'brown', start: 0.24, dur: 0.3, gain: 0.32, env: 'perc', attack: 0.008, curve: 3.4, filter: { type: 'lowpass', freq: 300, q: 0.9 } });
+}
+
+/** 火系：火海轰鸣 + 爆裂 + 焚风落点。 */
+function buildM3Fire(m, p) {
+  m.tone({ wave: 'brown', start: 0.02, dur: 0.6, gain: 0.85, env: 'swell', power: 1.1, filter: { type: 'lowpass', freq: [1300 * p, 480], q: 1.1 }, tremolo: { rate: 9, depth: 0.35 } });
+  riser(m, { start: 0.1, dur: 0.36, gain: 0.55, from: 460 * p, to: 3000 * p, q: 1.3, power: 1.5 });
+  crackle(m, { start: 0.04, dur: 0.58, count: 20, gain: 0.45, minFreq: 1600, maxFreq: 6000, spread: 0.95 });
+  thump(m, { start: 0.44, dur: 0.28, gain: 0.9, freq: 104 * p, freqEnd: 34, curve: 2.6, click: 0.5, clickFreq: 1100 });
+  bell(m, { start: 0.46, freq: 392 * p, dur: 0.3, gain: 0.2, decay: 3.4 });
+}
+
+/** 风系/烟沙遁走：呼啸扫频 + 低频风眼 + 终末风推。 */
+function buildM3Wind(m, p) {
+  m.tone({ wave: 'pink', start: 0.01, dur: 0.62, gain: 0.85, env: 'swell', power: 1.0, filter: { type: 'bandpass', freq: [260 * p, 1500 * p], q: 1.0 }, tremolo: { rate: 6, depth: 0.35 } });
+  whoosh(m, { start: 0.1, dur: 0.3, gain: 0.7, from: 2600 * p, to: 380, q: 1.2 });
+  m.tone({ wave: 'sine', start: 0.06, dur: 0.5, gain: 0.26, freq: [140 * p, 78], env: 'swell', power: 1.2, vibrato: { rate: 4.5, depth: 0.05 } });
+  thump(m, { start: 0.46, dur: 0.24, gain: 0.72, freq: 96 * p, freqEnd: 36, curve: 2.8, click: 0.3, clickFreq: 800 });
+}
+
+/** 水系：翻波浪涌 + 水泡连弹 + 压低落点。 */
+function buildM3Water(m, p) {
+  whoosh(m, { start: 0.02, dur: 0.44, gain: 0.8, from: 300 * p, to: 2000 * p, q: 0.9, power: 1.4 });
+  bubbles(m, { start: 0.1, count: 9, span: 0.4, gain: 0.24, freq: 380 * p, rise: 1.7, dur: 0.06 });
+  m.tone({ wave: 'brown', start: 0.06, dur: 0.4, gain: 0.4, env: 'swell', power: 1.2, filter: { type: 'lowpass', freq: 500, q: 0.9 } });
+  thump(m, { start: 0.4, dur: 0.26, gain: 0.85, freq: 108 * p, freqEnd: 38, curve: 3.0, click: 0.4, clickFreq: 900 });
+  bell(m, { start: 0.42, freq: 660 * p, dur: 0.3, gain: 0.18, decay: 4.4 });
+}
+
+/** 毒系/怨气：虫鸣锯齿 + 浊气翻涌 + 毒刺突点。 */
+function buildM3Venom(m, p) {
+  m.tone({ wave: 'saw', start: 0.02, dur: 0.42, gain: 0.4, freq: [170 * p, 210 * p], env: 'swell', power: 1.1, tremolo: { rate: 30, depth: 0.85 }, filter: { type: 'bandpass', freq: [460 * p, 1300 * p], q: 2.0 } });
+  m.tone({ wave: 'pink', start: 0.06, dur: 0.44, gain: 0.5, env: 'swell', power: 1.3, filter: { type: 'bandpass', freq: [900 * p, 300], q: 1.2 } });
+  whoosh(m, { start: 0.3, dur: 0.14, gain: 0.5, from: 2800 * p, to: 700, q: 1.8 });
+  thump(m, { start: 0.4, dur: 0.2, gain: 0.75, freq: 150 * p, freqEnd: 60, curve: 3.8, click: 0.5, clickFreq: 1900 });
+  m.tone({ wave: 'sine', start: 0.42, dur: 0.22, gain: 0.22, freq: [420 * p, 180], env: 'fall', power: 1.3, vibrato: { rate: 11, depth: 0.05 } });
+}
+
+/** 捕获（瓶/袋/铙/吞卷）：倒吸漩涡 + 收束闷响 + 低沉封音。 */
+function buildM3Capture(m, p) {
+  riser(m, { start: 0.02, dur: 0.4, gain: 0.8, from: 260 * p, to: 1700 * p, q: 1.3, color: 'brown', power: 1.4 });
+  m.tone({ wave: 'sine', start: 0.06, dur: 0.4, gain: 0.4, freq: [400 * p, 110], env: 'swell', power: 1.4, vibrato: { rate: 9, depth: 0.04 } });
+  whoosh(m, { start: 0.08, dur: 0.32, gain: 0.55, from: 2000 * p, to: 320, q: 1.2 });
+  m.tone({ wave: 'pink', start: 0.36, dur: 0.18, gain: 0.55, env: 'perc', attack: 0.005, curve: 5, filter: { type: 'lowpass', freq: 800, q: 1.0 } });
+  thump(m, { start: 0.4, dur: 0.28, gain: 0.9, freq: 112 * p, freqEnd: 38, curve: 3.0, click: 0.4, clickFreq: 900 });
+  bell(m, { start: 0.42, freq: 233 * p, dur: 0.3, gain: 0.2, decay: 4, partials: [[0.5, 0.4, 0.85], [1, 1, 1], [1.48, 0.42, 1.1], [2.0, 0.3, 1.25]] });
+}
+
+/** 走兽（扑咬冲撞爪）：低吼 + 扑风 + 重击。 */
+function buildM3Beast(m, p) {
+  growl(m, { start: 0.02, dur: 0.4, gain: 0.55, freq: 130 * p, freqEnd: 86 * p, filter: [700 * p, 320], vibrato: { rate: 18, depth: 0.09 }, rough: 0.55, roughRate: 26, noise: 0.35, noiseFrom: 350, noiseTo: 1100 });
+  whoosh(m, { start: 0.12, dur: 0.16, gain: 0.7, from: 3000 * p, to: 800, q: 1.8 });
+  thump(m, { start: 0.26, dur: 0.24, gain: 0.9, freq: 130 * p, freqEnd: 46, curve: 3.4, click: 0.5, clickFreq: 1300 });
+  m.tone({ wave: 'triangle', start: 0.26, dur: 0.18, gain: 0.22, freq: [240 * p, 110], env: 'perc', curve: 5 });
+}
+
+/** 心神/幻象/聆听：游移气声 + 幽音颤吟 + 一点清铃。 */
+function buildM3Spirit(m, p) {
+  m.tone({ wave: 'pink', start: 0.01, dur: 0.5, gain: 0.6, env: 'swell', power: 1.2, filter: { type: 'bandpass', freq: [460 * p, 1400 * p], q: 2.4 }, tremolo: { rate: 7, depth: 0.45 } });
+  m.tone({ wave: 'sine', start: 0.06, dur: 0.46, gain: 0.3, freq: [520 * p, 300 * p], env: 'swell', power: 1.3, vibrato: { rate: 7.5, depth: 0.05 } });
+  m.tone({ wave: 'triangle', start: 0.1, dur: 0.4, gain: 0.18, freq: [545 * p, 316 * p], env: 'swell', power: 1.5, vibrato: { rate: 9, depth: 0.06 } });
+  ping(m, { start: 0.34, freq: 1568 * p, dur: 0.24, gain: 0.2, decay: 6, ratio: 3.01, index: 2.0 });
+  thump(m, { start: 0.36, dur: 0.18, gain: 0.42, freq: 96 * p, freqEnd: 44, curve: 3.2, click: 0.15, clickFreq: 1000 });
+}
+
+/** 雷法：劈空爆响 + 金铁余震 + 轰雷滚落。 */
+function buildM3Thunder(m, p) {
+  m.tone({ wave: 'noise', start: 0.01, dur: 0.12, gain: 0.85, env: 'perc', attack: 0.0006, curve: 6, filter: { type: 'bandpass', freq: [1600 * p, 4200 * p], q: 0.9 } });
+  metal(m, { start: 0.02, freq: 900 * p, dur: 0.3, gain: 0.3, decay: 4.5, partials: [1, 2.4, 3.7, 5.2], strike: 0.6 });
+  thump(m, { start: 0.03, dur: 0.3, gain: 0.95, freq: 120 * p, freqEnd: 36, curve: 2.8, click: 0.5, clickFreq: 1500 });
+  m.tone({ wave: 'brown', start: 0.12, dur: 0.44, gain: 0.55, env: 'perc', attack: 0.004, curve: 3, filter: { type: 'lowpass', freq: 380, q: 0.9 } });
+  crackle(m, { start: 0.06, dur: 0.4, count: 12, gain: 0.3, minFreq: 2000, maxFreq: 6200 });
+}
+
+/** 丝网/根须：细索抖响 + 缠束下压 + 收网闷点。 */
+function buildM3Web(m, p) {
+  rattle(m, { start: 0.02, count: 6, gap: 0.05, jitter: 0.008, dur: 0.04, gain: 0.3, freq: 900 * p, freqEnd: 480 * p, noise: 0.4, noiseFreq: 2600 });
+  whoosh(m, { start: 0.08, dur: 0.3, gain: 0.6, from: 1800 * p, to: 420, q: 1.3, power: 1.3 });
+  m.tone({ wave: 'saw', start: 0.12, dur: 0.3, gain: 0.22, freq: [300 * p, 140 * p], env: 'swell', power: 1.3, filter: { type: 'lowpass', freq: 1400, q: 1.2 }, vibrato: { rate: 16, depth: 0.05 } });
+  m.tone({ wave: 'pink', start: 0.34, dur: 0.18, gain: 0.5, env: 'perc', attack: 0.005, curve: 5, filter: { type: 'lowpass', freq: 700, q: 1.0 } });
+  thump(m, { start: 0.38, dur: 0.22, gain: 0.8, freq: 118 * p, freqEnd: 44, curve: 3.2, click: 0.35, clickFreq: 1000 });
+}
+
+/** 魅惑/猜枚/假相：晶铃连音 + 碎光浮游 + 柔压收束。 */
+function buildM3Charm(m, p) {
+  chimeRun(m, { start: 0.02, notes: [1046.5 * p, 1318.5 * p, 1568 * p, 1318.5 * p], step: 0.08, dur: 0.24, gain: 0.24, style: 'ping', fmRatio: 3.01, fmIndex: 2.2 });
+  m.tone({ wave: 'pink', start: 0.04, dur: 0.5, gain: 0.35, env: 'swell', power: 1.4, filter: { type: 'bandpass', freq: [700 * p, 1800 * p], q: 1.6 }, tremolo: { rate: 9, depth: 0.4 } });
+  shimmer(m, { start: 0.24, dur: 0.22, gain: 0.12, base: 1900 * p, count: 5, spread: 0.03 });
+  m.tone({ wave: 'sine', start: 0.3, dur: 0.28, gain: 0.24, freq: [440 * p, 220 * p], env: 'fall', power: 1.3, vibrato: { rate: 8, depth: 0.04 } });
+  thump(m, { start: 0.42, dur: 0.18, gain: 0.5, freq: 130 * p, freqEnd: 56, curve: 3.6, click: 0.25, clickFreq: 1200 });
+}
+
+const M3_FAMILY_BUILDERS = {
+  blade: buildM3Blade,
+  blunt: buildM3Blunt,
+  fire: buildM3Fire,
+  wind: buildM3Wind,
+  water: buildM3Water,
+  venom: buildM3Venom,
+  capture: buildM3Capture,
+  beast: buildM3Beast,
+  spirit: buildM3Spirit,
+  thunder: buildM3Thunder,
+  web: buildM3Web,
+  charm: buildM3Charm,
+};
+
+/** issue #4 M3 新增敌方技能签名 69 条：[slug, 名称, 音色族, 时长]。与 config/enemies.json 技能 id 一一对应。 */
+const M3_ENEMY_SIGNATURES = [
+  ['qingman-zhizhang', '轻慢之障', 'spirit', 0.74],
+  ['wangnian-huanxiang', '妄念幻象', 'spirit', 0.7],
+  ['hupu', '虎扑', 'beast', 0.56],
+  ['hushi', '虎噬', 'beast', 0.6],
+  ['fuji', '伏击', 'beast', 0.58],
+  ['heiying-qiang', '黑缨枪', 'blade', 0.6],
+  ['huafeng-dun', '化风遁', 'wind', 0.62],
+  ['diangang-cha', '点钢叉', 'blade', 0.58],
+  ['baigu-zhua', '白骨爪', 'beast', 0.58],
+  ['yuanqi-chanshen', '怨气缠身', 'venom', 0.66],
+  ['heiyan-dingshenfa', '黑眼定身法', 'spirit', 0.64],
+  ['zhangang-dao', '蘸钢刀', 'blade', 0.56],
+  ['yangzhi-yujingping', '羊脂玉净瓶', 'capture', 0.8],
+  ['qixing-jian', '七星剑', 'blade', 0.6],
+  ['laojun-bajiaoshan', '老君芭蕉扇', 'fire', 0.8],
+  ['zijin-honghulu', '紫金红葫芦', 'capture', 0.8],
+  ['yishan-daohai', '移山倒海', 'blunt', 0.78],
+  ['gang-dao', '钢刀', 'blade', 0.56],
+  ['huojian-qiang', '火尖枪', 'blade', 0.6],
+  ['liehuo-nongyan', '烈火浓烟', 'fire', 0.7],
+  ['zhujie-gangbian', '竹节钢鞭', 'blade', 0.6],
+  ['heishui-fanbo', '黑水翻波', 'water', 0.74],
+  ['wulei-fa', '五雷法', 'thunder', 0.72],
+  ['yunti-xiansheng', '云梯显圣', 'spirit', 0.7],
+  ['geban-caimei', '隔板猜枚', 'charm', 0.66],
+  ['jiuban-chitongchui', '九瓣赤铜锤', 'blunt', 0.68],
+  ['hanfeng-daxue', '寒风大雪', 'wind', 0.8],
+  ['qingniu-chongzhuang', '青牛冲撞', 'beast', 0.66],
+  ['ruyi-jingou', '如意金钩', 'blade', 0.6],
+  ['luotai-quanshuiji', '落胎泉水击', 'water', 0.66],
+  ['daoma-duzhuang', '倒马毒桩', 'venom', 0.7],
+  ['sangu-gangcha', '三股钢叉', 'blade', 0.58],
+  ['liuer-lingyin', '六耳聆音', 'spirit', 0.7],
+  ['tiegan-luanbang', '铁杆兵·乱棒', 'blade', 0.72],
+  ['bajiaoshan-huishan', '芭蕉扇·挥扇', 'wind', 0.84],
+  ['qingfeng-shuangjian', '青锋双剑', 'blade', 0.62],
+  ['huntie-gun', '混铁棍', 'blunt', 0.64],
+  ['bainiu-jujiao', '白牛巨角', 'beast', 0.7],
+  ['jiutou-qigong', '九头齐攻', 'beast', 0.78],
+  ['yueya-chan', '月牙铲', 'blade', 0.6],
+  ['muxian-shihui', '木仙诗会', 'charm', 0.72],
+  ['chan-gen', '缠根', 'web', 0.66],
+  ['langya-bang', '狼牙棒', 'blunt', 0.62],
+  ['jinnao-hezhao', '金铙合罩', 'capture', 0.82],
+  ['tunxi', '吞吸', 'capture', 0.72],
+  ['panjiao', '盘绞', 'beast', 0.64],
+  ['zijinling-yan', '紫金铃·烟', 'wind', 0.68],
+  ['zijinling-sha', '紫金铃·沙', 'wind', 0.7],
+  ['jinmaohou-puji', '金毛犼扑击', 'beast', 0.64],
+  ['sisheng-chanfu', '丝绳缠缚', 'web', 0.66],
+  ['zhuwang-kundi', '蛛网困敌', 'web', 0.72],
+  ['qianyan-jinguang', '千眼金光', 'charm', 0.82],
+  ['wugong-du', '蜈蚣毒', 'venom', 0.68],
+  ['changqiang', '长枪', 'blade', 0.56],
+  ['yinyang-erqiping', '阴阳二气瓶', 'capture', 0.84],
+  ['fangtian-ji', '方天戟', 'blade', 0.6],
+  ['panlong-guaizhang', '蟠龙拐杖', 'blunt', 0.6],
+  ['hanguang-dun', '寒光遁', 'wind', 0.62],
+  ['shuang-jian', '双剑', 'blade', 0.62],
+  ['yixie-ji', '遗鞋计', 'charm', 0.66],
+  ['nayun-shou', '拿云手', 'capture', 0.7],
+  ['fenban-meihuaji', '分瓣梅花计', 'charm', 0.68],
+  ['siming-chan', '四明铲', 'blade', 0.62],
+  ['shehui-qiebing', '设会窃兵', 'capture', 0.72],
+  ['jiuling-shengzhao', '九灵圣爪', 'beast', 0.6],
+  ['sanxi-heji', '三犀合击', 'beast', 0.72],
+  ['jafo-daoyou', '假佛盗油', 'charm', 0.7],
+  ['daoyao-chu', '捣药杵', 'blunt', 0.66],
+  ['jiagongzhu-paoxiuqiu', '假公主·抛绣球', 'charm', 0.68],
+];
+
+const M3_ENEMY_DEFS = M3_ENEMY_SIGNATURES.map(([slug, name, family, duration]) => ({
+  id: `sig-enemy-${slug}`,
+  name,
+  duration,
+  build: (m) => M3_FAMILY_BUILDERS[family](m, 0.85 + (fnv1a(slug) % 40) / 100),
+}));
+
+// ---------------------------------------------------------------------------
 // 通用分工音（25）：起手 → 命中/受击 → 格挡/闪避/护盾 → 治疗/复活 →
 // 状态（灼烧/眩晕/封印/增益/减益）→ 守护/防御/反击/落空 → 阵亡/被擒 → 妖王绝技
 // ---------------------------------------------------------------------------
@@ -1517,18 +1838,29 @@ const ENEMY_ATTACK_DEFS = [
   { id: 'atk-enemy-spirit', name: '精怪·幽袭', duration: 0.62, build: buildEnemySpirit },
 ];
 
-/** 我方 28 条签名：9 技能 + 9 法宝 + 7 主动神通 + 3 主动道具（与 combat_presentation.entries 一一对应）。 */
+/** 我方 34 条签名：20 技能 + 9 法宝 + 2 主动神通 + 3 主动道具（与 combat_presentation.entries 一一对应）。 */
 const ALLY_SIGNATURE_DEFS = [
-  // 技能 9
+  // 技能 20（issue #4：fenshen-tuxi 并入 shenwai-shenfa；5 条自神通迁入；新增 7 条）
   { id: 'sig-jingubang-fa', name: '如意金箍棒法', duration: 0.78, build: buildJingubangFa },
-  { id: 'sig-fenshen-tuxi', name: '分身突袭', duration: 0.66, build: buildFenshenTuxi },
+  { id: 'sig-shenwai-shenfa', name: '身外身法·毫毛化身', duration: 0.7, build: buildShenwaiShenfa },
+  { id: 'sig-qishier-bian', name: '七十二变', duration: 0.74, build: buildQishierBian },
+  { id: 'sig-dingshen-fa', name: '定身法', duration: 0.64, build: buildDingshenFa },
   { id: 'sig-jiuchi-hengpa', name: '九齿钉钯横耙', duration: 0.74, build: buildJiuchiHengpa },
   { id: 'sig-daoda-yipa', name: '倒打一耙', duration: 0.64, build: buildDaodaYipa },
-  { id: 'sig-xiangyao-pibo', name: '降妖宝杖劈波', duration: 0.74, build: buildXiangyaoPibo },
-  { id: 'sig-juanlian-hufa', name: '卷帘护法', duration: 0.82, build: buildJuanlianHufa },
+  { id: 'sig-sanshiliu-bian', name: '三十六变', duration: 0.88, build: buildSanshiliuBian },
+  { id: 'sig-jinguzhou', name: '定心真言·紧箍儿咒', duration: 0.86, build: buildJinguzhou },
+  { id: 'sig-duoxin-jing', name: '诵《多心经》', duration: 0.84, build: buildDuoxinJing },
+  { id: 'sig-duwang-zhenyan', name: '度亡真言', duration: 0.88, build: buildDuwangZhenyan },
   { id: 'sig-jiasha-huti', name: '袈裟护体', duration: 0.84, build: buildJiashaHuti },
-  { id: 'sig-yinzong-chongzhen', name: '银鬃冲阵', duration: 0.82, build: buildYinzongChongzhen },
+  { id: 'sig-xiangyao-pibo', name: '降妖宝杖劈波', duration: 0.74, build: buildXiangyaoPibo },
+  { id: 'sig-xiangyao-hengjiang', name: '降妖宝杖横江', duration: 0.82, build: buildXiangyaoHengjiang },
+  { id: 'sig-juanlian-hufa', name: '卷帘护法', duration: 0.82, build: buildJuanlianHufa },
   { id: 'sig-hualong-huzhu', name: '化龙护主', duration: 0.88, build: buildHualongHuzhu },
+  { id: 'sig-yinzong-chongzhen', name: '银鬃冲阵', duration: 0.82, build: buildYinzongChongzhen },
+  { id: 'sig-gonge-feidao', name: '变宫娥·飞刀', duration: 0.68, build: buildGongeFeidao },
+  { id: 'sig-bishui-fa', name: '逼水法', duration: 0.76, build: buildBishuiFa },
+  { id: 'sig-shuishe-dun', name: '水蛇遁', duration: 0.7, build: buildShuisheDun },
+  { id: 'sig-longma-lingyao', name: '龙马灵药', duration: 0.86, build: buildLongmaLingyao },
   // 法宝 9
   { id: 'sig-jingang-zhuo', name: '金刚琢', duration: 0.76, build: buildJingangZhuo },
   { id: 'sig-bajiao-shan', name: '芭蕉扇', duration: 0.84, build: buildBajiaoShan },
@@ -1539,21 +1871,27 @@ const ALLY_SIGNATURE_DEFS = [
   { id: 'sig-zijin-ling', name: '紫金铃', duration: 0.78, build: buildZijinLing },
   { id: 'sig-renzhong-dai', name: '人种袋', duration: 0.82, build: buildRenzhongDai },
   { id: 'sig-jinnao', name: '金铙', duration: 0.86, build: buildJinnao },
-  // 主动神通 7
-  { id: 'sig-qishier-bian', name: '七十二变', duration: 0.74, build: buildQishierBian },
-  { id: 'sig-shenwai-shenfa', name: '身外身法', duration: 0.7, build: buildShenwaiShenfa },
-  { id: 'sig-dingshen-fa', name: '定身法', duration: 0.64, build: buildDingshenFa },
+  // 主动神通 2
   { id: 'sig-fatian-xiangdi', name: '法天象地', duration: 0.9, build: buildFatianXiangdi },
   { id: 'sig-santou-liubi', name: '三头六臂', duration: 0.8, build: buildSantouLiubi },
-  { id: 'sig-sanshiliu-bian', name: '三十六变', duration: 0.88, build: buildSanshiliuBian },
-  { id: 'sig-jinguzhou', name: '紧箍儿咒', duration: 0.86, build: buildJinguzhou },
   // 主动道具 3
   { id: 'sig-jiuming-haomao', name: '救命毫毛', duration: 0.64, build: buildJiumingHaomao },
   { id: 'sig-pantao', name: '蟠桃', duration: 0.68, build: buildPantao },
   { id: 'sig-renshen-guo', name: '人参果', duration: 0.72, build: buildRenshenGuo },
 ];
 
-/** 敌方技能签名 11：与 enemies.json 中 11 个技能名一一对应。 */
+/** 变化形态签名 7：与 combat_presentation.forms（combat_forms.json 七形态）一一对应。 */
+const FORM_SIGNATURE_DEFS = [
+  { id: 'sig-form-wukong-sparrow', name: '形态·麻雀', duration: 0.62, build: buildFormWukongSparrow },
+  { id: 'sig-form-wukong-fish', name: '形态·游鱼', duration: 0.66, build: buildFormWukongFish },
+  { id: 'sig-form-wukong-temple', name: '形态·土地庙', duration: 0.78, build: buildFormWukongTemple },
+  { id: 'sig-form-wukong-bug', name: '形态·蟭蟟虫', duration: 0.64, build: buildFormWukongBug },
+  { id: 'sig-form-wukong-fake-ox', name: '形态·假牛魔王', duration: 0.74, build: buildFormWukongFakeOx },
+  { id: 'sig-form-bajie-boar', name: '形态·巨猪', duration: 0.82, build: buildFormBajieBoar },
+  { id: 'sig-form-bajie-rock', name: '形态·山石', duration: 0.8, build: buildFormBajieRock },
+];
+
+/** 敌方技能签名 80：既有 11 + issue #4 M3 新增 69；与 enemies.json 中技能名一一对应。 */
 const ENEMY_SIGNATURE_DEFS = [
   { id: 'sig-enemy-sanmei-shenfeng', name: '三昧神风', duration: 0.88, build: buildEnemySanmeiShenfeng },
   { id: 'sig-enemy-sanmei-zhenhuo', name: '三昧真火', duration: 0.86, build: buildEnemySanmeiZhenhuo },
@@ -1566,6 +1904,7 @@ const ENEMY_SIGNATURE_DEFS = [
   { id: 'sig-enemy-juanbi', name: '卷鼻', duration: 0.76, build: buildEnemyJuanbi },
   { id: 'sig-enemy-shuangchi-xijuan', name: '双翅席卷', duration: 0.88, build: buildEnemyShuangchiXijuan },
   { id: 'sig-enemy-jiukou-qinren', name: '九口擒人', duration: 0.9, build: buildEnemyJiukouQinren },
+  ...M3_ENEMY_DEFS,
 ];
 
 /** 通用分工音 25：role 对应战斗时间轴的语义槽位。 */
@@ -1605,7 +1944,7 @@ const BOSS_ENTRANCE_DEFS = [
   { id: 'boss-jiuling-enter', name: '九灵元圣·入场', duration: 1.02, build: buildBossJiuling },
 ];
 
-/** 按锁定清单顺序生成 99 条条目。 */
+/** 按锁定清单顺序生成全部条目（112 + M3 新增 69 = 181）。 */
 const ENTRIES = [
   ...PARTY_ATTACK_ACTORS.flatMap((actor) =>
     actor.durations.map((duration, index) => {
@@ -1623,6 +1962,7 @@ const ENTRIES = [
   ),
   ...ENEMY_ATTACK_DEFS.map((def) => ({ ...def, role: 'attack', group: 'enemy-attack' })),
   ...ALLY_SIGNATURE_DEFS.map((def) => ({ ...def, role: 'signature', group: 'ally-signature' })),
+  ...FORM_SIGNATURE_DEFS.map((def) => ({ ...def, role: 'signature', group: 'form-signature' })),
   ...ENEMY_SIGNATURE_DEFS.map((def) => ({ ...def, role: 'signature', group: 'enemy-signature' })),
   ...COMMON_DEFS.map((def) => ({ ...def, group: 'common' })),
   ...BOSS_ENTRANCE_DEFS.map((def) => ({ ...def, role: 'boss', group: 'boss-entrance' })),
@@ -1645,17 +1985,24 @@ const LOCKED_IDS_BY_GROUP = {
     'atk-enemy-tree', 'atk-enemy-insect', 'atk-enemy-snake', 'atk-enemy-undead', 'atk-enemy-celestial', 'atk-enemy-spirit',
   ],
   'ally-signature': [
-    'sig-jingubang-fa', 'sig-fenshen-tuxi', 'sig-jiuchi-hengpa', 'sig-daoda-yipa', 'sig-xiangyao-pibo',
-    'sig-juanlian-hufa', 'sig-jiasha-huti', 'sig-yinzong-chongzhen', 'sig-hualong-huzhu',
+    'sig-jingubang-fa', 'sig-shenwai-shenfa', 'sig-qishier-bian', 'sig-dingshen-fa', 'sig-jiuchi-hengpa',
+    'sig-daoda-yipa', 'sig-sanshiliu-bian', 'sig-jinguzhou', 'sig-duoxin-jing', 'sig-duwang-zhenyan',
+    'sig-jiasha-huti', 'sig-xiangyao-pibo', 'sig-xiangyao-hengjiang', 'sig-juanlian-hufa', 'sig-hualong-huzhu',
+    'sig-yinzong-chongzhen', 'sig-gonge-feidao', 'sig-bishui-fa', 'sig-shuishe-dun', 'sig-longma-lingyao',
     'sig-jingang-zhuo', 'sig-bajiao-shan', 'sig-zijin-honghulu', 'sig-yangzhi-yujingping', 'sig-huangjin-sheng',
     'sig-zhaoyao-jing', 'sig-zijin-ling', 'sig-renzhong-dai', 'sig-jinnao',
-    'sig-qishier-bian', 'sig-shenwai-shenfa', 'sig-dingshen-fa', 'sig-fatian-xiangdi', 'sig-santou-liubi',
-    'sig-sanshiliu-bian', 'sig-jinguzhou', 'sig-jiuming-haomao', 'sig-pantao', 'sig-renshen-guo',
+    'sig-fatian-xiangdi', 'sig-santou-liubi',
+    'sig-jiuming-haomao', 'sig-pantao', 'sig-renshen-guo',
+  ],
+  'form-signature': [
+    'sig-form-wukong-sparrow', 'sig-form-wukong-fish', 'sig-form-wukong-temple', 'sig-form-wukong-bug',
+    'sig-form-wukong-fake-ox', 'sig-form-bajie-boar', 'sig-form-bajie-rock',
   ],
   'enemy-signature': [
     'sig-enemy-sanmei-shenfeng', 'sig-enemy-sanmei-zhenhuo', 'sig-enemy-jingang-zhuo', 'sig-enemy-fenshen-gunfa',
     'sig-enemy-moqu-hengsao', 'sig-enemy-renzhong-dai', 'sig-enemy-zijin-ling', 'sig-enemy-tunren',
     'sig-enemy-juanbi', 'sig-enemy-shuangchi-xijuan', 'sig-enemy-jiukou-qinren',
+    ...M3_ENEMY_SIGNATURES.map(([slug]) => `sig-enemy-${slug}`),
   ],
   common: [
     'combat2-cast', 'combat2-enemy-cast', 'combat2-whoosh', 'combat2-hit', 'combat2-hurt-ally', 'combat2-hurt-enemy',
@@ -1672,6 +2019,7 @@ const GROUP_LABELS = {
   'party-attack': '我方普攻',
   'enemy-attack': '敌方普攻',
   'ally-signature': '我方招式签名',
+  'form-signature': '变化形态签名',
   'enemy-signature': '敌方技能签名',
   common: '通用分工音',
   'boss-entrance': 'Boss 入场补充',
@@ -1788,6 +2136,9 @@ function inspectWav(buf) {
   };
 }
 
+/** 锁定总条数：112（V2.3 + issue #4 M2）+ 69（issue #4 M3 敌方技能签名）= 181。 */
+const TOTAL_COUNT = 181;
+
 /** 自检：ID 集合/分组数量/角色/时长声明与锁定清单完全一致。 */
 function validateRegistry() {
   const errors = [];
@@ -1811,9 +2162,9 @@ function validateRegistry() {
     if (actual.join('|') !== locked.join('|')) errors.push(`[${group}] 顺序/集合与锁定清单不一致`);
   }
   const total = Object.values(LOCKED_IDS_BY_GROUP).reduce((sum, ids) => sum + ids.length, 0);
-  if (total !== 99) errors.push(`锁定清单总数 ${total} ≠ 99`);
-  if (ENTRIES.length !== 99) errors.push(`配方总数 ${ENTRIES.length} ≠ 99`);
-  if (new Set(ENTRIES.map((entry) => entry.id)).size !== 99) errors.push('ID 不唯一');
+  if (total !== TOTAL_COUNT) errors.push(`锁定清单总数 ${total} ≠ ${TOTAL_COUNT}`);
+  if (ENTRIES.length !== TOTAL_COUNT) errors.push(`配方总数 ${ENTRIES.length} ≠ ${TOTAL_COUNT}`);
+  if (new Set(ENTRIES.map((entry) => entry.id)).size !== TOTAL_COUNT) errors.push('ID 不唯一');
   return errors;
 }
 
@@ -1926,10 +2277,10 @@ function main() {
     hashes.set(entry.id, createHash('sha256').update(disk).digest('hex'));
   }
 
-  // 目录里必须恰好是这 99 个 wav。
+  // 目录里必须恰好是锁定清单内的 wav。
   const wavFiles = fs.readdirSync(OUT_DIR).filter((name) => name.toLowerCase().endsWith('.wav')).sort();
   const expectedSorted = [...expectedFiles].sort();
-  if (wavFiles.length !== expectedSorted.length) errors.push(`目录内 wav 数量 ${wavFiles.length} ≠ 99`);
+  if (wavFiles.length !== expectedSorted.length) errors.push(`目录内 wav 数量 ${wavFiles.length} ≠ ${expectedSorted.length}`);
   for (const name of expectedSorted) if (!wavFiles.includes(name)) errors.push(`目录缺少 ${name}`);
   for (const name of wavFiles) if (!expectedFiles.has(name)) errors.push(`目录多余 ${name}`);
 
@@ -1943,7 +2294,7 @@ function main() {
   const allHashes = [...hashes.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([id, hash]) => `${id}:${hash}`).join('\n');
   const digest = createHash('sha256').update(allHashes).digest('hex');
 
-  console.log(`[combat-sfx] 生成完成：${rows.length}/99 条 → assets/audio/combat/`);
+  console.log(`[combat-sfx] 生成完成：${rows.length}/${TOTAL_COUNT} 条 → assets/audio/combat/`);
   console.log(`  分组：${Object.entries(groupCounts).map(([group, count]) => `${GROUP_LABELS[group]} ${count}`).join(' | ')}`);
   const fmt = (value) => value.toFixed(3).replace(/0+$/, '').replace(/\.$/, '');
   console.log(`  常规时长：${fmt(Math.min(...durations))}–${fmt(Math.max(...durations))}s；Boss 入场：${fmt(Math.min(...bossDurations))}–${fmt(Math.max(...bossDurations))}s`);

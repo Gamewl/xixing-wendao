@@ -1,33 +1,7 @@
 {
   "version": 1,
-  "note": "神通体系（师承/历劫习得）。passive 为常驻被动，active 为主动神通（主动神通答错被打断，本回合按普攻处理）。每条带原著出处；audit=candidate 审核前不生效。 2026-12-30 夜：按用户要求全部先启用（audit=approved），待用户验收；有问题用户会反馈。",
+  "note": "神通体系（绝技与被动；issue #4 / docs/22 §5 冻结）。主动神通答错被打断，本回合按普攻处理；被动为常驻触发。每条带 source{chapter,quote,origin,audit}；原典两类 quote 非空。迁移：qishier-bian/sanshiliu-bian/dingshen-fa/jinguzhou/shenwai-shenfa 已迁入技能；bihuo-bishui 拆分为 bihuo-jue（避火诀）与 bishui-jue（避水诀）。",
   "divineArts": [
-    {
-      "id": "qishier-bian",
-      "name": "七十二变（地煞数）",
-      "holder": "sun-wukong",
-      "mode": "active",
-      "cost": 50,
-      "usesPerBattle": 3,
-      "description": "变化规避：解除敌方一次增益，并规避下一次攻击。",
-      "effect": {
-        "kind": "purify",
-        "scope": "target"
-      },
-      "extraEffects": [
-        {
-          "kind": "buff",
-          "status": "dodge",
-          "turns": 1,
-          "scope": "self"
-        }
-      ],
-      "source": {
-        "chapter": "第二回「悟彻菩提真妙理 断魔归本合元神」",
-        "quote": "",
-        "audit": "approved"
-      }
-    },
     {
       "id": "jindou-yun",
       "name": "觔斗云",
@@ -39,45 +13,28 @@
       },
       "source": {
         "chapter": "第二回「悟彻菩提真妙理 断魔归本合元神」",
-        "quote": "",
+        "quote": "原文要点：悟空朝游北海暮苍梧，「一觔斗就有十万八千里路」。",
+        "origin": "原典明载",
         "audit": "approved"
       }
     },
     {
-      "id": "shenwai-shenfa",
-      "name": "身外身法（毫毛分身）",
+      "id": "santou-liubi",
+      "name": "三头六臂",
       "holder": "sun-wukong",
       "mode": "active",
-      "cost": 60,
+      "cost": 70,
       "usesPerBattle": 2,
-      "description": "本回合攻击次数 +1：对目标连续两次判定。",
+      "description": "三头六臂：本回合可同时攻击两个目标（草案）。",
       "effect": {
         "kind": "damage",
-        "power": 0.8,
+        "power": 0.9,
         "hits": 2
       },
       "source": {
-        "chapter": "第二回「悟彻菩提真妙理 断魔归本合元神」",
-        "quote": "",
-        "audit": "approved"
-      }
-    },
-    {
-      "id": "dingshen-fa",
-      "name": "定身法",
-      "holder": "sun-wukong",
-      "mode": "active",
-      "cost": 80,
-      "usesPerBattle": 2,
-      "description": "定住敌方单体：跳过一回合（Boss 免疫或减半）。",
-      "effect": {
-        "kind": "control",
-        "status": "stun",
-        "turns": 1
-      },
-      "source": {
-        "chapter": "第五回「乱蟠桃大圣偷丹 反天宫诸神捉怪」",
-        "quote": "",
+        "chapter": "第三十一回「猪八戒义激猴王 孙行者智降妖怪」",
+        "quote": "原文要点：第四回对哪吒「也变做三头六臂」，第三十一回对小妖亦施此法。",
+        "origin": "原典明载",
         "audit": "approved"
       }
     },
@@ -107,44 +64,60 @@
       ],
       "source": {
         "chapter": "第六回「观音赴会问原因 小圣施威降大圣」",
-        "quote": "",
+        "quote": "原文要点：斗法中「使一个法天象地的神通，把腰一躬，叫声长！他就长的高万丈」，第六十一回对牛魔王再施。",
+        "origin": "原典明载",
         "audit": "approved"
       }
     },
     {
-      "id": "santou-liubi",
-      "name": "三头六臂",
-      "holder": "sun-wukong",
-      "mode": "active",
-      "cost": 70,
-      "usesPerBattle": 2,
-      "description": "三头六臂：本回合可同时攻击两个目标（草案）。",
-      "effect": {
-        "kind": "damage",
-        "power": 0.9,
-        "hits": 2
-      },
-      "source": {
-        "chapter": "第三十一回「猪八戒义激猴王 孙行者智降妖怪」",
-        "quote": "",
-        "audit": "approved"
-      }
-    },
-    {
-      "id": "bihuo-bishui",
-      "name": "避火诀 / 避水诀",
+      "id": "bihuo-jue",
+      "name": "避火诀",
       "holder": "sun-wukong",
       "mode": "passive",
-      "description": "火、水系伤害减免 50%。",
+      "description": "火系伤害减免 50%（不免疫烟熏/目盲）。",
       "passive": {
         "elementReduce": {
-          "fire": 0.5,
-          "water": 0.5
+          "fire": 0.5
         }
       },
       "source": {
         "chapter": "第四十一回「心猿遭火败 木母被魔擒」",
-        "quote": "",
+        "quote": "原文要点：悟空「捻着避火诀，撞入火中」寻那妖怪；第七十五回入阴阳二气瓶亦捻此诀。",
+        "origin": "原典明载",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "bishui-jue",
+      "name": "避水诀",
+      "holder": "sun-wukong",
+      "mode": "passive",
+      "description": "水系伤害减免 50%，水域行动无碍（非火抗）。",
+      "passive": {
+        "elementReduce": {
+          "water": 0.5
+        }
+      },
+      "source": {
+        "chapter": "第四十三回「黑河妖孽擒僧去 西洋龙子捉鼍回」",
+        "quote": "原文要点：黑水河边悟空「捻着避水诀，分开波浪」，径入水府。",
+        "origin": "原典明载",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "tongtou-tiebi",
+      "name": "铜头铁臂",
+      "holder": "sun-wukong",
+      "mode": "passive",
+      "description": "八卦炉中炼就的铜头铁臂：受物理（无元素）伤害减免 25%。",
+      "passive": {
+        "physicalReduce": 0.25
+      },
+      "source": {
+        "chapter": "第十九回「云栈洞悟空收八戒 浮屠山玄奘受心经」",
+        "quote": "原文要点：悟空自述在老君八卦炉中煅炼，「炼就了铜头铁臂，火眼金睛」。",
+        "origin": "原典明载",
         "audit": "approved"
       }
     },
@@ -159,58 +132,46 @@
       },
       "source": {
         "chapter": "第七回「八卦炉中逃大圣 五行山下定心猿」",
-        "quote": "",
+        "quote": "原文要点：悟空在八卦炉巽宫位下被烟熏七七四十九日，炼就「火眼金睛」，后文多回识破妖魔变化。",
+        "origin": "原典明载",
         "audit": "approved"
       }
     },
     {
-      "id": "sanshiliu-bian",
-      "name": "三十六变（天罡数）",
+      "id": "tianpeng-shuizhan",
+      "name": "天蓬水战",
       "holder": "zhu-bajie",
-      "mode": "active",
-      "cost": 50,
-      "usesPerBattle": 2,
-      "description": "临时提升防御并伪装化解一次攻击。",
-      "effect": {
-        "kind": "buff",
-        "status": "defenseUp",
-        "magnitude": 0.5,
-        "turns": 2,
-        "scope": "self"
-      },
-      "extraEffects": [
-        {
-          "kind": "buff",
-          "status": "dodge",
-          "turns": 1,
-          "scope": "self"
+      "mode": "passive",
+      "description": "天蓬元帅总督天河：水域战斗中攻击 +15%、受击 −15%（非水域不生效）。",
+      "passive": {
+        "waterBattle": {
+          "atkPct": 0.15,
+          "dmgTakenPct": 0.15
         }
-      ],
+      },
       "source": {
-        "chapter": "第四十七回「圣僧夜阻通天水 金木垂慈救小童」",
-        "quote": "",
+        "chapter": "第二十二回「八戒大战流沙河 木叉奉法收悟净」",
+        "quote": "原文要点：八戒本为「总督天河水兵的天蓬元帅」；第二十二回流沙河、第四十三回黑水河皆下水大战。",
+        "origin": "原典行为",
         "audit": "approved"
       }
     },
     {
-      "id": "jinguzhou",
-      "name": "紧箍儿咒 / 定心真言",
-      "holder": "tang-sanzang",
-      "mode": "active",
-      "cost": 60,
-      "usesPerBattle": 2,
-      "description": "约束并强化悟空：悟空攻击 +30% 2 回合（暴走状态控制在后续机制上线）。",
-      "effect": {
-        "kind": "buff",
-        "status": "attackUp",
-        "magnitude": 0.3,
-        "turns": 2,
-        "scope": "target",
-        "targetHolder": "sun-wukong"
+      "id": "liusha-shuijiang",
+      "name": "流沙水将",
+      "holder": "sha-wujing",
+      "mode": "passive",
+      "description": "流沙河出身的水战悍将：水域战斗中攻击 +10%、受击 −20%（非水域不生效）。",
+      "passive": {
+        "waterBattle": {
+          "atkPct": 0.1,
+          "dmgTakenPct": 0.2
+        }
       },
       "source": {
-        "chapter": "第十四回「心猿归正 六贼无踪」",
-        "quote": "",
+        "chapter": "第二十二回「八戒大战流沙河 木叉奉法收悟净」",
+        "quote": "原文要点：悟净久居流沙河，与八戒水中三战不分胜负；第四十三、四十九回水战皆其在行。",
+        "origin": "原典行为",
         "audit": "approved"
       }
     }

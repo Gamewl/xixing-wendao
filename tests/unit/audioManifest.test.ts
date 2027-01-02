@@ -77,7 +77,7 @@ describe('音频清单与落盘对账', () => {
 });
 
 // ---------------------------------------------------------------------------
-// issue #1 战斗音效（combatSfx）：99 条原创程序化 WAV（22050Hz / 单声道 / 16-bit PCM）
+// issue #1 + #4 战斗音效（combatSfx）：181 条原创程序化 WAV（22050Hz / 单声道 / 16-bit PCM）
 // 断言只依赖清单、磁盘文件与 WAV 头/样本统计，不依赖听感。
 // ---------------------------------------------------------------------------
 
@@ -95,17 +95,92 @@ const LOCKED_COMBAT_SFX_IDS: Record<string, string[]> = {
     'atk-enemy-tree', 'atk-enemy-insect', 'atk-enemy-snake', 'atk-enemy-undead', 'atk-enemy-celestial', 'atk-enemy-spirit',
   ],
   'ally-signature': [
-    'sig-jingubang-fa', 'sig-fenshen-tuxi', 'sig-jiuchi-hengpa', 'sig-daoda-yipa', 'sig-xiangyao-pibo',
-    'sig-juanlian-hufa', 'sig-jiasha-huti', 'sig-yinzong-chongzhen', 'sig-hualong-huzhu',
+    'sig-jingubang-fa', 'sig-shenwai-shenfa', 'sig-qishier-bian', 'sig-dingshen-fa', 'sig-jiuchi-hengpa',
+    'sig-daoda-yipa', 'sig-sanshiliu-bian', 'sig-jinguzhou', 'sig-duoxin-jing', 'sig-duwang-zhenyan',
+    'sig-jiasha-huti', 'sig-xiangyao-pibo', 'sig-xiangyao-hengjiang', 'sig-juanlian-hufa', 'sig-hualong-huzhu',
+    'sig-yinzong-chongzhen', 'sig-gonge-feidao', 'sig-bishui-fa', 'sig-shuishe-dun', 'sig-longma-lingyao',
     'sig-jingang-zhuo', 'sig-bajiao-shan', 'sig-zijin-honghulu', 'sig-yangzhi-yujingping', 'sig-huangjin-sheng',
     'sig-zhaoyao-jing', 'sig-zijin-ling', 'sig-renzhong-dai', 'sig-jinnao',
-    'sig-qishier-bian', 'sig-shenwai-shenfa', 'sig-dingshen-fa', 'sig-fatian-xiangdi', 'sig-santou-liubi',
-    'sig-sanshiliu-bian', 'sig-jinguzhou', 'sig-jiuming-haomao', 'sig-pantao', 'sig-renshen-guo',
+    'sig-fatian-xiangdi', 'sig-santou-liubi',
+    'sig-jiuming-haomao', 'sig-pantao', 'sig-renshen-guo',
+  ],
+  'form-signature': [
+    'sig-form-wukong-sparrow', 'sig-form-wukong-fish', 'sig-form-wukong-temple', 'sig-form-wukong-bug',
+    'sig-form-wukong-fake-ox', 'sig-form-bajie-boar', 'sig-form-bajie-rock',
   ],
   'enemy-signature': [
     'sig-enemy-sanmei-shenfeng', 'sig-enemy-sanmei-zhenhuo', 'sig-enemy-jingang-zhuo', 'sig-enemy-fenshen-gunfa',
     'sig-enemy-moqu-hengsao', 'sig-enemy-renzhong-dai', 'sig-enemy-zijin-ling', 'sig-enemy-tunren',
     'sig-enemy-juanbi', 'sig-enemy-shuangchi-xijuan', 'sig-enemy-jiukou-qinren',
+    'sig-enemy-qingman-zhizhang',
+    'sig-enemy-wangnian-huanxiang',
+    'sig-enemy-hupu',
+    'sig-enemy-hushi',
+    'sig-enemy-fuji',
+    'sig-enemy-heiying-qiang',
+    'sig-enemy-huafeng-dun',
+    'sig-enemy-diangang-cha',
+    'sig-enemy-baigu-zhua',
+    'sig-enemy-yuanqi-chanshen',
+    'sig-enemy-heiyan-dingshenfa',
+    'sig-enemy-zhangang-dao',
+    'sig-enemy-yangzhi-yujingping',
+    'sig-enemy-qixing-jian',
+    'sig-enemy-laojun-bajiaoshan',
+    'sig-enemy-zijin-honghulu',
+    'sig-enemy-yishan-daohai',
+    'sig-enemy-gang-dao',
+    'sig-enemy-huojian-qiang',
+    'sig-enemy-liehuo-nongyan',
+    'sig-enemy-zhujie-gangbian',
+    'sig-enemy-heishui-fanbo',
+    'sig-enemy-wulei-fa',
+    'sig-enemy-yunti-xiansheng',
+    'sig-enemy-geban-caimei',
+    'sig-enemy-jiuban-chitongchui',
+    'sig-enemy-hanfeng-daxue',
+    'sig-enemy-qingniu-chongzhuang',
+    'sig-enemy-ruyi-jingou',
+    'sig-enemy-luotai-quanshuiji',
+    'sig-enemy-daoma-duzhuang',
+    'sig-enemy-sangu-gangcha',
+    'sig-enemy-liuer-lingyin',
+    'sig-enemy-tiegan-luanbang',
+    'sig-enemy-bajiaoshan-huishan',
+    'sig-enemy-qingfeng-shuangjian',
+    'sig-enemy-huntie-gun',
+    'sig-enemy-bainiu-jujiao',
+    'sig-enemy-jiutou-qigong',
+    'sig-enemy-yueya-chan',
+    'sig-enemy-muxian-shihui',
+    'sig-enemy-chan-gen',
+    'sig-enemy-langya-bang',
+    'sig-enemy-jinnao-hezhao',
+    'sig-enemy-tunxi',
+    'sig-enemy-panjiao',
+    'sig-enemy-zijinling-yan',
+    'sig-enemy-zijinling-sha',
+    'sig-enemy-jinmaohou-puji',
+    'sig-enemy-sisheng-chanfu',
+    'sig-enemy-zhuwang-kundi',
+    'sig-enemy-qianyan-jinguang',
+    'sig-enemy-wugong-du',
+    'sig-enemy-changqiang',
+    'sig-enemy-yinyang-erqiping',
+    'sig-enemy-fangtian-ji',
+    'sig-enemy-panlong-guaizhang',
+    'sig-enemy-hanguang-dun',
+    'sig-enemy-shuang-jian',
+    'sig-enemy-yixie-ji',
+    'sig-enemy-nayun-shou',
+    'sig-enemy-fenban-meihuaji',
+    'sig-enemy-siming-chan',
+    'sig-enemy-shehui-qiebing',
+    'sig-enemy-jiuling-shengzhao',
+    'sig-enemy-sanxi-heji',
+    'sig-enemy-jafo-daoyou',
+    'sig-enemy-daoyao-chu',
+    'sig-enemy-jiagongzhu-paoxiuqiu',
   ],
   common: [
     'combat2-cast', 'combat2-enemy-cast', 'combat2-whoosh', 'combat2-hit', 'combat2-hurt-ally', 'combat2-hurt-enemy',
@@ -121,8 +196,9 @@ const LOCKED_COMBAT_SFX_IDS: Record<string, string[]> = {
 const GROUP_EXPECTED_COUNTS: Record<string, number> = {
   'party-attack': 20,
   'enemy-attack': 11,
-  'ally-signature': 28,
-  'enemy-signature': 11,
+  'ally-signature': 34,
+  'form-signature': 7,
+  'enemy-signature': 80,
   common: 25,
   'boss-entrance': 4,
 };
@@ -206,44 +282,49 @@ function readWav(id: string): Buffer {
 }
 
 describe('战斗音效 combatSfx（issue #1）', () => {
-  it('combatSfx 恰好 99 条，ID 集合与 spec §3 锁定清单一致，各分组数量与签名唯一', () => {
+  it('combatSfx 恰好 181 条，ID 集合与 spec §3 锁定清单一致，各分组数量与签名唯一', () => {
     expect(combatSfx, 'manifest.combatSfx 缺失').toBeTruthy();
     const actualIds = Object.keys(combatSfx);
-    expect(actualIds).toHaveLength(99);
+    expect(actualIds).toHaveLength(181);
 
     const expectedIds = Object.values(LOCKED_COMBAT_SFX_IDS).flat();
-    expect(expectedIds).toHaveLength(99);
-    expect(new Set(expectedIds).size, '锁定 ID 自身必须唯一').toBe(99);
+    expect(expectedIds).toHaveLength(181);
+    expect(new Set(expectedIds).size, '锁定 ID 自身必须唯一').toBe(181);
     expect([...actualIds].sort()).toEqual([...expectedIds].sort());
     expect(actualIds, '清单顺序应与锁定清单一致').toEqual(expectedIds);
 
-    // 分组数量：20 + 11 + 28 + 11 + 25 + 4 = 99
+    // 分组数量：20 + 11 + 34 + 7 + 80 + 25 + 4 = 181
     let total = 0;
     for (const [group, ids] of Object.entries(LOCKED_COMBAT_SFX_IDS)) {
       expect(ids, `${group} 数量`).toHaveLength(GROUP_EXPECTED_COUNTS[group]);
       expect(new Set(ids).size, `${group} 内 ID 重复`).toBe(ids.length);
       total += ids.length;
     }
-    expect(total).toBe(99);
+    expect(total).toBe(181);
     expect(
       {
         'party-attack': LOCKED_COMBAT_SFX_IDS['party-attack']!.length,
         'enemy-attack': LOCKED_COMBAT_SFX_IDS['enemy-attack']!.length,
         'ally-signature': LOCKED_COMBAT_SFX_IDS['ally-signature']!.length,
+        'form-signature': LOCKED_COMBAT_SFX_IDS['form-signature']!.length,
         'enemy-signature': LOCKED_COMBAT_SFX_IDS['enemy-signature']!.length,
         common: LOCKED_COMBAT_SFX_IDS.common!.length,
         'boss-entrance': LOCKED_COMBAT_SFX_IDS['boss-entrance']!.length,
       },
-    ).toEqual({ 'party-attack': 20, 'enemy-attack': 11, 'ally-signature': 28, 'enemy-signature': 11, common: 25, 'boss-entrance': 4 });
+    ).toEqual({ 'party-attack': 20, 'enemy-attack': 11, 'ally-signature': 34, 'form-signature': 7, 'enemy-signature': 80, common: 25, 'boss-entrance': 4 });
 
-    // 我方 5 人 × 4 段位；签名 28 + 11 = 39 条且互不重复
+    // 我方 5 人 × 4 段位；签名 34 + 7 + 80 = 121 条且互不重复
     for (const actor of ['tang', 'wukong', 'bailongma', 'bajie', 'shaseng']) {
       const tiers = LOCKED_COMBAT_SFX_IDS['party-attack']!.filter((id) => id.startsWith(`atk-${actor}-t`));
       expect(tiers, `${actor} 应有 4 个连对段位`).toEqual([1, 2, 3, 4].map((tier) => `atk-${actor}-t${tier}`));
     }
-    const signatures = [...LOCKED_COMBAT_SFX_IDS['ally-signature']!, ...LOCKED_COMBAT_SFX_IDS['enemy-signature']!];
-    expect(signatures).toHaveLength(39);
-    expect(new Set(signatures).size, '签名 ID 必须唯一').toBe(39);
+    const signatures = [
+      ...LOCKED_COMBAT_SFX_IDS['ally-signature']!,
+      ...LOCKED_COMBAT_SFX_IDS['form-signature']!,
+      ...LOCKED_COMBAT_SFX_IDS['enemy-signature']!,
+    ];
+    expect(signatures).toHaveLength(121);
+    expect(new Set(signatures).size, '签名 ID 必须唯一').toBe(121);
 
     // 与既有 BGM / 精灵帧 / Boss 独立音效不得重名（保证 playSfx 解析顺序无歧义）。
     const existingIds = new Set([
@@ -269,6 +350,7 @@ describe('战斗音效 combatSfx（issue #1）', () => {
       'party-attack': 'attack',
       'enemy-attack': 'attack',
       'ally-signature': 'signature',
+      'form-signature': 'signature',
       'enemy-signature': 'signature',
       'boss-entrance': 'boss',
     };
@@ -284,12 +366,12 @@ describe('战斗音效 combatSfx（issue #1）', () => {
     expect(new Set(Object.values(combatSfx).map((entry) => entry.role))).toEqual(new Set(ALLOWED_ROLES));
   });
 
-  it('99 条 wav 全部落盘、目录无多余文件，且文件内容两两不同（SHA-256 唯一）', () => {
+  it('181 条 wav 全部落盘、目录无多余文件，且文件内容两两不同（SHA-256 唯一）', () => {
     expect(fs.existsSync(combatWavDir), 'assets/audio/combat 目录缺失').toBe(true);
     const onDisk = fs.readdirSync(combatWavDir).filter((name) => name.toLowerCase().endsWith('.wav')).sort();
     const expectedFiles = Object.keys(combatSfx).map((id) => `${id}.wav`).sort();
     expect(onDisk).toEqual(expectedFiles);
-    expect(onDisk).toHaveLength(99);
+    expect(onDisk).toHaveLength(181);
 
     const hashes = new Set<string>();
     for (const [id, entry] of Object.entries(combatSfx)) {
@@ -298,7 +380,7 @@ describe('战斗音效 combatSfx（issue #1）', () => {
       expect(buf.length, `${id}.wav 文件过短`).toBeGreaterThan(44);
       hashes.add(createHash('sha256').update(buf).digest('hex'));
     }
-    expect(hashes.size, '99 条音效必须两两不同').toBe(99);
+    expect(hashes.size, '181 条音效必须两两不同').toBe(181);
   });
 
   it('WAV 前 44 字节为 RIFF/WAVE + fmt(16)/PCM + 22050Hz/单声道/16-bit，时长合规且无削波', () => {

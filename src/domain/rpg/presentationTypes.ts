@@ -420,7 +420,7 @@ export interface EntryTriggerDef {
 
 export interface EntryPresentationDef {
   name: string;
-  group: 'skill' | 'treasure' | 'divine' | 'equipment' | 'enemy-skill';
+  group: 'skill' | 'treasure' | 'divine' | 'equipment' | 'enemy-skill' | 'form';
   active: boolean;
   element: ElementKind;
   target?: TargetMode;
@@ -456,6 +456,8 @@ export interface CombatPresentationConfig {
   note?: string;
   fx: Record<string, FxPreset>;
   entries: Record<string, EntryPresentationDef>;
+  /** 变化形态条目（form-<formId>，issue #4）：入形/形态普攻/形态招式共用 */
+  forms?: Record<string, EntryPresentationDef>;
   enemySkills: Record<string, EntryPresentationDef>;
   bosses: Record<string, BossEntranceDef>;
 }

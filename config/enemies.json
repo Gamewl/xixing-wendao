@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "81 难敌方与 Boss 配置（v0.3.0 M3）。每条带原著出处；audit=candidate 审核前不生效（Boss 机制仅展示）。属性为基础值（队伍等级 1），运行时按队伍等级与难度缩放。 2026-12-30 夜：按用户要求全部先启用（audit=approved），待用户验收；有问题用户会反馈。 2026-12-30 夜：修正第1/3/7难敌方（心魔/刘洪/老虎），收服关队伍不含被收服者。 2027-01-01：每关敌方改为显式 foes 阵容（同一角色每关仅出现一次，不再按 count 复制同名敌人；多敌关卡使用本关其他角色，不足时减少数量）；修复第35/66难以唐僧为敌方造成的我方同名重复（改为车迟国王/金鼻白毛老鼠精）。",
+  "note": "81 难敌方与 Boss 配置（v0.3.0 M3）。每条带原著出处；audit=candidate 审核前不生效（Boss 机制仅展示）。属性为基础值（队伍等级 1），运行时按队伍等级与难度缩放。 2026-12-30 夜：按用户要求全部先启用（audit=approved），待用户验收；有问题用户会反馈。 2026-12-30 夜：修正第1/3/7难敌方（心魔/刘洪/老虎），收服关队伍不含被收服者。 2027-01-01：每关敌方改为显式 foes 阵容（同一角色每关仅出现一次，不再按 count 复制同名敌人；多敌关卡使用本关其他角色，不足时减少数量）；修复第35/66难以唐僧为敌方造成的我方同名重复（改为车迟国王/金鼻白毛老鼠精）。 2027-01-02（issue #4 M3）：38 个妖/精/兽类敌将全量配置专属技能（含 AI 参数 weight/cooldown/usesPerBattle/血量区间/phaseMin），13 个 Boss 机制全部落地为 mechanic.phases（含第 1 难心魔）；白骨精标记 traits=[undead]；捕获类技能统一 status=capture 并限次。 2027-01-02（issue #4 M3）：38 个妖/精/兽类敌将全量配置专属技能（含 AI 参数 weight/cooldown/usesPerBattle/血量区间/phaseMin），13 个 Boss 机制全部落地为 mechanic.phases（含第 1 难心魔）；白骨精标记 traits=[undead]；捕获类技能统一 status=capture 并限次。",
   "levels": {
     "1": {
       "foe": "心魔",
@@ -20,9 +20,58 @@
       "mechanic": {
         "name": "轻慢之障",
         "description": "金蝉子轻慢佛法所生心障，非外魔；以心性问答破之。",
-        "breakBy": "正念问答"
+        "breakBy": "正念问答",
+        "phases": [
+          {
+            "thresholdPct": 0.6,
+            "name": "妄念丛生",
+            "text": "心魔幻化种种妄念，质疑道心：「取经何用？真经何益？」",
+            "atkPct": 0.1,
+            "unlockSkillIds": [
+              "wangnian-huanxiang"
+            ]
+          }
+        ]
       },
-      "skills": [],
+      "skills": [
+        {
+          "id": "qingman-zhizhang",
+          "name": "轻慢之障",
+          "element": null,
+          "power": 0.8,
+          "turns": 2,
+          "status": "attackDown",
+          "magnitude": 0.15,
+          "weight": 4,
+          "cooldownTurns": 2,
+          "description": "质疑道心的心障低语，令我方攻击衰减（游戏原创：金蝉子轻慢佛法被贬的心性之障抽象）",
+          "source": {
+            "chapter": "第八回「我佛造经传极乐 观音奉旨上长安」/第一百回（金蝉子轻慢佛法被贬）",
+            "quote": "",
+            "origin": "游戏原创",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "wangnian-huanxiang",
+          "name": "妄念幻象",
+          "element": null,
+          "power": 0.6,
+          "turns": 1,
+          "status": "blind",
+          "magnitude": 0.2,
+          "weight": 3,
+          "cooldownTurns": 2,
+          "phaseMin": 1,
+          "description": "幻化种种妄念扰乱判断，令我方命中下降（游戏原创：心魔幻境的游戏化抽象）",
+          "source": {
+            "chapter": "第八回/第一百回（金蝉子轻慢佛法被贬，心性之障）",
+            "quote": "",
+            "origin": "游戏原创",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第八回「我佛造经传极乐 观音奉旨上长安」/第一百回（金蝉子轻慢佛法被贬，心性之障）",
         "quote": "",
@@ -114,7 +163,39 @@
       "element": null,
       "weakness": null,
       "mechanic": null,
-      "skills": [],
+      "skills": [
+        {
+          "id": "hupu",
+          "name": "虎扑",
+          "element": null,
+          "power": 1.3,
+          "status": null,
+          "weight": 3,
+          "description": "猛虎迎面扑击的单体突袭",
+          "source": {
+            "chapter": "第十三回 陷虎穴金星解厄 双叉岭伯钦留僧",
+            "quote": "原文要点：双叉岭猛虎拦路，扑向行路之人。",
+            "origin": "原典行为",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "hushi",
+          "name": "虎噬",
+          "element": null,
+          "power": 1.6,
+          "status": null,
+          "weight": 2,
+          "cooldownTurns": 2,
+          "description": "血盆大口撕咬的重击",
+          "source": {
+            "chapter": "第十三回 陷虎穴金星解厄 双叉岭伯钦留僧",
+            "quote": "原文要点：寅将军与熊山君、特处士分食三藏随从。",
+            "origin": "原典行为",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第十三回 陷虎穴金星解厄 双叉岭伯钦留僧",
         "quote": "",
@@ -137,7 +218,41 @@
       "element": null,
       "weakness": null,
       "mechanic": null,
-      "skills": [],
+      "skills": [
+        {
+          "id": "fuji",
+          "name": "伏击",
+          "element": null,
+          "power": 1.4,
+          "status": null,
+          "weight": 4,
+          "cooldownTurns": 2,
+          "hpAbovePct": 0.6,
+          "description": "设陷埋伏的先手突袭（气血尚盛时更常使用）",
+          "source": {
+            "chapter": "第十三回 陷虎穴金星解厄 双叉岭伯钦留僧",
+            "quote": "原文要点：寅将军设陷埋伏，擒得三藏与随从。",
+            "origin": "原典行为",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "hushi",
+          "name": "虎噬",
+          "element": null,
+          "power": 1.6,
+          "status": null,
+          "weight": 2,
+          "cooldownTurns": 2,
+          "description": "血盆大口撕咬的重击",
+          "source": {
+            "chapter": "第十三回 陷虎穴金星解厄 双叉岭伯钦留僧",
+            "quote": "原文要点：寅将军与熊山君、特处士分食三藏随从。",
+            "origin": "原典行为",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第十三回 陷虎穴金星解厄 双叉岭伯钦留僧",
         "quote": "",
@@ -160,7 +275,39 @@
       "element": null,
       "weakness": null,
       "mechanic": null,
-      "skills": [],
+      "skills": [
+        {
+          "id": "hupu",
+          "name": "虎扑",
+          "element": null,
+          "power": 1.3,
+          "status": null,
+          "weight": 3,
+          "description": "猛虎迎面扑击的单体突袭",
+          "source": {
+            "chapter": "第十三回 陷虎穴金星解厄 双叉岭伯钦留僧",
+            "quote": "原文要点：双叉岭猛虎拦路，扑向行路之人。",
+            "origin": "原典行为",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "hushi",
+          "name": "虎噬",
+          "element": null,
+          "power": 1.6,
+          "status": null,
+          "weight": 2,
+          "cooldownTurns": 2,
+          "description": "血盆大口撕咬的重击",
+          "source": {
+            "chapter": "第十三回 陷虎穴金星解厄 双叉岭伯钦留僧",
+            "quote": "原文要点：寅将军与熊山君、特处士分食三藏随从。",
+            "origin": "原典行为",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第十三回「陷虎穴金星解厄 双叉岭伯钦留僧」",
         "quote": "",
@@ -252,7 +399,42 @@
       "element": null,
       "weakness": null,
       "mechanic": null,
-      "skills": [],
+      "skills": [
+        {
+          "id": "heiying-qiang",
+          "name": "黑缨枪",
+          "element": null,
+          "power": 1.4,
+          "status": null,
+          "weight": 4,
+          "cooldownTurns": 2,
+          "description": "黑缨枪迎面穿刺",
+          "source": {
+            "chapter": "第十七回 孙行者大闹黑风山 观世音收伏熊罴怪",
+            "quote": "原文要点：黑熊精使一杆黑缨枪，与悟空大战数十合。",
+            "origin": "原典行为",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "huafeng-dun",
+          "name": "化风遁",
+          "element": "wind",
+          "power": 0.8,
+          "turns": 1,
+          "status": "blind",
+          "magnitude": 0.2,
+          "weight": 2,
+          "cooldownTurns": 3,
+          "description": "化风而逃时卷起风沙迷眼，令我方命中下降",
+          "source": {
+            "chapter": "第十七回 孙行者大闹黑风山 观世音收伏熊罴怪",
+            "quote": "原文要点：黑熊精被悟空追赶，化风而逃回洞。",
+            "origin": "原典行为",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第十六回 观音院僧谋宝贝 黑风山怪窃袈裟",
         "quote": "",
@@ -300,19 +482,48 @@
       "mechanic": {
         "name": "三昧神风",
         "description": "黄风怪吹起三昧神风，风系群伤并降低我方命中；定风丹可免疫。",
-        "breakBy": "定风丹（免疫风系）"
+        "breakBy": "定风丹（免疫风系）",
+        "phases": [
+          {
+            "thresholdPct": 0.55,
+            "name": "狂风大作",
+            "text": "黄风怪怒啸一声，三昧神风愈发狂烈！",
+            "atkPct": 0.15
+          }
+        ]
       },
       "skills": [
         {
+          "id": "sanmei-shenfeng",
           "name": "三昧神风",
           "element": "wind",
           "power": 1.5,
           "turns": 1,
-          "status": null,
-          "description": "风系群伤，命中后我方命中下降（机制预留）",
+          "status": "blind",
+          "magnitude": 0.25,
+          "scope": "all",
+          "weight": 5,
+          "cooldownTurns": 2,
+          "description": "三昧神风群体风伤并令我方命中下降；定风丹可免疫",
           "source": {
             "chapter": "第二十一回「护法设庄留大圣 须弥灵吉定风魔」",
-            "quote": "",
+            "quote": "原文要点：黄风怪呼出三昧神风，刮得悟空眼珠酸痛。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "diangang-cha",
+          "name": "点钢叉",
+          "element": null,
+          "power": 1.4,
+          "status": null,
+          "weight": 2,
+          "description": "点钢叉直取要害",
+          "source": {
+            "chapter": "第二十回 黄风岭唐僧有难 半山中八戒争先",
+            "quote": "原文要点：黄风怪手持一柄点钢叉出战。",
+            "origin": "原典行为",
             "audit": "approved"
           }
         }
@@ -339,7 +550,42 @@
       "element": null,
       "weakness": null,
       "mechanic": null,
-      "skills": [],
+      "skills": [
+        {
+          "id": "sanmei-shenfeng",
+          "name": "三昧神风",
+          "element": "wind",
+          "power": 1.5,
+          "turns": 1,
+          "status": "blind",
+          "magnitude": 0.25,
+          "scope": "all",
+          "weight": 5,
+          "cooldownTurns": 2,
+          "description": "三昧神风群体风伤并令我方命中下降；定风丹可免疫",
+          "source": {
+            "chapter": "第二十一回「护法设庄留大圣 须弥灵吉定风魔」",
+            "quote": "原文要点：黄风怪呼出三昧神风，刮得悟空眼珠酸痛。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "diangang-cha",
+          "name": "点钢叉",
+          "element": null,
+          "power": 1.4,
+          "status": null,
+          "weight": 2,
+          "description": "点钢叉直取要害",
+          "source": {
+            "chapter": "第二十回 黄风岭唐僧有难 半山中八戒争先",
+            "quote": "原文要点：黄风怪手持一柄点钢叉出战。",
+            "origin": "原典行为",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第二十一回 护法设庄留大圣 须弥灵吉定风魔",
         "quote": "",
@@ -483,14 +729,72 @@
       "mechanic": {
         "name": "三变解尸",
         "description": "白骨精三戏变化（少女/老妇/老翁），需在「识破」判定中识破本相，识破后本回合原形毕露。",
-        "breakBy": "识破"
+        "breakBy": "识破",
+        "phases": [
+          {
+            "thresholdPct": 0.7,
+            "name": "二戏·老妇",
+            "text": "白骨精抛下村姑尸首，化做哭嚎老妇。",
+            "dmgTakenPct": 0.1
+          },
+          {
+            "thresholdPct": 0.45,
+            "name": "三戏·老翁",
+            "text": "老妇倒地，又化做念经老翁，怨气更盛。",
+            "atkPct": 0.1,
+            "dmgTakenPct": 0.1
+          },
+          {
+            "thresholdPct": 0.2,
+            "name": "解尸法",
+            "text": "白骨精使解尸法留下假尸，真身遁走再战！",
+            "atkPct": 0.15
+          }
+        ]
       },
-      "skills": [],
+      "skills": [
+        {
+          "id": "baigu-zhua",
+          "name": "白骨爪",
+          "element": null,
+          "power": 1.4,
+          "status": null,
+          "weight": 3,
+          "description": "现出本相后的白骨利爪",
+          "source": {
+            "chapter": "第二十七回 尸魔三戏唐三藏 圣僧恨逐美猴王",
+            "quote": "原文要点：尸魔现出白骨本相，挥舞利爪扑向师徒。",
+            "origin": "原典行为",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "yuanqi-chanshen",
+          "name": "怨气缠身",
+          "element": null,
+          "power": 1,
+          "turns": 2,
+          "status": "poison",
+          "magnitude": 0.12,
+          "weight": 2,
+          "cooldownTurns": 3,
+          "description": "尸魔怨气缠身，持续侵蚀气血（原文无直接斗法招式，按尸魔怨毒设定游戏化补全）",
+          "source": {
+            "chapter": "第二十七回 尸魔三戏唐三藏 圣僧恨逐美猴王",
+            "quote": "",
+            "origin": "游戏化补全",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第二十七回「尸魔三戏唐三藏 圣僧恨逐美猴王」",
         "quote": "",
         "audit": "approved"
-      }
+      },
+      "traits": [
+        "undead"
+      ]
     },
     "21": {
       "foe": "黄袍怪",
@@ -509,7 +813,41 @@
       "element": null,
       "weakness": null,
       "mechanic": null,
-      "skills": [],
+      "skills": [
+        {
+          "id": "heiyan-dingshenfa",
+          "name": "黑眼定身法",
+          "element": null,
+          "power": 0,
+          "turns": 1,
+          "status": "stun",
+          "weight": 4,
+          "cooldownTurns": 3,
+          "usesPerBattle": 2,
+          "description": "黑眼邪光定住一人，令其本回合无法行动",
+          "source": {
+            "chapter": "第三十回 邪魔侵正法 意马忆心猿",
+            "quote": "原文要点：黄袍怪使黑眼定身法，把唐僧变作猛虎。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "zhangang-dao",
+          "name": "蘸钢刀",
+          "element": null,
+          "power": 1.4,
+          "status": null,
+          "weight": 2,
+          "description": "蘸钢刀当头劈砍",
+          "source": {
+            "chapter": "第三十一回 猪八戒义激猴王 孙行者智降妖怪",
+            "quote": "原文要点：黄袍怪使蘸钢刀与悟空、八戒交战。",
+            "origin": "原典行为",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第二十八回 花果山群妖聚义 黑松林三藏逢魔",
         "quote": "",
@@ -557,7 +895,41 @@
       "element": null,
       "weakness": null,
       "mechanic": null,
-      "skills": [],
+      "skills": [
+        {
+          "id": "heiyan-dingshenfa",
+          "name": "黑眼定身法",
+          "element": null,
+          "power": 0,
+          "turns": 1,
+          "status": "stun",
+          "weight": 4,
+          "cooldownTurns": 3,
+          "usesPerBattle": 2,
+          "description": "黑眼邪光定住一人，令其本回合无法行动",
+          "source": {
+            "chapter": "第三十回 邪魔侵正法 意马忆心猿",
+            "quote": "原文要点：黄袍怪使黑眼定身法，把唐僧变作猛虎。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "zhangang-dao",
+          "name": "蘸钢刀",
+          "element": null,
+          "power": 1.4,
+          "status": null,
+          "weight": 2,
+          "description": "蘸钢刀当头劈砍",
+          "source": {
+            "chapter": "第三十一回 猪八戒义激猴王 孙行者智降妖怪",
+            "quote": "原文要点：黄袍怪使蘸钢刀与悟空、八戒交战。",
+            "origin": "原典行为",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第三十回 邪魔侵正法 意马忆心猿",
         "quote": "",
@@ -582,7 +954,60 @@
       "element": null,
       "weakness": null,
       "mechanic": null,
-      "skills": [],
+      "skills": [
+        {
+          "id": "yangzhi-yujingping",
+          "name": "羊脂玉净瓶",
+          "element": null,
+          "power": 0,
+          "turns": 1,
+          "status": "capture",
+          "weight": 5,
+          "cooldownTurns": 3,
+          "usesPerBattle": 1,
+          "description": "叫名应声即被装入净瓶，被装者暂时无法行动",
+          "source": {
+            "chapter": "第三十三回 外道迷真性 元神助本心",
+            "quote": "原文要点：金角持羊脂玉净瓶，叫人名字应声即被装入。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "qixing-jian",
+          "name": "七星剑",
+          "element": null,
+          "power": 1.5,
+          "status": null,
+          "weight": 3,
+          "description": "七星剑迎面疾斩",
+          "source": {
+            "chapter": "第三十五回 外道施威欺正性 心猿获宝伏邪魔",
+            "quote": "原文要点：金角大王执七星剑出战。",
+            "origin": "原典行为",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "laojun-bajiaoshan",
+          "name": "老君芭蕉扇",
+          "element": "fire",
+          "power": 1.2,
+          "turns": 2,
+          "status": "burn",
+          "magnitude": 0.1,
+          "scope": "all",
+          "weight": 3,
+          "cooldownTurns": 3,
+          "description": "芭蕉扇搧出烈火烧向我方全体，命中附加灼烧",
+          "source": {
+            "chapter": "第三十五回 外道施威欺正性 心猿获宝伏邪魔",
+            "quote": "原文要点：金角取芭蕉扇，搧出烈火迎战悟空。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第三十二回 平顶山功曹传信 莲花洞木母逢灾",
         "quote": "",
@@ -606,7 +1031,58 @@
       "element": null,
       "weakness": null,
       "mechanic": null,
-      "skills": [],
+      "skills": [
+        {
+          "id": "zijin-honghulu",
+          "name": "紫金红葫芦",
+          "element": null,
+          "power": 0,
+          "turns": 1,
+          "status": "capture",
+          "weight": 5,
+          "cooldownTurns": 3,
+          "usesPerBattle": 1,
+          "description": "叫名应声即被吸入葫芦，被吸者暂时无法行动",
+          "source": {
+            "chapter": "第三十三回 外道迷真性 元神助本心",
+            "quote": "原文要点：银角自称「拿我的紫金红葫芦」，叫人应声即被装入。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "yishan-daohai",
+          "name": "移山倒海",
+          "element": null,
+          "power": 1.1,
+          "turns": 1,
+          "status": "stun",
+          "weight": 3,
+          "cooldownTurns": 3,
+          "description": "遣山重压一人，压得其本回合无法行动",
+          "source": {
+            "chapter": "第三十三回 外道迷真性 元神助本心",
+            "quote": "原文要点：银角使移山倒海之术，遣须弥、峨眉、泰山压住悟空。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "qixing-jian",
+          "name": "七星剑",
+          "element": null,
+          "power": 1.5,
+          "status": null,
+          "weight": 3,
+          "description": "七星剑迎面疾斩",
+          "source": {
+            "chapter": "第三十五回 外道施威欺正性 心猿获宝伏邪魔",
+            "quote": "原文要点：金角大王执七星剑出战。",
+            "origin": "原典行为",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第三十三回 外道迷真性 元神助本心",
         "quote": "",
@@ -630,7 +1106,41 @@
       "element": null,
       "weakness": null,
       "mechanic": null,
-      "skills": [],
+      "skills": [
+        {
+          "id": "tunren",
+          "name": "吞人",
+          "element": null,
+          "power": 0,
+          "turns": 2,
+          "status": "capture",
+          "weight": 4,
+          "cooldownTurns": 3,
+          "usesPerBattle": 1,
+          "description": "张开巨口吞人，被吞者暂时无法行动（时限/击倒青狮可脱困）",
+          "source": {
+            "chapter": "第七十五回「心猿钻透阴阳窍 魔王还归大道真」",
+            "quote": "原文要点：青狮精张开大口，把悟空吞入腹中。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "gang-dao",
+          "name": "钢刀",
+          "element": null,
+          "power": 1.4,
+          "status": null,
+          "weight": 3,
+          "description": "钢刀大力劈砍",
+          "source": {
+            "chapter": "第七十五回 心猿钻透阴阳窍 魔王还归大道真",
+            "quote": "原文要点：青狮精现出原形，使钢刀迎战。",
+            "origin": "原典行为",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第三十七回 鬼王夜谒唐三藏 悟空神化引婴儿",
         "quote": "",
@@ -678,7 +1188,41 @@
       "element": null,
       "weakness": null,
       "mechanic": null,
-      "skills": [],
+      "skills": [
+        {
+          "id": "huojian-qiang",
+          "name": "火尖枪",
+          "element": null,
+          "power": 1.4,
+          "status": null,
+          "weight": 3,
+          "description": "火尖枪挟焰直刺",
+          "source": {
+            "chapter": "第四十一回 心猿遭火败 木母被魔擒",
+            "quote": "原文要点：红孩儿使一杆丈八火尖枪。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "sanmei-zhenhuo",
+          "name": "三昧真火",
+          "element": "fire",
+          "power": 1.6,
+          "turns": 2,
+          "status": "burn",
+          "magnitude": 0.15,
+          "weight": 5,
+          "cooldownTurns": 2,
+          "description": "命中附加灼烧，每回合烧损气血；避火诀可减免火伤但不免烟熏",
+          "source": {
+            "chapter": "第四十一回「心猿遭火败 木母被魔擒」",
+            "quote": "原文要点：红孩儿口中喷出三昧真火，四海龙王私雨越泼越灼。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第四十回 婴儿戏化禅心乱 猿马刀归木母空",
         "quote": "",
@@ -702,7 +1246,41 @@
       "element": null,
       "weakness": null,
       "mechanic": null,
-      "skills": [],
+      "skills": [
+        {
+          "id": "huojian-qiang",
+          "name": "火尖枪",
+          "element": null,
+          "power": 1.4,
+          "status": null,
+          "weight": 3,
+          "description": "火尖枪挟焰直刺",
+          "source": {
+            "chapter": "第四十一回 心猿遭火败 木母被魔擒",
+            "quote": "原文要点：红孩儿使一杆丈八火尖枪。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "sanmei-zhenhuo",
+          "name": "三昧真火",
+          "element": "fire",
+          "power": 1.6,
+          "turns": 2,
+          "status": "burn",
+          "magnitude": 0.15,
+          "weight": 5,
+          "cooldownTurns": 2,
+          "description": "命中附加灼烧，每回合烧损气血；避火诀可减免火伤但不免烟熏",
+          "source": {
+            "chapter": "第四十一回「心猿遭火败 木母被魔擒」",
+            "quote": "原文要点：红孩儿口中喷出三昧真火，四海龙王私雨越泼越灼。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第四十回 婴儿戏化禅心乱 猿马刀归木母空",
         "quote": "",
@@ -727,20 +1305,70 @@
       "mechanic": {
         "name": "三昧真火",
         "description": "红孩儿口吐三昧真火，命中后附加灼烧；避火诀可减免。",
-        "breakBy": "避火诀（火系减免）"
+        "breakBy": "避火诀（火系减免）",
+        "phases": [
+          {
+            "thresholdPct": 0.55,
+            "name": "五辆车阵",
+            "text": "红孩儿推出五辆小车合五行之势，火势暴涨！",
+            "atkPct": 0.15,
+            "unlockSkillIds": [
+              "liehuo-nongyan"
+            ]
+          }
+        ]
       },
       "skills": [
         {
+          "id": "sanmei-zhenhuo",
           "name": "三昧真火",
           "element": "fire",
           "power": 1.6,
           "turns": 2,
           "status": "burn",
           "magnitude": 0.15,
-          "description": "命中附加灼烧，每回合烧损气血",
+          "weight": 5,
+          "cooldownTurns": 2,
+          "description": "命中附加灼烧，每回合烧损气血；避火诀可减免火伤但不免烟熏",
           "source": {
             "chapter": "第四十一回「心猿遭火败 木母被魔擒」",
-            "quote": "",
+            "quote": "原文要点：红孩儿口中喷出三昧真火，四海龙王私雨越泼越灼。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "liehuo-nongyan",
+          "name": "烈火浓烟",
+          "element": "fire",
+          "power": 0.8,
+          "turns": 1,
+          "status": "blind",
+          "magnitude": 0.25,
+          "scope": "all",
+          "weight": 3,
+          "cooldownTurns": 2,
+          "phaseMin": 1,
+          "description": "浓烟扑面，令我方全体命中下降（避火诀不免烟熏）",
+          "source": {
+            "chapter": "第四十一回 心猿遭火败 木母被魔擒",
+            "quote": "原文要点：红孩儿喷烟，悟空被熏得眼花雀乱。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "huojian-qiang",
+          "name": "火尖枪",
+          "element": null,
+          "power": 1.4,
+          "status": null,
+          "weight": 3,
+          "description": "火尖枪挟焰直刺",
+          "source": {
+            "chapter": "第四十一回 心猿遭火败 木母被魔擒",
+            "quote": "原文要点：红孩儿使一杆丈八火尖枪。",
+            "origin": "原典明载",
             "audit": "approved"
           }
         }
@@ -792,7 +1420,40 @@
       "element": null,
       "weakness": null,
       "mechanic": null,
-      "skills": [],
+      "skills": [
+        {
+          "id": "zhujie-gangbian",
+          "name": "竹节钢鞭",
+          "element": null,
+          "power": 1.4,
+          "status": null,
+          "weight": 3,
+          "description": "竹节钢鞭连环抽打",
+          "source": {
+            "chapter": "第四十三回 黑河妖孽擒僧去 西洋龙子捉鼍回",
+            "quote": "原文要点：小鼍龙使一条竹节钢鞭。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "heishui-fanbo",
+          "name": "黑水翻波",
+          "element": "water",
+          "power": 1,
+          "status": null,
+          "scope": "all",
+          "weight": 2,
+          "cooldownTurns": 3,
+          "description": "掀起黑水河恶浪拍向我方全体",
+          "source": {
+            "chapter": "第四十三回 黑河妖孽擒僧去 西洋龙子捉鼍回",
+            "quote": "原文要点：小鼍龙在黑水河中翻波作浪，擒住唐僧与八戒。",
+            "origin": "原典行为",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第四十三回 黑河妖孽擒僧去 西洋龙子捉鼍回",
         "quote": "",
@@ -817,7 +1478,42 @@
       "element": null,
       "weakness": null,
       "mechanic": null,
-      "skills": [],
+      "skills": [
+        {
+          "id": "wulei-fa",
+          "name": "五雷法",
+          "element": null,
+          "power": 1.5,
+          "status": null,
+          "weight": 4,
+          "cooldownTurns": 2,
+          "description": "五雷法召下神雷轰击",
+          "source": {
+            "chapter": "第四十五回 三清观大圣留名 车迟国猴王显法",
+            "quote": "原文要点：虎力大仙登坛行五雷法，呼风唤雨。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "yunti-xiansheng",
+          "name": "云梯显圣",
+          "element": null,
+          "power": 0,
+          "turns": 2,
+          "status": "attackDown",
+          "magnitude": 0.15,
+          "weight": 2,
+          "cooldownTurns": 3,
+          "description": "登梯坐禅显圣威仪，令我方攻击衰减",
+          "source": {
+            "chapter": "第四十六回 外道弄强欺正法 心猿显圣灭诸邪",
+            "quote": "原文要点：虎力大仙赌「云梯显圣」，登梯坐禅。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第四十四回 法身元运逢车力 心正妖邪度脊关",
         "quote": "",
@@ -841,7 +1537,42 @@
       "element": null,
       "weakness": null,
       "mechanic": null,
-      "skills": [],
+      "skills": [
+        {
+          "id": "geban-caimei",
+          "name": "隔板猜枚",
+          "element": null,
+          "power": 0.6,
+          "turns": 1,
+          "status": "blind",
+          "magnitude": 0.2,
+          "weight": 4,
+          "cooldownTurns": 2,
+          "description": "隔板知物扰乱我方准备，令命中下降",
+          "source": {
+            "chapter": "第四十六回 外道弄强欺正法 心猿显圣灭诸邪",
+            "quote": "原文要点：鹿力大仙赌「隔板猜枚」，隔空知物。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "wulei-fa",
+          "name": "五雷法",
+          "element": null,
+          "power": 1.5,
+          "status": null,
+          "weight": 4,
+          "cooldownTurns": 2,
+          "description": "五雷法召下神雷轰击",
+          "source": {
+            "chapter": "第四十五回 三清观大圣留名 车迟国猴王显法",
+            "quote": "原文要点：虎力大仙登坛行五雷法，呼风唤雨。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第四十五回 三清观大圣留名 车迟国猴王显法",
         "quote": "",
@@ -889,7 +1620,43 @@
       "element": null,
       "weakness": null,
       "mechanic": null,
-      "skills": [],
+      "skills": [
+        {
+          "id": "jiuban-chitongchui",
+          "name": "九瓣赤铜锤",
+          "element": null,
+          "power": 1.5,
+          "status": null,
+          "weight": 4,
+          "cooldownTurns": 2,
+          "description": "九瓣赤铜锤当头砸落",
+          "source": {
+            "chapter": "第四十九回 三藏有灾沉水宅 观音救难现鱼篮",
+            "quote": "原文要点：灵感大王手拿九瓣赤铜锤出战。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "hanfeng-daxue",
+          "name": "寒风大雪",
+          "element": "water",
+          "power": 1,
+          "turns": 1,
+          "status": "attackDown",
+          "magnitude": 0.15,
+          "scope": "all",
+          "weight": 3,
+          "cooldownTurns": 3,
+          "description": "寒风大雪封河迟滞，令我方全体攻击衰减",
+          "source": {
+            "chapter": "第四十八回 魔弄寒风飘大雪 僧思拜佛履层冰",
+            "quote": "原文要点：灵感大王施法寒风大雪，一夜之间封冻通天河。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第四十七回 圣僧夜阻通天水 金木垂慈救小童",
         "quote": "",
@@ -912,7 +1679,43 @@
       "element": null,
       "weakness": null,
       "mechanic": null,
-      "skills": [],
+      "skills": [
+        {
+          "id": "jiuban-chitongchui",
+          "name": "九瓣赤铜锤",
+          "element": null,
+          "power": 1.5,
+          "status": null,
+          "weight": 4,
+          "cooldownTurns": 2,
+          "description": "九瓣赤铜锤当头砸落",
+          "source": {
+            "chapter": "第四十九回 三藏有灾沉水宅 观音救难现鱼篮",
+            "quote": "原文要点：灵感大王手拿九瓣赤铜锤出战。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "hanfeng-daxue",
+          "name": "寒风大雪",
+          "element": "water",
+          "power": 1,
+          "turns": 1,
+          "status": "attackDown",
+          "magnitude": 0.15,
+          "scope": "all",
+          "weight": 3,
+          "cooldownTurns": 3,
+          "description": "寒风大雪封河迟滞，令我方全体攻击衰减",
+          "source": {
+            "chapter": "第四十八回 魔弄寒风飘大雪 僧思拜佛履层冰",
+            "quote": "原文要点：灵感大王施法寒风大雪，一夜之间封冻通天河。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第四十八回 魔弄寒风飘大雪 僧思拜佛履层冰",
         "quote": "",
@@ -960,7 +1763,42 @@
       "element": null,
       "weakness": null,
       "mechanic": null,
-      "skills": [],
+      "skills": [
+        {
+          "id": "jingang-zhuo",
+          "name": "金刚琢收兵",
+          "element": null,
+          "power": 0,
+          "turns": 1,
+          "status": "sealed",
+          "weight": 5,
+          "cooldownTurns": 3,
+          "usesPerBattle": 2,
+          "description": "套走兵器：目标一回合无法行动（以封禁呈现）",
+          "source": {
+            "chapter": "第五十回「情乱性从因爱欲 神昏心动遇魔头」",
+            "quote": "原文要点：青牛精抛下金刚琢，把诸般兵器一应套去。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "qingniu-chongzhuang",
+          "name": "青牛冲撞",
+          "element": null,
+          "power": 1.6,
+          "status": null,
+          "weight": 3,
+          "cooldownTurns": 2,
+          "description": "现出青牛本相的低首冲撞",
+          "source": {
+            "chapter": "第五十二回 悟空大闹金兜洞 如来暗示主人公",
+            "quote": "原文要点：青牛精原身本是一头板角青牛。",
+            "origin": "原典行为",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第五十回 情乱性从因爱欲 神昏心动遇魔头",
         "quote": "",
@@ -986,19 +1824,52 @@
       "mechanic": {
         "name": "金刚琢收兵",
         "description": "青牛精抛金刚琢套走我方兵器，我方一回合无法攻击。",
-        "breakBy": "识破/如来暗示（后续机制）"
+        "breakBy": "识破/如来暗示（后续机制）",
+        "phases": [
+          {
+            "thresholdPct": 0.5,
+            "name": "金刚琢急旋",
+            "text": "青牛精把金刚琢抛得更快，冷笑道：还有何兵器？",
+            "atkPct": 0.1,
+            "unlockSkillIds": [
+              "qingniu-chongzhuang"
+            ]
+          }
+        ]
       },
       "skills": [
         {
+          "id": "jingang-zhuo",
           "name": "金刚琢收兵",
           "element": null,
-          "power": 0.0,
+          "power": 0,
           "turns": 1,
           "status": "sealed",
+          "weight": 5,
+          "cooldownTurns": 3,
+          "usesPerBattle": 2,
           "description": "套走兵器：目标一回合无法行动（以封禁呈现）",
           "source": {
             "chapter": "第五十回「情乱性从因爱欲 神昏心动遇魔头」",
-            "quote": "",
+            "quote": "原文要点：青牛精抛下金刚琢，把诸般兵器一应套去。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "qingniu-chongzhuang",
+          "name": "青牛冲撞",
+          "element": null,
+          "power": 1.6,
+          "status": null,
+          "weight": 3,
+          "cooldownTurns": 2,
+          "phaseMin": 1,
+          "description": "现出青牛本相的低首冲撞",
+          "source": {
+            "chapter": "第五十二回 悟空大闹金兜洞 如来暗示主人公",
+            "quote": "原文要点：青牛精原身本是一头板角青牛。",
+            "origin": "原典行为",
             "audit": "approved"
           }
         }
@@ -1049,7 +1920,40 @@
       "element": null,
       "weakness": null,
       "mechanic": null,
-      "skills": [],
+      "skills": [
+        {
+          "id": "ruyi-jingou",
+          "name": "如意金钩",
+          "element": null,
+          "power": 1.5,
+          "status": null,
+          "weight": 4,
+          "cooldownTurns": 2,
+          "description": "如意金钩钩脚拉拽",
+          "source": {
+            "chapter": "第五十三回 禅主吞餐怀鬼孕 黄婆运水解邪胎",
+            "quote": "原文要点：如意真仙使一柄如意金钩，钩脚拉人。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "luotai-quanshuiji",
+          "name": "落胎泉水击",
+          "element": "water",
+          "power": 1.1,
+          "status": null,
+          "weight": 2,
+          "cooldownTurns": 2,
+          "description": "引落胎泉水激射（原文无直接斗法招式，按聚仙庵守泉情节游戏化补全）",
+          "source": {
+            "chapter": "第五十三回 禅主吞餐怀鬼孕 黄婆运水解邪胎",
+            "quote": "",
+            "origin": "游戏化补全",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第五十三回 禅主吞餐怀鬼孕 黄婆运水解邪胎",
         "quote": "",
@@ -1097,7 +2001,41 @@
       "element": null,
       "weakness": null,
       "mechanic": null,
-      "skills": [],
+      "skills": [
+        {
+          "id": "daoma-duzhuang",
+          "name": "倒马毒桩",
+          "element": null,
+          "power": 1.2,
+          "turns": 2,
+          "status": "poison",
+          "magnitude": 0.15,
+          "weight": 5,
+          "cooldownTurns": 2,
+          "description": "倒马毒桩扎人，剧痛钻心并持续中毒",
+          "source": {
+            "chapter": "第五十五回 色邪淫戏唐三藏 性正修持不坏身",
+            "quote": "原文要点：蝎子精尾上倒马毒桩，扎得悟空头疼难忍。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "sangu-gangcha",
+          "name": "三股钢叉",
+          "element": null,
+          "power": 1.4,
+          "status": null,
+          "weight": 3,
+          "description": "三股钢叉分心便刺",
+          "source": {
+            "chapter": "第五十五回 色邪淫戏唐三藏 性正修持不坏身",
+            "quote": "原文要点：蝎子精使一柄三股钢叉。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第五十五回 色邪淫戏唐三藏 性正修持不坏身",
         "quote": "",
@@ -1122,7 +2060,42 @@
       "element": null,
       "weakness": null,
       "mechanic": null,
-      "skills": [],
+      "skills": [
+        {
+          "id": "fenshen-gunfa",
+          "name": "分身棍法",
+          "element": null,
+          "power": 1.8,
+          "status": null,
+          "weight": 4,
+          "cooldownTurns": 2,
+          "description": "真假分身双击",
+          "source": {
+            "chapter": "第五十八回「二心搅乱大乾坤 一体难修真寂灭」",
+            "quote": "原文要点：六耳猕猴与悟空同像同音，使一条随心铁杆兵，棍法与悟空无二。",
+            "origin": "原典行为",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "liuer-lingyin",
+          "name": "六耳聆音",
+          "element": null,
+          "power": 0.9,
+          "turns": 1,
+          "status": "blind",
+          "magnitude": 0.2,
+          "weight": 3,
+          "cooldownTurns": 3,
+          "description": "聆音察理预读我方出手，令命中下降",
+          "source": {
+            "chapter": "第五十八回 二心搅乱大乾坤 一体难修真寂灭",
+            "quote": "原文要点：如来道六耳猕猴「善聆音，能察理，知前后，万物皆明」。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第五十六回 神狂诛草寇 道迷放心猿",
         "quote": "",
@@ -1148,19 +2121,68 @@
       "mechanic": {
         "name": "真假难辨",
         "description": "六耳猕猴变化作悟空本相，需「识破」判定分辨真假，识破失败受重击。",
-        "breakBy": "照妖镜/识破"
+        "breakBy": "照妖镜/识破",
+        "phases": [
+          {
+            "thresholdPct": 0.5,
+            "name": "真假混战",
+            "text": "两个「悟空」搅作一团，真假愈发难辨！",
+            "atkPct": 0.15,
+            "unlockSkillIds": [
+              "tiegan-luanbang"
+            ]
+          }
+        ]
       },
       "skills": [
         {
+          "id": "fenshen-gunfa",
           "name": "分身棍法",
           "element": null,
           "power": 1.8,
-          "turns": 1,
           "status": null,
+          "weight": 4,
+          "cooldownTurns": 2,
           "description": "真假分身双击",
           "source": {
             "chapter": "第五十八回「二心搅乱大乾坤 一体难修真寂灭」",
-            "quote": "",
+            "quote": "原文要点：六耳猕猴与悟空同像同音，使一条随心铁杆兵，棍法与悟空无二。",
+            "origin": "原典行为",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "liuer-lingyin",
+          "name": "六耳聆音",
+          "element": null,
+          "power": 0.9,
+          "turns": 1,
+          "status": "blind",
+          "magnitude": 0.2,
+          "weight": 3,
+          "cooldownTurns": 3,
+          "description": "聆音察理预读我方出手，令命中下降",
+          "source": {
+            "chapter": "第五十八回 二心搅乱大乾坤 一体难修真寂灭",
+            "quote": "原文要点：如来道六耳猕猴「善聆音，能察理，知前后，万物皆明」。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "tiegan-luanbang",
+          "name": "铁杆兵·乱棒",
+          "element": null,
+          "power": 1.3,
+          "status": null,
+          "weight": 3,
+          "cooldownTurns": 2,
+          "phaseMin": 1,
+          "description": "随心铁杆兵多段连击",
+          "source": {
+            "chapter": "第五十八回 二心搅乱大乾坤 一体难修真寂灭",
+            "quote": "原文要点：六耳猕猴使随心铁杆兵，与悟空乱棒相斗。",
+            "origin": "原典行为",
             "audit": "approved"
           }
         }
@@ -1188,7 +2210,43 @@
       "element": null,
       "weakness": null,
       "mechanic": null,
-      "skills": [],
+      "skills": [
+        {
+          "id": "bajiaoshan-huishan",
+          "name": "芭蕉扇·挥扇",
+          "element": "wind",
+          "power": 1.1,
+          "turns": 1,
+          "status": "attackDown",
+          "magnitude": 0.2,
+          "scope": "all",
+          "weight": 5,
+          "cooldownTurns": 3,
+          "usesPerBattle": 2,
+          "description": "一扇阴风击退我方全体并令其攻势受挫",
+          "source": {
+            "chapter": "第五十九回 唐三藏路阻火焰山 孙行者一调芭蕉扇",
+            "quote": "原文要点：罗刹女取芭蕉扇一扇，阴风把行者扇出五万余里。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "qingfeng-shuangjian",
+          "name": "青锋双剑",
+          "element": null,
+          "power": 1.2,
+          "status": null,
+          "weight": 3,
+          "description": "青锋双剑左右双击",
+          "source": {
+            "chapter": "第五十九回 唐三藏路阻火焰山 孙行者一调芭蕉扇",
+            "quote": "原文要点：铁扇公主使两口青锋宝剑近身迎战。",
+            "origin": "原典行为",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第五十九回 唐三藏路阻火焰山 孙行者一调芭蕉扇",
         "quote": "",
@@ -1213,7 +2271,43 @@
       "element": null,
       "weakness": null,
       "mechanic": null,
-      "skills": [],
+      "skills": [
+        {
+          "id": "bajiaoshan-huishan",
+          "name": "芭蕉扇·挥扇",
+          "element": "wind",
+          "power": 1.1,
+          "turns": 1,
+          "status": "attackDown",
+          "magnitude": 0.2,
+          "scope": "all",
+          "weight": 5,
+          "cooldownTurns": 3,
+          "usesPerBattle": 2,
+          "description": "一扇阴风击退我方全体并令其攻势受挫",
+          "source": {
+            "chapter": "第五十九回 唐三藏路阻火焰山 孙行者一调芭蕉扇",
+            "quote": "原文要点：罗刹女取芭蕉扇一扇，阴风把行者扇出五万余里。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "qingfeng-shuangjian",
+          "name": "青锋双剑",
+          "element": null,
+          "power": 1.2,
+          "status": null,
+          "weight": 3,
+          "description": "青锋双剑左右双击",
+          "source": {
+            "chapter": "第五十九回 唐三藏路阻火焰山 孙行者一调芭蕉扇",
+            "quote": "原文要点：铁扇公主使两口青锋宝剑近身迎战。",
+            "origin": "原典行为",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第五十九回 唐三藏路阻火焰山 孙行者一调芭蕉扇",
         "quote": "",
@@ -1239,19 +2333,73 @@
       "mechanic": {
         "name": "变身斗法",
         "description": "牛魔王连番变化（百丈魔躯/原身白牛），按变化形态切换攻防。",
-        "breakBy": "芭蕉扇（风系）"
+        "breakBy": "芭蕉扇（风系）",
+        "phases": [
+          {
+            "thresholdPct": 0.7,
+            "name": "斗法·七十二变",
+            "text": "牛魔王连番变化，与行者赌斗神通！",
+            "atkPct": 0.1
+          },
+          {
+            "thresholdPct": 0.4,
+            "name": "原形·大白牛",
+            "text": "牛魔王现出大白牛原身，头如峻岭、角似铁塔！",
+            "atkPct": 0.2,
+            "dmgTakenPct": 0.1,
+            "unlockSkillIds": [
+              "bainiu-jujiao"
+            ]
+          }
+        ]
       },
       "skills": [
         {
+          "id": "huntie-gun",
+          "name": "混铁棍",
+          "element": null,
+          "power": 1.5,
+          "status": null,
+          "weight": 3,
+          "description": "混铁棍力劈华山",
+          "source": {
+            "chapter": "第六十回 牛魔王罢战赴华筵 孙行者二调芭蕉扇",
+            "quote": "原文要点：牛魔王使一条混铁棍，与金箍棒硬架。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "moqu-hengsao",
           "name": "魔躯横扫",
           "element": null,
           "power": 1.6,
-          "turns": 1,
           "status": null,
-          "description": "百丈魔躯横扫",
+          "scope": "all",
+          "weight": 4,
+          "cooldownTurns": 3,
+          "description": "百丈魔躯横扫我方全体",
           "source": {
             "chapter": "第六十一回「猪八戒助力败魔王 孙行者三调芭蕉扇」",
-            "quote": "",
+            "quote": "原文要点：牛魔王现出百丈魔躯，与法天象地的悟空相搏。",
+            "origin": "原典行为",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "bainiu-jujiao",
+          "name": "白牛巨角",
+          "element": null,
+          "power": 1.8,
+          "status": null,
+          "weight": 4,
+          "cooldownTurns": 2,
+          "phaseMin": 2,
+          "description": "大白牛原身巨角撞顶",
+          "source": {
+            "chapter": "第六十一回 猪八戒助力败魔王 孙行者三调芭蕉扇",
+            "quote": "原文要点：牛魔王现出大白牛原身，头如峻岭、角似铁塔。",
+            "origin": "原典明载",
             "audit": "approved"
           }
         }
@@ -1279,7 +2427,40 @@
       "element": null,
       "weakness": null,
       "mechanic": null,
-      "skills": [],
+      "skills": [
+        {
+          "id": "yueya-chan",
+          "name": "月牙铲",
+          "element": null,
+          "power": 1.4,
+          "status": null,
+          "weight": 3,
+          "description": "月牙铲横扫直铲",
+          "source": {
+            "chapter": "第六十二回 涤垢洗心惟扫塔 缚魔归主乃修身",
+            "quote": "原文要点：九头虫使一柄月牙铲。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "jiutou-qigong",
+          "name": "九头齐攻",
+          "element": null,
+          "power": 1,
+          "status": null,
+          "scope": "all",
+          "weight": 4,
+          "cooldownTurns": 3,
+          "description": "现出九头本相，群头齐攻我方全体",
+          "source": {
+            "chapter": "第六十三回 二僧荡怪闹龙宫 群圣除邪获宝贝",
+            "quote": "原文要点：九头虫现出本相，九个头十八只眼，展翅群攻。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第六十二回 涤垢洗心惟扫塔 缚魔归主乃修身",
         "quote": "",
@@ -1304,7 +2485,40 @@
       "element": null,
       "weakness": null,
       "mechanic": null,
-      "skills": [],
+      "skills": [
+        {
+          "id": "yueya-chan",
+          "name": "月牙铲",
+          "element": null,
+          "power": 1.4,
+          "status": null,
+          "weight": 3,
+          "description": "月牙铲横扫直铲",
+          "source": {
+            "chapter": "第六十二回 涤垢洗心惟扫塔 缚魔归主乃修身",
+            "quote": "原文要点：九头虫使一柄月牙铲。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "jiutou-qigong",
+          "name": "九头齐攻",
+          "element": null,
+          "power": 1,
+          "status": null,
+          "scope": "all",
+          "weight": 4,
+          "cooldownTurns": 3,
+          "description": "现出九头本相，群头齐攻我方全体",
+          "source": {
+            "chapter": "第六十三回 二僧荡怪闹龙宫 群圣除邪获宝贝",
+            "quote": "原文要点：九头虫现出本相，九个头十八只眼，展翅群攻。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第六十三回 二僧荡怪闹龙宫 群圣除邪获宝贝",
         "quote": "",
@@ -1328,7 +2542,43 @@
       "element": null,
       "weakness": null,
       "mechanic": null,
-      "skills": [],
+      "skills": [
+        {
+          "id": "muxian-shihui",
+          "name": "木仙诗会",
+          "element": null,
+          "power": 0,
+          "turns": 2,
+          "status": "attackDown",
+          "magnitude": 0.15,
+          "weight": 3,
+          "cooldownTurns": 3,
+          "description": "谈诗论道绊住心神，令我方攻击衰减（木仙庵诗会的游戏化补全，原文无斗法）",
+          "source": {
+            "chapter": "第六十四回 荆棘岭悟能努力 木仙庵三藏谈诗",
+            "quote": "",
+            "origin": "游戏化补全",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "chan-gen",
+          "name": "缠根",
+          "element": null,
+          "power": 0.4,
+          "turns": 1,
+          "status": "stun",
+          "weight": 3,
+          "cooldownTurns": 3,
+          "description": "根须破土缠绕一人，令其本回合无法行动（荆棘岭藤蔓横生的游戏化补全）",
+          "source": {
+            "chapter": "第六十四回 荆棘岭悟能努力 木仙庵三藏谈诗",
+            "quote": "",
+            "origin": "游戏化补全",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第六十四回 荆棘岭悟能努力 木仙庵三藏谈诗",
         "quote": "",
@@ -1352,7 +2602,41 @@
       "element": null,
       "weakness": null,
       "mechanic": null,
-      "skills": [],
+      "skills": [
+        {
+          "id": "langya-bang",
+          "name": "狼牙棒",
+          "element": null,
+          "power": 1.4,
+          "status": null,
+          "weight": 3,
+          "description": "狼牙棒劈头砸下",
+          "source": {
+            "chapter": "第六十五回 妖邪假设小雷音 四众皆遭大厄难",
+            "quote": "原文要点：黄眉怪使一条狼牙棒。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "renzhong-dai",
+          "name": "人种袋",
+          "element": null,
+          "power": 0,
+          "turns": 1,
+          "status": "capture",
+          "scope": "all",
+          "weight": 5,
+          "usesPerBattle": 1,
+          "description": "人种袋收人：我方全体暂时无法行动（每场限一次）",
+          "source": {
+            "chapter": "第六十五回「妖邪假设小雷音 四众皆遭大厄难」",
+            "quote": "原文要点：黄眉怪解下人种袋，把诸神与师徒一应装入。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第六十五回 妖邪假设小雷音 四众皆遭大厄难",
         "quote": "",
@@ -1379,19 +2663,79 @@
       "mechanic": {
         "name": "人种袋收人",
         "description": "黄眉怪抛人种袋收我方法宝，被收者一回合无法行动。",
-        "breakBy": "弥勒后天袋子（剧情）"
+        "breakBy": "弥勒后天袋子（剧情）",
+        "phases": [
+          {
+            "thresholdPct": 0.65,
+            "name": "金铙合罩",
+            "text": "黄眉怪冷笑一声，抛出一副金铙！",
+            "atkPct": 0.1,
+            "unlockSkillIds": [
+              "jinnao-hezhao"
+            ]
+          },
+          {
+            "thresholdPct": 0.35,
+            "name": "人种袋收尽",
+            "text": "黄眉怪解下后天人种袋：「一个也别想走！」",
+            "atkPct": 0.15,
+            "unlockSkillIds": [
+              "renzhong-dai"
+            ]
+          }
+        ]
       },
       "skills": [
         {
+          "id": "langya-bang",
+          "name": "狼牙棒",
+          "element": null,
+          "power": 1.4,
+          "status": null,
+          "weight": 3,
+          "description": "狼牙棒劈头砸下",
+          "source": {
+            "chapter": "第六十五回 妖邪假设小雷音 四众皆遭大厄难",
+            "quote": "原文要点：黄眉怪使一条狼牙棒。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "jinnao-hezhao",
+          "name": "金铙合罩",
+          "element": null,
+          "power": 0,
+          "turns": 2,
+          "status": "capture",
+          "weight": 4,
+          "cooldownTurns": 3,
+          "usesPerBattle": 1,
+          "phaseMin": 1,
+          "description": "金铙合拢罩住一人，被罩者暂时无法行动",
+          "source": {
+            "chapter": "第六十五回 妖邪假设小雷音 四众皆遭大厄难",
+            "quote": "原文要点：黄眉怪抛出金铙，把行者合在铙内。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "renzhong-dai",
           "name": "人种袋",
           "element": null,
-          "power": 0.0,
+          "power": 0,
           "turns": 1,
-          "status": "stun",
-          "description": "收人：目标一回合无法行动",
+          "status": "capture",
+          "scope": "all",
+          "weight": 5,
+          "usesPerBattle": 1,
+          "phaseMin": 2,
+          "description": "人种袋收人：我方全体暂时无法行动（每场限一次）",
           "source": {
             "chapter": "第六十五回「妖邪假设小雷音 四众皆遭大厄难」",
-            "quote": "",
+            "quote": "原文要点：黄眉怪解下人种袋，把诸神与师徒一应装入。",
+            "origin": "原典明载",
             "audit": "approved"
           }
         }
@@ -1418,7 +2762,42 @@
       "element": null,
       "weakness": null,
       "mechanic": null,
-      "skills": [],
+      "skills": [
+        {
+          "id": "tunxi",
+          "name": "吞吸",
+          "element": null,
+          "power": 0,
+          "turns": 1,
+          "status": "capture",
+          "weight": 4,
+          "cooldownTurns": 3,
+          "usesPerBattle": 1,
+          "description": "巨口吞吸，被吞者暂时无法行动",
+          "source": {
+            "chapter": "第六十七回 拯救驼罗禅性稳 脱离秽污道心清",
+            "quote": "原文要点：红鳞大蟒张口吞人，悟空被吞后在蟒腹中撑变。",
+            "origin": "原典行为",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "panjiao",
+          "name": "盘绞",
+          "element": null,
+          "power": 1.3,
+          "status": null,
+          "weight": 3,
+          "cooldownTurns": 2,
+          "description": "蟒身盘绞压制",
+          "source": {
+            "chapter": "第六十七回 拯救驼罗禅性稳 脱离秽污道心清",
+            "quote": "原文要点：大蟒盘做一团，以蛇身绞压来人。",
+            "origin": "原典行为",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第六十七回 拯救驼罗禅性稳 脱离秽污道心清",
         "quote": "",
@@ -1444,19 +2823,102 @@
       "mechanic": {
         "name": "紫金铃三昧",
         "description": "赛太岁摇紫金铃放火放烟放沙，群体三连伤害。",
-        "breakBy": "盗铃换假（剧情）"
+        "breakBy": "盗铃换假（剧情）",
+        "phases": [
+          {
+            "thresholdPct": 0.65,
+            "name": "铃换烟沙",
+            "text": "赛太岁摇动紫金铃，烟火之后又有飞沙！",
+            "atkPct": 0.1,
+            "unlockSkillIds": [
+              "zijinling-yan",
+              "zijinling-sha"
+            ]
+          },
+          {
+            "thresholdPct": 0.3,
+            "name": "金毛犼原形",
+            "text": "赛太岁现出金毛犼原形，四足莲花生焰！",
+            "atkPct": 0.2,
+            "unlockSkillIds": [
+              "jinmaohou-puji"
+            ]
+          }
+        ]
       },
       "skills": [
         {
+          "id": "zijin-ling",
           "name": "紫金铃",
           "element": "fire",
           "power": 1.2,
-          "turns": 1,
-          "status": null,
-          "description": "放火放烟放沙三连",
+          "turns": 2,
+          "status": "burn",
+          "magnitude": 0.12,
+          "scope": "all",
+          "weight": 5,
+          "cooldownTurns": 3,
+          "description": "紫金铃火铃摇晃：放火放烟放沙三连，群体火伤并附加灼烧",
           "source": {
-            "chapter": "第七十一回「行者假名降怪犼 观音现象伏妖王」",
-            "quote": "",
+            "chapter": "第七十回「妖魔宝放烟沙火 悟空计盗紫金铃」",
+            "quote": "原文要点：赛太岁摇紫金铃，头一个铃晃一晃出火。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "zijinling-yan",
+          "name": "紫金铃·烟",
+          "element": null,
+          "power": 0.8,
+          "turns": 1,
+          "status": "blind",
+          "magnitude": 0.25,
+          "weight": 3,
+          "cooldownTurns": 2,
+          "phaseMin": 1,
+          "description": "烟铃摇晃生烟，熏人眼目令命中下降",
+          "source": {
+            "chapter": "第七十回 妖魔宝放烟沙火 悟空计盗紫金铃",
+            "quote": "原文要点：紫金铃第二个铃晃一晃生烟，熏人眼目。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "zijinling-sha",
+          "name": "紫金铃·沙",
+          "element": "wind",
+          "power": 1,
+          "turns": 1,
+          "status": "attackDown",
+          "magnitude": 0.15,
+          "scope": "all",
+          "weight": 3,
+          "cooldownTurns": 2,
+          "phaseMin": 1,
+          "description": "沙铃摇晃飞沙走石，令我方全体攻击衰减",
+          "source": {
+            "chapter": "第七十回 妖魔宝放烟沙火 悟空计盗紫金铃",
+            "quote": "原文要点：紫金铃第三个铃晃一晃飞沙走石。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "jinmaohou-puji",
+          "name": "金毛犼扑击",
+          "element": null,
+          "power": 1.5,
+          "status": null,
+          "weight": 4,
+          "cooldownTurns": 2,
+          "phaseMin": 2,
+          "description": "金毛犼原形扑咬",
+          "source": {
+            "chapter": "第七十回 妖魔宝放烟沙火 悟空计盗紫金铃",
+            "quote": "原文要点：金毛犼四足莲花生焰，扑咬来人。",
+            "origin": "原典行为",
             "audit": "approved"
           }
         }
@@ -1485,7 +2947,43 @@
       "element": null,
       "weakness": null,
       "mechanic": null,
-      "skills": [],
+      "skills": [
+        {
+          "id": "jinmaohou-puji",
+          "name": "金毛犼扑击",
+          "element": null,
+          "power": 1.5,
+          "status": null,
+          "weight": 4,
+          "cooldownTurns": 2,
+          "description": "金毛犼原形扑咬",
+          "source": {
+            "chapter": "第七十回 妖魔宝放烟沙火 悟空计盗紫金铃",
+            "quote": "原文要点：金毛犼四足莲花生焰，扑咬来人。",
+            "origin": "原典行为",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "zijin-ling",
+          "name": "紫金铃",
+          "element": "fire",
+          "power": 1.2,
+          "turns": 2,
+          "status": "burn",
+          "magnitude": 0.12,
+          "scope": "all",
+          "weight": 5,
+          "cooldownTurns": 3,
+          "description": "紫金铃火铃摇晃：放火放烟放沙三连，群体火伤并附加灼烧",
+          "source": {
+            "chapter": "第七十回「妖魔宝放烟沙火 悟空计盗紫金铃」",
+            "quote": "原文要点：赛太岁摇紫金铃，头一个铃晃一晃出火。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第七十回 妖魔宝放烟沙火 悟空计盗紫金铃",
         "quote": "",
@@ -1509,7 +3007,45 @@
       "element": null,
       "weakness": null,
       "mechanic": null,
-      "skills": [],
+      "skills": [
+        {
+          "id": "sisheng-chanfu",
+          "name": "丝绳缠缚",
+          "element": null,
+          "power": 0.6,
+          "turns": 1,
+          "status": "stun",
+          "weight": 4,
+          "cooldownTurns": 3,
+          "usesPerBattle": 2,
+          "description": "腰眼喷出丝绳缠住一人，令其本回合无法行动",
+          "source": {
+            "chapter": "第七十二回 盘丝洞七情迷本 濯垢泉八戒忘形",
+            "quote": "原文要点：蜘蛛精腰眼中冒出丝绳，把人绊倒缠住。",
+            "origin": "原典行为",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "zhuwang-kundi",
+          "name": "蛛网困敌",
+          "element": null,
+          "power": 0.7,
+          "turns": 2,
+          "status": "attackDown",
+          "magnitude": 0.15,
+          "scope": "all",
+          "weight": 3,
+          "cooldownTurns": 3,
+          "description": "丝网罩下困住我方全体，令攻击衰减",
+          "source": {
+            "chapter": "第七十二回 盘丝洞七情迷本 濯垢泉八戒忘形",
+            "quote": "原文要点：丝绳结成大网，罩住盘丝洞口。",
+            "origin": "原典行为",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第七十二回 盘丝洞七情迷本 濯垢泉八戒忘形",
         "quote": "",
@@ -1533,7 +3069,45 @@
       "element": null,
       "weakness": null,
       "mechanic": null,
-      "skills": [],
+      "skills": [
+        {
+          "id": "qianyan-jinguang",
+          "name": "千眼金光",
+          "element": null,
+          "power": 1.1,
+          "turns": 1,
+          "status": "blind",
+          "magnitude": 0.25,
+          "scope": "all",
+          "weight": 5,
+          "cooldownTurns": 3,
+          "description": "两胁千眼迸放金光，困罩我方全体并令命中下降",
+          "source": {
+            "chapter": "第七十三回 情因旧恨生灾毒 心主遭魔幸破光",
+            "quote": "原文要点：百眼魔君两胁下千眼迸放金光，把悟空困在金光黄雾中。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "wugong-du",
+          "name": "蜈蚣毒",
+          "element": null,
+          "power": 1,
+          "turns": 2,
+          "status": "poison",
+          "magnitude": 0.12,
+          "weight": 3,
+          "cooldownTurns": 2,
+          "description": "蜈蚣毒雾侵蚀，持续中毒",
+          "source": {
+            "chapter": "第七十三回 情因旧恨生灾毒 心主遭魔幸破光",
+            "quote": "原文要点：百眼魔君本相是条大蜈蚣，含毒吐雾。",
+            "origin": "原典行为",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第七十三回 情因旧恨生灾毒 心主遭魔幸破光",
         "quote": "",
@@ -1560,19 +3134,48 @@
       "mechanic": {
         "name": "吞人",
         "description": "青狮精张口吞人，被吞者一回合无法行动。",
-        "breakBy": "腹中作怪"
+        "breakBy": "腹中作怪",
+        "phases": [
+          {
+            "thresholdPct": 0.55,
+            "name": "青狮原形",
+            "text": "青狮精现出原身，巨口如盆！",
+            "atkPct": 0.15
+          }
+        ]
       },
       "skills": [
         {
+          "id": "tunren",
           "name": "吞人",
           "element": null,
-          "power": 0.0,
-          "turns": 1,
-          "status": "stun",
-          "description": "吞人：目标一回合无法行动",
+          "power": 0,
+          "turns": 2,
+          "status": "capture",
+          "weight": 4,
+          "cooldownTurns": 3,
+          "usesPerBattle": 1,
+          "phaseMin": 1,
+          "description": "张开巨口吞人，被吞者暂时无法行动（时限/击倒青狮可脱困）",
           "source": {
-            "chapter": "第七十四回「长庚传报魔头狠 行者施为变化能」",
-            "quote": "",
+            "chapter": "第七十五回「心猿钻透阴阳窍 魔王还归大道真」",
+            "quote": "原文要点：青狮精张开大口，把悟空吞入腹中。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "gang-dao",
+          "name": "钢刀",
+          "element": null,
+          "power": 1.4,
+          "status": null,
+          "weight": 3,
+          "description": "钢刀大力劈砍",
+          "source": {
+            "chapter": "第七十五回 心猿钻透阴阳窍 魔王还归大道真",
+            "quote": "原文要点：青狮精现出原形，使钢刀迎战。",
+            "origin": "原典行为",
             "audit": "approved"
           }
         }
@@ -1602,19 +3205,48 @@
       "mechanic": {
         "name": "卷鼻",
         "description": "白象精长鼻卷人，被卷者一回合无法行动。",
-        "breakBy": "金箍棒捅鼻"
+        "breakBy": "金箍棒捅鼻",
+        "phases": [
+          {
+            "thresholdPct": 0.55,
+            "name": "白象原形",
+            "text": "白象精现出原身，长鼻横扫！",
+            "atkPct": 0.15
+          }
+        ]
       },
       "skills": [
         {
+          "id": "changqiang",
+          "name": "长枪",
+          "element": null,
+          "power": 1.4,
+          "status": null,
+          "weight": 3,
+          "description": "长枪直刺",
+          "source": {
+            "chapter": "第七十六回 心神居舍魔归性 木母同降怪体真",
+            "quote": "原文要点：白象精使一杆长枪。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "juanbi",
           "name": "卷鼻",
           "element": null,
-          "power": 0.0,
+          "power": 0,
           "turns": 1,
-          "status": "stun",
-          "description": "卷鼻：目标一回合无法行动",
+          "status": "capture",
+          "weight": 4,
+          "cooldownTurns": 3,
+          "usesPerBattle": 2,
+          "phaseMin": 1,
+          "description": "长鼻卷人：被卷者暂时无法行动",
           "source": {
-            "chapter": "第七十五回「心猿钻透阴阳窍 魔王还归大道真」",
-            "quote": "",
+            "chapter": "第七十六回「心神居舍魔归性 木母同降怪体真」",
+            "quote": "原文要点：白象精捽开鼻子，把沙僧卷住拿住。",
+            "origin": "原典明载",
             "audit": "approved"
           }
         }
@@ -1644,19 +3276,64 @@
       "mechanic": {
         "name": "双翅席卷",
         "description": "大鹏金翅雕双翅扇动，群体风伤；飞遁先手。",
-        "breakBy": "如来降伏（剧情）"
+        "breakBy": "如来降伏（剧情）",
+        "phases": [
+          {
+            "thresholdPct": 0.55,
+            "name": "大鹏原形",
+            "text": "大鹏现出金翅本相，云程万里！",
+            "atkPct": 0.2
+          }
+        ]
       },
       "skills": [
         {
+          "id": "fangtian-ji",
+          "name": "方天戟",
+          "element": null,
+          "power": 1.5,
+          "status": null,
+          "weight": 3,
+          "description": "方天画戟横扫直劈",
+          "source": {
+            "chapter": "第七十七回 群魔欺本性 一体拜真如",
+            "quote": "原文要点：大鹏金翅雕使一杆方天画戟。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "shuangchi-xijuan",
           "name": "双翅席卷",
           "element": "wind",
           "power": 1.5,
-          "turns": 1,
           "status": null,
+          "scope": "all",
+          "weight": 4,
+          "cooldownTurns": 3,
           "description": "双翅扇动，群体风伤",
           "source": {
             "chapter": "第七十七回「群魔欺本性 一体拜真如」",
-            "quote": "",
+            "quote": "原文要点：大鹏金翅雕扇一翅九万里，两翅追上觔斗云。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "yinyang-erqiping",
+          "name": "阴阳二气瓶",
+          "element": "fire",
+          "power": 0.6,
+          "turns": 1,
+          "status": "capture",
+          "weight": 4,
+          "usesPerBattle": 1,
+          "phaseMin": 1,
+          "description": "收入阴阳二气瓶：被收者暂时无法行动并受瓶内火灼",
+          "source": {
+            "chapter": "第七十五回 心猿钻透阴阳窍 魔王还归大道真",
+            "quote": "原文要点：阴阳二气瓶内藏七宝八卦二十四气，人入瓶中一时三刻化为浆。",
+            "origin": "原典明载",
             "audit": "approved"
           }
         }
@@ -1685,7 +3362,41 @@
       "element": null,
       "weakness": null,
       "mechanic": null,
-      "skills": [],
+      "skills": [
+        {
+          "id": "panlong-guaizhang",
+          "name": "蟠龙拐杖",
+          "element": null,
+          "power": 1.4,
+          "status": null,
+          "weight": 3,
+          "description": "蟠龙拐杖当头打下",
+          "source": {
+            "chapter": "第七十九回 寻洞擒妖逢老寿 当朝正主救婴儿",
+            "quote": "原文要点：白鹿精偷南极寿星的蟠龙拐杖迎战。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "hanguang-dun",
+          "name": "寒光遁",
+          "element": null,
+          "power": 0.7,
+          "turns": 1,
+          "status": "blind",
+          "magnitude": 0.2,
+          "weight": 2,
+          "cooldownTurns": 3,
+          "description": "败退时化寒光遁走，余光令我方命中下降",
+          "source": {
+            "chapter": "第七十九回 寻洞擒妖逢老寿 当朝正主救婴儿",
+            "quote": "原文要点：白鹿精败阵后化一道寒光遁走。",
+            "origin": "原典行为",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第七十八回 比丘怜子遣阴神 金殿识魔谈道德",
         "quote": "",
@@ -1709,7 +3420,41 @@
       "element": null,
       "weakness": null,
       "mechanic": null,
-      "skills": [],
+      "skills": [
+        {
+          "id": "panlong-guaizhang",
+          "name": "蟠龙拐杖",
+          "element": null,
+          "power": 1.4,
+          "status": null,
+          "weight": 3,
+          "description": "蟠龙拐杖当头打下",
+          "source": {
+            "chapter": "第七十九回 寻洞擒妖逢老寿 当朝正主救婴儿",
+            "quote": "原文要点：白鹿精偷南极寿星的蟠龙拐杖迎战。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "hanguang-dun",
+          "name": "寒光遁",
+          "element": null,
+          "power": 0.7,
+          "turns": 1,
+          "status": "blind",
+          "magnitude": 0.2,
+          "weight": 2,
+          "cooldownTurns": 3,
+          "description": "败退时化寒光遁走，余光令我方命中下降",
+          "source": {
+            "chapter": "第七十九回 寻洞擒妖逢老寿 当朝正主救婴儿",
+            "quote": "原文要点：白鹿精败阵后化一道寒光遁走。",
+            "origin": "原典行为",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第七十九回 寻洞擒妖逢老寿 当朝正主救婴儿",
         "quote": "",
@@ -1732,7 +3477,42 @@
       "element": null,
       "weakness": null,
       "mechanic": null,
-      "skills": [],
+      "skills": [
+        {
+          "id": "shuang-jian",
+          "name": "双剑",
+          "element": null,
+          "power": 1.2,
+          "status": null,
+          "weight": 4,
+          "description": "两口宝剑连环双击",
+          "source": {
+            "chapter": "第八十一回 镇海寺心猿知怪 黑松林三众寻师",
+            "quote": "原文要点：金鼻白毛老鼠精使两口宝剑迎战。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "yixie-ji",
+          "name": "遗鞋计",
+          "element": null,
+          "power": 0.5,
+          "turns": 1,
+          "status": "blind",
+          "magnitude": 0.2,
+          "weight": 4,
+          "usesPerBattle": 1,
+          "hpBelowPct": 0.4,
+          "description": "脱下绣鞋化作替身脱身，令我方扑空命中下降（濒危时脱身）",
+          "source": {
+            "chapter": "第八十三回 心猿识得丹头 姹女还归本性",
+            "quote": "原文要点：老鼠精脱下绣花鞋变作本身模样，真身化清风脱身。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第八十回 姹女育阳求配偶 心猿护主识妖邪",
         "quote": "",
@@ -1755,7 +3535,42 @@
       "element": null,
       "weakness": null,
       "mechanic": null,
-      "skills": [],
+      "skills": [
+        {
+          "id": "shuang-jian",
+          "name": "双剑",
+          "element": null,
+          "power": 1.2,
+          "status": null,
+          "weight": 4,
+          "description": "两口宝剑连环双击",
+          "source": {
+            "chapter": "第八十一回 镇海寺心猿知怪 黑松林三众寻师",
+            "quote": "原文要点：金鼻白毛老鼠精使两口宝剑迎战。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "yixie-ji",
+          "name": "遗鞋计",
+          "element": null,
+          "power": 0.5,
+          "turns": 1,
+          "status": "blind",
+          "magnitude": 0.2,
+          "weight": 4,
+          "usesPerBattle": 1,
+          "hpBelowPct": 0.4,
+          "description": "脱下绣鞋化作替身脱身，令我方扑空命中下降（濒危时脱身）",
+          "source": {
+            "chapter": "第八十三回 心猿识得丹头 姹女还归本性",
+            "quote": "原文要点：老鼠精脱下绣花鞋变作本身模样，真身化清风脱身。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第八十一回 镇海寺心猿知怪 黑松林三众寻师",
         "quote": "",
@@ -1779,7 +3594,42 @@
       "element": null,
       "weakness": null,
       "mechanic": null,
-      "skills": [],
+      "skills": [
+        {
+          "id": "shuang-jian",
+          "name": "双剑",
+          "element": null,
+          "power": 1.2,
+          "status": null,
+          "weight": 4,
+          "description": "两口宝剑连环双击",
+          "source": {
+            "chapter": "第八十一回 镇海寺心猿知怪 黑松林三众寻师",
+            "quote": "原文要点：金鼻白毛老鼠精使两口宝剑迎战。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "yixie-ji",
+          "name": "遗鞋计",
+          "element": null,
+          "power": 0.5,
+          "turns": 1,
+          "status": "blind",
+          "magnitude": 0.2,
+          "weight": 4,
+          "usesPerBattle": 1,
+          "hpBelowPct": 0.4,
+          "description": "脱下绣鞋化作替身脱身，令我方扑空命中下降（濒危时脱身）",
+          "source": {
+            "chapter": "第八十三回 心猿识得丹头 姹女还归本性",
+            "quote": "原文要点：老鼠精脱下绣花鞋变作本身模样，真身化清风脱身。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第八十二回 姹女求阳 元神护道",
         "quote": "",
@@ -1825,7 +3675,44 @@
       "element": null,
       "weakness": null,
       "mechanic": null,
-      "skills": [],
+      "skills": [
+        {
+          "id": "nayun-shou",
+          "name": "拿云手",
+          "element": null,
+          "power": 0,
+          "turns": 1,
+          "status": "capture",
+          "weight": 4,
+          "cooldownTurns": 3,
+          "usesPerBattle": 1,
+          "description": "伸拿云手隔空拿人，被拿者暂时无法行动",
+          "source": {
+            "chapter": "第八十六回 木母助威征怪物 金公施法灭妖邪",
+            "quote": "原文要点：南山大王伸拿云手，把唐僧拿入洞中。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "fenban-meihuaji",
+          "name": "分瓣梅花计",
+          "element": null,
+          "power": 0.6,
+          "turns": 1,
+          "status": "blind",
+          "magnitude": 0.2,
+          "weight": 3,
+          "cooldownTurns": 3,
+          "description": "分瓣梅花之计以假身诱敌，令我方命中下降",
+          "source": {
+            "chapter": "第八十五回 心猿妒木母 魔主计吞禅",
+            "quote": "原文要点：小妖献分瓣梅花计，三个小妖变作大王模样诱敌。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第八十五回 心猿妒木母 魔主计吞禅",
         "quote": "",
@@ -1873,7 +3760,42 @@
       "element": null,
       "weakness": null,
       "mechanic": null,
-      "skills": [],
+      "skills": [
+        {
+          "id": "siming-chan",
+          "name": "四明铲",
+          "element": null,
+          "power": 1.5,
+          "status": null,
+          "weight": 4,
+          "cooldownTurns": 2,
+          "description": "四明铲连铲带劈",
+          "source": {
+            "chapter": "第八十九回 黄狮精虚设钉钯宴 金木土计闹豹头山",
+            "quote": "原文要点：黄狮精使一柄四明铲。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "shehui-qiebing",
+          "name": "设会窃兵",
+          "element": null,
+          "power": 0,
+          "turns": 1,
+          "status": "sealed",
+          "weight": 3,
+          "cooldownTurns": 3,
+          "usesPerBattle": 1,
+          "description": "摄走一人兵器设钉钯会，令其本回合无法行动（以封禁呈现）",
+          "source": {
+            "chapter": "第八十八回 禅到玉华施法会 心猿木母授门人",
+            "quote": "原文要点：黄狮精摄走三人兵器，设钉钯会。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第八十八回 禅到玉华施法会 心猿木母授门人",
         "quote": "",
@@ -1896,7 +3818,42 @@
       "element": null,
       "weakness": null,
       "mechanic": null,
-      "skills": [],
+      "skills": [
+        {
+          "id": "siming-chan",
+          "name": "四明铲",
+          "element": null,
+          "power": 1.5,
+          "status": null,
+          "weight": 4,
+          "cooldownTurns": 2,
+          "description": "四明铲连铲带劈",
+          "source": {
+            "chapter": "第八十九回 黄狮精虚设钉钯宴 金木土计闹豹头山",
+            "quote": "原文要点：黄狮精使一柄四明铲。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "shehui-qiebing",
+          "name": "设会窃兵",
+          "element": null,
+          "power": 0,
+          "turns": 1,
+          "status": "sealed",
+          "weight": 3,
+          "cooldownTurns": 3,
+          "usesPerBattle": 1,
+          "description": "摄走一人兵器设钉钯会，令其本回合无法行动（以封禁呈现）",
+          "source": {
+            "chapter": "第八十八回 禅到玉华施法会 心猿木母授门人",
+            "quote": "原文要点：黄狮精摄走三人兵器，设钉钯会。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第八十九回 黄狮精虚设钉钯宴 金木土计闹豹头山",
         "quote": "",
@@ -1922,19 +3879,48 @@
       "mechanic": {
         "name": "九口擒人",
         "description": "九灵元圣九口齐张，多段擒拿攻击。",
-        "breakBy": "太乙救苦天尊（剧情）"
+        "breakBy": "太乙救苦天尊（剧情）",
+        "phases": [
+          {
+            "thresholdPct": 0.55,
+            "name": "九头真形",
+            "text": "九灵元圣现出九头狮子真形，九口齐张！",
+            "atkPct": 0.2
+          }
+        ]
       },
       "skills": [
         {
+          "id": "jiuling-shengzhao",
+          "name": "九灵圣爪",
+          "element": null,
+          "power": 1.4,
+          "status": null,
+          "weight": 3,
+          "description": "九头狮子真形圣爪拍击",
+          "source": {
+            "chapter": "第九十回 师狮授受同归一 盗道缠禅静九灵",
+            "quote": "原文要点：九头狮子真形摇头摆尾，爪牙并用。",
+            "origin": "原典行为",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "jiukou-qinren",
           "name": "九口擒人",
           "element": null,
-          "power": 1.5,
+          "power": 0.6,
           "turns": 1,
-          "status": null,
-          "description": "九口齐张多段擒拿",
+          "status": "capture",
+          "scope": "all",
+          "weight": 5,
+          "usesPerBattle": 1,
+          "phaseMin": 1,
+          "description": "九口齐张多段擒拿：我方全体暂时无法行动（每场限一次）",
           "source": {
             "chapter": "第九十回「师狮授受同归一 盗道缠禅静九灵」",
-            "quote": "",
+            "quote": "原文要点：九灵元圣九个头就有九张口，同时噙住唐僧、八戒与玉华王父子。",
+            "origin": "原典明载",
             "audit": "approved"
           }
         }
@@ -1962,7 +3948,41 @@
       "element": null,
       "weakness": null,
       "mechanic": null,
-      "skills": [],
+      "skills": [
+        {
+          "id": "jiuling-shengzhao",
+          "name": "九灵圣爪",
+          "element": null,
+          "power": 1.4,
+          "status": null,
+          "weight": 3,
+          "description": "九头狮子真形圣爪拍击",
+          "source": {
+            "chapter": "第九十回 师狮授受同归一 盗道缠禅静九灵",
+            "quote": "原文要点：九头狮子真形摇头摆尾，爪牙并用。",
+            "origin": "原典行为",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "jiukou-qinren",
+          "name": "九口擒人",
+          "element": null,
+          "power": 0.6,
+          "turns": 1,
+          "status": "capture",
+          "scope": "all",
+          "weight": 5,
+          "usesPerBattle": 1,
+          "description": "九口齐张多段擒拿：我方全体暂时无法行动（每场限一次）",
+          "source": {
+            "chapter": "第九十回「师狮授受同归一 盗道缠禅静九灵」",
+            "quote": "原文要点：九灵元圣九个头就有九张口，同时噙住唐僧、八戒与玉华王父子。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第九十一回 金平府元夜观灯 玄英洞唐僧供状",
         "quote": "",
@@ -1987,7 +4007,43 @@
       "element": null,
       "weakness": null,
       "mechanic": null,
-      "skills": [],
+      "skills": [
+        {
+          "id": "sanxi-heji",
+          "name": "三犀合击",
+          "element": null,
+          "power": 1.3,
+          "status": null,
+          "weight": 4,
+          "cooldownTurns": 2,
+          "description": "辟寒辟暑辟尘三犀三连合击",
+          "source": {
+            "chapter": "第九十二回 三僧大战青龙山 四星挟捉犀牛怪",
+            "quote": "原文要点：辟寒、辟暑、辟尘三犀精执钺斧大刀轮番合战。",
+            "origin": "原典行为",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "jafo-daoyou",
+          "name": "假佛盗油",
+          "element": null,
+          "power": 0.6,
+          "turns": 2,
+          "status": "attackDown",
+          "magnitude": 0.1,
+          "scope": "all",
+          "weight": 2,
+          "cooldownTurns": 3,
+          "description": "假扮佛像盗油惑众，令我方全体攻击衰减",
+          "source": {
+            "chapter": "第九十一回 金平府元夜观灯 玄英洞唐僧供状",
+            "quote": "原文要点：三犀假扮佛像，年年收金平府酥合香油。",
+            "origin": "原典行为",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第九十二回 三僧大战青龙山 四星挟捉犀牛怪",
         "quote": "",
@@ -2011,7 +4067,42 @@
       "element": null,
       "weakness": null,
       "mechanic": null,
-      "skills": [],
+      "skills": [
+        {
+          "id": "daoyao-chu",
+          "name": "捣药杵",
+          "element": null,
+          "power": 1.6,
+          "status": null,
+          "weight": 4,
+          "cooldownTurns": 2,
+          "description": "广寒宫捣药杵当头砸下",
+          "source": {
+            "chapter": "第九十五回 假合真形擒玉兔 真阴归正会灵元",
+            "quote": "原文要点：玉兔精使广寒宫捣药杵，与金箍棒激战。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        },
+        {
+          "id": "jiagongzhu-paoxiuqiu",
+          "name": "假公主·抛绣球",
+          "element": null,
+          "power": 0.7,
+          "turns": 2,
+          "status": "attackDown",
+          "magnitude": 0.15,
+          "weight": 2,
+          "cooldownTurns": 3,
+          "description": "假公主抛绣球惑乱人心，令我方攻击衰减",
+          "source": {
+            "chapter": "第九十三回 给孤园问古谈因 天竺国朝王遇偶",
+            "quote": "原文要点：玉兔精假扮天竺国公主，抛绣球招唐僧为驸马。",
+            "origin": "原典明载",
+            "audit": "approved"
+          }
+        }
+      ],
       "source": {
         "chapter": "第九十三回 给孤园问古谈因 天竺国朝王遇偶",
         "quote": "",

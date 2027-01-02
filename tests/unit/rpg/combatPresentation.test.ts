@@ -49,7 +49,7 @@ describe('打斗表现配置（issue #1）：完整性与覆盖', () => {
     expect(() => validateEnemyPresentation(ENEMY_PRES, enemiesConfig, ANIMS, fail)).not.toThrow();
   });
 
-  it('覆盖数量：5 人 / 11 种族 / 8 主题 / 81 难 / 12 Boss / 41 条四体系 / 11 敌方技能 / 29 种反应', () => {
+  it('覆盖数量：5 人 / 11 种族 / 8 主题 / 81 难 / 12 Boss / 51 条四体系 / 80 敌方技能 / 29 种反应', () => {
     expect(Object.keys(ANIMS.actors.party)).toEqual(
       expect.arrayContaining(['tang-sanzang', 'sun-wukong', 'bailongma', 'zhu-bajie', 'sha-wujing']),
     );
@@ -65,13 +65,13 @@ describe('打斗表现配置（issue #1）：完整性与覆盖', () => {
     expect(PRES.entries).toBeDefined();
     const active = Object.values(PRES.entries).filter((e) => e.active);
     const passive = Object.values(PRES.entries).filter((e) => !e.active);
-    expect(active).toHaveLength(28);
-    expect(passive).toHaveLength(13);
-    expect(Object.keys(PRES.entries)).toHaveLength(41);
-    expect(Object.keys(PRES.enemySkills)).toHaveLength(11);
+    expect(active).toHaveLength(34);
+    expect(passive).toHaveLength(17);
+    expect(Object.keys(PRES.entries)).toHaveLength(51);
+    expect(Object.keys(PRES.enemySkills)).toHaveLength(80);
     expect(Object.keys(PRES.bosses)).toHaveLength(12);
 
-    // 四体系源配置 41 条逐条覆盖
+    // 四体系源配置 51 条逐条覆盖
     const ids = [
       ...skillsRpgConfig.skills.map((s) => s.id),
       ...treasuresConfig.treasures.map((t) => t.id),
@@ -92,9 +92,9 @@ describe('打斗表现配置（issue #1）：完整性与覆盖', () => {
       sigs.add(entry.burst!.sfx);
       fxs.add(entry.burst!.fx);
     }
-    expect(sigs.size).toBe(28);
-    expect(fxs.size).toBe(28);
-    // 13 条 passive 都有触发演出（不混入通用占位）
+    expect(sigs.size).toBe(34);
+    expect(fxs.size).toBe(34);
+    // 17 条 passive 都有触发演出（不混入通用占位）
     for (const entry of passive) {
       expect(entry.trigger, `${entry.name} 缺 passive trigger`).toBeTruthy();
       expect(entry.trigger!.sfx).toBeTruthy();
@@ -110,16 +110,16 @@ describe('打斗表现配置（issue #1）：完整性与覆盖', () => {
     }
   });
 
-  it('独立特效图接线：170 个非 sigil 均设置 asset=自身 ID，53 个 sigil 保持程序化，asset_map.fx 全量映射', () => {
+  it('独立特效图接线：257 个非 sigil 均设置 asset=自身 ID，135 个 sigil 保持程序化，asset_map.fx 全量映射', () => {
     const allPresets = { ...ANIMS.fx, ...PRES.fx };
     const nonSigil = Object.entries(allPresets).filter(([, preset]) => preset.shape !== 'sigil');
     const sigils = Object.entries(allPresets).filter(([, preset]) => preset.shape === 'sigil');
-    expect(nonSigil).toHaveLength(170);
-    expect(sigils).toHaveLength(53);
+    expect(nonSigil).toHaveLength(257);
+    expect(sigils).toHaveLength(135);
     for (const [id, preset] of nonSigil) expect(preset.asset, `${id}.asset`).toBe(id);
     for (const [id, preset] of sigils) expect(preset.asset, `${id} 为 sigil，不应设置 asset`).toBeUndefined();
     const assetFx = (assetMapConfig as { fx?: Record<string, string> }).fx ?? {};
-    expect(Object.keys(assetFx)).toHaveLength(170);
+    expect(Object.keys(assetFx)).toHaveLength(257);
     expect(Object.keys(assetFx).sort()).toEqual(nonSigil.map(([id]) => id).sort());
     for (const [id] of nonSigil) expect(assetFx[id], `asset_map.fx.${id}`).toBe(`fx/${id}.png`);
   });
@@ -257,9 +257,9 @@ describe('打斗表现配置（issue #1）：完整性与覆盖', () => {
     expect(() => validateCombatPresentation(badPres, ANIMS, known, fail)).toThrow(/enemySkills\.三昧真火/);
     // 期望推导
     const exp = derivePresentationExpectations();
-    expect(Object.keys(exp.activeEntries)).toHaveLength(28);
-    expect(Object.keys(exp.passiveEntries)).toHaveLength(13);
-    expect(exp.enemySkills).toHaveLength(11);
+    expect(Object.keys(exp.activeEntries)).toHaveLength(34);
+    expect(Object.keys(exp.passiveEntries)).toHaveLength(17);
+    expect(exp.enemySkills).toHaveLength(80);
     expect(exp.bosses).toHaveLength(12);
   });
 });

@@ -60,14 +60,17 @@ describe('81 难敌方配置与生成', () => {
     expect(getEnemyConfig(20)?.foe).toBe('白骨精');
   });
 
-  it('Boss 关（第 20 难白骨精）：isBoss/机制/单敌不复制（该关未配敌方技能）', () => {
+  it('Boss 关（第 20 难白骨精）：isBoss/机制/单敌不复制；M3 起带 2 技 + undead 特性 + 三变阶段', () => {
     const result = buildEnemyUnits(20, 1, '基础');
     expect(result.isBoss).toBe(true);
     expect(result.bossName).toBe('白骨精');
     expect(result.mechanic?.name).toBe('三变解尸');
     expect(result.units).toHaveLength(1);
     expect(result.units.map((u) => u.name)).toEqual(['白骨精']);
-    expect(Object.keys(result.skills)).toHaveLength(0);
+    expect(result.units[0]!.traits).toEqual(['undead']);
+    expect(Object.keys(result.skills)).toEqual(['enemy-20-0']);
+    expect(result.skills['enemy-20-0']!.map((s) => s.name)).toEqual(['白骨爪', '怨气缠身']);
+    expect(result.phases['enemy-20-0']!.map((p) => p.name)).toEqual(['二戏·老妇', '三戏·老翁', '解尸法']);
   });
 
   it('已启用 Boss 技能注入战斗（第 60 难青狮精·吞人）；候选副本不注入', () => {
@@ -242,5 +245,169 @@ describe('Boss 技能执行与封禁（引擎层）', () => {
     expect(s.actedPartyIds.has('wukong')).toBe(true); // 已让位
     expect(s.enemies[0]!.hp).toBe(40); // 未出手
     expect(s.events.some((e) => e.text?.includes('兵器被收'))).toBe(true);
+  });
+});
+
+describe('issue #4 M3：38 妖类专属技能与 13 Boss 阶段', () => {
+  const YOKAI = [
+    '心魔', '老虎', '寅将军', '黑熊精', '黄风怪', '白骨精', '黄袍怪', '金角大王', '银角大王', '青狮精',
+    '红孩儿', '小鼍龙', '虎力大仙', '鹿力大仙', '灵感大王', '青牛精', '如意真仙', '蝎子精', '六耳猕猴', '铁扇公主',
+    '牛魔王', '九头虫', '树精', '黄眉怪', '红鳞大蟒', '赛太岁', '金毛犼', '蜘蛛精_红', '百眼魔君', '白象精',
+    '大鹏金翅雕', '白鹿精', '金鼻白毛老鼠精', '豹子精', '黄狮精', '九灵元圣', '犀牛精', '玉兔精',
+  ];
+  // §7.4：非妖 21 人不强造技能（含凡人/仙佛/主角组剧情关）
+  const NON_YOKAI = [
+    '刘洪', '孙悟空', '白龙马', '金池长老', '猪八戒', '沙僧', '黎山老母', '镇元大仙', '百花羞', '观音菩萨',
+    '文殊菩萨', '唐僧', '太上老君', '女儿国国王', '灭法国王', '郡侯', '寇员外', '接引佛祖', '阿傩尊者', '通天河老鼋', '唐太宗',
+  ];
+  const levels = enemiesConfig.levels as unknown as Record<string, EnemyLevelDef>;
+
+  it('38 个妖/精/兽类敌将：每个作为主敌的关卡至少 1 个技能（核心 2–4 个），且全部妖类被覆盖', () => {
+    expect(YOKAI).toHaveLength(38);
+    for (const name of YOKAI) {
+      const homeLevels = Object.entries(levels).filter(([, lv]) => lv.foe === name);
+      expect(homeLevels.length, `妖类敌将 ${name} 应至少有一个主敌关卡`).toBeGreaterThan(0);
+      const total = homeLevels.reduce((sum, [, lv]) => sum + (lv.skills?.length ?? 0), 0);
+      expect(total, `妖类敌将 ${name} 至少 1 个专属技能`).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it('非妖 21 人不强造技能：主敌为非妖的关卡 skills 为空', () => {
+    expect(NON_YOKAI).toHaveLength(21);
+    // 现行敌方表第 35 难主敌为车迟国王（2027-01-01 由唐僧改为车迟国王），同为凡人非妖，按 §7.4 口径不加技能
+    const effectiveNonYokai = [...NON_YOKAI, '车迟国王'];
+    for (const [nan, lv] of Object.entries(levels)) {
+      if (effectiveNonYokai.includes(lv.foe)) {
+        expect(lv.skills ?? [], `第 ${nan} 难（${lv.foe}）不应配置技能`).toHaveLength(0);
+      } else if (!YOKAI.includes(lv.foe)) {
+        throw new Error(`第 ${nan} 难主敌 ${lv.foe} 既不在 38 妖类也不在 21 非妖名单`);
+      }
+    }
+    // §7.4 名单中的唐僧当前不作为任何关卡主敌（收服关队伍不含被收服者）
+    expect(Object.values(levels).some((lv) => lv.foe === '唐僧')).toBe(false);
+  });
+
+  it('羊力大仙不在敌方表：无主敌关卡、无技能引用其名（备料不入表）', () => {
+    for (const lv of Object.values(levels)) {
+      expect(lv.foe).not.toBe('羊力大仙');
+      for (const skill of lv.skills ?? []) {
+        expect(skill.name).not.toContain('羊力');
+        expect(skill.name).not.toContain('冷龙');
+      }
+    }
+  });
+
+  it('每条技能字段合法：id 关内唯一、audit approved、原典两类 quote 非空、补全/原创明标', () => {
+    const ORIGINS = ['原典明载', '原典行为', '游戏化补全', '游戏原创', '改编'];
+    for (const [nan, lv] of Object.entries(levels)) {
+      const ids = new Set<string>();
+      for (const skill of lv.skills ?? []) {
+        expect(skill.id, `第 ${nan} 难技能 ${skill.name} 缺 id`).toMatch(/^[a-z0-9-]+$/);
+        expect(ids.has(skill.id!), `第 ${nan} 难技能 id 重复：${skill.id}`).toBe(false);
+        ids.add(skill.id!);
+        expect(skill.source.audit).toBe('approved');
+        expect(ORIGINS, `第 ${nan} 难技能 ${skill.name} 缺 origin`).toContain(skill.source.origin);
+        if (skill.source.origin === '原典明载' || skill.source.origin === '原典行为') {
+          expect(skill.source.quote.trim(), `第 ${nan} 难技能 ${skill.name}（${skill.source.origin}）quote 必须非空`).not.toBe('');
+        }
+      }
+    }
+  });
+
+  it('AI 参数约束：群体/状态/高倍率技能必带冷却或每场限次；捕获类限次 1–2、turns 1–2', () => {
+    for (const [nan, lv] of Object.entries(levels)) {
+      for (const skill of lv.skills ?? []) {
+        const highImpact = skill.scope === 'all' || (skill.status !== null && skill.status !== undefined) || skill.power > 1.5;
+        if (highImpact) {
+          expect(
+            skill.cooldownTurns !== undefined || skill.usesPerBattle !== undefined,
+            `第 ${nan} 难技能 ${skill.name} 不允许无冷却/限次连发`,
+          ).toBe(true);
+        }
+        if (skill.status === 'capture') {
+          expect([1, 2], `第 ${nan} 难捕获技 ${skill.name} turns`).toContain(skill.turns);
+          expect(skill.usesPerBattle, `第 ${nan} 难捕获技 ${skill.name} 每场限次`).toBeGreaterThanOrEqual(1);
+          expect(skill.usesPerBattle!, `第 ${nan} 难捕获技 ${skill.name} 每场限次`).toBeLessThanOrEqual(2);
+        }
+      }
+    }
+    // 平衡上限：九口擒人 scope=all 但每场限 1 次、capture 仅 1 回合
+    const jiukou = levels['73']!.skills.find((s) => s.name === '九口擒人')!;
+    expect(jiukou.scope).toBe('all');
+    expect(jiukou.usesPerBattle).toBe(1);
+    expect(jiukou.turns).toBe(1);
+  });
+
+  it('相克口径：红孩儿三昧真火 fire+burn、烟 blind；黄风怪三昧神风 wind+群体+blind', () => {
+    const zhenhuo = levels['30']!.skills.find((s) => s.name === '三昧真火')!;
+    expect(zhenhuo.element).toBe('fire');
+    expect(zhenhuo.status).toBe('burn');
+    const yan = levels['30']!.skills.find((s) => s.name === '烈火浓烟')!;
+    expect(yan.status).toBe('blind');
+    const shenfeng = levels['13']!.skills.find((s) => s.name === '三昧神风')!;
+    expect(shenfeng.element).toBe('wind');
+    expect(shenfeng.scope).toBe('all');
+    expect(shenfeng.status).toBe('blind');
+    // 不做水系硬克火：全部技能中火系技能不被水系字段覆盖（无 water 技能的 status 写成对火特攻）
+    for (const lv of Object.values(levels)) {
+      for (const skill of lv.skills ?? []) {
+        if (skill.element === 'water') expect(skill.description).not.toContain('克火');
+      }
+    }
+  });
+
+  it('13 个 Boss 机制全部有 mechanic.phases：阈值严格递减、含第 1 难心魔、致命留 1 血由引擎保证', () => {
+    const BOSS_PHASE_NANS = [1, 13, 20, 30, 40, 46, 49, 54, 56, 60, 61, 62, 73];
+    for (const nan of BOSS_PHASE_NANS) {
+      const phases = levels[String(nan)]!.mechanic?.phases;
+      expect(phases, `第 ${nan} 难缺 phases`).toBeTruthy();
+      expect(phases!.length).toBeGreaterThan(0);
+      let prev = 1;
+      for (const phase of phases!) {
+        expect(phase.thresholdPct).toBeLessThan(prev);
+        expect(phase.thresholdPct).toBeGreaterThan(0);
+        prev = phase.thresholdPct;
+        expect(phase.name.trim()).not.toBe('');
+        expect(phase.text.trim()).not.toBe('');
+        const ids = new Set((levels[String(nan)]!.skills ?? []).map((s) => s.id));
+        for (const id of phase.unlockSkillIds ?? []) expect(ids.has(id), `第 ${nan} 难 phase 引用未知技能 ${id}`).toBe(true);
+      }
+      // 引擎注入：phases 挂到阵容首位
+      const built = buildEnemyUnits(nan, 1, '基础');
+      expect(built.phases[`enemy-${nan}-0`], `第 ${nan} 难 phases 未注入`).toBeTruthy();
+    }
+    // 心魔：开场轻慢之障 + 妄念中段（phaseMin 1 技能存在）
+    expect(levels['1']!.skills.map((s) => s.name)).toEqual(['轻慢之障', '妄念幻象']);
+    expect(levels['1']!.skills[1]!.phaseMin).toBe(1);
+  });
+
+  it('既有 11 个敌技名称不变（表现矩阵按中文名引用）', () => {
+    const names = new Set<string>();
+    for (const lv of Object.values(levels)) for (const skill of lv.skills ?? []) names.add(skill.name);
+    for (const legacy of ['三昧神风', '三昧真火', '金刚琢收兵', '分身棍法', '魔躯横扫', '人种袋', '紫金铃', '吞人', '卷鼻', '双翅席卷', '九口擒人']) {
+      expect(names.has(legacy), `既有敌技 ${legacy} 被改名或删除`).toBe(true);
+    }
+  });
+
+  it('敌方表现与数据一致：每条技能在 combat_presentation.enemySkills 有条目，target/statuses 语义吻合', async () => {
+    const { default: presentation } = await import('../../../config/combat_presentation.json');
+    const enemySkills = presentation.enemySkills as Record<string, { target?: string; statuses?: string[] }>;
+    const STATUS_MAP: Record<string, string> = { sealed: 'seal', capture: 'captured', blind: 'debuff', poison: 'debuff' };
+    const names = new Set<string>();
+    for (const lv of Object.values(levels)) {
+      for (const skill of lv.skills ?? []) {
+        names.add(skill.name);
+        const entry = enemySkills[skill.name];
+        expect(entry, `enemySkills 缺少 ${skill.name}`).toBeTruthy();
+        expect(entry!.target).toBe(skill.scope === 'all' ? 'all-enemies' : 'enemy');
+        const expectedStatuses = skill.status ? [STATUS_MAP[skill.status] ?? skill.status] : [];
+        expect(entry!.statuses ?? [], `enemySkills.${skill.name}.statuses 与 enemies.json 不符`).toEqual(expectedStatuses);
+        // 控制类单体技 target 必须 enemy
+        if (['stun', 'seal', 'captured'].includes((entry!.statuses ?? [])[0] ?? '') && skill.scope !== 'all') {
+          expect(entry!.target).toBe('enemy');
+        }
+      }
+    }
+    expect(Object.keys(enemySkills).sort()).toEqual([...names].sort());
   });
 });

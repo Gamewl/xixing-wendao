@@ -192,15 +192,16 @@ describe('打斗表现时间轴（issue #1，纯逻辑）', () => {
     expect(signatures.size).toBe(20);
   });
 
-  it('我方 5 人 41 条四体系 active 条目：均有独立 windup/burst/recover 与唯一签名音/专属特效', () => {
+  it('我方 5 人 51 条四体系 active 条目：均有独立 windup/burst/recover 与唯一签名音/专属特效', () => {
     const units = baseUnits();
     const holderOfSkill = new Map(skillsRpgConfig.skills.map((s) => [s.id, s.holder]));
     const holderOfDivine = new Map(divineArtsConfig.divineArts.map((d) => [d.id, d.holder]));
     const holderOfEquip = new Map(equipmentConfig.equipment.map((e) => [e.id, e.holder]));
     const activeEntries = Object.entries(PRES.entries).filter(([, e]) => e.active);
-    expect(activeEntries).toHaveLength(28);
-    expect(Object.values(PRES.entries).filter((e) => !e.active)).toHaveLength(13);
-    expect(Object.keys(PRES.enemySkills)).toHaveLength(11);
+    expect(activeEntries).toHaveLength(34);
+    expect(Object.values(PRES.entries).filter((e) => !e.active)).toHaveLength(17);
+    // 敌方技能矩阵（issue #4 M3 波次落盘：38 妖类专属技能 + 旧 11 条）
+    expect(Object.keys(PRES.enemySkills)).toHaveLength(80);
     expect(Object.keys(PRES.bosses)).toHaveLength(12);
 
     const sigs = new Set<string>();
@@ -243,10 +244,10 @@ describe('打斗表现时间轴（issue #1，纯逻辑）', () => {
       sigs.add(plan.signatureSfx!);
       burstFxs.add(entry.burst!.fx);
     }
-    expect(sigs.size).toBe(28);
-    expect(burstFxs.size).toBe(28);
+    expect(sigs.size).toBe(34);
+    expect(burstFxs.size).toBe(34);
 
-    // 11 条敌方技能签名
+    // 80 条敌方技能签名（issue #4 M3 落盘后全量）
     const enemySigs = new Set<string>();
     for (const [name, entry] of Object.entries(PRES.enemySkills)) {
       const plan = planPerformance(
@@ -273,8 +274,8 @@ describe('打斗表现时间轴（issue #1，纯逻辑）', () => {
       expect(plan.duration).toBeGreaterThan(plan.hitFrame);
       enemySigs.add(entry.burst!.sfx);
     }
-    expect(enemySigs.size).toBe(11);
-    expect(new Set([...sigs, ...enemySigs]).size).toBe(39);
+    expect(enemySigs.size).toBe(80);
+    expect(new Set([...sigs, ...enemySigs]).size).toBe(114);
   });
 
   it('敌方普通攻击按种族模板表现（11 种族均可用且互不相同）', () => {
@@ -553,12 +554,12 @@ describe('打斗表现时间轴（issue #1，纯逻辑）', () => {
       { entryId: 'jiasha-huti', actor: 'tang-sanzang', kind: 'skill', expected: ['shield'], targets: ['tang-sanzang', 'sun-wukong', 'bailongma', 'zhu-bajie', 'sha-wujing'] },
       { entryId: 'daoda-yipa', actor: 'zhu-bajie', kind: 'skill', expected: ['counter'], targets: ['zhu-bajie'] },
       { entryId: 'juanlian-hufa', actor: 'sha-wujing', kind: 'skill', expected: ['guard'], targets: ['sha-wujing'] },
-      { entryId: 'dingshen-fa', actor: 'sun-wukong', kind: 'divine', expected: ['stun'], targets: ['e1'] },
+      { entryId: 'dingshen-fa', actor: 'sun-wukong', kind: 'skill', expected: ['stun'], targets: ['e1'] },
       { entryId: 'jingang-zhuo', actor: 'tang-sanzang', kind: 'artifact', expected: ['stun'], targets: ['e1', 'e2'] },
-      { entryId: 'qishier-bian', actor: 'sun-wukong', kind: 'divine', expected: ['purify', 'dodge'], targets: ['e1', 'sun-wukong'] },
+      { entryId: 'qishier-bian', actor: 'sun-wukong', kind: 'skill', expected: ['purify', 'dodge'], targets: ['e1', 'sun-wukong'] },
       { entryId: 'zhaoyao-jing', actor: 'tang-sanzang', kind: 'artifact', expected: ['reveal'], targets: ['e1', 'e2'] },
-      { entryId: 'jinguzhou', actor: 'tang-sanzang', kind: 'divine', expected: ['attackUp'], targets: ['sun-wukong'] },
-      { entryId: 'sanshiliu-bian', actor: 'zhu-bajie', kind: 'divine', expected: ['defenseUp', 'dodge'], targets: ['zhu-bajie'] },
+      { entryId: 'jinguzhou', actor: 'tang-sanzang', kind: 'skill', expected: ['attackUp'], targets: ['sun-wukong'] },
+      { entryId: 'sanshiliu-bian', actor: 'zhu-bajie', kind: 'skill', expected: ['defenseUp', 'dodge'], targets: ['zhu-bajie'] },
       { entryId: 'fatian-xiangdi', actor: 'sun-wukong', kind: 'divine', expected: ['attackUp', 'shield'], targets: ['sun-wukong'] },
     ];
     for (const testCase of cases) {
@@ -865,5 +866,164 @@ describe('打斗表现时间轴（issue #1，纯逻辑）', () => {
     expect(sealed).toBeTruthy();
     expect(sealed!.reactions.some((r) => r.kind === 'seal' && r.targetId === 'sun-wukong')).toBe(true);
     expect(sealed!.reactions.some((r) => r.targetId === 'e1' || r.targetId === 'e2')).toBe(false);
+  });
+});
+
+describe('技能系统表现接线（issue #4 M2-UI）', () => {
+  it('形态普攻：entryId=form-<id> 走 forms 区块（专属 fx/签名音），标签用形态普攻名', () => {
+    const input = partyInput({
+      actorId: 'sun-wukong',
+      entryId: 'form-wukong-sparrow',
+      entryName: '啄击',
+      events: [
+        { type: 'action-start', actorId: 'sun-wukong', targetId: 'e1', actionKind: 'attack', entryId: 'form-wukong-sparrow' },
+        { type: 'damage', actorId: 'sun-wukong', targetId: 'e1', amount: 17 },
+        { type: 'hit', actorId: 'sun-wukong', targetId: 'e1', amount: 17 },
+      ],
+    });
+    const plan = planPerformance(createCombatAnimator(), input, ANIMS, PRES);
+    expect(plan.fallback).toBe(false);
+    expect(plan.burstFx).toBe('fx-form-wukong-sparrow');
+    expect(plan.signatureSfx).toBe('sig-form-wukong-sparrow');
+    expect(plan.beats.some((b) => b.channel === 'label' && b.text === '啄击')).toBe(true);
+    expect(plan.reactions.some((r) => r.targetId === 'e1' && r.kind === 'hit')).toBe(true);
+  });
+
+  it('形态普攻：input 未带 entryId 时按 action-start 事件的 entryId 识别 forms 区块', () => {
+    const input = partyInput({
+      actorId: 'sun-wukong',
+      events: [
+        { type: 'action-start', actorId: 'sun-wukong', targetId: 'e1', actionKind: 'attack', entryId: 'form-bajie-boar' },
+        { type: 'damage', actorId: 'sun-wukong', targetId: 'e1', amount: 20 },
+      ],
+    });
+    const plan = planPerformance(createCombatAnimator(), input, ANIMS, PRES);
+    expect(plan.burstFx).toBe('fx-form-bajie-boar');
+    expect(plan.signatureSfx).toBe('sig-form-bajie-boar');
+  });
+
+  it('形态招式：formskill:<formId>:<i> 映射到该形态 forms 条目，标签用招式名', () => {
+    const input = partyInput({
+      actorId: 'sun-wukong',
+      actionKind: 'skill',
+      entryId: 'formskill:wukong-sparrow:0',
+      entryName: '穿林疾啄',
+      events: [
+        { type: 'action-start', actorId: 'sun-wukong', targetId: 'e1', actionKind: 'skill', entryId: 'formskill:wukong-sparrow:0' },
+        { type: 'damage', actorId: 'sun-wukong', targetId: 'e1', amount: 15 },
+        { type: 'status', actorId: 'sun-wukong', entryId: 'formskill:wukong-sparrow:0', text: '孙悟空 施展「穿林疾啄」' },
+      ],
+    });
+    const plan = planPerformance(createCombatAnimator(), input, ANIMS, PRES);
+    expect(plan.burstFx).toBe('fx-form-wukong-sparrow');
+    expect(plan.signatureSfx).toBe('sig-form-wukong-sparrow');
+    expect(plan.beats.some((b) => b.channel === 'label' && b.text === '穿林疾啄')).toBe(true);
+    // 伤害类形态招式的爆发锚在目标身上（形态条目 target=self 不应把 fx 打到施法者）
+    expect(plan.beats.some((b) => b.channel === 'fx' && b.fx === 'fx-form-wukong-sparrow' && b.targetId === 'e1')).toBe(true);
+  });
+
+  it('入形/收法/分身事件：form-enter 专属 fx+签名音+横幅；form-exit/clone 轻量提示', () => {
+    const enterPlan = planPerformance(
+      createCombatAnimator(),
+      partyInput({
+        actorId: 'sun-wukong',
+        actionKind: 'skill',
+        entryId: 'qishier-bian',
+        events: [
+          { type: 'action-start', actorId: 'sun-wukong', actionKind: 'skill', entryId: 'qishier-bian' },
+          { type: 'info', actorId: 'sun-wukong', infoKind: 'form-enter', entryId: 'form-wukong-sparrow', text: '孙悟空 化作「麻雀」' },
+        ],
+      }),
+      ANIMS,
+      PRES,
+    );
+    expect(enterPlan.beats.some((b) => b.channel === 'fx' && b.fx === 'fx-form-wukong-sparrow')).toBe(true);
+    expect(enterPlan.sfx).toContain('sig-form-wukong-sparrow');
+    expect(enterPlan.beats.some((b) => b.channel === 'label' && b.text === '孙悟空 化作「麻雀」')).toBe(true);
+
+    const exitPlan = planPerformance(
+      createCombatAnimator(),
+      partyInput({
+        actorId: 'sun-wukong',
+        events: [{ type: 'info', actorId: 'sun-wukong', infoKind: 'form-exit', entryId: 'form-wukong-sparrow', text: '孙悟空 现出本相' }],
+      }),
+      ANIMS,
+      PRES,
+    );
+    expect(exitPlan.beats.some((b) => b.channel === 'popup' && b.text === '孙悟空 现出本相')).toBe(true);
+
+    const clonePlan = planPerformance(
+      createCombatAnimator(),
+      partyInput({
+        actorId: 'sun-wukong',
+        events: [{ type: 'info', actorId: 'sun-wukong', infoKind: 'clone', text: '孙悟空 唤出 2 个毫毛分身' }],
+      }),
+      ANIMS,
+      PRES,
+    );
+    expect(clonePlan.beats.some((b) => b.channel === 'popup' && b.text === '孙悟空 唤出 2 个毫毛分身')).toBe(true);
+    expect(clonePlan.beats.some((b) => b.channel === 'fx' && b.fx === 'fx-dodge-afterimage')).toBe(true);
+  });
+
+  it('Boss 阶段与抗性：phase 事件映射横幅/镜头/闪光，resist 映射 immune 反应', () => {
+    const units = {
+      ...baseUnits(),
+      e1: { id: 'e1', team: 'enemy' as const, alive: true, archetype: 'demon', attackVariant: 0, isBoss: true },
+    };
+    const plan = planPerformance(
+      createCombatAnimator(),
+      partyInput({
+        actorId: 'sun-wukong',
+        units,
+        events: [
+          { type: 'damage', actorId: 'sun-wukong', targetId: 'e1', amount: 30 },
+          { type: 'info', targetId: 'e1', infoKind: 'phase', skillName: '狂风暴起', text: '黄风怪 狂风大作，进入「狂风暴起」' },
+          { type: 'info', targetId: 'e1', infoKind: 'resist', text: '黄风怪 以抗性抵住了控制' },
+        ],
+      }),
+      ANIMS,
+      PRES,
+    );
+    expect(plan.beats.some((b) => b.channel === 'label' && b.text === '「狂风暴起」')).toBe(true);
+    expect(plan.beats.some((b) => b.channel === 'camera' && b.targetId === 'e1')).toBe(true);
+    expect(plan.beats.some((b) => b.channel === 'flash' && b.targetId === 'e1')).toBe(true);
+    expect(plan.reactions.some((r) => r.kind === 'immune' && r.targetId === 'e1')).toBe(true);
+  });
+
+  it('毫毛分身追加攻击：弱化残影 fx 辨识（不新增配置条目、不抢主受击表现）', () => {
+    const plan = planPerformance(
+      createCombatAnimator(),
+      partyInput({
+        actorId: 'sun-wukong',
+        events: [
+          { type: 'damage', actorId: 'sun-wukong', targetId: 'e1', amount: 20 },
+          { type: 'hit', actorId: 'sun-wukong', targetId: 'e1', amount: 20 },
+          { type: 'damage', actorId: 'sun-wukong', targetId: 'e1', amount: 6 },
+          { type: 'hit', actorId: 'sun-wukong', targetId: 'e1', amount: 6, cause: 'skill', skillName: '毫毛化身', text: '毫毛分身追加攻击' },
+        ],
+      }),
+      ANIMS,
+      PRES,
+    );
+    const cloneFx = plan.beats.filter((b) => b.channel === 'fx' && b.fx === 'fx-dodge-afterimage' && b.targetId === 'e1');
+    expect(cloneFx.length).toBeGreaterThanOrEqual(1);
+    expect(cloneFx.every((b) => (b.intensity ?? 1) < 1)).toBe(true);
+    // 主受击反应仍按伤害事件生成（分身伤害不额外冒反应）
+    expect(plan.reactions.filter((r) => r.targetId === 'e1' && r.kind === 'hit')).toHaveLength(2);
+  });
+
+  it('阶段事件：form-exit/clone 信息给横幅浮字；普通回合提示仍不产出计划', () => {
+    const units = baseUnits();
+    const plan = planPhaseEvents(
+      createCombatAnimator(),
+      { events: [{ type: 'info', actorId: 'sun-wukong', infoKind: 'form-exit', text: '孙悟空 现出本相' }], units },
+      ANIMS,
+      PRES,
+    );
+    expect(plan).toBeTruthy();
+    expect(plan!.beats.some((b) => b.channel === 'popup' && b.text === '孙悟空 现出本相')).toBe(true);
+    expect(plan!.beats.some((b) => b.channel === 'label' && b.text === '孙悟空 现出本相')).toBe(true);
+    expect(plan!.reactions).toHaveLength(0);
+    expect(planPhaseEvents(createCombatAnimator(), { events: [{ type: 'info', text: '第 3 回合 · 我方行动' }], units }, ANIMS, PRES)).toBeNull();
   });
 });

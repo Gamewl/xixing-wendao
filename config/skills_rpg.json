@@ -1,11 +1,13 @@
 {
   "version": 1,
-  "note": "技能体系（战斗主动技，消耗气）。每条必须带原著出处；audit=candidate 表示待内容负责人审核，审核前不在战斗中生效、仅修行页展示。quote 可为空，chapter 必填。 2026-12-30 夜：按用户要求全部先启用（audit=approved），待用户验收；有问题用户会反馈。",
+  "note": "技能体系（战斗主动技，消耗气；issue #4 / docs/22 §5 冻结表）。每条必须带原著出处 source{chapter,quote,origin,audit}；audit=candidate 表示待内容负责人审核，审核前不在战斗中生效、仅修行页展示。origin 为考据分级：原典明载/原典行为 quote 非空；改编/游戏化补全在 description 写明依据。category 缺省视为「招式」；effects 为多效果（与 effect 并存时优先，引擎波次接入）；cooldownTurns/usesPerBattle 为战中冷却与次数。迁移：fenshen-tuxi 已并入 shenwai-shenfa 删除；qishier-bian/sanshiliu-bian/dingshen-fa/jinguzhou/shenwai-shenfa 自神通迁入，失败规则改为技能口径（答错折耗气、不遭反击）。",
   "skills": [
     {
       "id": "jingubang-fa",
       "name": "如意金箍棒法",
       "holder": "sun-wukong",
+      "category": "招式",
+      "target": "single-enemy",
       "cost": 40,
       "description": "攻击伤害 +30%，连对每层额外 +10%。",
       "effect": {
@@ -14,24 +16,91 @@
       },
       "source": {
         "chapter": "第三回「四海千山皆拱伏 九幽十类尽除名」",
-        "quote": "",
+        "quote": "原文要点：悟空得天河定底神珍铁「如意金箍棒，重一万三千五百斤」，此后棒战妖魔无数；招式名为游戏概括。",
+        "origin": "原典行为",
         "audit": "approved"
       }
     },
     {
-      "id": "fenshen-tuxi",
-      "name": "分身突袭",
+      "id": "shenwai-shenfa",
+      "name": "身外身法·毫毛化身",
       "holder": "sun-wukong",
+      "category": "分身",
+      "target": "none",
       "cost": 60,
-      "description": "拔毫毛变分身，对目标连续两次判定攻击。",
+      "cooldownTurns": 3,
+      "usesPerBattle": 2,
+      "description": "拔毫毛嚼碎喷出，立召 2 个毫毛分身（上限 3）：随后每次答对且造成伤害的攻击后，每个分身对同目标追加一次攻击；被敌方范围技能击散。持续 3 个自己的行动。（引擎波次接入分身前，沿用原二连击表现。）",
       "effect": {
         "kind": "damage",
         "power": 0.8,
         "hits": 2
       },
+      "clones": {
+        "count": 2,
+        "maxCount": 3,
+        "power": 0.35,
+        "durationOwnTurns": 3
+      },
       "source": {
         "chapter": "第二回「悟彻菩提真妙理 断魔归本合元神」",
-        "quote": "",
+        "quote": "原文要点：悟空学得「身外身法」：「拔一把毫毛，丢在口中嚼碎，望空喷去，叫声：变！即变做三二百个小猴」。",
+        "origin": "原典明载",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "qishier-bian",
+      "name": "七十二变",
+      "holder": "sun-wukong",
+      "category": "变化",
+      "target": "none",
+      "cost": 50,
+      "cooldownTurns": 4,
+      "usesPerBattle": 2,
+      "description": "地煞数七十二般变化：从麻雀/游鱼/土地庙/蟭蟟虫/假牛魔王 5 形态择一入形，换动作与属性（形态引擎接入前，沿用变化遁形表现）。",
+      "effect": {
+        "kind": "purify",
+        "scope": "target"
+      },
+      "effects": [
+        {
+          "kind": "purify",
+          "scope": "target"
+        },
+        {
+          "kind": "buff",
+          "status": "dodge",
+          "turns": 1,
+          "scope": "self"
+        }
+      ],
+      "formChoices": ["wukong-sparrow", "wukong-fish", "wukong-temple", "wukong-bug", "wukong-fake-ox"],
+      "source": {
+        "chapter": "第二回「悟彻菩提真妙理 断魔归本合元神」",
+        "quote": "原文要点：菩提祖师道「有一般地煞数，该七十二般变化」，悟空一窍通百窍通，当即学成。",
+        "origin": "原典明载",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "dingshen-fa",
+      "name": "定身法",
+      "holder": "sun-wukong",
+      "category": "招式",
+      "target": "single-enemy",
+      "cost": 80,
+      "usesPerBattle": 2,
+      "description": "定住敌方单体：跳过一回合（Boss 依控制抗性截断）。",
+      "effect": {
+        "kind": "control",
+        "status": "stun",
+        "turns": 1
+      },
+      "source": {
+        "chapter": "第五回「乱蟠桃大圣偷丹 反天宫诸神捉怪」",
+        "quote": "原文要点：蟠桃园中悟空「捻着诀，念声咒语，对众仙女道：住！住！住！」，把七衣仙女定在树下，「这叫做定身法」。",
+        "origin": "原典明载",
         "audit": "approved"
       }
     },
@@ -39,6 +108,8 @@
       "id": "jiuchi-hengpa",
       "name": "九齿钉钯横耙",
       "holder": "zhu-bajie",
+      "category": "招式",
+      "target": "single-enemy",
       "cost": 40,
       "description": "破防横耙：无视敌方 30% 防御。",
       "effect": {
@@ -48,7 +119,8 @@
       },
       "source": {
         "chapter": "第十九回「云栈洞悟空收八戒 浮屠山玄奘受心经」",
-        "quote": "",
+        "quote": "此是锻炼神冰铁，磨琢成工光皎洁。老君自己动钤锤，荧惑亲身添炭屑。",
+        "origin": "原典明载",
         "audit": "approved"
       }
     },
@@ -56,8 +128,10 @@
       "id": "daoda-yipa",
       "name": "倒打一耙",
       "holder": "zhu-bajie",
+      "category": "招式",
+      "target": "self",
       "cost": 30,
-      "description": "受击后伺机反击，2 回合内每次受击反击一次。",
+      "description": "受击后伺机反击，2 回合内每次受击反击一次。（原文有八戒钉钯近战与回身招架描写，「倒打一耙」为游戏概括招式名，非原文原句。）",
       "effect": {
         "kind": "counter",
         "turns": 2,
@@ -66,39 +140,137 @@
       "source": {
         "chapter": "第四十七回「圣僧夜阻通天水 金木垂慈救小童」",
         "quote": "",
+        "origin": "改编",
         "audit": "approved"
       }
     },
     {
-      "id": "xiangyao-pibo",
-      "name": "降妖宝杖劈波",
-      "holder": "sha-wujing",
+      "id": "sanshiliu-bian",
+      "name": "三十六变",
+      "holder": "zhu-bajie",
+      "category": "变化",
+      "target": "none",
+      "cost": 50,
+      "cooldownTurns": 3,
+      "usesPerBattle": 2,
+      "description": "天罡数三十六般变化：从巨猪/山石 2 形态择一入形（形态引擎接入前，沿用防御提升表现）。",
+      "effect": {
+        "kind": "buff",
+        "status": "defenseUp",
+        "magnitude": 0.5,
+        "turns": 2,
+        "scope": "self"
+      },
+      "effects": [
+        {
+          "kind": "buff",
+          "status": "defenseUp",
+          "magnitude": 0.5,
+          "turns": 2,
+          "scope": "self"
+        },
+        {
+          "kind": "buff",
+          "status": "dodge",
+          "turns": 1,
+          "scope": "self"
+        }
+      ],
+      "formChoices": ["bajie-boar", "bajie-rock"],
+      "source": {
+        "chapter": "第二十九回「脱难江流来国土 承恩八戒转山林」",
+        "quote": "原文要点：八戒自述「我有三十六般变化」，当阶变作八九丈高身量。",
+        "origin": "原典明载",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "jinguzhou",
+      "name": "定心真言·紧箍儿咒",
+      "holder": "tang-sanzang",
+      "category": "口诵",
+      "target": "single-ally",
+      "cost": 60,
+      "usesPerBattle": 2,
+      "description": "观音所授定心真言：只能对孙悟空诵念，解除其控制类异常并使其攻击 +30% 两回合；不得用于敌人。",
+      "effect": {
+        "kind": "buff",
+        "status": "attackUp",
+        "magnitude": 0.3,
+        "turns": 2,
+        "scope": "target",
+        "targetHolder": "sun-wukong"
+      },
+      "source": {
+        "chapter": "第十四回「心猿归正 六贼无踪」",
+        "quote": "原文要点：观音授唐僧一篇咒儿，「唤做定心真言，又名紧箍儿咒」，教熟了用来约束悟空。",
+        "origin": "原典明载",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "duoxin-jing",
+      "name": "诵《多心经》",
+      "holder": "tang-sanzang",
+      "category": "口诵",
+      "target": "all-allies",
       "cost": 40,
-      "description": "宝杖劈波：对妖类增伤，水战威力更高。",
+      "cooldownTurns": 2,
+      "description": "乌巢禅师所授心经：全队净化心神类异常，并获得两回合 20% 护持。",
+      "effect": {
+        "kind": "buff",
+        "status": "shield",
+        "magnitude": 0.2,
+        "turns": 2,
+        "scope": "party"
+      },
+      "effects": [
+        {
+          "kind": "purify",
+          "scope": "party"
+        },
+        {
+          "kind": "buff",
+          "status": "shield",
+          "magnitude": 0.2,
+          "turns": 2,
+          "scope": "party"
+        }
+      ],
+      "source": {
+        "chapter": "第十九回「云栈洞悟空收八戒 浮屠山玄奘受心经」",
+        "quote": "原文要点：乌巢禅师授《多心经》一卷，嘱曰「若遇魔瘴之处，但念此经，自无伤害」。",
+        "origin": "原典明载",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "duwang-zhenyan",
+      "name": "度亡真言",
+      "holder": "tang-sanzang",
+      "category": "口诵",
+      "target": "single-enemy",
+      "cost": 50,
+      "cooldownTurns": 2,
+      "description": "诵《度亡经》超度：对亡灵类敌人造成净化特攻伤害；对非亡灵目标仅有次级净化之效。",
       "effect": {
         "kind": "damage",
-        "power": 1.2,
-        "element": "water"
+        "power": 1.2
       },
+      "effects": [
+        {
+          "kind": "damage",
+          "power": 1.2
+        },
+        {
+          "kind": "purify",
+          "scope": "target"
+        }
+      ],
       "source": {
-        "chapter": "第二十二回「八戒大战流沙河 木叉奉法收悟净」",
-        "quote": "",
-        "audit": "approved"
-      }
-    },
-    {
-      "id": "juanlian-hufa",
-      "name": "卷帘护法",
-      "holder": "sha-wujing",
-      "cost": 30,
-      "description": "护法姿态：2 回合内为队友挡下伤害。",
-      "effect": {
-        "kind": "guard",
-        "turns": 2
-      },
-      "source": {
-        "chapter": "第二十二回「八戒大战流沙河 木叉奉法收悟净」",
-        "quote": "",
+        "chapter": "第十二回「玄奘秉诚建大会 观音显象化金蝉」",
+        "quote": "原文要点：太宗还魂后办水陆大会，以《受生度亡经》超度亡魂；第十三回玄奘为刘伯钦亡父「念一卷《度亡经》」。",
+        "origin": "原典明载",
         "audit": "approved"
       }
     },
@@ -106,8 +278,10 @@
       "id": "jiasha-huti",
       "name": "袈裟护体",
       "holder": "tang-sanzang",
+      "category": "装备护持",
+      "target": "all-allies",
       "cost": 50,
-      "description": "锦襕袈裟庇护全队：一回合内全队受击减伤 30%。",
+      "description": "锦襕袈裟庇护全队：一回合内全队受击减伤 30%。（原文有袈裟护身描写，招式名为游戏改编，挂靠锦襕袈裟，不计入口诵三技。）",
       "effect": {
         "kind": "buff",
         "status": "shield",
@@ -118,22 +292,68 @@
       "source": {
         "chapter": "第十二回「玄奘秉诚建大会 观音显象化金蝉」",
         "quote": "",
+        "origin": "改编",
         "audit": "approved"
       }
     },
     {
-      "id": "yinzong-chongzhen",
-      "name": "银鬃冲阵",
-      "holder": "bailongma",
-      "cost": 30,
-      "description": "白马化形冲阵，支援攻击敌方单体。",
+      "id": "xiangyao-pibo",
+      "name": "降妖宝杖劈波",
+      "holder": "sha-wujing",
+      "category": "招式",
+      "target": "single-enemy",
+      "cost": 40,
+      "description": "宝杖劈波：对妖类增伤，水战威力更高。",
       "effect": {
         "kind": "damage",
-        "power": 1.0
+        "power": 1.2,
+        "element": "water"
       },
       "source": {
-        "chapter": "第十五回「蛇盘山诸神暗佑 鹰愁涧意马收缰」",
+        "chapter": "第二十二回「八戒大战流沙河 木叉奉法收悟净」",
+        "quote": "原文要点：悟净手执降妖宝杖，与八戒在流沙河大战三数十合，不分上下。",
+        "origin": "原典行为",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "xiangyao-hengjiang",
+      "name": "降妖宝杖横江",
+      "holder": "sha-wujing",
+      "category": "招式",
+      "target": "all-enemies",
+      "cost": 55,
+      "cooldownTurns": 3,
+      "description": "宝杖横扫江面：攻击敌方全体，倍率低于单体劈波。（原文有沙僧水中连战、掀波翻浪的描写，招式名为游戏概括。）",
+      "effect": {
+        "kind": "damage",
+        "power": 0.9,
+        "element": "water",
+        "scope": "all-enemies"
+      },
+      "source": {
+        "chapter": "第二十二回「八戒大战流沙河 木叉奉法收悟净」",
+        "quote": "原文要点：悟净与八戒在水中鏖战，搅得流沙河波翻浪涌；第四十三、四十九回亦多水战。",
+        "origin": "原典行为",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "juanlian-hufa",
+      "name": "卷帘护法",
+      "holder": "sha-wujing",
+      "category": "招式",
+      "target": "self",
+      "cost": 30,
+      "description": "护法姿态：2 回合内为队友挡下伤害。（卷帘大将护法职能的游戏化，非原文招式名。）",
+      "effect": {
+        "kind": "guard",
+        "turns": 2
+      },
+      "source": {
+        "chapter": "第二十二回「八戒大战流沙河 木叉奉法收悟净」",
         "quote": "",
+        "origin": "改编",
         "audit": "approved"
       }
     },
@@ -141,8 +361,10 @@
       "id": "hualong-huzhu",
       "name": "化龙护主",
       "holder": "bailongma",
+      "category": "装备护持",
+      "target": "all-allies",
       "cost": 40,
-      "description": "化为龙形：2 回合内为唐僧挡下伤害。",
+      "description": "化为龙形：2 回合内为唐僧挡下伤害。（第三十回有「依然化作龙」救主之实，技能名为游戏改编。）",
       "effect": {
         "kind": "guard",
         "turns": 2,
@@ -150,7 +372,163 @@
       },
       "source": {
         "chapter": "第三十回「邪魔侵正法 意马忆心猿」",
+        "quote": "原文要点：宝象国中小白龙「依然化作龙」，腾云去救师父。",
+        "origin": "改编",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "yinzong-chongzhen",
+      "name": "银鬃冲阵",
+      "holder": "bailongma",
+      "category": "招式",
+      "target": "single-enemy",
+      "cost": 30,
+      "description": "白马化形冲阵，支援攻击敌方单体。（龙马驮唐僧翻山越岭之实的游戏化，非原文招式名。）",
+      "effect": {
+        "kind": "damage",
+        "power": 1.0
+      },
+      "source": {
+        "chapter": "第十五回「蛇盘山诸神暗佑 鹰愁涧意马收缰」",
         "quote": "",
+        "origin": "改编",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "gonge-feidao",
+      "name": "变宫娥·飞刀",
+      "holder": "bailongma",
+      "category": "招式",
+      "target": "single-enemy",
+      "cost": 45,
+      "cooldownTurns": 2,
+      "description": "变作宫娥近身行刺：高倍率单体奇袭，但行刺暴露行迹，自身攻击下降一回合。",
+      "effect": {
+        "kind": "damage",
+        "power": 1.6
+      },
+      "effects": [
+        {
+          "kind": "damage",
+          "power": 1.6
+        },
+        {
+          "kind": "debuff",
+          "status": "attackDown",
+          "magnitude": 0.3,
+          "turns": 1,
+          "scope": "self"
+        }
+      ],
+      "source": {
+        "chapter": "第三十回「邪魔侵正法 意马忆心猿」",
+        "quote": "原文要点：小龙变作宫娥为黄袍怪斟酒，席间抽刀行刺，受伤后遁入御水河。",
+        "origin": "原典行为",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "bishui-fa",
+      "name": "逼水法",
+      "holder": "bailongma",
+      "category": "招式",
+      "target": "single-enemy",
+      "cost": 40,
+      "cooldownTurns": 2,
+      "description": "御水之术：水系单体伤害并令敌迟滞（攻击下降两回合）；依原著不对三昧真火作硬克制。",
+      "effect": {
+        "kind": "damage",
+        "power": 1.1,
+        "element": "water"
+      },
+      "effects": [
+        {
+          "kind": "damage",
+          "power": 1.1,
+          "element": "water"
+        },
+        {
+          "kind": "debuff",
+          "status": "attackDown",
+          "magnitude": 0.25,
+          "turns": 2,
+          "scope": "target"
+        }
+      ],
+      "source": {
+        "chapter": "第三十回「邪魔侵正法 意马忆心猿」",
+        "quote": "原文要点：小龙变宫娥斟酒时使「逼水法」，让酒高出杯口而不溢。",
+        "origin": "原典明载",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "shuishe-dun",
+      "name": "水蛇遁",
+      "holder": "bailongma",
+      "category": "招式",
+      "target": "self",
+      "cost": 35,
+      "cooldownTurns": 2,
+      "usesPerBattle": 2,
+      "description": "化作水蛇遁入草泽：规避下一次攻击并净化自身控制类异常。",
+      "effect": {
+        "kind": "buff",
+        "status": "dodge",
+        "turns": 1,
+        "scope": "self"
+      },
+      "effects": [
+        {
+          "kind": "buff",
+          "status": "dodge",
+          "turns": 1,
+          "scope": "self"
+        },
+        {
+          "kind": "purify",
+          "scope": "self"
+        }
+      ],
+      "source": {
+        "chapter": "第十五回「蛇盘山诸神暗佑 鹰愁涧意马收缰」",
+        "quote": "原文要点：小龙败于悟空后「变作一条水蛇儿，钻入草窠中」。",
+        "origin": "原典行为",
+        "audit": "approved"
+      }
+    },
+    {
+      "id": "longma-lingyao",
+      "name": "龙马灵药",
+      "holder": "bailongma",
+      "category": "口诵",
+      "target": "lowest-ally",
+      "cost": 45,
+      "cooldownTurns": 2,
+      "usesPerBattle": 2,
+      "description": "朱紫国龙津灵药：治疗气血最低的队友并净化其异常。（典出第六十九回龙马之溺为药引，文案从庄重处理。）",
+      "effect": {
+        "kind": "heal",
+        "power": 0.4,
+        "scope": "lowest"
+      },
+      "effects": [
+        {
+          "kind": "heal",
+          "power": 0.4,
+          "scope": "lowest"
+        },
+        {
+          "kind": "purify",
+          "scope": "lowest"
+        }
+      ],
+      "source": {
+        "chapter": "第六十九回「心主夜间修药物 君王筵上论妖邪」",
+        "quote": "原文要点：悟空言西海龙马之溺「凭你何疾，服之即愈」，朱紫国以马尿和药为引，国王服之即愈。",
+        "origin": "原典行为",
         "audit": "approved"
       }
     }

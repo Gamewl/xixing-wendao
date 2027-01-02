@@ -2,7 +2,7 @@ import { COMBAT_RULES, ENEMIES_CONFIG } from '../../config/gameConfig';
 import type { EnemyLevelDef } from '../../config/gameConfig';
 import type { Difficulty } from '../../data/types';
 import { emptyMods } from './combat';
-import type { EnemySkillSpec, UnitStats } from './combat';
+import type { BossPhaseSpec, EnemySkillSpec, UnitStats } from './combat';
 
 /**
  * 81 难敌方生成（v0.3.0 M3）：
@@ -20,6 +20,8 @@ export interface EnemyBuildResult {
   isBoss: boolean;
   bossName: string | null;
   mechanic: { name: string; description: string; breakBy: string } | null;
+  /** Boss 阶段配置（enemyId → 阶段列表；场景注入 state.bossPhaseSpecs） */
+  phases: Record<string, BossPhaseSpec[]>;
 }
 
 export function getEnemyConfig(
@@ -89,7 +91,7 @@ export function buildEnemyUnits(
         mods: emptyMods(),
       });
     }
-    return { units, skills: {}, isBoss: false, bossName: null, mechanic: null };
+    return { units, skills: {}, isBoss: false, bossName: null, mechanic: null, phases: {} };
   }
 
   const isBoss = entry.kind === 'boss';
@@ -114,6 +116,9 @@ export function buildEnemyUnits(
       hit: entry.base.hit,
       isCore: false,
       isEnemy: true,
+      // Boss 关单位：Boss 标记 + 控制抗性（同种控制一场最多 2 次且截断 1 回合）
+      ...(isBoss ? { isBoss: true, controlResist: true } : {}),
+      ...(entry.traits && entry.traits.length > 0 ? { traits: [...entry.traits] } : {}),
       statuses: [],
       mods: emptyMods(),
     });
@@ -121,18 +126,30 @@ export function buildEnemyUnits(
   // Boss/主敌技能仅审核后生效（候选区只展示机制说明），且只注入主敌（阵容首位），
   // 同行其他角色不使用主敌的招牌技能。
   const skills: Record<string, EnemySkillSpec[]> = {};
+  const phases: Record<string, BossPhaseSpec[]> = {};
   if (entry.source.audit === 'approved') {
     const approved = entry.skills.filter((s) => s.source.audit === 'approved');
     const primary = units[0];
     if (approved.length > 0 && primary) {
       skills[primary.id] = approved.map((s) => ({
+        id: s.id,
         name: s.name,
         power: s.power,
         element: s.element ?? undefined,
         status: (s.status as EnemySkillSpec['status']) ?? undefined,
         magnitude: s.magnitude,
         turns: s.turns,
+        scope: s.scope,
+        weight: s.weight,
+        cooldownTurns: s.cooldownTurns,
+        usesPerBattle: s.usesPerBattle,
+        hpBelowPct: s.hpBelowPct,
+        hpAbovePct: s.hpAbovePct,
+        phaseMin: s.phaseMin,
       }));
+    }
+    if (primary && entry.mechanic?.phases && entry.mechanic.phases.length > 0) {
+      phases[primary.id] = entry.mechanic.phases;
     }
   }
   return {
@@ -141,5 +158,6 @@ export function buildEnemyUnits(
     isBoss,
     bossName: isBoss ? entry.foe : null,
     mechanic: entry.mechanic,
+    phases,
   };
 }

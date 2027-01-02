@@ -1,6 +1,7 @@
 # 西行问道 · 八十一难横屏回合制 RPG
 
-> **V2.3.0 定稿（2027-01-01）** ｜ Vite 7 + Phaser 3.90 + TypeScript strict ｜ **1280×720 横屏**（竖屏自动提示旋转）｜ 服务端 **Node.js ≥ 24**
+> **V2.4.0 技能系统（2027-01-02）** ｜ Vite 7 + Phaser 3.90 + TypeScript strict ｜ **1280×720 横屏**（竖屏自动提示旋转）｜ 服务端 **Node.js ≥ 24**
+> V2.4.0：**技能系统（issue #4，西游神通录）**——20 主动技（技能册按 招式/变化/口诵/分身/装备护持 分组，气耗/冷却/次数/目标类型行内可见，禁用行显示原因）、七十二变 5 形态与三十六变 2 形态（入形换普攻/属性/形态招式，收法回常身）、毫毛分身追加攻击、唐僧口诵三技（紧箍咒仅对悟空）、白龙马 6 技、80 条敌方技能（weight 加权 AI + 范围技 + 敌技预警）、13 Boss 阶段（跨阶段致命留 1 血，如白骨精「解尸法」）；战斗数值/公式不改，详见 [docs/22_技能系统设计与考据冻结.md](docs/22_技能系统设计与考据冻结.md)。**缺口（不声称已完成）**：89 张敌技/形态/技能 fx 为程序化占位图（正式美术未交付）、`sync-fx-art.mjs` 锁定数过时（非门禁）、真机未测。
 > V2.3.0：PR #2（`feat/issue-1-combat-presentation`，V2.2.0 打斗表现体系）已合并并验收（`86a88f8`、验收修复 `c105194`）；随后接入豆包 170 张独立特效图（`a0392a7`），并在定稿收口表现层未闭合项：13 条被动 trigger 运行时接线（5 事件归因 + 7「被动 · 名称」身份提示 + 紧箍儿首次施咒联动）、反应动作 28/29（`miss` 例外）、A2 命中帧投影（反击/灼烧/免死按时刻显示）、带盾防守 `partial-block`+护盾副层、残影实装、低端 `durationScale` 生效、背景/雾带/金尘/主题环境暂停恢复、Boss 入场等待入场完成、音效预热+预加载（无迟到补播）、`combatFx` 44 项单测与运行指标；门禁 **36 文件 / 478 单测 + 33 E2E**。详见 [docs/19 §8](docs/19_打斗表现体系验收报告.md)。**仍保留（不声称已完成）**：独立动作帧素材未交付（需求见 [docs/21](docs/21_动作帧需求清单.md)）、规则数值缺口（火眼金睛识破/钉钯破防/宝杖对妖/觔斗先手/紧箍儿数值联动/定风丹服用语义）、敌方 `all-enemies/hits` 仅表现配置预留（引擎单体单段）、命中帧为 A2 投影而非规则状态级同帧、真机听感/观感/真实低端机未测。
 > V2.2.0 功能：**打斗表现体系（issue #1）**——我方 5 人 / 敌方 11 种族独立动作、连对 1–4 段位递进、四体系 41 条 + 11 敌方技能 + 12 Boss 入场的逐条「动作 + 特效 + 音效」映射、29 种受击/状态反应、8 大场景主题环境层、命中帧同步与镜头反馈、快速战斗/减弱动效/低端机降级、99 条原创战斗音效、程序化像素特效与 `asset_map.fx` 覆盖入口；**不改**战斗规则、数值、题库、存档。详见 [docs/18_打斗表现体系设计.md](docs/18_打斗表现体系设计.md) 与 [docs/18_打斗表现矩阵.md](docs/18_打斗表现矩阵.md)。
 > **V2.1.0（用户与排名系统，2026-12-31，保留）** 用户系统（服务器账号 + 云存档）与排名系统（西行榜：总榜 + 单关榜）；游客仍可离线游玩，登录后可选把本机游客进度并入账号，同一账号可跨设备续玩；主菜单左上账号入口、底部「西行榜」。详见 [docs/17_用户与排名系统说明.md](docs/17_用户与排名系统说明.md)。
@@ -110,14 +111,14 @@ npm run test:device    # 构建 + 启动真机测试服务器（8080，含测试
 | --- | --- |
 | `npm run generate:questions` | 校验精编源题库并发布运行题库 |
 | `npm run typecheck` | TypeScript 严格检查 |
-| `npm test` | Vitest：**36 文件 / 483 项**（含 API 9 文件 / 128 项；V2.3 定稿新增 `animatorFinalization` 9、`passiveTriggers` 10、`audioSfxPreload` 17、`combatFx` 44、`systems` 增补 2 与 `enemies` 阵容去重/校验 5） |
+| `npm test` | Vitest：**43 文件 / 574 项**（含 API 9 文件 / 128 项；V2.4 技能系统新增 `clones` / `enemyAiBoss` / `forms` / `passivesM1` / `skillCooldowns` / `skillTargets` / `statusControl` 等 91 项） |
 | `npm run build` | 生产构建（prebuild 自动发布题库） |
-| `npm run test:e2e`（`npx playwright test`） | Playwright E2E：**34 条**（原 21 条 + 打斗表现 p1–p8 + 定稿 f1–f5：残影/被动提示、延迟 WAV 音效时序、减弱动效、命中帧投影、敌方阵容去重；约 5.2 分钟）；自起独立 API 4195 + Web 4196 与 `.tmp-e2e` 临时 SQLite，不接触正式数据 |
+| `npm run test:e2e`（`npx playwright test`） | Playwright E2E：**44 条**（原 34 条 + 技能系统 `skill-system.spec.ts` s1–s10：技能册菜单/七十二变/巨猪/毫毛分身/唐僧口诵/白龙马/红孩儿阶段/白骨精留血/非妖回归/修行页技能册）；自起独立 API 4195 + Web 4196 与 `.tmp-e2e` 临时 SQLite，不接触正式数据 |
 | `npm run matrix:combat` | 从配置确定性生成《打斗表现矩阵》`docs/18_打斗表现矩阵.md`（`-- --check` 仅校验不写文件） |
 | `npm run sync:art` | 一键同步角色/背景（`sync-character-art.mjs`）后串联特效图同步（`sync-fx-art.mjs`）；角色/背景规范见 docs/16 |
 | `npm run sync:fx` | 仅同步 170 张特效图 → `assets/fx/`，回写 preset.asset 与 `asset_map.fx`；`node scripts/sync-fx-art.mjs --check` 只校验 |
 | `node scripts/build-action-frame-list.mjs` | 生成/校验 [docs/21 动作帧需求清单](docs/21_动作帧需求清单.md) 与机器清单（`--check` 只校验；需求清单，素材未交付） |
-| `npm run generate:combat-sfx` | 重新合成 99 条原创战斗音效 WAV 并校验（确定性、可重跑） |
+| `npm run generate:combat-sfx` | 重新合成 181 条原创战斗音效 WAV 并校验（确定性、可重跑） |
 | `npm run serve` | 正式服务：dist + `/api`（8080 / 0.0.0.0 / `server-data/xixing.sqlite`；不提供 `/test`） |
 | `npm run serve:device` / `test:device` | 真机测试服务（8080，含 `/test`、二维码；复用账号/排行 API） |
 | `npm run account:admin -- <list\|reset-password\|delete>` | 账号维护 CLI（需 Node ≥ 24；详见 docs/17） |

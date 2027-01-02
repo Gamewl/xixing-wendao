@@ -10,19 +10,19 @@
 >
 > 状态图例：✅ 已完成·已验收（用户/真机确认）｜ 🟡 已完成·自动化全绿·待用户验收 ｜ ⚠️ 已启用/使用中但待内容审核 ｜ ⏳ 待办/未测 ｜ ❓ 待用户定夺。
 >
-> 文档版本：v10（V2.3.0 定稿 · 敌方阵容去重）｜ 最近更新：2027-01-01
+> 文档版本：v11（V2.4.0 技能系统定稿）｜ 最近更新：2027-01-02
 
 ---
 
-## 1. 当前进度快照（截至 2027-01-01 / V2.3.0）
+## 1. 当前进度快照（截至 2027-01-02 / V2.4.0）
 
 | 项 | 当前值 |
 | --- | --- |
-| 版本号 | **V2.3.0**（`package.json`、`package-lock.json`、`config/project.config.json` 均为 `2.3.0`；主菜单显示 v2.3.0）；V2.2.0 / V2.1.0 / V2.0 存档标签保留 |
+| 版本号 | **V2.4.0**（`package.json`、`package-lock.json`、`config/project.config.json` 均为 `2.4.0`；主菜单显示 v2.4.0）；V2.3.0 / V2.2.0 / V2.1.0 / V2.0 存档标签保留 |
 | 形态 | 1280×720 横屏回合制 RPG（竖屏提示旋转）；v0.2.0 竖屏问答版已归档 `legacy/v0.2.0-qa/` |
-| 版本存档 | 当前 **V2.3.0 定稿**：PR #2 合并 `86a88f8` → 特效图接入 `a0392a7` → 表现层收口 `5376a6f`（D-20270101-05）→ **敌方阵容去重**（D-20270101-06，见 §6）；annotated tag **`v2.3.0` 已随最终提交再次移动并同步远端**（沿用 v2.0.0 移动标签先例）；历史 **`v2.2.0`**、**`v2.1.0`**、**`v2.0.0`** 标签保留；提交/标签见 §6 与 git log |
+| 版本存档 | 当前 **V2.4.0 技能系统定稿**（issue #4，D-20270102-01，分支 `feat/issue-4-skill-system`；commit 见本分支顶端（tag 随合并定稿））；上一节点 **V2.3.0 定稿**（PR #2 → 特效图接入 → 表现层收口 → 敌方阵容去重，D-20270101-06）；历史 **`v2.3.0`**、**`v2.2.0`**、**`v2.1.0`**、**`v2.0.0`** 标签保留 |
 | 存档口径 | 存档 v3：key `xixing_wendao_save_v1`、`schemaVersion: 3`、v1→v2→v3 迁移、失败零写入 |
-| 自动化门禁 | typecheck **0 错** ｜ `npm test`（即 `vitest run`）**483/483**（36 个文件，含 `tests/api` 128 条；定稿新增 animatorFinalization 9 / passiveTriggers 10 / audioSfxPreload 17 / combatFx 44 / systems 增补 2 / enemies 阵营去重与校验 5）｜ `npm run build` 成功 ｜ `npx playwright test` **34/34**（原 29 条 + `combat-finalization` f1–f5；独立 API 4195 / Web 4196 + 临时 DB，约 5.2 分钟）｜ `node scripts/build-combat-matrix.mjs --check` 通过 ｜ `node scripts/sync-fx-art.mjs --check` 通过 ｜ `node scripts/build-action-frame-list.mjs --check` 通过 |
+| 自动化门禁 | typecheck **0 错** ｜ `npm test`（即 `vitest run`）**574/574**（43 个文件，含 `tests/api` 128 条；V2.4 技能系统新增 clones / enemyAiBoss / forms / passivesM1 / skillCooldowns / skillTargets / statusControl 等 91 条）｜ `npm run build` 成功 ｜ `npx playwright test` **44/44**（原 34 条 + 技能系统 `skill-system.spec.ts` s1–s10；独立 API 4195 / Web 4196 + 临时 DB）｜ `node scripts/build-combat-matrix.mjs --check` 通过 ｜ `node scripts/build-action-frame-list.mjs --check` 通过 ｜ ⚠️ `node scripts/sync-fx-art.mjs --check` **锁定数过时**（V2.3 锁 170，现 257 张含 89 张程序化占位图；已知非门禁项，见 §6 D-20270102-01） |
 | 真机测试服务 | `npm run test:device` / `serve:device` → 8080（`/test` 测试台：6 横屏预设 + 18 项清单）；同一 `createApp` 同时提供账号/排行 API 与静态 dist；本机 `http://127.0.0.1:8080/`；局域网 `http://<电脑IP>:8080/` |
 | 用户系统 | **服务器账号 + 云存档 + 可选游客**：注册/登录/退出/改昵称/上榜开关/改密/注销；`GET /api/auth/session` 恢复会话；游客档与原 key 保留，登录后可选择并入；账号缓存独立；合并只增不减；离线仍可游客游玩；账号弹层（原生 dialog）+ 主菜单入口（印章头像/昵称/同步状态点） |
 | 排名系统 | **西行榜**：总榜（荣誉→总星→通关难度，三项相同并列）+ 单关榜（星数→服务器达成时间）；每页 10 条、9×9 选关盘、难度三段、自己名次；仅同步到服务器的上榜账号；游客可看榜不可上榜；关闭上榜即从两榜消失 |
@@ -33,12 +33,14 @@
 | 音频 | 9 首 BGM + 38 帧音效精灵 + 16 条 Boss 专属音效 + **V2.2 99 条原创战斗音效 `combatSfx`**（`assets/audio/combat/*.wav`；`assets/audio/` 共 152 文件）；三轨开关 UI 在主菜单「音」；VO 无素材；既有 AI 音频**授权「待复核」**，新战斗音效 `combatLicense` 标注程序化原创 |
 | 打斗表现（V2.2/V2.3 及后续） | **issue #1 打斗表现体系（PR #2）+ V2.3.0 定稿**：我方 5 人 60 个独立 motion + 11 种族 77 个敌方模板 motion + 2 个共享反应短动作；连对 1–4 段位递进；41 条四体系（active 28 / passive 13）+ 11 敌方技能 + 12 Boss 入场逐条「动作/特效/音效/命中帧」；29 种受击/状态反应（28 有动作，`miss` 例外）；8 场景主题环境层；99 条原创战斗音效；`docs/18` 设计 + 矩阵。**定稿收口**：13 条被动 trigger 运行时接线（5 事件归因 + 7「被动 · 名称」身份提示 + 紧箍儿首次施咒联动，每场首次）、A2 命中帧投影（`PlannedBeat.view`/`displayedHp`，免死先归零后复活）、带盾防守 `partial-block`+护盾副层、残影实装、低端 `durationScale` 生效、背景/雾带/金尘/主题环境暂停恢复、Boss 入场等待入场完成、音效预热+预加载（`preloadSfx`/`sfxTrace`/无迟到）、`combatFx` 44 项单测与运行指标；**外部特效图 170 张已接入**。⚠️ 仍保留：独立动作帧未交付（docs/21 需求清单）、规则数值缺口另行立项、敌方 `all-enemies/hits` 仅表现配置预留（引擎单体单段）、A2 非 A1b 状态级同帧、真机未测；详见 docs/19 §5/§8 |
 | 外部特效图（V2.3.0 后续） | **交付并接入 170/170**：豆包批次 `角色创建/特效/fx/`（**P0 51 / P1 27 / P2 60 / P3 32**；165 纯图形 + 5 张无字底图）→ `assets/fx/`；170 个非 sigil preset 设置 `asset`，`asset_map.fx` 170 项，**53 个 sigil 仍程序化**。技术/视觉核验通过；`spawnAssetFx` 支持符环叠字与敌方/Boss 水平镜像；`CombatScene` 按演出按需加载（不一次预载 170 张），缺图/失败回退程序化。详见 §6 D-20270101-04 与 docs/20 §8 |
-| 四体系 | 技能 9 / 装备·道具 13 / 法宝 9 / 神通 10 = 41 条（全部 `approved` 生效，出处回目已填） |
+| 四体系 | 技能 20 / 装备·道具 13 / 法宝 9 / 神通 9 = 51 条（全部 `approved` 生效，出处回目已填）；**V2.4 技能系统（issue #4）**：技能册按 招式/变化/口诵/分身/装备护持 分组（气耗/冷却/次数/目标类型 + 禁用原因）、七十二变 5 形态 + 三十六变 2 形态（入形换普攻/属性/形态招式/收法回常身）、毫毛分身追加攻击、唐僧口诵三技（紧箍咒仅对悟空）、白龙马 6 技；80 条敌方技能（weight 加权 AI + 范围技 + 敌技预警）与 13 个 Boss 阶段（含心魔；跨阶段致命留 1 血）；战斗数值/公式不改 |
 | 敌方 | 81 关配置 + 12 个 Boss 专属机制（`config/enemies.json`，全部 `approved`） |
 | 队伍 | 唐僧（全程，第 1 难起）/ 孙悟空（第 8 难收服 → 第 9 难起在队）/ 白龙马（第 9 难收服 → 第 10 难起在队）/ 猪八戒（第 12 难收服 → 第 13 难起在队）/ 沙僧（第 16 难收服 → 第 17 难起在队）；等级 1–50 |
 | 测试台/文档 | `docs/14` 实现说明（含 §十一 V2.2）、`docs/15` 真机指南（18 项，V2.3 定稿变更块）、`docs/16` 素材同步与缺失清单、`docs/17` 用户与排名系统说明、`docs/18` 打斗表现体系设计 + 矩阵、**`docs/19` issue #1 / PR #2 验收报告（含 §8 V2.3 定稿补充）**、**`docs/20` 打斗特效图需求清单（已交付并接入）+ 配套 JSON**、**`docs/21` 动作帧需求清单（需求定稿，素材未交付）+ 配套 JSON**、`docs/11` 重设计方案、`docs/12` 题库说明、`README.md` |
 
-**一句话结论**：V2.3.0 定稿完成。PR #2 验收合并（`86a88f8`）后接入豆包 170 张打斗特效图（`a0392a7`），完成表现层收口（`5376a6f`）：13 条被动 trigger 运行时接线（5 事件归因 + 7「被动 · 名称」身份提示 + 紧箍儿联动）、反应动作 28/29、A2 命中帧投影（反击/灼烧/免死按时刻显示；非 A1b 状态级同帧）、带盾防守 `partial-block`+护盾副层、残影/低端 `durationScale`/环境暂停恢复/Boss 入场等待/音效预加载无迟到/`combatFx` 单测与运行指标；新增 docs/21 动作帧需求清单。**2027-01-01 追加修复**：81 关敌方阵容全量去重（`foes` 明列不同角色；65 关原同名复制全部消除；35/66 难去除与队伍重名；Boss 技能只挂主敌；舆图简报显示实际阵容），并已重新部署本地虚拟机生产服务。门禁：typecheck 0 / **36 文件·483 单测** / **34 E2E** / build / 矩阵 / `sync-fx-art --check` / `build-action-frame-list --check` 全绿。**仍不计为已实现**：独立动作帧素材未交付（需求已定稿）、规则数值缺口（火眼金睛识破/钉钯破防/宝杖对妖/觔斗先手/紧箍儿数值联动/定风丹服用语义）、敌方 `all-enemies/hits` 仅表现配置预留（引擎单体单段）、真实低端机/真机听感观感未测；详见 §4 与 docs/19 §5/§8。
+**一句话结论**：**V2.4.0 技能系统（issue #4）定稿完成**：20 主动技（技能册分组 + 气耗/冷却/次数/目标口径）、七十二变 5 形态与三十六变 2 形态、毫毛分身、唐僧口诵三技、白龙马 6 技、80 条敌方技能与 13 个 Boss 阶段（跨阶段致命留 1 血）全部落地；战斗数值/规则不改。门禁：typecheck 0 / **43 文件·574 单测** / **44 E2E**（新增 s1–s10）/ build / 矩阵 `--check` 全绿。**缺口（如实）**：89 张敌技/形态/技能 fx 为程序化占位图（正式美术未交付）；`sync-fx-art.mjs --check` 锁定数过时（非门禁）；真机未测。详见 §6 D-20270102-01 与 docs/22。
+
+**V2.3.0 回顾**：V2.3.0 定稿完成。PR #2 验收合并（`86a88f8`）后接入豆包 170 张打斗特效图（`a0392a7`），完成表现层收口（`5376a6f`）：13 条被动 trigger 运行时接线（5 事件归因 + 7「被动 · 名称」身份提示 + 紧箍儿联动）、反应动作 28/29、A2 命中帧投影（反击/灼烧/免死按时刻显示；非 A1b 状态级同帧）、带盾防守 `partial-block`+护盾副层、残影/低端 `durationScale`/环境暂停恢复/Boss 入场等待/音效预加载无迟到/`combatFx` 单测与运行指标；新增 docs/21 动作帧需求清单。**2027-01-01 追加修复**：81 关敌方阵容全量去重（`foes` 明列不同角色；65 关原同名复制全部消除；35/66 难去除与队伍重名；Boss 技能只挂主敌；舆图简报显示实际阵容），并已重新部署本地虚拟机生产服务。门禁：typecheck 0 / **36 文件·483 单测** / **34 E2E** / build / 矩阵 / `sync-fx-art --check` / `build-action-frame-list --check` 全绿。**仍不计为已实现**：独立动作帧素材未交付（需求已定稿）、规则数值缺口（火眼金睛识破/钉钯破防/宝杖对妖/觔斗先手/紧箍儿数值联动/定风丹服用语义）、敌方 `all-enemies/hits` 仅表现配置预留（引擎单体单段）、真实低端机/真机听感观感未测；详见 §4 与 docs/19 §5/§8。
 
 ---
 
@@ -194,6 +196,8 @@
 | D-20270101-05 | 01-01 | 定稿收口+测试+文档 | **V2.3.0 定稿（表现层未闭合项收口）**：①被动 trigger 运行时：`passiveTriggers.ts` 纯类型 + `combat.ts/systems.ts` 输出 loadout/归因元数据（不改数值/事件数量顺序），`animator` `addPassiveCue` 接 13/13（5 真实事件归因 + 7「被动 · 名称」身份提示 + 紧箍儿首次施咒联动，每场首次），`animator` 反应动作补 `react-heal/react-burn` 后 28/29（`miss` 例外）；②A2 命中帧投影：结算前快照 + HP/气事件投影到每个 `sync`（`PlannedBeat.view`）、`displayedHp/lastSyncView`、字幕延后、回合回气不提前、阶段事件即使 result 也已先播、先免死再烧死仍播 ko；③P2：带盾防守 `partial-block`+护盾副层（合并飘字不叠动作/sync/flash）、afterimages 实装（full 生成；lowEnd/reduced/fast 0）、`lowEnd.durationScale=0.9` 全计划生效、背景/雾带/金尘/主题环境 tween 注册与暂停恢复（关闭可恢复、初始减弱创建即暂停）、Boss 入场 Promise 等待 + 落位还原、音效 `preloadSfx`/`playSfx` trace/`allowLazyPlay:false` + 场景热音效预热/计划前预加载/图片音频共用串行队列、`combatFx` `durationMs`+运行统计+44 单测；④`enemies.json` target/hits 事实修正（仅 `combat_presentation.enemySkills` 预留），矩阵/文档改正；⑤独立动作帧阻塞：新增 `scripts/build-action-frame-list.mjs` + `docs/21_动作帧需求清单.md` + `docs/21_动作帧清单.json`（139 动作 + 16 待机，建议 825 帧；素材未交付，保留 tween 回退）；⑥文档/证据：docs/14/15/18/18矩阵/19/20/21、README、PROGRESS 同步，E2E 新增 `combat-finalization.spec.ts` f1–f4 并扩展 p1/p2/p4/p5/p6/p7；⑦**未做**：独立动作帧素材、规则数值缺口（识破/破防/对妖/先手/紧箍联动/定风丹服用）、敌方群攻多段规则、A1b 状态级同帧、真机验收 | `src/domain/rpg/{passiveTriggers.ts,combat.ts,systems.ts,animator.ts}`、`src/scenes/CombatScene.ts`、`src/services/audio.ts`、`src/ui/combatFx.ts`、`src/app/debug.ts`、`config/anims.json`、`scripts/{build-combat-matrix,build-action-frame-list}.mjs`、`tests/unit/{rpg/{animatorFinalization,passiveTriggers,systems,combat,animator,combatPresentation},audioSfxPreload,audioManifest,combatFx,assetMap}.test.ts`、`tests/helpers/combatFxMock.ts`、`tests/e2e/{combat-presentation,combat-finalization,no-assets}.spec.ts`、`docs/{14,15,18_*,19,20,21_*,combat-fx/27-*}`、`README.md`、`PROGRESS.md` | typecheck **0**；`npm test` **36 文件/478 项**；`npx playwright test` **33/33**（约 5 分钟；f1 残影+被动提示、f2 延迟 WAV 首击无 lazy/迟到、f3 减弱、f4 命中帧投影；p1–p8/k 回归）；`npm run build` 成功（dist/fx 170）；`build-combat-matrix --check`、`sync-fx-art --check`、`build-action-frame-list --check` 通过；桌面 Chromium 截图证据可查，**真机/真实听感/真实低端机未测**；`server/app.mjs` 的既有音频 MIME 修改未并入本提交 | 🟡 **定稿完成·自动化全绿·待用户/真机验收**；commit `5376a6f`；annotated tag **`v2.3.0` 移至本提交**并推送远端（历史标签保留） |
 | D-20270101-06 | 01-01 | 缺陷修复+配置+部署 | **81 关敌方阵容去重（同名怪物不再复制）**：①盘查 `config/enemies.json` 全部 81 关：旧 `count>1` 共 65 关，原 `buildEnemyUnits` 按 `${foe}${i+1}` 复制同名（如 17 黎山老母×2、18 镇元大仙×3、30 红孩儿×3、45 六耳猕猴×3）；②为全部 81 关新增显式 `foes: string[]`（首项=`foe`，长度=`count`，名称唯一且关内立绘不重复）；65 关按本关/本回目其他角色重排：17 黎山老母/观音菩萨、18 镇元大仙/清风/明月、24 金角/银角/太上老君、33 虎力/鹿力/羊力、36 灵感大王/陈关保/一秤金、45 六耳猕猴/如来佛祖/谛听、48 铁扇公主/牛魔王/玉面公主、51 九头虫/二郎神/细犬、54 黄眉怪/弥勒佛/众神、57 金毛犼/金圣宫/紫阳真人、60 青狮精/白象精/大鹏金翅雕、63 白鹿精/比丘国王/白面狐狸、74 九灵元圣/辟寒大王（犀牛精立绘）、75 犀牛精/四木禽星/井木犴、79 阿傩尊者/迦叶尊者等；本关无足够其他角色者（20 白骨精、21 黄袍怪、27 文殊菩萨、30 红孩儿、37 灵感大王、39 青牛精、42 如意真仙、55 红鳞大蟒、65 金鼻白毛老鼠精、68 灭法国王、69 豹子精、72 黄狮精、78 接引佛祖、80 通天河老鼋、81 唐太宗等）改为不重复的实际人数（多为单敌）；③修复 35/66 难以我方 **唐僧** 为敌方（与队伍重名）：35 难主敌改 **车迟国王**（human）、66 难主敌改 **金鼻白毛老鼠精**（beast 动作模板），同步 `enemy_presentation`/`level_characters`；④`enemies.ts` 按 `foes` 生成独立 unit（name/portraitKey 各自角色）并新增 `enemyLineupForNan`；`enemyCountForNan` 取阵容长度；Boss/主敌技能只注入 `enemy-<nan>-0`，同行不冒用；旧配置缺 foes 回退单主敌；`configValidation.validateEnemies` 与矩阵生成器校验 foes 一致性/唯一性；⑤`WorldMapScene` 简报改为显示实际阵容（如「本关遭遇 · 镇元大仙 / 清风 / 明月」），不再显示「镇元大仙 ×3」；⑥单测 `enemies.test` 扩到 15 项（81 关全量阵容/立绘/队伍重名审计、示例阵容、技能只挂主敌、配置校验拦截、缺 foes 回退），`assetMap.test` 检查所有 foes 立绘；E2E 新增 `f5`（17/18/20/33/60/66 阵容断言+截图），`game.spec i` 第 20 难改单敌断言；⑦矩阵重生成；**已同步源码/配置到本地 Ubuntu 虚拟机（192.168.11.59）重建并重启生产服务，数据库未覆盖（2 账号/2 存档/19 排行保留）** | `config/{enemies,enemy_presentation,level_characters}.json`、`src/config/gameConfig.ts`、`src/services/configValidation.ts`、`src/domain/rpg/enemies.ts`、`src/scenes/WorldMapScene.ts`、`scripts/build-combat-matrix.mjs`、`docs/18_打斗表现矩阵.md`、`tests/unit/{rpg/enemies.test.ts,assetMap.test.ts}`、`tests/e2e/{game.spec.ts,combat-finalization.spec.ts}`、`PROGRESS.md`、`README.md`、`docs/{14,15,18,19}` | typecheck **0**；`npm test` **36 文件/483 项**；`npx playwright test` **34/34**（新增 f5；i 更新后通过；全量约 5.2 分钟）；`npm run build` 成功；矩阵 `--check` 通过；本地 8080 与虚拟机生产服务需部署后复核（见 D 备注/最终提交）；真机未测 | 🟡 **修复完成·自动化全绿·已部署本地虚拟机**；commit 见 git log；annotated tag **`v2.3.0` 移至本提交**并同步远端 |
 
+| D-20270102-01 | 01-02 | 功能+测试+文档 | **V2.4.0 技能系统（issue #4，西游神通录）定稿收口（M4/M5）**：①新增 `tests/e2e/skill-system.spec.ts`（s1–s10）：技能册菜单分组与气不足/冷却/形态限制禁用原因、七十二变 5 形态面板→麻雀入形（徽标/收法回常身/形态招式/棒法禁用）、三十六变巨猪（普攻「巨豕冲拱」/钉钯技禁用）、毫毛分身（徽标「毫毛×2」/冷却/分身追加表现 2 拍）、唐僧口诵（紧箍咒自动锁定悟空不弹目标面板、多心经全队护盾、度亡真言点选目标）、白龙马银鬃冲阵、红孩儿 nan 30（敌技预警 + 0.55 阈值进「五辆车阵」）、白骨精 nan 20（防御攒连对→悟空金箍棒法致命跨阶段留 1 血进「解尸法」，按快照数值确定性脚本）、非妖 nan 2 刘洪回归、修行页角色技能册明细；②修复前序波次生成的 19 张占位 fx PNG（`fx-form-*`/`fx-skill-*`/`fx-passive-*`）IHDR CRC 损坏导致 Phaser 解码报错（重算 CRC，画面内容未动）；②b 既有 7 条 E2E 断言随前序波次预期行为接线而漂移，按 docs/22 §10 冻结口径对齐（非引擎回归、不改覆盖意图）：觔斗云 firstStrike 首动唐僧→悟空（f1/f2/f3/f4/p6 行动者断言与 f1 跨轮敌方阶段推进、atk-tang-t1→atk-wukong-t1）、`fxAssetsTotal` 170→257（p1/k，asset_map.fx 新增 89 −2）；③版本 2.4.0 三处同步（package.json + description / package-lock.json / project.config.json）；④文档：README 顶部版本块与命令表（43 文件·574 单测 / 44 E2E / 181 音效）、docs/22 文首「定稿」状态行与缺口、docs/14 §十二技能系统增量（结算顺序/冷却次数/目标规则/形态/分身/捕获/敌方 AI 与 Boss 阶段）、docs/15 §13 技能系统真机清单（S1–S10，全部「未测」）、docs/18 计数口径刷新（敌方技能 11→80、combatSfx 99→181、forms 区块 7 条、四体系 51 / 被动 17）；⑤**缺口（如实）**：69 张敌技 + 1 张敌方施法共享 + 19 张技能/形态/被动 fx PNG 为程序化占位图（正式美术未交付）；`scripts/sync-fx-art.mjs` 锁定数仍为 V2.3 的 170（现 257 张，`--check` 报数不符，已知过时、非门禁项） | `tests/e2e/skill-system.spec.ts`、`tests/e2e/{combat-finalization,combat-presentation,no-assets}.spec.ts`（断言对齐，见 ②b）、`assets/fx/fx-{form,skill,passive}-*.png`（19 张 CRC 修复）、`package.json`、`package-lock.json`、`config/project.config.json`、`README.md`、`PROGRESS.md`、`docs/{22_技能系统设计与考据冻结,14_横屏回合制实现说明,15_横屏回合制真机测试指南,18_打斗表现体系设计}.md` | typecheck **0**；`npm test` **43 文件/574 项**；`npx playwright test` **44/44**（s1–s10 新增全绿 + 既有 34 回归）；`npm run build` 成功；`node scripts/build-combat-matrix.mjs --check` 通过；真机未测 | 🟡 已完成·自动化全绿·待用户验收；**V2.4.0**；分支 `feat/issue-4-skill-system`；commit 见本分支顶端（tag 随合并定稿） |
+
 **下一条记录模板（复制使用）**：
 
 ```markdown
@@ -207,19 +211,19 @@
 ```bash
 npm install
 npm run dev            # 开发（predev 自动发布题库）
-npm test               # 单测 + API 测试（pretest 自动发布题库；当前 36 文件 / 483 项）
+npm test               # 单测 + API 测试（pretest 自动发布题库；当前 43 文件 / 574 项）
 npm run build          # 生产构建（prebuild 自动发布题库）
-npx playwright test    # Playwright E2E（自起 API 4195 + Web 4196 + 临时库，34 条）
+npx playwright test    # Playwright E2E（自起 API 4195 + Web 4196 + 临时库，44 条）
 npm run matrix:combat  # 生成《打斗表现矩阵》docs/18_打斗表现矩阵.md（-- --check 仅校验）
 node scripts/build-action-frame-list.mjs --check  # 校验 docs/21 动作帧需求清单（--check 只校验；改 anims 后去掉 --check 重新生成）
-npm run generate:combat-sfx  # 重新合成 99 条原创战斗音效 WAV（确定性）
+npm run generate:combat-sfx  # 重新合成 181 条原创战斗音效 WAV（确定性）
 npm run sync:art       # 角色/背景 + 特效图同步（串联 sync-fx-art）
 npm run sync:fx        # 特效图同步与校验：角色创建/特效/fx → assets/fx + preset.asset/asset_map.fx（--check 只校验）
 npm run serve          # 正式服务：dist + 账号/排行 API（8080，无 /test；Node ≥ 24）
 npm run test:device    # 构建 + 真机测试服务器 8080（含 /test 与账号/排行 API）
 npm run serve:device   # 只启动已有 dist 的 8080 真机服务（含 /test 与 API）
 npm run account:admin -- list   # 账号维护：reset-password <用户名> / delete <用户名> --yes
-git log --oneline -1 && git tag    # 当前存档：v2.3.0 定稿（历史 v2.2.0 / v2.1.0 / v2.0.0）
+git log --oneline -1 && git tag    # 当前存档：v2.4.0 技能系统定稿（commit 见分支顶端；历史 v2.3.0 / v2.2.0 / v2.1.0 / v2.0.0）
 ```
 
 > 账号/排行相关命令与数据：默认数据库 `server-data/xixing.sqlite`（不提交）；Vite 开发需把 `/api` 代理到已含 API 的服务（`XIXING_API_ORIGIN`，默认 `127.0.0.1:8080`）；正式/真机服务默认不要同时写同一个库。详见 docs/17。
@@ -229,8 +233,8 @@ git log --oneline -1 && git tag    # 当前存档：v2.3.0 定稿（历史 v2.2.
 ## 8. 交付物索引
 
 - 进度台账：本文件 `PROGRESS.md`
-- 设计/实现/测试：[docs/11 横屏重设计方案](docs/11_横屏回合制重设计方案.md) · [docs/14 实现说明](docs/14_横屏回合制实现说明.md) · [docs/15 真机测试指南](docs/15_横屏回合制真机测试指南.md) · [docs/16 角色立绘需求清单](docs/16_角色立绘需求清单.md) · [docs/17 用户与排名系统说明](docs/17_用户与排名系统说明.md) · [docs/18 打斗表现体系设计](docs/18_打斗表现体系设计.md) · [docs/18 打斗表现矩阵](docs/18_打斗表现矩阵.md) · [docs/19 打斗表现体系验收报告](docs/19_打斗表现体系验收报告.md) · [docs/20 打斗特效图需求清单](docs/20_打斗特效图需求清单.md)（配套 [JSON 清单](docs/20_打斗特效图清单.json)） · [docs/21 动作帧需求清单](docs/21_动作帧需求清单.md)（配套 [JSON 清单](docs/21_动作帧清单.json)） · [docs/12 题库优化说明](docs/12_题库优化说明.md) · [README.md](README.md)
-- 测试：`tests/unit/rpg/*`、`tests/unit/*`（含 `accountService` / `saveStore` / `fxSettings` / `audioSfxPreload` / `combatFx`）、`tests/helpers/combatFxMock.ts`、`tests/api/*`（服务端 128 条）、`tests/e2e/*`（33 条：原 21 + 打斗表现 p1–p8 + 定稿 f1–f4）
+- 设计/实现/测试：[docs/11 横屏重设计方案](docs/11_横屏回合制重设计方案.md) · [docs/14 实现说明](docs/14_横屏回合制实现说明.md) · [docs/15 真机测试指南](docs/15_横屏回合制真机测试指南.md) · [docs/16 角色立绘需求清单](docs/16_角色立绘需求清单.md) · [docs/17 用户与排名系统说明](docs/17_用户与排名系统说明.md) · [docs/18 打斗表现体系设计](docs/18_打斗表现体系设计.md) · [docs/18 打斗表现矩阵](docs/18_打斗表现矩阵.md) · [docs/19 打斗表现体系验收报告](docs/19_打斗表现体系验收报告.md) · [docs/20 打斗特效图需求清单](docs/20_打斗特效图需求清单.md)（配套 [JSON 清单](docs/20_打斗特效图清单.json)） · [docs/21 动作帧需求清单](docs/21_动作帧需求清单.md)（配套 [JSON 清单](docs/21_动作帧清单.json)） · [docs/22 技能系统设计与考据冻结](docs/22_技能系统设计与考据冻结.md) · [docs/12 题库优化说明](docs/12_题库优化说明.md) · [README.md](README.md)
+- 测试：`tests/unit/rpg/*`、`tests/unit/*`（含 `accountService` / `saveStore` / `fxSettings` / `audioSfxPreload` / `combatFx`）、`tests/helpers/combatFxMock.ts`、`tests/api/*`（服务端 128 条）、`tests/e2e/*`（44 条：原 34 + 技能系统 `skill-system.spec.ts` s1–s10）
 - 关键配置：`config/{project.config,combat_rules,anims,combat_presentation,enemy_presentation,enemies,skills_rpg,equipment,treasures,divine_arts,party,audio_manifest,asset_map,level_characters}.json`
 - 账号/排行实现：`server/**`（Node 内置 SQLite 服务）、`src/services/account.ts`、`src/services/saveStore.ts`、`src/ui/accountDialog.{ts,css}`、`src/scenes/RankingScene.ts`、`scripts/account-admin.mjs`
 - 素材：`assets/chars`（131 立绘）· `assets/scenes/level`（81 关卡背景）· `assets/scenes`（地点/页面）· `assets/audio`（152 文件 = 既有 53 + 战斗 99 WAV）· 源目录 `角色创建/`、`音乐/`
@@ -253,3 +257,4 @@ git log --oneline -1 && git tag    # 当前存档：v2.3.0 定稿（历史 v2.2.
 | v8 | 2027-01-01 | V2.3.0 后续：豆包 170 张外部特效图逐张核验并接入（`assets/fx/`、preset.asset、`asset_map.fx`，53 sigil 仍程序化）；实现按演出按需加载、敌方/Boss 镜像、5 符环叠字、缺图回退；新增 2 项单测（396）并扩展 p1/p2 与真无素材 E2E；更新 docs/14/15/18/19/20/README 与证据；独立动作帧及被动 trigger/预结算等仍未闭合 |
 | v9 | 2027-01-01 | **V2.3.0 定稿**：被动 trigger 13/13 运行时（5 事件归因 + 7 身份提示 + 紧箍儿联动）、反应动作 28/29、A2 命中帧投影、带盾防守 `partial-block`+护盾副层、残影/低端 durationScale/环境暂停恢复/Boss 入场等待/音效预加载无迟到/combatFx 单测与运行指标；新增 docs/21 动作帧需求清单、E2E f1–f4；门禁 36 文件/478 单测、33 E2E；`enemies.json` target/hits 口径改正；独立动作帧/规则数值缺口/真机仍未闭合；tag `v2.3.0` 移至定稿提交 |
 | v10 | 2027-01-01 | **V2.3.0 定稿追加修复（敌方阵容去重）**：81 关新增不重复 `foes` 阵容（65 关同名复制全部消除；17 黎山老母/观音菩萨、18 镇元大仙/清风/明月、33 虎力/鹿力/羊力、60 青狮/白象/大鹏等；无足够其他角色的关卡改单敌）；35/66 难不再以队伍唐僧为敌方（车迟国王/金鼻白毛老鼠精）；Boss 技能只挂主敌；舆图简报显示实际阵容；门禁 36 文件/483 单测、34 E2E；同步重建并部署本地 Ubuntu 虚拟机生产服务（192.168.11.59，数据保留）；D-20270101-06 |
+| v11 | 2027-01-02 | **V2.4.0 技能系统（issue #4）定稿**：收口波次 M4/M5——技能系统 E2E `skill-system.spec.ts`（s1–s10）；修复 19 张占位 fx PNG 的 IHDR CRC 损坏；版本 2.4.0 三处同步；README/docs/14/15/18/22 同步（docs/18 计数：敌方技能 80、combatSfx 181、forms 7、四体系 51/被动 17）；门禁 43 文件/574 单测、44 E2E；缺口如实标注（89 张占位 fx、`sync-fx-art` 锁定数过时、真机未测）；D-20270102-01；commit 见本分支顶端 |

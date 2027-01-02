@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "技能/Boss 表现映射（issue #1）：四体系 41 条（28 active + 13 passive）、敌方技能 11 条、Boss 入场 12 条与全部专属/共享特效。由 scripts/build-combat-matrix.mjs 校验并生成 docs/18_打斗表现矩阵.md；命中帧取 windup.duration，burst.fx 与 burst.sfx 逐条唯一。",
+  "note": "技能/Boss 表现映射（issue #1 + issue #4）：四体系 51 条（34 active + 17 passive）、变化形态 7 条（forms 区块）、敌方技能 11 条、Boss 入场 12 条与全部专属/共享特效。由 scripts/build-combat-matrix.mjs 校验并生成 docs/18_打斗表现矩阵.md；命中帧取 windup.duration，burst.fx 与 burst.sfx 逐条唯一。issue #4：fenshen-tuxi 删除并入 shenwai-shenfa；bihuo-bishui 拆为 bihuo-jue/bishui-jue；qishier-bian/sanshiliu-bian/dingshen-fa/jinguzhou/shenwai-shenfa 自神通迁入技能（签名音/符印平移）；新增 7 主动技能 + 3 被动 + 7 形态条目。",
   "fx": {
     "fx-cp-cast-gold": {
       "shape": "gold-cloud",
@@ -153,29 +153,6 @@
       "color": "0xffe08a",
       "color2": "0xffffff",
       "glyph": "棒",
-      "size": 96,
-      "duration": 460,
-      "blend": "ADD"
-    },
-    "fx-skill-fenshen-tuxi": {
-      "shape": "thrust-streak",
-      "color": "0xffd76b",
-      "color2": "0xfff3b0",
-      "color3": "0xffffff",
-      "count": 12,
-      "size": 84,
-      "radius": 180,
-      "duration": 420,
-      "blend": "ADD",
-      "direction": "forward",
-      "note": "两道金芒分身连刺",
-      "asset": "fx-skill-fenshen-tuxi"
-    },
-    "fx-sigil-fenshen-tuxi": {
-      "shape": "sigil",
-      "color": "0xffe08a",
-      "color2": "0xffffff",
-      "glyph": "分",
       "size": 96,
       "duration": 460,
       "blend": "ADD"
@@ -337,6 +314,167 @@
       "color": "0xa8e8ff",
       "color2": "0xffffff",
       "glyph": "龙",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-skill-duoxin-jing": {
+      "shape": "lotus",
+      "color": "0xc8d8ff",
+      "color2": "0xfff3b0",
+      "color3": "0xffffff",
+      "count": 10,
+      "size": 84,
+      "radius": 190,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "up",
+      "note": "多心经白莲经文净化魔瘴",
+      "asset": "fx-skill-duoxin-jing"
+    },
+    "fx-sigil-duoxin-jing": {
+      "shape": "sigil",
+      "color": "0xd8e0ff",
+      "color2": "0xfff3b0",
+      "glyph": "心",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-skill-duwang-zhenyan": {
+      "shape": "revive-rays",
+      "color": "0xc8d8ff",
+      "color2": "0xfff3b0",
+      "color3": "0x8a9cff",
+      "count": 12,
+      "size": 80,
+      "radius": 190,
+      "duration": 600,
+      "blend": "ADD",
+      "direction": "up",
+      "note": "度亡真言幽蓝莲光超度亡魂",
+      "asset": "fx-skill-duwang-zhenyan"
+    },
+    "fx-sigil-duwang-zhenyan": {
+      "shape": "sigil",
+      "color": "0xd8e0ff",
+      "color2": "0xffffff",
+      "glyph": "度",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-skill-xiangyao-hengjiang": {
+      "shape": "water-wave",
+      "color": "0x5cc8ff",
+      "color2": "0xbff0ff",
+      "color3": "0x2a7bd4",
+      "count": 16,
+      "size": 96,
+      "radius": 260,
+      "duration": 540,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "宝杖横江，青蓝水浪横扫敌阵",
+      "asset": "fx-skill-xiangyao-hengjiang"
+    },
+    "fx-sigil-xiangyao-hengjiang": {
+      "shape": "sigil",
+      "color": "0xa8e8ff",
+      "color2": "0xffffff",
+      "glyph": "横",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-skill-gonge-feidao": {
+      "shape": "crescent",
+      "color": "0xffb8d0",
+      "color2": "0xffffff",
+      "color3": "0xffd76b",
+      "count": 10,
+      "size": 88,
+      "radius": 190,
+      "duration": 440,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "宫娥袖底飞刀，粉金寒光一闪",
+      "asset": "fx-skill-gonge-feidao"
+    },
+    "fx-sigil-gonge-feidao": {
+      "shape": "sigil",
+      "color": "0xffd0e0",
+      "color2": "0xffe08a",
+      "glyph": "娥",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-skill-bishui-fa": {
+      "shape": "water-wave",
+      "color": "0x8fe3ff",
+      "color2": "0xffffff",
+      "color3": "0x4aa8ff",
+      "count": 12,
+      "size": 80,
+      "radius": 190,
+      "duration": 480,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "逼水法御水成刃，逼浪迟滞敌身",
+      "asset": "fx-skill-bishui-fa"
+    },
+    "fx-sigil-bishui-fa": {
+      "shape": "sigil",
+      "color": "0xa8e8ff",
+      "color2": "0xffffff",
+      "glyph": "逼",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-skill-shuishe-dun": {
+      "shape": "wind-lines",
+      "color": "0x6fd8c8",
+      "color2": "0xbff0ff",
+      "color3": "0x2a9a8a",
+      "count": 10,
+      "size": 72,
+      "radius": 180,
+      "duration": 460,
+      "blend": "ADD",
+      "direction": "back",
+      "note": "水蛇遁形，青绿水线没入草泽",
+      "asset": "fx-skill-shuishe-dun"
+    },
+    "fx-sigil-shuishe-dun": {
+      "shape": "sigil",
+      "color": "0xa8e8d8",
+      "color2": "0xffffff",
+      "glyph": "蛇",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-skill-longma-lingyao": {
+      "shape": "heal-plus",
+      "color": "0xa8f0c0",
+      "color2": "0xfff3b0",
+      "color3": "0xffffff",
+      "count": 12,
+      "size": 76,
+      "radius": 190,
+      "duration": 580,
+      "blend": "ADD",
+      "direction": "up",
+      "note": "龙马灵药翠金药光，回春净秽",
+      "asset": "fx-skill-longma-lingyao"
+    },
+    "fx-sigil-longma-lingyao": {
+      "shape": "sigil",
+      "color": "0xb8f5d0",
+      "color2": "0xfff3b0",
+      "glyph": "药",
       "size": 96,
       "duration": 460,
       "blend": "ADD"
@@ -792,10 +930,10 @@
       "note": "觔斗云腾云先手",
       "asset": "fx-passive-jindou-yun"
     },
-    "fx-passive-bihuo-bishui": {
+    "fx-passive-bihuo-jue": {
       "shape": "barrier",
-      "color": "0x7fd8ff",
-      "color2": "0xffb070",
+      "color": "0xffb070",
+      "color2": "0xffe27a",
       "color3": "0xffffff",
       "count": 8,
       "size": 64,
@@ -803,8 +941,64 @@
       "duration": 480,
       "blend": "ADD",
       "direction": "out",
-      "note": "避火诀/避水诀：蓝罩带火色，双减伤",
-      "asset": "fx-passive-bihuo-bishui"
+      "note": "避火诀：橙金护罩隔开烈焰",
+      "asset": "fx-passive-bihuo-jue"
+    },
+    "fx-passive-bishui-jue": {
+      "shape": "barrier",
+      "color": "0x7fd8ff",
+      "color2": "0xbff0ff",
+      "color3": "0xffffff",
+      "count": 8,
+      "size": 64,
+      "radius": 160,
+      "duration": 480,
+      "blend": "ADD",
+      "direction": "out",
+      "note": "避水诀：青蓝水罩分开波浪",
+      "asset": "fx-passive-bishui-jue"
+    },
+    "fx-passive-tongtou-tiebi": {
+      "shape": "shield-bubble",
+      "color": "0xd8a86a",
+      "color2": "0xfff3b0",
+      "color3": "0x8a6a3a",
+      "count": 8,
+      "size": 68,
+      "radius": 170,
+      "duration": 500,
+      "blend": "ADD",
+      "direction": "out",
+      "note": "铜头铁臂：古铜金身硬接物理打击",
+      "asset": "fx-passive-tongtou-tiebi"
+    },
+    "fx-passive-tianpeng-shuizhan": {
+      "shape": "water-wave",
+      "color": "0x5cc8ff",
+      "color2": "0xbff0ff",
+      "color3": "0x2a7bd4",
+      "count": 10,
+      "size": 72,
+      "radius": 180,
+      "duration": 500,
+      "blend": "ADD",
+      "direction": "out",
+      "note": "天蓬水战：天河水军踏浪增威",
+      "asset": "fx-passive-tianpeng-shuizhan"
+    },
+    "fx-passive-liusha-shuijiang": {
+      "shape": "water-wave",
+      "color": "0x4aa8d8",
+      "color2": "0x9fe0ff",
+      "color3": "0x1a5a94",
+      "count": 10,
+      "size": 72,
+      "radius": 180,
+      "duration": 500,
+      "blend": "ADD",
+      "direction": "out",
+      "note": "流沙水将：流沙暗涌护主",
+      "asset": "fx-passive-liusha-shuijiang"
     },
     "fx-passive-huoyan-jinjing": {
       "shape": "eye",
@@ -956,6 +1150,167 @@
       "direction": "out",
       "note": "定风丹沙金风障，免疫风系",
       "asset": "fx-passive-dingfeng-dan"
+    },
+    "fx-form-wukong-sparrow": {
+      "shape": "feather-burst",
+      "color": "0xc8a86a",
+      "color2": "0xfff0c0",
+      "color3": "0x8a6a3a",
+      "count": 12,
+      "size": 76,
+      "radius": 190,
+      "duration": 500,
+      "blend": "ADD",
+      "direction": "up",
+      "note": "摇身化雀，棕金雀羽四散",
+      "asset": "fx-form-wukong-sparrow"
+    },
+    "fx-sigil-form-wukong-sparrow": {
+      "shape": "sigil",
+      "color": "0xe8c88a",
+      "color2": "0xfff0c0",
+      "glyph": "雀",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-form-wukong-fish": {
+      "shape": "water-wave",
+      "color": "0x5cc8ff",
+      "color2": "0xbff0ff",
+      "color3": "0x2a7bd4",
+      "count": 12,
+      "size": 76,
+      "radius": 190,
+      "duration": 500,
+      "blend": "ADD",
+      "direction": "in",
+      "note": "摇身化鱼，青蓝水花淬入波心",
+      "asset": "fx-form-wukong-fish"
+    },
+    "fx-sigil-form-wukong-fish": {
+      "shape": "sigil",
+      "color": "0xa8e8ff",
+      "color2": "0xffffff",
+      "glyph": "鱼",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-form-wukong-temple": {
+      "shape": "pillar",
+      "color": "0xd8b06a",
+      "color2": "0xfff3b0",
+      "color3": "0x8a5a2a",
+      "count": 12,
+      "size": 100,
+      "radius": 210,
+      "duration": 620,
+      "blend": "ADD",
+      "direction": "up",
+      "note": "摇身化庙，土木金柱拔地成寺",
+      "asset": "fx-form-wukong-temple"
+    },
+    "fx-sigil-form-wukong-temple": {
+      "shape": "sigil",
+      "color": "0xe8c88a",
+      "color2": "0xfff3b0",
+      "glyph": "庙",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-form-wukong-bug": {
+      "shape": "orbs",
+      "color": "0xa8d86a",
+      "color2": "0xe8ffb0",
+      "color3": "0x5a8a2a",
+      "count": 10,
+      "size": 56,
+      "radius": 170,
+      "duration": 460,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "摇身化蟭蟟虫，翠色虫影钻腹",
+      "asset": "fx-form-wukong-bug"
+    },
+    "fx-sigil-form-wukong-bug": {
+      "shape": "sigil",
+      "color": "0xc8f09e",
+      "color2": "0xe8ffb0",
+      "glyph": "虫",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-form-wukong-fake-ox": {
+      "shape": "dark-mist",
+      "color": "0x9a8a6a",
+      "color2": "0xd8c8a8",
+      "color3": "0x4a3a2a",
+      "count": 12,
+      "size": 88,
+      "radius": 200,
+      "duration": 540,
+      "blend": "ADD",
+      "direction": "out",
+      "note": "假作牛王，灰黄雾影化作魔王模样",
+      "asset": "fx-form-wukong-fake-ox"
+    },
+    "fx-sigil-form-wukong-fake-ox": {
+      "shape": "sigil",
+      "color": "0xc8b08a",
+      "color2": "0xe8d8b8",
+      "glyph": "牛",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-form-bajie-boar": {
+      "shape": "smash",
+      "color": "0xd89a7a",
+      "color2": "0xffe0c0",
+      "color3": "0x8a5a3a",
+      "count": 14,
+      "size": 108,
+      "radius": 230,
+      "duration": 600,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "摇身化巨猪，赭红巨豕拱地而起",
+      "asset": "fx-form-bajie-boar"
+    },
+    "fx-sigil-form-bajie-boar": {
+      "shape": "sigil",
+      "color": "0xe8b09a",
+      "color2": "0xffe0c0",
+      "glyph": "猪",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-form-bajie-rock": {
+      "shape": "pillar",
+      "color": "0xb8b8c8",
+      "color2": "0xe8e8f0",
+      "color3": "0x6a6a7a",
+      "count": 12,
+      "size": 100,
+      "radius": 210,
+      "duration": 600,
+      "blend": "ADD",
+      "direction": "up",
+      "note": "摇身化山石，青灰岩骨岿然落地",
+      "asset": "fx-form-bajie-rock"
+    },
+    "fx-sigil-form-bajie-rock": {
+      "shape": "sigil",
+      "color": "0xc8c8d8",
+      "color2": "0xe8e8f0",
+      "glyph": "石",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
     },
     "fx-enemy-sanmei-shenfeng": {
       "shape": "wind-lines",
@@ -1206,6 +1561,1593 @@
       "color": "0xffd76b",
       "color2": "0xd8c0ff",
       "glyph": "口",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-qingman-zhizhang": {
+      "shape": "dark-mist",
+      "color": "0x6a4a9a",
+      "color2": "0x9a6cff",
+      "color3": "0x4a2a8a",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "out",
+      "note": "质疑道心的心障低语，令我方攻击衰减（游戏原创：金",
+      "asset": "fx-enemy-qingman-zhizhang"
+    },
+    "fx-sigil-enemy-qingman-zhizhang": {
+      "shape": "sigil",
+      "color": "0x6a4a9a",
+      "color2": "0x9a6cff",
+      "glyph": "慢",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-wangnian-huanxiang": {
+      "shape": "dark-mist",
+      "color": "0x6a4a9a",
+      "color2": "0x9a6cff",
+      "color3": "0x4a2a8a",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "out",
+      "note": "幻化种种妄念扰乱判断，令我方命中下降（游戏原创：",
+      "asset": "fx-enemy-wangnian-huanxiang"
+    },
+    "fx-sigil-enemy-wangnian-huanxiang": {
+      "shape": "sigil",
+      "color": "0x6a4a9a",
+      "color2": "0x9a6cff",
+      "glyph": "妄",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-hupu": {
+      "shape": "claw-rake",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "color3": "0xffd76b",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "猛虎迎面扑击的单体突袭",
+      "asset": "fx-enemy-hupu"
+    },
+    "fx-sigil-enemy-hupu": {
+      "shape": "sigil",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "glyph": "扑",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-hushi": {
+      "shape": "claw-rake",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "color3": "0xffd76b",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "血盆大口撕咬的重击",
+      "asset": "fx-enemy-hushi"
+    },
+    "fx-sigil-enemy-hushi": {
+      "shape": "sigil",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "glyph": "噬",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-fuji": {
+      "shape": "claw-rake",
+      "color": "0x6a4a9a",
+      "color2": "0x9a6cff",
+      "color3": "0x4a2a8a",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "设陷埋伏的先手突袭（气血尚盛时更常使用）",
+      "asset": "fx-enemy-fuji"
+    },
+    "fx-sigil-enemy-fuji": {
+      "shape": "sigil",
+      "color": "0x6a4a9a",
+      "color2": "0x9a6cff",
+      "glyph": "伏",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-heiying-qiang": {
+      "shape": "thrust-streak",
+      "color": "0x6a4a9a",
+      "color2": "0x9a6cff",
+      "color3": "0x4a2a8a",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "黑缨枪迎面穿刺",
+      "asset": "fx-enemy-heiying-qiang"
+    },
+    "fx-sigil-enemy-heiying-qiang": {
+      "shape": "sigil",
+      "color": "0x6a4a9a",
+      "color2": "0x9a6cff",
+      "glyph": "枪",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-huafeng-dun": {
+      "shape": "wind-lines",
+      "color": "0xd9c08a",
+      "color2": "0xffe2a0",
+      "color3": "0x9fe8c8",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "化风而逃时卷起风沙迷眼，令我方命中下降",
+      "asset": "fx-enemy-huafeng-dun"
+    },
+    "fx-sigil-enemy-huafeng-dun": {
+      "shape": "sigil",
+      "color": "0xd9c08a",
+      "color2": "0xffe2a0",
+      "glyph": "遁",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-diangang-cha": {
+      "shape": "thrust-streak",
+      "color": "0xffd76b",
+      "color2": "0xfff3b0",
+      "color3": "0xffffff",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "点钢叉直取要害",
+      "asset": "fx-enemy-diangang-cha"
+    },
+    "fx-sigil-enemy-diangang-cha": {
+      "shape": "sigil",
+      "color": "0xffd76b",
+      "color2": "0xfff3b0",
+      "glyph": "叉",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-baigu-zhua": {
+      "shape": "claw-rake",
+      "color": "0x6a4a9a",
+      "color2": "0x9a6cff",
+      "color3": "0x4a2a8a",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "现出本相后的白骨利爪",
+      "asset": "fx-enemy-baigu-zhua"
+    },
+    "fx-sigil-enemy-baigu-zhua": {
+      "shape": "sigil",
+      "color": "0x6a4a9a",
+      "color2": "0x9a6cff",
+      "glyph": "骨",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-yuanqi-chanshen": {
+      "shape": "dark-mist",
+      "color": "0x6a4a9a",
+      "color2": "0x9a6cff",
+      "color3": "0x4a2a8a",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "尸魔怨气缠身，持续侵蚀气血（原文无直接斗法招式，",
+      "asset": "fx-enemy-yuanqi-chanshen"
+    },
+    "fx-sigil-enemy-yuanqi-chanshen": {
+      "shape": "sigil",
+      "color": "0x6a4a9a",
+      "color2": "0x9a6cff",
+      "glyph": "怨",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-heiyan-dingshenfa": {
+      "shape": "eye",
+      "color": "0x6a4a9a",
+      "color2": "0x9a6cff",
+      "color3": "0x4a2a8a",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "out",
+      "note": "黑眼邪光定住一人，令其本回合无法行动",
+      "asset": "fx-enemy-heiyan-dingshenfa"
+    },
+    "fx-sigil-enemy-heiyan-dingshenfa": {
+      "shape": "sigil",
+      "color": "0x6a4a9a",
+      "color2": "0x9a6cff",
+      "glyph": "定",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-zhangang-dao": {
+      "shape": "slash-arc",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "color3": "0xffd76b",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "蘸钢刀当头劈砍",
+      "asset": "fx-enemy-zhangang-dao"
+    },
+    "fx-sigil-enemy-zhangang-dao": {
+      "shape": "sigil",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "glyph": "刀",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-yangzhi-yujingping": {
+      "shape": "gourd",
+      "color": "0xffd76b",
+      "color2": "0xfff3b0",
+      "color3": "0xffffff",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "in",
+      "note": "叫名应声即被装入净瓶，被装者暂时无法行动",
+      "asset": "fx-enemy-yangzhi-yujingping"
+    },
+    "fx-sigil-enemy-yangzhi-yujingping": {
+      "shape": "sigil",
+      "color": "0xffd76b",
+      "color2": "0xfff3b0",
+      "glyph": "瓶",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-qixing-jian": {
+      "shape": "slash-arc",
+      "color": "0xffd76b",
+      "color2": "0xfff3b0",
+      "color3": "0xffffff",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "七星剑迎面疾斩",
+      "asset": "fx-enemy-qixing-jian"
+    },
+    "fx-sigil-enemy-qixing-jian": {
+      "shape": "sigil",
+      "color": "0xffd76b",
+      "color2": "0xfff3b0",
+      "glyph": "星",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-laojun-bajiaoshan": {
+      "shape": "fan",
+      "color": "0xff6b3d",
+      "color2": "0xffb347",
+      "color3": "0xffe27a",
+      "count": 16,
+      "size": 100,
+      "radius": 240,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "芭蕉扇搧出烈火烧向我方全体，命中附加灼烧",
+      "asset": "fx-enemy-laojun-bajiaoshan"
+    },
+    "fx-sigil-enemy-laojun-bajiaoshan": {
+      "shape": "sigil",
+      "color": "0xff6b3d",
+      "color2": "0xffb347",
+      "glyph": "扇",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-zijin-honghulu": {
+      "shape": "gourd",
+      "color": "0xffd76b",
+      "color2": "0xfff3b0",
+      "color3": "0xffffff",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "in",
+      "note": "叫名应声即被吸入葫芦，被吸者暂时无法行动",
+      "asset": "fx-enemy-zijin-honghulu"
+    },
+    "fx-sigil-enemy-zijin-honghulu": {
+      "shape": "sigil",
+      "color": "0xffd76b",
+      "color2": "0xfff3b0",
+      "glyph": "葫",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-yishan-daohai": {
+      "shape": "pillar",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "color3": "0xffd76b",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "遣山重压一人，压得其本回合无法行动",
+      "asset": "fx-enemy-yishan-daohai"
+    },
+    "fx-sigil-enemy-yishan-daohai": {
+      "shape": "sigil",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "glyph": "山",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-gang-dao": {
+      "shape": "slash-arc",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "color3": "0xffd76b",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "钢刀大力劈砍",
+      "asset": "fx-enemy-gang-dao"
+    },
+    "fx-sigil-enemy-gang-dao": {
+      "shape": "sigil",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "glyph": "钢",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-huojian-qiang": {
+      "shape": "thrust-streak",
+      "color": "0xff6b3d",
+      "color2": "0xffb347",
+      "color3": "0xffe27a",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "火尖枪挟焰直刺",
+      "asset": "fx-enemy-huojian-qiang"
+    },
+    "fx-sigil-enemy-huojian-qiang": {
+      "shape": "sigil",
+      "color": "0xff6b3d",
+      "color2": "0xffb347",
+      "glyph": "焰",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-liehuo-nongyan": {
+      "shape": "dark-mist",
+      "color": "0xff6b3d",
+      "color2": "0xffb347",
+      "color3": "0xffe27a",
+      "count": 16,
+      "size": 100,
+      "radius": 240,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "浓烟扑面，令我方全体命中下降（避火诀不免烟熏）",
+      "asset": "fx-enemy-liehuo-nongyan"
+    },
+    "fx-sigil-enemy-liehuo-nongyan": {
+      "shape": "sigil",
+      "color": "0xff6b3d",
+      "color2": "0xffb347",
+      "glyph": "烟",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-zhujie-gangbian": {
+      "shape": "staff",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "color3": "0xffd76b",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "竹节钢鞭连环抽打",
+      "asset": "fx-enemy-zhujie-gangbian"
+    },
+    "fx-sigil-enemy-zhujie-gangbian": {
+      "shape": "sigil",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "glyph": "鞭",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-heishui-fanbo": {
+      "shape": "water-wave",
+      "color": "0x5aa8e8",
+      "color2": "0xbfe3ff",
+      "color3": "0xffffff",
+      "count": 16,
+      "size": 100,
+      "radius": 240,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "掀起黑水河恶浪拍向我方全体",
+      "asset": "fx-enemy-heishui-fanbo"
+    },
+    "fx-sigil-enemy-heishui-fanbo": {
+      "shape": "sigil",
+      "color": "0x5aa8e8",
+      "color2": "0xbfe3ff",
+      "glyph": "波",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-wulei-fa": {
+      "shape": "lightning",
+      "color": "0xffd76b",
+      "color2": "0xfff3b0",
+      "color3": "0xffffff",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "down",
+      "note": "五雷法召下神雷轰击",
+      "asset": "fx-enemy-wulei-fa"
+    },
+    "fx-sigil-enemy-wulei-fa": {
+      "shape": "sigil",
+      "color": "0xffd76b",
+      "color2": "0xfff3b0",
+      "glyph": "雷",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-yunti-xiansheng": {
+      "shape": "gold-cloud",
+      "color": "0xffd76b",
+      "color2": "0xfff3b0",
+      "color3": "0xffffff",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "out",
+      "note": "登梯坐禅显圣威仪，令我方攻击衰减",
+      "asset": "fx-enemy-yunti-xiansheng"
+    },
+    "fx-sigil-enemy-yunti-xiansheng": {
+      "shape": "sigil",
+      "color": "0xffd76b",
+      "color2": "0xfff3b0",
+      "glyph": "禅",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-geban-caimei": {
+      "shape": "eye",
+      "color": "0xa8a0e0",
+      "color2": "0xe0d8ff",
+      "color3": "0xffffff",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "out",
+      "note": "隔板知物扰乱我方准备，令命中下降",
+      "asset": "fx-enemy-geban-caimei"
+    },
+    "fx-sigil-enemy-geban-caimei": {
+      "shape": "sigil",
+      "color": "0xa8a0e0",
+      "color2": "0xe0d8ff",
+      "glyph": "猜",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-jiuban-chitongchui": {
+      "shape": "smash",
+      "color": "0xffd76b",
+      "color2": "0xfff3b0",
+      "color3": "0xffffff",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "九瓣赤铜锤当头砸落",
+      "asset": "fx-enemy-jiuban-chitongchui"
+    },
+    "fx-sigil-enemy-jiuban-chitongchui": {
+      "shape": "sigil",
+      "color": "0xffd76b",
+      "color2": "0xfff3b0",
+      "glyph": "锤",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-hanfeng-daxue": {
+      "shape": "wind-lines",
+      "color": "0x5aa8e8",
+      "color2": "0xbfe3ff",
+      "color3": "0xffffff",
+      "count": 16,
+      "size": 100,
+      "radius": 240,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "寒风大雪封河迟滞，令我方全体攻击衰减",
+      "asset": "fx-enemy-hanfeng-daxue"
+    },
+    "fx-sigil-enemy-hanfeng-daxue": {
+      "shape": "sigil",
+      "color": "0x5aa8e8",
+      "color2": "0xbfe3ff",
+      "glyph": "雪",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-qingniu-chongzhuang": {
+      "shape": "smash",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "color3": "0xffd76b",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "现出青牛本相的低首冲撞",
+      "asset": "fx-enemy-qingniu-chongzhuang"
+    },
+    "fx-sigil-enemy-qingniu-chongzhuang": {
+      "shape": "sigil",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "glyph": "犇",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-ruyi-jingou": {
+      "shape": "crescent",
+      "color": "0xffd76b",
+      "color2": "0xfff3b0",
+      "color3": "0xffffff",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "如意金钩钩脚拉拽",
+      "asset": "fx-enemy-ruyi-jingou"
+    },
+    "fx-sigil-enemy-ruyi-jingou": {
+      "shape": "sigil",
+      "color": "0xffd76b",
+      "color2": "0xfff3b0",
+      "glyph": "钩",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-luotai-quanshuiji": {
+      "shape": "water-wave",
+      "color": "0x5aa8e8",
+      "color2": "0xbfe3ff",
+      "color3": "0xffffff",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "引落胎泉水激射（原文无直接斗法招式，按聚仙庵守泉",
+      "asset": "fx-enemy-luotai-quanshuiji"
+    },
+    "fx-sigil-enemy-luotai-quanshuiji": {
+      "shape": "sigil",
+      "color": "0x5aa8e8",
+      "color2": "0xbfe3ff",
+      "glyph": "泉",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-daoma-duzhuang": {
+      "shape": "dark-mist",
+      "color": "0x6a4a9a",
+      "color2": "0x9a6cff",
+      "color3": "0x4a2a8a",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "倒马毒桩扎人，剧痛钻心并持续中毒",
+      "asset": "fx-enemy-daoma-duzhuang"
+    },
+    "fx-sigil-enemy-daoma-duzhuang": {
+      "shape": "sigil",
+      "color": "0x6a4a9a",
+      "color2": "0x9a6cff",
+      "glyph": "毒",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-sangu-gangcha": {
+      "shape": "thrust-streak",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "color3": "0xffd76b",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "三股钢叉分心便刺",
+      "asset": "fx-enemy-sangu-gangcha"
+    },
+    "fx-sigil-enemy-sangu-gangcha": {
+      "shape": "sigil",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "glyph": "股",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-liuer-lingyin": {
+      "shape": "orbs",
+      "color": "0xa8a0e0",
+      "color2": "0xe0d8ff",
+      "color3": "0xffffff",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "out",
+      "note": "聆音察理预读我方出手，令命中下降",
+      "asset": "fx-enemy-liuer-lingyin"
+    },
+    "fx-sigil-enemy-liuer-lingyin": {
+      "shape": "sigil",
+      "color": "0xa8a0e0",
+      "color2": "0xe0d8ff",
+      "glyph": "聆",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-tiegan-luanbang": {
+      "shape": "staff",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "color3": "0xffd76b",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "随心铁杆兵多段连击",
+      "asset": "fx-enemy-tiegan-luanbang"
+    },
+    "fx-sigil-enemy-tiegan-luanbang": {
+      "shape": "sigil",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "glyph": "棒",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-bajiaoshan-huishan": {
+      "shape": "fan",
+      "color": "0xd9c08a",
+      "color2": "0xffe2a0",
+      "color3": "0x9fe8c8",
+      "count": 16,
+      "size": 100,
+      "radius": 240,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "一扇阴风击退我方全体并令其攻势受挫",
+      "asset": "fx-enemy-bajiaoshan-huishan"
+    },
+    "fx-sigil-enemy-bajiaoshan-huishan": {
+      "shape": "sigil",
+      "color": "0xd9c08a",
+      "color2": "0xffe2a0",
+      "glyph": "蕉",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-qingfeng-shuangjian": {
+      "shape": "slash-arc",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "color3": "0xffd76b",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "青锋双剑左右双击",
+      "asset": "fx-enemy-qingfeng-shuangjian"
+    },
+    "fx-sigil-enemy-qingfeng-shuangjian": {
+      "shape": "sigil",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "glyph": "锋",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-huntie-gun": {
+      "shape": "staff",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "color3": "0xffd76b",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "混铁棍力劈华山",
+      "asset": "fx-enemy-huntie-gun"
+    },
+    "fx-sigil-enemy-huntie-gun": {
+      "shape": "sigil",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "glyph": "棍",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-bainiu-jujiao": {
+      "shape": "smash",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "color3": "0xffd76b",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "大白牛原身巨角撞顶",
+      "asset": "fx-enemy-bainiu-jujiao"
+    },
+    "fx-sigil-enemy-bainiu-jujiao": {
+      "shape": "sigil",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "glyph": "角",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-jiutou-qigong": {
+      "shape": "orbs",
+      "color": "0x6a4a9a",
+      "color2": "0x9a6cff",
+      "color3": "0x4a2a8a",
+      "count": 16,
+      "size": 100,
+      "radius": 240,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "现出九头本相，群头齐攻我方全体",
+      "asset": "fx-enemy-jiutou-qigong"
+    },
+    "fx-sigil-enemy-jiutou-qigong": {
+      "shape": "sigil",
+      "color": "0x6a4a9a",
+      "color2": "0x9a6cff",
+      "glyph": "头",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-yueya-chan": {
+      "shape": "crescent",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "color3": "0xffd76b",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "月牙铲横扫直铲",
+      "asset": "fx-enemy-yueya-chan"
+    },
+    "fx-sigil-enemy-yueya-chan": {
+      "shape": "sigil",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "glyph": "铲",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-muxian-shihui": {
+      "shape": "roots",
+      "color": "0x6ab86a",
+      "color2": "0xc8f0a0",
+      "color3": "0xffffff",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "out",
+      "note": "谈诗论道绊住心神，令我方攻击衰减（木仙庵诗会的游",
+      "asset": "fx-enemy-muxian-shihui"
+    },
+    "fx-sigil-enemy-muxian-shihui": {
+      "shape": "sigil",
+      "color": "0x6ab86a",
+      "color2": "0xc8f0a0",
+      "glyph": "诗",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-chan-gen": {
+      "shape": "roots",
+      "color": "0x6ab86a",
+      "color2": "0xc8f0a0",
+      "color3": "0xffffff",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "in",
+      "note": "根须破土缠绕一人，令其本回合无法行动（荆棘岭藤蔓",
+      "asset": "fx-enemy-chan-gen"
+    },
+    "fx-sigil-enemy-chan-gen": {
+      "shape": "sigil",
+      "color": "0x6ab86a",
+      "color2": "0xc8f0a0",
+      "glyph": "缠",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-langya-bang": {
+      "shape": "staff",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "color3": "0xffd76b",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "狼牙棒劈头砸下",
+      "asset": "fx-enemy-langya-bang"
+    },
+    "fx-sigil-enemy-langya-bang": {
+      "shape": "sigil",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "glyph": "狼",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-jinnao-hezhao": {
+      "shape": "bell",
+      "color": "0xffd76b",
+      "color2": "0xfff3b0",
+      "color3": "0xffffff",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "in",
+      "note": "金铙合拢罩住一人，被罩者暂时无法行动",
+      "asset": "fx-enemy-jinnao-hezhao"
+    },
+    "fx-sigil-enemy-jinnao-hezhao": {
+      "shape": "sigil",
+      "color": "0xffd76b",
+      "color2": "0xfff3b0",
+      "glyph": "铙",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-tunxi": {
+      "shape": "dark-mist",
+      "color": "0x6a4a9a",
+      "color2": "0x9a6cff",
+      "color3": "0x4a2a8a",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "in",
+      "note": "巨口吞吸，被吞者暂时无法行动",
+      "asset": "fx-enemy-tunxi"
+    },
+    "fx-sigil-enemy-tunxi": {
+      "shape": "sigil",
+      "color": "0x6a4a9a",
+      "color2": "0x9a6cff",
+      "glyph": "吸",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-panjiao": {
+      "shape": "rope",
+      "color": "0x6a4a9a",
+      "color2": "0x9a6cff",
+      "color3": "0x4a2a8a",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "蟒身盘绞压制",
+      "asset": "fx-enemy-panjiao"
+    },
+    "fx-sigil-enemy-panjiao": {
+      "shape": "sigil",
+      "color": "0x6a4a9a",
+      "color2": "0x9a6cff",
+      "glyph": "绞",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-zijinling-yan": {
+      "shape": "dark-mist",
+      "color": "0x6a4a9a",
+      "color2": "0x9a6cff",
+      "color3": "0x4a2a8a",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "烟铃摇晃生烟，熏人眼目令命中下降",
+      "asset": "fx-enemy-zijinling-yan"
+    },
+    "fx-sigil-enemy-zijinling-yan": {
+      "shape": "sigil",
+      "color": "0x6a4a9a",
+      "color2": "0x9a6cff",
+      "glyph": "雾",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-zijinling-sha": {
+      "shape": "wind-lines",
+      "color": "0xd9c08a",
+      "color2": "0xffe2a0",
+      "color3": "0x9fe8c8",
+      "count": 16,
+      "size": 100,
+      "radius": 240,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "沙铃摇晃飞沙走石，令我方全体攻击衰减",
+      "asset": "fx-enemy-zijinling-sha"
+    },
+    "fx-sigil-enemy-zijinling-sha": {
+      "shape": "sigil",
+      "color": "0xd9c08a",
+      "color2": "0xffe2a0",
+      "glyph": "沙",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-jinmaohou-puji": {
+      "shape": "claw-rake",
+      "color": "0xff6b3d",
+      "color2": "0xffb347",
+      "color3": "0xffe27a",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "金毛犼原形扑咬",
+      "asset": "fx-enemy-jinmaohou-puji"
+    },
+    "fx-sigil-enemy-jinmaohou-puji": {
+      "shape": "sigil",
+      "color": "0xff6b3d",
+      "color2": "0xffb347",
+      "glyph": "犼",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-sisheng-chanfu": {
+      "shape": "rope",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "color3": "0xffd76b",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "in",
+      "note": "腰眼喷出丝绳缠住一人，令其本回合无法行动",
+      "asset": "fx-enemy-sisheng-chanfu"
+    },
+    "fx-sigil-enemy-sisheng-chanfu": {
+      "shape": "sigil",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "glyph": "丝",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-zhuwang-kundi": {
+      "shape": "rope",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "color3": "0xffd76b",
+      "count": 16,
+      "size": 100,
+      "radius": 240,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "in",
+      "note": "丝网罩下困住我方全体，令攻击衰减",
+      "asset": "fx-enemy-zhuwang-kundi"
+    },
+    "fx-sigil-enemy-zhuwang-kundi": {
+      "shape": "sigil",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "glyph": "网",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-qianyan-jinguang": {
+      "shape": "eye",
+      "color": "0xffd76b",
+      "color2": "0xfff3b0",
+      "color3": "0xffffff",
+      "count": 16,
+      "size": 100,
+      "radius": 240,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "out",
+      "note": "两胁千眼迸放金光，困罩我方全体并令命中下降",
+      "asset": "fx-enemy-qianyan-jinguang"
+    },
+    "fx-sigil-enemy-qianyan-jinguang": {
+      "shape": "sigil",
+      "color": "0xffd76b",
+      "color2": "0xfff3b0",
+      "glyph": "眼",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-wugong-du": {
+      "shape": "dark-mist",
+      "color": "0x6a4a9a",
+      "color2": "0x9a6cff",
+      "color3": "0x4a2a8a",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "蜈蚣毒雾侵蚀，持续中毒",
+      "asset": "fx-enemy-wugong-du"
+    },
+    "fx-sigil-enemy-wugong-du": {
+      "shape": "sigil",
+      "color": "0x6a4a9a",
+      "color2": "0x9a6cff",
+      "glyph": "蜈",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-changqiang": {
+      "shape": "thrust-streak",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "color3": "0xffd76b",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "长枪直刺",
+      "asset": "fx-enemy-changqiang"
+    },
+    "fx-sigil-enemy-changqiang": {
+      "shape": "sigil",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "glyph": "矛",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-yinyang-erqiping": {
+      "shape": "gourd",
+      "color": "0xff6b3d",
+      "color2": "0xffb347",
+      "color3": "0xffe27a",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "in",
+      "note": "收入阴阳二气瓶：被收者暂时无法行动并受瓶内火灼",
+      "asset": "fx-enemy-yinyang-erqiping"
+    },
+    "fx-sigil-enemy-yinyang-erqiping": {
+      "shape": "sigil",
+      "color": "0xff6b3d",
+      "color2": "0xffb347",
+      "glyph": "气",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-fangtian-ji": {
+      "shape": "thrust-streak",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "color3": "0xffd76b",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "方天画戟横扫直劈",
+      "asset": "fx-enemy-fangtian-ji"
+    },
+    "fx-sigil-enemy-fangtian-ji": {
+      "shape": "sigil",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "glyph": "戟",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-panlong-guaizhang": {
+      "shape": "staff",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "color3": "0xffd76b",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "蟠龙拐杖当头打下",
+      "asset": "fx-enemy-panlong-guaizhang"
+    },
+    "fx-sigil-enemy-panlong-guaizhang": {
+      "shape": "sigil",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "glyph": "杖",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-hanguang-dun": {
+      "shape": "flash",
+      "color": "0x5aa8e8",
+      "color2": "0xbfe3ff",
+      "color3": "0xffffff",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "败退时化寒光遁走，余光令我方命中下降",
+      "asset": "fx-enemy-hanguang-dun"
+    },
+    "fx-sigil-enemy-hanguang-dun": {
+      "shape": "sigil",
+      "color": "0x5aa8e8",
+      "color2": "0xbfe3ff",
+      "glyph": "寒",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-shuang-jian": {
+      "shape": "slash-arc",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "color3": "0xffd76b",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "两口宝剑连环双击",
+      "asset": "fx-enemy-shuang-jian"
+    },
+    "fx-sigil-enemy-shuang-jian": {
+      "shape": "sigil",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "glyph": "剑",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-yixie-ji": {
+      "shape": "flash",
+      "color": "0x6a4a9a",
+      "color2": "0x9a6cff",
+      "color3": "0x4a2a8a",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "out",
+      "note": "脱下绣鞋化作替身脱身，令我方扑空命中下降（濒危时",
+      "asset": "fx-enemy-yixie-ji"
+    },
+    "fx-sigil-enemy-yixie-ji": {
+      "shape": "sigil",
+      "color": "0x6a4a9a",
+      "color2": "0x9a6cff",
+      "glyph": "鞋",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-nayun-shou": {
+      "shape": "claw-rake",
+      "color": "0x6a4a9a",
+      "color2": "0x9a6cff",
+      "color3": "0x4a2a8a",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "in",
+      "note": "伸拿云手隔空拿人，被拿者暂时无法行动",
+      "asset": "fx-enemy-nayun-shou"
+    },
+    "fx-sigil-enemy-nayun-shou": {
+      "shape": "sigil",
+      "color": "0x6a4a9a",
+      "color2": "0x9a6cff",
+      "glyph": "拿",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-fenban-meihuaji": {
+      "shape": "sparkle",
+      "color": "0xa8a0e0",
+      "color2": "0xe0d8ff",
+      "color3": "0xffffff",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "out",
+      "note": "分瓣梅花之计以假身诱敌，令我方命中下降",
+      "asset": "fx-enemy-fenban-meihuaji"
+    },
+    "fx-sigil-enemy-fenban-meihuaji": {
+      "shape": "sigil",
+      "color": "0xa8a0e0",
+      "color2": "0xe0d8ff",
+      "glyph": "梅",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-siming-chan": {
+      "shape": "crescent",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "color3": "0xffd76b",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "四明铲连铲带劈",
+      "asset": "fx-enemy-siming-chan"
+    },
+    "fx-sigil-enemy-siming-chan": {
+      "shape": "sigil",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "glyph": "明",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-shehui-qiebing": {
+      "shape": "ring-pulse",
+      "color": "0xffd76b",
+      "color2": "0xfff3b0",
+      "color3": "0xffffff",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "in",
+      "note": "摄走一人兵器设钉钯会，令其本回合无法行动（以封禁",
+      "asset": "fx-enemy-shehui-qiebing"
+    },
+    "fx-sigil-enemy-shehui-qiebing": {
+      "shape": "sigil",
+      "color": "0xffd76b",
+      "color2": "0xfff3b0",
+      "glyph": "窃",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-jiuling-shengzhao": {
+      "shape": "claw-rake",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "color3": "0xffd76b",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "九头狮子真形圣爪拍击",
+      "asset": "fx-enemy-jiuling-shengzhao"
+    },
+    "fx-sigil-enemy-jiuling-shengzhao": {
+      "shape": "sigil",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "glyph": "圣",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-sanxi-heji": {
+      "shape": "smash",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "color3": "0xffd76b",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "辟寒辟暑辟尘三犀三连合击",
+      "asset": "fx-enemy-sanxi-heji"
+    },
+    "fx-sigil-enemy-sanxi-heji": {
+      "shape": "sigil",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "glyph": "犀",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-jafo-daoyou": {
+      "shape": "gold-cloud",
+      "color": "0xffd76b",
+      "color2": "0xfff3b0",
+      "color3": "0xffffff",
+      "count": 16,
+      "size": 100,
+      "radius": 240,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "out",
+      "note": "假扮佛像盗油惑众，令我方全体攻击衰减",
+      "asset": "fx-enemy-jafo-daoyou"
+    },
+    "fx-sigil-enemy-jafo-daoyou": {
+      "shape": "sigil",
+      "color": "0xffd76b",
+      "color2": "0xfff3b0",
+      "glyph": "油",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-daoyao-chu": {
+      "shape": "pillar",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "color3": "0xffd76b",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "forward",
+      "note": "广寒宫捣药杵当头砸下",
+      "asset": "fx-enemy-daoyao-chu"
+    },
+    "fx-sigil-enemy-daoyao-chu": {
+      "shape": "sigil",
+      "color": "0xb8c4d8",
+      "color2": "0xffffff",
+      "glyph": "杵",
+      "size": 96,
+      "duration": 460,
+      "blend": "ADD"
+    },
+    "fx-enemy-jiagongzhu-paoxiuqiu": {
+      "shape": "orbs",
+      "color": "0xa8a0e0",
+      "color2": "0xe0d8ff",
+      "color3": "0xffffff",
+      "count": 12,
+      "size": 88,
+      "radius": 180,
+      "duration": 560,
+      "blend": "ADD",
+      "direction": "out",
+      "note": "假公主抛绣球惑乱人心，令我方攻击衰减",
+      "asset": "fx-enemy-jiagongzhu-paoxiuqiu"
+    },
+    "fx-sigil-enemy-jiagongzhu-paoxiuqiu": {
+      "shape": "sigil",
+      "color": "0xa8a0e0",
+      "color2": "0xe0d8ff",
+      "glyph": "球",
       "size": 96,
       "duration": 460,
       "blend": "ADD"
@@ -1485,6 +3427,18 @@
       "size": 110,
       "duration": 520,
       "blend": "ADD"
+    },
+    "fx-cp-enemy-cast-water": {
+      "shape": "water-wave",
+      "color": "0x6ab8ff",
+      "color2": "0xbfe3ff",
+      "count": 10,
+      "size": 34,
+      "duration": 240,
+      "blend": "ADD",
+      "direction": "in",
+      "note": "敌方水系起手：寒波倒卷",
+      "asset": "fx-cp-enemy-cast-water"
     }
   },
   "entries": {
@@ -1510,31 +3464,6 @@
       },
       "recover": {
         "duration": 200
-      }
-    },
-    "fenshen-tuxi": {
-      "name": "分身突袭",
-      "group": "skill",
-      "active": true,
-      "element": "gold",
-      "target": "enemy",
-      "hits": 2,
-      "windup": {
-        "fx": "fx-cp-cast-gold",
-        "sfx": "combat2-cast",
-        "duration": 170
-      },
-      "burst": {
-        "fx": "fx-skill-fenshen-tuxi",
-        "fx2": "fx-sigil-fenshen-tuxi",
-        "sfx": "sig-fenshen-tuxi",
-        "camera": "hit",
-        "intensity": 1.3,
-        "staggerMs": 90,
-        "label": "双身连击"
-      },
-      "recover": {
-        "duration": 180
       }
     },
     "jiuchi-hengpa": {
@@ -1719,6 +3648,202 @@
         "duration": 220
       },
       "note": "化为龙形替唐僧挡伤；守护状态挂在白龙马自身（源配置 scope=self），拦截时由时间轴播 guard-intercept。"
+    },
+    "duoxin-jing": {
+      "name": "诵《多心经》",
+      "group": "skill",
+      "active": true,
+      "element": "spirit",
+      "target": "party",
+      "statuses": [
+        "purify",
+        "shield"
+      ],
+      "windup": {
+        "fx": "fx-cp-cast-spirit",
+        "sfx": "combat2-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-skill-duoxin-jing",
+        "fx2": "fx-sigil-duoxin-jing",
+        "sfx": "sig-duoxin-jing",
+        "camera": "guard",
+        "intensity": 1.15,
+        "label": "心经净瘴"
+      },
+      "recover": {
+        "duration": 210
+      },
+      "note": "全队净化心神类异常（purify→party）并获得两回合 20% 护持（shield→party）。"
+    },
+    "duwang-zhenyan": {
+      "name": "度亡真言",
+      "group": "skill",
+      "active": true,
+      "element": "spirit",
+      "target": "enemy",
+      "hits": 1,
+      "statuses": [
+        "purify"
+      ],
+      "windup": {
+        "fx": "fx-cp-cast-spirit",
+        "sfx": "combat2-cast",
+        "duration": 210
+      },
+      "burst": {
+        "fx": "fx-skill-duwang-zhenyan",
+        "fx2": "fx-sigil-duwang-zhenyan",
+        "sfx": "sig-duwang-zhenyan",
+        "camera": "hit",
+        "intensity": 1.3,
+        "label": "度亡超度"
+      },
+      "recover": {
+        "duration": 200
+      },
+      "note": "对亡灵类敌人净化特攻；非亡灵仅次级净化（purify→enemy）。"
+    },
+    "xiangyao-hengjiang": {
+      "name": "降妖宝杖横江",
+      "group": "skill",
+      "active": true,
+      "element": "water",
+      "target": "all-enemies",
+      "hits": 1,
+      "windup": {
+        "fx": "fx-cp-cast-water",
+        "sfx": "combat2-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-skill-xiangyao-hengjiang",
+        "fx2": "fx-sigil-xiangyao-hengjiang",
+        "sfx": "sig-xiangyao-hengjiang",
+        "camera": "crit",
+        "intensity": 1.45,
+        "label": "宝杖横江"
+      },
+      "recover": {
+        "duration": 210
+      },
+      "note": "群体水伤横扫，倍率低于单体劈波；cd 3。"
+    },
+    "gonge-feidao": {
+      "name": "变宫娥·飞刀",
+      "group": "skill",
+      "active": true,
+      "element": "gold",
+      "target": "enemy",
+      "hits": 1,
+      "statuses": [
+        "attackDown"
+      ],
+      "statusTargets": {
+        "attackDown": "self"
+      },
+      "windup": {
+        "fx": "fx-cp-cast-gold",
+        "sfx": "combat2-cast",
+        "duration": 180
+      },
+      "burst": {
+        "fx": "fx-skill-gonge-feidao",
+        "fx2": "fx-sigil-gonge-feidao",
+        "sfx": "sig-gonge-feidao",
+        "camera": "crit",
+        "intensity": 1.5,
+        "label": "宫娥飞刀"
+      },
+      "recover": {
+        "duration": 190
+      },
+      "note": "高倍率奇袭；行刺暴露行迹，自身攻击下降一回合（attackDown→self）。"
+    },
+    "bishui-fa": {
+      "name": "逼水法",
+      "group": "skill",
+      "active": true,
+      "element": "water",
+      "target": "enemy",
+      "hits": 1,
+      "statuses": [
+        "attackDown"
+      ],
+      "windup": {
+        "fx": "fx-cp-cast-water",
+        "sfx": "combat2-cast",
+        "duration": 190
+      },
+      "burst": {
+        "fx": "fx-skill-bishui-fa",
+        "fx2": "fx-sigil-bishui-fa",
+        "sfx": "sig-bishui-fa",
+        "camera": "hit",
+        "intensity": 1.3,
+        "label": "逼水成刃"
+      },
+      "recover": {
+        "duration": 200
+      },
+      "note": "水系单体并令敌迟滞（attackDown→enemy 两回合）；不作三昧真火硬克制。"
+    },
+    "shuishe-dun": {
+      "name": "水蛇遁",
+      "group": "skill",
+      "active": true,
+      "element": "water",
+      "target": "self",
+      "statuses": [
+        "dodge",
+        "purify"
+      ],
+      "windup": {
+        "fx": "fx-cp-cast-water",
+        "sfx": "combat2-cast",
+        "duration": 180
+      },
+      "burst": {
+        "fx": "fx-skill-shuishe-dun",
+        "fx2": "fx-sigil-shuishe-dun",
+        "sfx": "sig-shuishe-dun",
+        "camera": "guard",
+        "intensity": 1.1,
+        "label": "水蛇遁形"
+      },
+      "recover": {
+        "duration": 200
+      },
+      "note": "化蛇遁走：规避下一次攻击（dodge→self）并净化自身控制（purify→self）；每场 2 次。"
+    },
+    "longma-lingyao": {
+      "name": "龙马灵药",
+      "group": "skill",
+      "active": true,
+      "element": "wood",
+      "target": "lowest",
+      "statuses": [
+        "heal",
+        "purify"
+      ],
+      "windup": {
+        "fx": "fx-cp-cast-wood",
+        "sfx": "combat2-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-skill-longma-lingyao",
+        "fx2": "fx-sigil-longma-lingyao",
+        "sfx": "sig-longma-lingyao",
+        "camera": "guard",
+        "intensity": 1.2,
+        "label": "龙津灵药"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "治疗气血最低的队友并净化其异常（heal/purify→lowest）；每场 2 次。"
     },
     "jingang-zhuo": {
       "name": "金刚琢",
@@ -1958,8 +4083,8 @@
       "note": "金铙合罩：敌单体跳过 2 回合（stun→enemy）；回目归属存疑（候选）。"
     },
     "qishier-bian": {
-      "name": "七十二变（地煞数）",
-      "group": "divine",
+      "name": "七十二变",
+      "group": "skill",
       "active": true,
       "element": "wind",
       "target": "enemy",
@@ -2003,8 +4128,8 @@
       "note": "每场战斗我方先手一次（首回合行动回合）。"
     },
     "shenwai-shenfa": {
-      "name": "身外身法（毫毛分身）",
-      "group": "divine",
+      "name": "身外身法·毫毛化身",
+      "group": "skill",
       "active": true,
       "element": "gold",
       "target": "enemy",
@@ -2029,7 +4154,7 @@
     },
     "dingshen-fa": {
       "name": "定身法",
-      "group": "divine",
+      "group": "skill",
       "active": true,
       "element": "gold",
       "target": "enemy",
@@ -2108,18 +4233,70 @@
       },
       "note": "三头六臂：本回合两次判定攻击（hits=2）。"
     },
-    "bihuo-bishui": {
-      "name": "避火诀 / 避水诀",
+    "bihuo-jue": {
+      "name": "避火诀",
+      "group": "divine",
+      "active": false,
+      "element": "fire",
+      "trigger": {
+        "on": "elementReduce",
+        "fx": "fx-passive-bihuo-jue",
+        "sfx": "combat2-guard",
+        "label": "避火减伤"
+      },
+      "note": "火系伤害减免 50%（不免疫烟熏/目盲）。"
+    },
+    "bishui-jue": {
+      "name": "避水诀",
       "group": "divine",
       "active": false,
       "element": "water",
       "trigger": {
         "on": "elementReduce",
-        "fx": "fx-passive-bihuo-bishui",
+        "fx": "fx-passive-bishui-jue",
         "sfx": "combat2-guard",
-        "label": "避火避水"
+        "label": "避水减伤"
       },
-      "note": "火、水系伤害减免 50%。"
+      "note": "水系伤害减免 50%，水域行动无碍。"
+    },
+    "tongtou-tiebi": {
+      "name": "铜头铁臂",
+      "group": "divine",
+      "active": false,
+      "element": "gold",
+      "trigger": {
+        "on": "physicalReduce",
+        "fx": "fx-passive-tongtou-tiebi",
+        "sfx": "combat2-guard",
+        "label": "铜头铁臂"
+      },
+      "note": "受物理（无元素）伤害减免 25%（引擎波次接入结算）。"
+    },
+    "tianpeng-shuizhan": {
+      "name": "天蓬水战",
+      "group": "divine",
+      "active": false,
+      "element": "water",
+      "trigger": {
+        "on": "waterBattle",
+        "fx": "fx-passive-tianpeng-shuizhan",
+        "sfx": "combat2-buff",
+        "label": "天蓬水战"
+      },
+      "note": "水域战斗中八戒攻击 +15%、受击 −15%（引擎波次接入结算）。"
+    },
+    "liusha-shuijiang": {
+      "name": "流沙水将",
+      "group": "divine",
+      "active": false,
+      "element": "water",
+      "trigger": {
+        "on": "waterBattle",
+        "fx": "fx-passive-liusha-shuijiang",
+        "sfx": "combat2-buff",
+        "label": "流沙水将"
+      },
+      "note": "水域战斗中沙僧攻击 +10%、受击 −20%（引擎波次接入结算）。"
     },
     "huoyan-jinjing": {
       "name": "火眼金睛（后天炼成）",
@@ -2135,8 +4312,8 @@
       "note": "识破题自动排除一个错误项（每场限 3 次）；沿用既有精灵帧 enemy-see-through。"
     },
     "sanshiliu-bian": {
-      "name": "三十六变（天罡数）",
-      "group": "divine",
+      "name": "三十六变",
+      "group": "skill",
       "active": true,
       "element": "wood",
       "target": "self",
@@ -2163,8 +4340,8 @@
       "note": "临时提升防御并伪装化解一次攻击（defenseUp + dodge→self）。"
     },
     "jinguzhou": {
-      "name": "紧箍儿咒 / 定心真言",
-      "group": "divine",
+      "name": "定心真言·紧箍儿咒",
+      "group": "skill",
       "active": true,
       "element": "gold",
       "target": "ally",
@@ -2405,6 +4582,176 @@
       "note": "气血最低的队友回复 100% 最大气血（heal→lowest）。"
     }
   },
+  "forms": {
+    "form-wukong-sparrow": {
+      "name": "麻雀",
+      "group": "form",
+      "active": true,
+      "element": "wind",
+      "target": "self",
+      "windup": {
+        "fx": "fx-cp-cast-wind",
+        "sfx": "combat2-cast",
+        "duration": 180
+      },
+      "burst": {
+        "fx": "fx-form-wukong-sparrow",
+        "fx2": "fx-sigil-form-wukong-sparrow",
+        "sfx": "sig-form-wukong-sparrow",
+        "camera": "hit",
+        "intensity": 1.2,
+        "label": "摇身化雀"
+      },
+      "recover": {
+        "duration": 190
+      },
+      "note": "七十二变·麻雀：机动/闪避，首次被单体选中可规避（combat_forms.wukong-sparrow）。"
+    },
+    "form-wukong-fish": {
+      "name": "游鱼",
+      "group": "form",
+      "active": true,
+      "element": "water",
+      "target": "self",
+      "windup": {
+        "fx": "fx-cp-cast-water",
+        "sfx": "combat2-cast",
+        "duration": 180
+      },
+      "burst": {
+        "fx": "fx-form-wukong-fish",
+        "fx2": "fx-sigil-form-wukong-fish",
+        "sfx": "sig-form-wukong-fish",
+        "camera": "guard",
+        "intensity": 1.15,
+        "label": "摇身化鱼"
+      },
+      "recover": {
+        "duration": 190
+      },
+      "note": "七十二变·游鱼：水形游斗，受击减免（combat_forms.wukong-fish）。"
+    },
+    "form-wukong-temple": {
+      "name": "土地庙",
+      "group": "form",
+      "active": true,
+      "element": "gold",
+      "target": "self",
+      "windup": {
+        "fx": "fx-cp-cast-gold",
+        "sfx": "combat2-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-form-wukong-temple",
+        "fx2": "fx-sigil-form-wukong-temple",
+        "sfx": "sig-form-wukong-temple",
+        "camera": "guard",
+        "intensity": 1.3,
+        "label": "土地庙现"
+      },
+      "recover": {
+        "duration": 210
+      },
+      "note": "七十二变·土地庙：镇守/护盾，尾巴旗竿为识别点（combat_forms.wukong-temple）。"
+    },
+    "form-wukong-bug": {
+      "name": "蟭蟟虫",
+      "group": "form",
+      "active": true,
+      "element": "wood",
+      "target": "self",
+      "windup": {
+        "fx": "fx-cp-cast-wood",
+        "sfx": "combat2-cast",
+        "duration": 170
+      },
+      "burst": {
+        "fx": "fx-form-wukong-bug",
+        "fx2": "fx-sigil-form-wukong-bug",
+        "sfx": "sig-form-wukong-bug",
+        "camera": "hit",
+        "intensity": 1.2,
+        "label": "蟭蟟入腹"
+      },
+      "recover": {
+        "duration": 180
+      },
+      "note": "七十二变·蟭蟟虫：钻腹破防，身形脆弱（combat_forms.wukong-bug）。"
+    },
+    "form-wukong-fake-ox": {
+      "name": "假牛魔王",
+      "group": "form",
+      "active": true,
+      "element": "dark",
+      "target": "self",
+      "windup": {
+        "fx": "fx-cp-cast-dark",
+        "sfx": "combat2-cast",
+        "duration": 190
+      },
+      "burst": {
+        "fx": "fx-form-wukong-fake-ox",
+        "fx2": "fx-sigil-form-wukong-fake-ox",
+        "sfx": "sig-form-wukong-fake-ox",
+        "camera": "guard",
+        "intensity": 1.25,
+        "label": "假作牛王"
+      },
+      "recover": {
+        "duration": 200
+      },
+      "note": "七十二变·假牛魔王：假形欺敌，封敌技能（combat_forms.wukong-fake-ox）。"
+    },
+    "form-bajie-boar": {
+      "name": "巨猪",
+      "group": "form",
+      "active": true,
+      "element": "wood",
+      "target": "self",
+      "windup": {
+        "fx": "fx-cp-cast-wood",
+        "sfx": "combat2-cast",
+        "duration": 210
+      },
+      "burst": {
+        "fx": "fx-form-bajie-boar",
+        "fx2": "fx-sigil-form-bajie-boar",
+        "sfx": "sig-form-bajie-boar",
+        "camera": "crit",
+        "intensity": 1.5,
+        "label": "巨猪拱路"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "三十六变·巨猪：攻击与防御同时提升的压轴形态（combat_forms.bajie-boar）。"
+    },
+    "form-bajie-rock": {
+      "name": "山石",
+      "group": "form",
+      "active": true,
+      "element": "gold",
+      "target": "self",
+      "windup": {
+        "fx": "fx-cp-cast-gold",
+        "sfx": "combat2-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-form-bajie-rock",
+        "fx2": "fx-sigil-form-bajie-rock",
+        "sfx": "sig-form-bajie-rock",
+        "camera": "guard",
+        "intensity": 1.3,
+        "label": "山石镇守"
+      },
+      "recover": {
+        "duration": 210
+      },
+      "note": "三十六变·山石：镇守/掩护的防御形态（combat_forms.bajie-rock）。"
+    }
+  },
   "enemySkills": {
     "三昧神风": {
       "name": "三昧神风",
@@ -2429,7 +4776,10 @@
       "recover": {
         "duration": 220
       },
-      "note": "风系群伤；命中下降为源配置机制预留（status=null），当前不附加状态。"
+      "note": "三昧神风群体风伤并令命中下降（status=blind→debuff）；定风丹可免疫。",
+      "statuses": [
+        "debuff"
+      ]
     },
     "三昧真火": {
       "name": "三昧真火",
@@ -2541,9 +4891,9 @@
       "group": "enemy-skill",
       "active": true,
       "element": "neutral",
-      "target": "enemy",
+      "target": "all-enemies",
       "statuses": [
-        "stun"
+        "captured"
       ],
       "windup": {
         "fx": "fx-cp-enemy-cast-dark",
@@ -2561,7 +4911,7 @@
       "recover": {
         "duration": 240
       },
-      "note": "收人：目标一回合无法行动（stun→enemy）。"
+      "note": "收人：群体捕获（scope=all，status=capture→captured，每场限一次）。"
     },
     "紫金铃": {
       "name": "紫金铃",
@@ -2587,7 +4937,10 @@
       "recover": {
         "duration": 230
       },
-      "note": "放火放烟放沙三连（hits=3，群体）。"
+      "note": "放火放烟放沙三连（hits=3，群体；status=burn）。",
+      "statuses": [
+        "burn"
+      ]
     },
     "吞人": {
       "name": "吞人",
@@ -2596,7 +4949,7 @@
       "element": "neutral",
       "target": "enemy",
       "statuses": [
-        "stun"
+        "captured"
       ],
       "windup": {
         "fx": "fx-cp-enemy-cast-dark",
@@ -2614,7 +4967,7 @@
       "recover": {
         "duration": 220
       },
-      "note": "吞人：目标一回合无法行动（stun→enemy）。"
+      "note": "吞人：单体捕获（status=capture→captured，时限/击倒青狮可脱困）。"
     },
     "卷鼻": {
       "name": "卷鼻",
@@ -2623,7 +4976,7 @@
       "element": "neutral",
       "target": "enemy",
       "statuses": [
-        "stun"
+        "captured"
       ],
       "windup": {
         "fx": "fx-cp-enemy-cast-dark",
@@ -2641,7 +4994,7 @@
       "recover": {
         "duration": 220
       },
-      "note": "卷鼻：目标一回合无法行动（stun→enemy）。"
+      "note": "卷鼻：单体捕获（status=capture→captured）。"
     },
     "双翅席卷": {
       "name": "双翅席卷",
@@ -2692,7 +5045,1776 @@
       "recover": {
         "duration": 240
       },
-      "note": "九口齐张多段擒拿；hits=3 为表现分段，伤害按源配置结算。"
+      "note": "九口齐张多段擒拿（scope=all，status=capture→captured，每场限一次；hits=3 为表现分段）。",
+      "statuses": [
+        "captured"
+      ]
+    },
+    "轻慢之障": {
+      "name": "轻慢之障",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "dark",
+      "target": "enemy",
+      "statuses": [
+        "attackDown"
+      ],
+      "windup": {
+        "fx": "fx-cp-enemy-cast-dark",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-qingman-zhizhang",
+        "fx2": "fx-sigil-enemy-qingman-zhizhang",
+        "sfx": "sig-enemy-qingman-zhizhang",
+        "camera": "boss",
+        "intensity": 1.3,
+        "label": "轻慢之障"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "质疑道心的心障低语，令我方攻击衰减（游戏原创：金蝉子轻慢佛法被贬的心性之障抽象）"
+    },
+    "妄念幻象": {
+      "name": "妄念幻象",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "dark",
+      "target": "enemy",
+      "statuses": [
+        "debuff"
+      ],
+      "windup": {
+        "fx": "fx-cp-enemy-cast-dark",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-wangnian-huanxiang",
+        "fx2": "fx-sigil-enemy-wangnian-huanxiang",
+        "sfx": "sig-enemy-wangnian-huanxiang",
+        "camera": "boss",
+        "intensity": 1.3,
+        "label": "妄念幻象"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "幻化种种妄念扰乱判断，令我方命中下降（游戏原创：心魔幻境的游戏化抽象）"
+    },
+    "虎扑": {
+      "name": "虎扑",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "neutral",
+      "target": "enemy",
+      "windup": {
+        "fx": "fx-cp-enemy-cast-gold",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-hupu",
+        "fx2": "fx-sigil-enemy-hupu",
+        "sfx": "sig-enemy-hupu",
+        "camera": "boss",
+        "intensity": 1.45,
+        "label": "虎扑"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "猛虎迎面扑击的单体突袭"
+    },
+    "虎噬": {
+      "name": "虎噬",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "neutral",
+      "target": "enemy",
+      "windup": {
+        "fx": "fx-cp-enemy-cast-gold",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-hushi",
+        "fx2": "fx-sigil-enemy-hushi",
+        "sfx": "sig-enemy-hushi",
+        "camera": "boss",
+        "intensity": 1.6,
+        "label": "虎噬"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "血盆大口撕咬的重击"
+    },
+    "伏击": {
+      "name": "伏击",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "dark",
+      "target": "enemy",
+      "windup": {
+        "fx": "fx-cp-enemy-cast-dark",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-fuji",
+        "fx2": "fx-sigil-enemy-fuji",
+        "sfx": "sig-enemy-fuji",
+        "camera": "boss",
+        "intensity": 1.45,
+        "label": "伏击"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "设陷埋伏的先手突袭（气血尚盛时更常使用）"
+    },
+    "黑缨枪": {
+      "name": "黑缨枪",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "dark",
+      "target": "enemy",
+      "windup": {
+        "fx": "fx-cp-enemy-cast-dark",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-heiying-qiang",
+        "fx2": "fx-sigil-enemy-heiying-qiang",
+        "sfx": "sig-enemy-heiying-qiang",
+        "camera": "crit",
+        "intensity": 1.45,
+        "label": "黑缨枪"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "黑缨枪迎面穿刺"
+    },
+    "化风遁": {
+      "name": "化风遁",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "wind",
+      "target": "enemy",
+      "statuses": [
+        "debuff"
+      ],
+      "windup": {
+        "fx": "fx-cp-enemy-cast-wind",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-huafeng-dun",
+        "fx2": "fx-sigil-enemy-huafeng-dun",
+        "sfx": "sig-enemy-huafeng-dun",
+        "camera": "boss",
+        "intensity": 1.3,
+        "label": "化风遁"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "化风而逃时卷起风沙迷眼，令我方命中下降"
+    },
+    "点钢叉": {
+      "name": "点钢叉",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "gold",
+      "target": "enemy",
+      "windup": {
+        "fx": "fx-cp-enemy-cast-gold",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-diangang-cha",
+        "fx2": "fx-sigil-enemy-diangang-cha",
+        "sfx": "sig-enemy-diangang-cha",
+        "camera": "crit",
+        "intensity": 1.45,
+        "label": "点钢叉"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "点钢叉直取要害"
+    },
+    "白骨爪": {
+      "name": "白骨爪",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "dark",
+      "target": "enemy",
+      "windup": {
+        "fx": "fx-cp-enemy-cast-dark",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-baigu-zhua",
+        "fx2": "fx-sigil-enemy-baigu-zhua",
+        "sfx": "sig-enemy-baigu-zhua",
+        "camera": "boss",
+        "intensity": 1.45,
+        "label": "白骨爪"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "现出本相后的白骨利爪"
+    },
+    "怨气缠身": {
+      "name": "怨气缠身",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "dark",
+      "target": "enemy",
+      "statuses": [
+        "debuff"
+      ],
+      "windup": {
+        "fx": "fx-cp-enemy-cast-dark",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-yuanqi-chanshen",
+        "fx2": "fx-sigil-enemy-yuanqi-chanshen",
+        "sfx": "sig-enemy-yuanqi-chanshen",
+        "camera": "boss",
+        "intensity": 1.3,
+        "label": "怨气缠身"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "尸魔怨气缠身，持续侵蚀气血（原文无直接斗法招式，按尸魔怨毒设定游戏化补全）"
+    },
+    "黑眼定身法": {
+      "name": "黑眼定身法",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "dark",
+      "target": "enemy",
+      "statuses": [
+        "stun"
+      ],
+      "windup": {
+        "fx": "fx-cp-enemy-cast-dark",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-heiyan-dingshenfa",
+        "fx2": "fx-sigil-enemy-heiyan-dingshenfa",
+        "sfx": "sig-enemy-heiyan-dingshenfa",
+        "camera": "boss",
+        "intensity": 1.3,
+        "label": "黑眼定身法"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "黑眼邪光定住一人，令其本回合无法行动"
+    },
+    "蘸钢刀": {
+      "name": "蘸钢刀",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "neutral",
+      "target": "enemy",
+      "windup": {
+        "fx": "fx-cp-enemy-cast-gold",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-zhangang-dao",
+        "fx2": "fx-sigil-enemy-zhangang-dao",
+        "sfx": "sig-enemy-zhangang-dao",
+        "camera": "crit",
+        "intensity": 1.45,
+        "label": "蘸钢刀"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "蘸钢刀当头劈砍"
+    },
+    "羊脂玉净瓶": {
+      "name": "羊脂玉净瓶",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "gold",
+      "target": "enemy",
+      "statuses": [
+        "captured"
+      ],
+      "windup": {
+        "fx": "fx-cp-enemy-cast-gold",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-yangzhi-yujingping",
+        "fx2": "fx-sigil-enemy-yangzhi-yujingping",
+        "sfx": "sig-enemy-yangzhi-yujingping",
+        "camera": "boss",
+        "intensity": 1.3,
+        "label": "羊脂玉净瓶"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "叫名应声即被装入净瓶，被装者暂时无法行动"
+    },
+    "七星剑": {
+      "name": "七星剑",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "gold",
+      "target": "enemy",
+      "windup": {
+        "fx": "fx-cp-enemy-cast-gold",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-qixing-jian",
+        "fx2": "fx-sigil-enemy-qixing-jian",
+        "sfx": "sig-enemy-qixing-jian",
+        "camera": "crit",
+        "intensity": 1.6,
+        "label": "七星剑"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "七星剑迎面疾斩"
+    },
+    "老君芭蕉扇": {
+      "name": "老君芭蕉扇",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "fire",
+      "target": "all-enemies",
+      "statuses": [
+        "burn"
+      ],
+      "windup": {
+        "fx": "fx-cp-enemy-cast-fire",
+        "sfx": "combat2-enemy-cast",
+        "duration": 240
+      },
+      "burst": {
+        "fx": "fx-enemy-laojun-bajiaoshan",
+        "fx2": "fx-sigil-enemy-laojun-bajiaoshan",
+        "sfx": "sig-enemy-laojun-bajiaoshan",
+        "camera": "boss",
+        "intensity": 1.45,
+        "label": "老君芭蕉扇"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "芭蕉扇搧出烈火烧向我方全体，命中附加灼烧"
+    },
+    "紫金红葫芦": {
+      "name": "紫金红葫芦",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "gold",
+      "target": "enemy",
+      "statuses": [
+        "captured"
+      ],
+      "windup": {
+        "fx": "fx-cp-enemy-cast-gold",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-zijin-honghulu",
+        "fx2": "fx-sigil-enemy-zijin-honghulu",
+        "sfx": "sig-enemy-zijin-honghulu",
+        "camera": "boss",
+        "intensity": 1.3,
+        "label": "紫金红葫芦"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "叫名应声即被吸入葫芦，被吸者暂时无法行动"
+    },
+    "移山倒海": {
+      "name": "移山倒海",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "neutral",
+      "target": "enemy",
+      "statuses": [
+        "stun"
+      ],
+      "windup": {
+        "fx": "fx-cp-enemy-cast-gold",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-yishan-daohai",
+        "fx2": "fx-sigil-enemy-yishan-daohai",
+        "sfx": "sig-enemy-yishan-daohai",
+        "camera": "boss",
+        "intensity": 1.3,
+        "label": "移山倒海"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "遣山重压一人，压得其本回合无法行动"
+    },
+    "钢刀": {
+      "name": "钢刀",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "neutral",
+      "target": "enemy",
+      "windup": {
+        "fx": "fx-cp-enemy-cast-gold",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-gang-dao",
+        "fx2": "fx-sigil-enemy-gang-dao",
+        "sfx": "sig-enemy-gang-dao",
+        "camera": "crit",
+        "intensity": 1.45,
+        "label": "钢刀"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "钢刀大力劈砍"
+    },
+    "火尖枪": {
+      "name": "火尖枪",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "fire",
+      "target": "enemy",
+      "windup": {
+        "fx": "fx-cp-enemy-cast-fire",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-huojian-qiang",
+        "fx2": "fx-sigil-enemy-huojian-qiang",
+        "sfx": "sig-enemy-huojian-qiang",
+        "camera": "crit",
+        "intensity": 1.45,
+        "label": "火尖枪"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "火尖枪挟焰直刺"
+    },
+    "烈火浓烟": {
+      "name": "烈火浓烟",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "fire",
+      "target": "all-enemies",
+      "statuses": [
+        "debuff"
+      ],
+      "windup": {
+        "fx": "fx-cp-enemy-cast-fire",
+        "sfx": "combat2-enemy-cast",
+        "duration": 240
+      },
+      "burst": {
+        "fx": "fx-enemy-liehuo-nongyan",
+        "fx2": "fx-sigil-enemy-liehuo-nongyan",
+        "sfx": "sig-enemy-liehuo-nongyan",
+        "camera": "boss",
+        "intensity": 1.3,
+        "label": "烈火浓烟"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "浓烟扑面，令我方全体命中下降（避火诀不免烟熏）"
+    },
+    "竹节钢鞭": {
+      "name": "竹节钢鞭",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "neutral",
+      "target": "enemy",
+      "windup": {
+        "fx": "fx-cp-enemy-cast-gold",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-zhujie-gangbian",
+        "fx2": "fx-sigil-enemy-zhujie-gangbian",
+        "sfx": "sig-enemy-zhujie-gangbian",
+        "camera": "crit",
+        "intensity": 1.45,
+        "label": "竹节钢鞭"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "竹节钢鞭连环抽打"
+    },
+    "黑水翻波": {
+      "name": "黑水翻波",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "water",
+      "target": "all-enemies",
+      "windup": {
+        "fx": "fx-cp-enemy-cast-water",
+        "sfx": "combat2-enemy-cast",
+        "duration": 240
+      },
+      "burst": {
+        "fx": "fx-enemy-heishui-fanbo",
+        "fx2": "fx-sigil-enemy-heishui-fanbo",
+        "sfx": "sig-enemy-heishui-fanbo",
+        "camera": "boss",
+        "intensity": 1.3,
+        "label": "黑水翻波"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "掀起黑水河恶浪拍向我方全体"
+    },
+    "五雷法": {
+      "name": "五雷法",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "gold",
+      "target": "enemy",
+      "windup": {
+        "fx": "fx-cp-enemy-cast-gold",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-wulei-fa",
+        "fx2": "fx-sigil-enemy-wulei-fa",
+        "sfx": "sig-enemy-wulei-fa",
+        "camera": "boss",
+        "intensity": 1.6,
+        "label": "五雷法"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "五雷法召下神雷轰击"
+    },
+    "云梯显圣": {
+      "name": "云梯显圣",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "gold",
+      "target": "enemy",
+      "statuses": [
+        "attackDown"
+      ],
+      "windup": {
+        "fx": "fx-cp-enemy-cast-gold",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-yunti-xiansheng",
+        "fx2": "fx-sigil-enemy-yunti-xiansheng",
+        "sfx": "sig-enemy-yunti-xiansheng",
+        "camera": "boss",
+        "intensity": 1.3,
+        "label": "云梯显圣"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "登梯坐禅显圣威仪，令我方攻击衰减"
+    },
+    "隔板猜枚": {
+      "name": "隔板猜枚",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "spirit",
+      "target": "enemy",
+      "statuses": [
+        "debuff"
+      ],
+      "windup": {
+        "fx": "fx-cp-enemy-cast-dark",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-geban-caimei",
+        "fx2": "fx-sigil-enemy-geban-caimei",
+        "sfx": "sig-enemy-geban-caimei",
+        "camera": "boss",
+        "intensity": 1.3,
+        "label": "隔板猜枚"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "隔板知物扰乱我方准备，令命中下降"
+    },
+    "九瓣赤铜锤": {
+      "name": "九瓣赤铜锤",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "gold",
+      "target": "enemy",
+      "windup": {
+        "fx": "fx-cp-enemy-cast-gold",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-jiuban-chitongchui",
+        "fx2": "fx-sigil-enemy-jiuban-chitongchui",
+        "sfx": "sig-enemy-jiuban-chitongchui",
+        "camera": "boss",
+        "intensity": 1.6,
+        "label": "九瓣赤铜锤"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "九瓣赤铜锤当头砸落"
+    },
+    "寒风大雪": {
+      "name": "寒风大雪",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "water",
+      "target": "all-enemies",
+      "statuses": [
+        "attackDown"
+      ],
+      "windup": {
+        "fx": "fx-cp-enemy-cast-water",
+        "sfx": "combat2-enemy-cast",
+        "duration": 240
+      },
+      "burst": {
+        "fx": "fx-enemy-hanfeng-daxue",
+        "fx2": "fx-sigil-enemy-hanfeng-daxue",
+        "sfx": "sig-enemy-hanfeng-daxue",
+        "camera": "boss",
+        "intensity": 1.3,
+        "label": "寒风大雪"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "寒风大雪封河迟滞，令我方全体攻击衰减"
+    },
+    "青牛冲撞": {
+      "name": "青牛冲撞",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "neutral",
+      "target": "enemy",
+      "windup": {
+        "fx": "fx-cp-enemy-cast-gold",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-qingniu-chongzhuang",
+        "fx2": "fx-sigil-enemy-qingniu-chongzhuang",
+        "sfx": "sig-enemy-qingniu-chongzhuang",
+        "camera": "boss",
+        "intensity": 1.6,
+        "label": "青牛冲撞"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "现出青牛本相的低首冲撞"
+    },
+    "如意金钩": {
+      "name": "如意金钩",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "gold",
+      "target": "enemy",
+      "windup": {
+        "fx": "fx-cp-enemy-cast-gold",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-ruyi-jingou",
+        "fx2": "fx-sigil-enemy-ruyi-jingou",
+        "sfx": "sig-enemy-ruyi-jingou",
+        "camera": "crit",
+        "intensity": 1.6,
+        "label": "如意金钩"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "如意金钩钩脚拉拽"
+    },
+    "落胎泉水击": {
+      "name": "落胎泉水击",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "water",
+      "target": "enemy",
+      "windup": {
+        "fx": "fx-cp-enemy-cast-water",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-luotai-quanshuiji",
+        "fx2": "fx-sigil-enemy-luotai-quanshuiji",
+        "sfx": "sig-enemy-luotai-quanshuiji",
+        "camera": "boss",
+        "intensity": 1.3,
+        "label": "落胎泉水击"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "引落胎泉水激射（原文无直接斗法招式，按聚仙庵守泉情节游戏化补全）"
+    },
+    "倒马毒桩": {
+      "name": "倒马毒桩",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "dark",
+      "target": "enemy",
+      "statuses": [
+        "debuff"
+      ],
+      "windup": {
+        "fx": "fx-cp-enemy-cast-dark",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-daoma-duzhuang",
+        "fx2": "fx-sigil-enemy-daoma-duzhuang",
+        "sfx": "sig-enemy-daoma-duzhuang",
+        "camera": "boss",
+        "intensity": 1.45,
+        "label": "倒马毒桩"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "倒马毒桩扎人，剧痛钻心并持续中毒"
+    },
+    "三股钢叉": {
+      "name": "三股钢叉",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "neutral",
+      "target": "enemy",
+      "windup": {
+        "fx": "fx-cp-enemy-cast-gold",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-sangu-gangcha",
+        "fx2": "fx-sigil-enemy-sangu-gangcha",
+        "sfx": "sig-enemy-sangu-gangcha",
+        "camera": "crit",
+        "intensity": 1.45,
+        "label": "三股钢叉"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "三股钢叉分心便刺"
+    },
+    "六耳聆音": {
+      "name": "六耳聆音",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "spirit",
+      "target": "enemy",
+      "statuses": [
+        "debuff"
+      ],
+      "windup": {
+        "fx": "fx-cp-enemy-cast-dark",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-liuer-lingyin",
+        "fx2": "fx-sigil-enemy-liuer-lingyin",
+        "sfx": "sig-enemy-liuer-lingyin",
+        "camera": "boss",
+        "intensity": 1.3,
+        "label": "六耳聆音"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "聆音察理预读我方出手，令命中下降"
+    },
+    "铁杆兵·乱棒": {
+      "name": "铁杆兵·乱棒",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "neutral",
+      "target": "enemy",
+      "hits": 3,
+      "windup": {
+        "fx": "fx-cp-enemy-cast-gold",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-tiegan-luanbang",
+        "fx2": "fx-sigil-enemy-tiegan-luanbang",
+        "sfx": "sig-enemy-tiegan-luanbang",
+        "camera": "crit",
+        "intensity": 1.45,
+        "staggerMs": 100,
+        "label": "铁杆兵·乱棒"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "随心铁杆兵多段连击"
+    },
+    "芭蕉扇·挥扇": {
+      "name": "芭蕉扇·挥扇",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "wind",
+      "target": "all-enemies",
+      "statuses": [
+        "attackDown"
+      ],
+      "windup": {
+        "fx": "fx-cp-enemy-cast-wind",
+        "sfx": "combat2-enemy-cast",
+        "duration": 240
+      },
+      "burst": {
+        "fx": "fx-enemy-bajiaoshan-huishan",
+        "fx2": "fx-sigil-enemy-bajiaoshan-huishan",
+        "sfx": "sig-enemy-bajiaoshan-huishan",
+        "camera": "boss",
+        "intensity": 1.3,
+        "label": "芭蕉扇·挥扇"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "一扇阴风击退我方全体并令其攻势受挫"
+    },
+    "青锋双剑": {
+      "name": "青锋双剑",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "neutral",
+      "target": "enemy",
+      "hits": 2,
+      "windup": {
+        "fx": "fx-cp-enemy-cast-gold",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-qingfeng-shuangjian",
+        "fx2": "fx-sigil-enemy-qingfeng-shuangjian",
+        "sfx": "sig-enemy-qingfeng-shuangjian",
+        "camera": "crit",
+        "intensity": 1.45,
+        "staggerMs": 100,
+        "label": "青锋双剑"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "青锋双剑左右双击"
+    },
+    "混铁棍": {
+      "name": "混铁棍",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "neutral",
+      "target": "enemy",
+      "windup": {
+        "fx": "fx-cp-enemy-cast-gold",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-huntie-gun",
+        "fx2": "fx-sigil-enemy-huntie-gun",
+        "sfx": "sig-enemy-huntie-gun",
+        "camera": "boss",
+        "intensity": 1.6,
+        "label": "混铁棍"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "混铁棍力劈华山"
+    },
+    "白牛巨角": {
+      "name": "白牛巨角",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "neutral",
+      "target": "enemy",
+      "windup": {
+        "fx": "fx-cp-enemy-cast-gold",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-bainiu-jujiao",
+        "fx2": "fx-sigil-enemy-bainiu-jujiao",
+        "sfx": "sig-enemy-bainiu-jujiao",
+        "camera": "boss",
+        "intensity": 1.6,
+        "label": "白牛巨角"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "大白牛原身巨角撞顶"
+    },
+    "九头齐攻": {
+      "name": "九头齐攻",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "dark",
+      "target": "all-enemies",
+      "windup": {
+        "fx": "fx-cp-enemy-cast-dark",
+        "sfx": "combat2-enemy-cast",
+        "duration": 240
+      },
+      "burst": {
+        "fx": "fx-enemy-jiutou-qigong",
+        "fx2": "fx-sigil-enemy-jiutou-qigong",
+        "sfx": "sig-enemy-jiutou-qigong",
+        "camera": "boss",
+        "intensity": 1.3,
+        "label": "九头齐攻"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "现出九头本相，群头齐攻我方全体"
+    },
+    "月牙铲": {
+      "name": "月牙铲",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "neutral",
+      "target": "enemy",
+      "windup": {
+        "fx": "fx-cp-enemy-cast-gold",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-yueya-chan",
+        "fx2": "fx-sigil-enemy-yueya-chan",
+        "sfx": "sig-enemy-yueya-chan",
+        "camera": "crit",
+        "intensity": 1.45,
+        "label": "月牙铲"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "月牙铲横扫直铲"
+    },
+    "木仙诗会": {
+      "name": "木仙诗会",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "wood",
+      "target": "enemy",
+      "statuses": [
+        "attackDown"
+      ],
+      "windup": {
+        "fx": "fx-cp-enemy-cast-dark",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-muxian-shihui",
+        "fx2": "fx-sigil-enemy-muxian-shihui",
+        "sfx": "sig-enemy-muxian-shihui",
+        "camera": "boss",
+        "intensity": 1.3,
+        "label": "木仙诗会"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "谈诗论道绊住心神，令我方攻击衰减（木仙庵诗会的游戏化补全，原文无斗法）"
+    },
+    "缠根": {
+      "name": "缠根",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "wood",
+      "target": "enemy",
+      "statuses": [
+        "stun"
+      ],
+      "windup": {
+        "fx": "fx-cp-enemy-cast-dark",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-chan-gen",
+        "fx2": "fx-sigil-enemy-chan-gen",
+        "sfx": "sig-enemy-chan-gen",
+        "camera": "boss",
+        "intensity": 1.3,
+        "label": "缠根"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "根须破土缠绕一人，令其本回合无法行动（荆棘岭藤蔓横生的游戏化补全）"
+    },
+    "狼牙棒": {
+      "name": "狼牙棒",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "neutral",
+      "target": "enemy",
+      "windup": {
+        "fx": "fx-cp-enemy-cast-gold",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-langya-bang",
+        "fx2": "fx-sigil-enemy-langya-bang",
+        "sfx": "sig-enemy-langya-bang",
+        "camera": "boss",
+        "intensity": 1.45,
+        "label": "狼牙棒"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "狼牙棒劈头砸下"
+    },
+    "金铙合罩": {
+      "name": "金铙合罩",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "gold",
+      "target": "enemy",
+      "statuses": [
+        "captured"
+      ],
+      "windup": {
+        "fx": "fx-cp-enemy-cast-gold",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-jinnao-hezhao",
+        "fx2": "fx-sigil-enemy-jinnao-hezhao",
+        "sfx": "sig-enemy-jinnao-hezhao",
+        "camera": "boss",
+        "intensity": 1.3,
+        "label": "金铙合罩"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "金铙合拢罩住一人，被罩者暂时无法行动"
+    },
+    "吞吸": {
+      "name": "吞吸",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "dark",
+      "target": "enemy",
+      "statuses": [
+        "captured"
+      ],
+      "windup": {
+        "fx": "fx-cp-enemy-cast-dark",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-tunxi",
+        "fx2": "fx-sigil-enemy-tunxi",
+        "sfx": "sig-enemy-tunxi",
+        "camera": "boss",
+        "intensity": 1.3,
+        "label": "吞吸"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "巨口吞吸，被吞者暂时无法行动"
+    },
+    "盘绞": {
+      "name": "盘绞",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "dark",
+      "target": "enemy",
+      "windup": {
+        "fx": "fx-cp-enemy-cast-dark",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-panjiao",
+        "fx2": "fx-sigil-enemy-panjiao",
+        "sfx": "sig-enemy-panjiao",
+        "camera": "boss",
+        "intensity": 1.45,
+        "label": "盘绞"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "蟒身盘绞压制"
+    },
+    "紫金铃·烟": {
+      "name": "紫金铃·烟",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "dark",
+      "target": "enemy",
+      "statuses": [
+        "debuff"
+      ],
+      "windup": {
+        "fx": "fx-cp-enemy-cast-dark",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-zijinling-yan",
+        "fx2": "fx-sigil-enemy-zijinling-yan",
+        "sfx": "sig-enemy-zijinling-yan",
+        "camera": "boss",
+        "intensity": 1.3,
+        "label": "紫金铃·烟"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "烟铃摇晃生烟，熏人眼目令命中下降"
+    },
+    "紫金铃·沙": {
+      "name": "紫金铃·沙",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "wind",
+      "target": "all-enemies",
+      "statuses": [
+        "attackDown"
+      ],
+      "windup": {
+        "fx": "fx-cp-enemy-cast-wind",
+        "sfx": "combat2-enemy-cast",
+        "duration": 240
+      },
+      "burst": {
+        "fx": "fx-enemy-zijinling-sha",
+        "fx2": "fx-sigil-enemy-zijinling-sha",
+        "sfx": "sig-enemy-zijinling-sha",
+        "camera": "boss",
+        "intensity": 1.3,
+        "label": "紫金铃·沙"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "沙铃摇晃飞沙走石，令我方全体攻击衰减"
+    },
+    "金毛犼扑击": {
+      "name": "金毛犼扑击",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "fire",
+      "target": "enemy",
+      "windup": {
+        "fx": "fx-cp-enemy-cast-fire",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-jinmaohou-puji",
+        "fx2": "fx-sigil-enemy-jinmaohou-puji",
+        "sfx": "sig-enemy-jinmaohou-puji",
+        "camera": "boss",
+        "intensity": 1.6,
+        "label": "金毛犼扑击"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "金毛犼原形扑咬"
+    },
+    "丝绳缠缚": {
+      "name": "丝绳缠缚",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "neutral",
+      "target": "enemy",
+      "statuses": [
+        "stun"
+      ],
+      "windup": {
+        "fx": "fx-cp-enemy-cast-gold",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-sisheng-chanfu",
+        "fx2": "fx-sigil-enemy-sisheng-chanfu",
+        "sfx": "sig-enemy-sisheng-chanfu",
+        "camera": "boss",
+        "intensity": 1.3,
+        "label": "丝绳缠缚"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "腰眼喷出丝绳缠住一人，令其本回合无法行动"
+    },
+    "蛛网困敌": {
+      "name": "蛛网困敌",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "neutral",
+      "target": "all-enemies",
+      "statuses": [
+        "attackDown"
+      ],
+      "windup": {
+        "fx": "fx-cp-enemy-cast-gold",
+        "sfx": "combat2-enemy-cast",
+        "duration": 240
+      },
+      "burst": {
+        "fx": "fx-enemy-zhuwang-kundi",
+        "fx2": "fx-sigil-enemy-zhuwang-kundi",
+        "sfx": "sig-enemy-zhuwang-kundi",
+        "camera": "boss",
+        "intensity": 1.3,
+        "label": "蛛网困敌"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "丝网罩下困住我方全体，令攻击衰减"
+    },
+    "千眼金光": {
+      "name": "千眼金光",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "gold",
+      "target": "all-enemies",
+      "statuses": [
+        "debuff"
+      ],
+      "windup": {
+        "fx": "fx-cp-enemy-cast-gold",
+        "sfx": "combat2-enemy-cast",
+        "duration": 240
+      },
+      "burst": {
+        "fx": "fx-enemy-qianyan-jinguang",
+        "fx2": "fx-sigil-enemy-qianyan-jinguang",
+        "sfx": "sig-enemy-qianyan-jinguang",
+        "camera": "boss",
+        "intensity": 1.3,
+        "label": "千眼金光"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "两胁千眼迸放金光，困罩我方全体并令命中下降"
+    },
+    "蜈蚣毒": {
+      "name": "蜈蚣毒",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "dark",
+      "target": "enemy",
+      "statuses": [
+        "debuff"
+      ],
+      "windup": {
+        "fx": "fx-cp-enemy-cast-dark",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-wugong-du",
+        "fx2": "fx-sigil-enemy-wugong-du",
+        "sfx": "sig-enemy-wugong-du",
+        "camera": "boss",
+        "intensity": 1.3,
+        "label": "蜈蚣毒"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "蜈蚣毒雾侵蚀，持续中毒"
+    },
+    "长枪": {
+      "name": "长枪",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "neutral",
+      "target": "enemy",
+      "windup": {
+        "fx": "fx-cp-enemy-cast-gold",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-changqiang",
+        "fx2": "fx-sigil-enemy-changqiang",
+        "sfx": "sig-enemy-changqiang",
+        "camera": "crit",
+        "intensity": 1.45,
+        "label": "长枪"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "长枪直刺"
+    },
+    "阴阳二气瓶": {
+      "name": "阴阳二气瓶",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "fire",
+      "target": "enemy",
+      "statuses": [
+        "captured"
+      ],
+      "windup": {
+        "fx": "fx-cp-enemy-cast-fire",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-yinyang-erqiping",
+        "fx2": "fx-sigil-enemy-yinyang-erqiping",
+        "sfx": "sig-enemy-yinyang-erqiping",
+        "camera": "boss",
+        "intensity": 1.3,
+        "label": "阴阳二气瓶"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "收入阴阳二气瓶：被收者暂时无法行动并受瓶内火灼"
+    },
+    "方天戟": {
+      "name": "方天戟",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "neutral",
+      "target": "enemy",
+      "windup": {
+        "fx": "fx-cp-enemy-cast-gold",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-fangtian-ji",
+        "fx2": "fx-sigil-enemy-fangtian-ji",
+        "sfx": "sig-enemy-fangtian-ji",
+        "camera": "crit",
+        "intensity": 1.6,
+        "label": "方天戟"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "方天画戟横扫直劈"
+    },
+    "蟠龙拐杖": {
+      "name": "蟠龙拐杖",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "neutral",
+      "target": "enemy",
+      "windup": {
+        "fx": "fx-cp-enemy-cast-gold",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-panlong-guaizhang",
+        "fx2": "fx-sigil-enemy-panlong-guaizhang",
+        "sfx": "sig-enemy-panlong-guaizhang",
+        "camera": "boss",
+        "intensity": 1.45,
+        "label": "蟠龙拐杖"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "蟠龙拐杖当头打下"
+    },
+    "寒光遁": {
+      "name": "寒光遁",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "water",
+      "target": "enemy",
+      "statuses": [
+        "debuff"
+      ],
+      "windup": {
+        "fx": "fx-cp-enemy-cast-water",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-hanguang-dun",
+        "fx2": "fx-sigil-enemy-hanguang-dun",
+        "sfx": "sig-enemy-hanguang-dun",
+        "camera": "boss",
+        "intensity": 1.3,
+        "label": "寒光遁"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "败退时化寒光遁走，余光令我方命中下降"
+    },
+    "双剑": {
+      "name": "双剑",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "neutral",
+      "target": "enemy",
+      "hits": 2,
+      "windup": {
+        "fx": "fx-cp-enemy-cast-gold",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-shuang-jian",
+        "fx2": "fx-sigil-enemy-shuang-jian",
+        "sfx": "sig-enemy-shuang-jian",
+        "camera": "crit",
+        "intensity": 1.45,
+        "staggerMs": 100,
+        "label": "双剑"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "两口宝剑连环双击"
+    },
+    "遗鞋计": {
+      "name": "遗鞋计",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "dark",
+      "target": "enemy",
+      "statuses": [
+        "debuff"
+      ],
+      "windup": {
+        "fx": "fx-cp-enemy-cast-dark",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-yixie-ji",
+        "fx2": "fx-sigil-enemy-yixie-ji",
+        "sfx": "sig-enemy-yixie-ji",
+        "camera": "boss",
+        "intensity": 1.3,
+        "label": "遗鞋计"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "脱下绣鞋化作替身脱身，令我方扑空命中下降（濒危时脱身）"
+    },
+    "拿云手": {
+      "name": "拿云手",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "dark",
+      "target": "enemy",
+      "statuses": [
+        "captured"
+      ],
+      "windup": {
+        "fx": "fx-cp-enemy-cast-dark",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-nayun-shou",
+        "fx2": "fx-sigil-enemy-nayun-shou",
+        "sfx": "sig-enemy-nayun-shou",
+        "camera": "boss",
+        "intensity": 1.3,
+        "label": "拿云手"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "伸拿云手隔空拿人，被拿者暂时无法行动"
+    },
+    "分瓣梅花计": {
+      "name": "分瓣梅花计",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "spirit",
+      "target": "enemy",
+      "statuses": [
+        "debuff"
+      ],
+      "windup": {
+        "fx": "fx-cp-enemy-cast-dark",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-fenban-meihuaji",
+        "fx2": "fx-sigil-enemy-fenban-meihuaji",
+        "sfx": "sig-enemy-fenban-meihuaji",
+        "camera": "boss",
+        "intensity": 1.3,
+        "label": "分瓣梅花计"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "分瓣梅花之计以假身诱敌，令我方命中下降"
+    },
+    "四明铲": {
+      "name": "四明铲",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "neutral",
+      "target": "enemy",
+      "windup": {
+        "fx": "fx-cp-enemy-cast-gold",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-siming-chan",
+        "fx2": "fx-sigil-enemy-siming-chan",
+        "sfx": "sig-enemy-siming-chan",
+        "camera": "crit",
+        "intensity": 1.6,
+        "label": "四明铲"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "四明铲连铲带劈"
+    },
+    "设会窃兵": {
+      "name": "设会窃兵",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "gold",
+      "target": "enemy",
+      "statuses": [
+        "seal"
+      ],
+      "windup": {
+        "fx": "fx-cp-enemy-cast-gold",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-shehui-qiebing",
+        "fx2": "fx-sigil-enemy-shehui-qiebing",
+        "sfx": "sig-enemy-shehui-qiebing",
+        "camera": "boss",
+        "intensity": 1.3,
+        "label": "设会窃兵"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "摄走一人兵器设钉钯会，令其本回合无法行动（以封禁呈现）"
+    },
+    "九灵圣爪": {
+      "name": "九灵圣爪",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "neutral",
+      "target": "enemy",
+      "windup": {
+        "fx": "fx-cp-enemy-cast-gold",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-jiuling-shengzhao",
+        "fx2": "fx-sigil-enemy-jiuling-shengzhao",
+        "sfx": "sig-enemy-jiuling-shengzhao",
+        "camera": "boss",
+        "intensity": 1.45,
+        "label": "九灵圣爪"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "九头狮子真形圣爪拍击"
+    },
+    "三犀合击": {
+      "name": "三犀合击",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "neutral",
+      "target": "enemy",
+      "hits": 3,
+      "windup": {
+        "fx": "fx-cp-enemy-cast-gold",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-sanxi-heji",
+        "fx2": "fx-sigil-enemy-sanxi-heji",
+        "sfx": "sig-enemy-sanxi-heji",
+        "camera": "boss",
+        "intensity": 1.45,
+        "staggerMs": 100,
+        "label": "三犀合击"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "辟寒辟暑辟尘三犀三连合击"
+    },
+    "假佛盗油": {
+      "name": "假佛盗油",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "gold",
+      "target": "all-enemies",
+      "statuses": [
+        "attackDown"
+      ],
+      "windup": {
+        "fx": "fx-cp-enemy-cast-gold",
+        "sfx": "combat2-enemy-cast",
+        "duration": 240
+      },
+      "burst": {
+        "fx": "fx-enemy-jafo-daoyou",
+        "fx2": "fx-sigil-enemy-jafo-daoyou",
+        "sfx": "sig-enemy-jafo-daoyou",
+        "camera": "boss",
+        "intensity": 1.3,
+        "label": "假佛盗油"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "假扮佛像盗油惑众，令我方全体攻击衰减"
+    },
+    "捣药杵": {
+      "name": "捣药杵",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "neutral",
+      "target": "enemy",
+      "windup": {
+        "fx": "fx-cp-enemy-cast-gold",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-daoyao-chu",
+        "fx2": "fx-sigil-enemy-daoyao-chu",
+        "sfx": "sig-enemy-daoyao-chu",
+        "camera": "boss",
+        "intensity": 1.6,
+        "label": "捣药杵"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "广寒宫捣药杵当头砸下"
+    },
+    "假公主·抛绣球": {
+      "name": "假公主·抛绣球",
+      "group": "enemy-skill",
+      "active": true,
+      "element": "spirit",
+      "target": "enemy",
+      "statuses": [
+        "attackDown"
+      ],
+      "windup": {
+        "fx": "fx-cp-enemy-cast-dark",
+        "sfx": "combat2-enemy-cast",
+        "duration": 200
+      },
+      "burst": {
+        "fx": "fx-enemy-jiagongzhu-paoxiuqiu",
+        "fx2": "fx-sigil-enemy-jiagongzhu-paoxiuqiu",
+        "sfx": "sig-enemy-jiagongzhu-paoxiuqiu",
+        "camera": "boss",
+        "intensity": 1.3,
+        "label": "假公主·抛绣球"
+      },
+      "recover": {
+        "duration": 220
+      },
+      "note": "假公主抛绣球惑乱人心，令我方攻击衰减"
     }
   },
   "bosses": {

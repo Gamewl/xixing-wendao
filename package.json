@@ -1,8 +1,8 @@
 {
   "name": "xixing-wendao",
   "private": true,
-  "version": "2.3.0",
-  "description": "西行问道 · 八十一难横屏回合制知识闯关 RPG（V2.3 打斗表现体系验收发布）",
+  "version": "2.4.0",
+  "description": "西行问道 · 八十一难横屏回合制知识闯关 RPG（V2.4 技能系统：20 主动技/7 变化形态/毫毛分身/80 敌方技能/13 Boss 阶段）",
   "type": "module",
   "scripts": {
     "dev": "vite",

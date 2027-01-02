@@ -29,7 +29,8 @@ test.describe('无素材两态（M4 验收）', () => {
     expect(result.combat?.sfxLog.length).toBeGreaterThan(0);
     // V2.3.0 后续：独立特效图请求全部失败时不得误记为已加载/已使用，仍走程序化回退。
     expect(result.combat?.fxAssetsLoaded).toBe(0);
-    expect(result.combat?.fxAssetsTotal).toBe(170);
+    // V2.4 技能系统：asset_map.fx 170 → 257（+69 敌技 +1 敌方施法共享 +19 技能/形态/被动 −2 删除）。
+    expect(result.combat?.fxAssetsTotal).toBe(257);
     expect(result.combat?.fxAssetsUsed).toEqual([]);
     const stored = await readStoredSave(page);
     expect(stored?.schemaVersion).toBe(3);

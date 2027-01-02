@@ -84,8 +84,10 @@ describe('四大体系：目录与候选语义', () => {
       expect(entry.source.chapter.trim().length).toBeGreaterThan(0);
     }
     expect(activeSkillsFor('sun-wukong').map((s) => s.id)).toContain('jingubang-fa');
+    // issue #4：定身法等五条自神通迁入技能；主动神通只剩法天象地/三头六臂
+    expect(activeSkillsFor('sun-wukong').map((s) => s.id)).toContain('dingshen-fa');
     expect(activeTreasures()).toHaveLength(9);
-    expect(activeDivineArtsFor('sun-wukong').map((d) => d.id)).toContain('dingshen-fa');
+    expect(activeDivineArtsFor('sun-wukong').map((d) => d.id)).toEqual(['santou-liubi', 'fatian-xiangdi']);
     expect(activeItemsFor('sun-wukong').map((e) => e.id)).toEqual(['jiuming-haomao', 'dingfeng-dan', 'pantao', 'renshen-guo']);
   });
 
@@ -184,10 +186,11 @@ describe('四大体系：技能/法宝/神通/道具执行', () => {
     const s = battle();
     s.qi = 100;
     const before = s.party[1]!.hp;
-    resolvePartyAction(s, { kind: 'divine', actorId: 'wukong', targetId: 'e1', entryId: 'dingshen-fa' }, false);
+    // issue #4：dingshen-fa 已迁入技能（答错不遭反击）；神通失败规则用留存的三头六臂验证
+    resolvePartyAction(s, { kind: 'divine', actorId: 'wukong', targetId: 'e1', entryId: 'santou-liubi' }, false);
     // 反击 = ceil(100 × 0.08) = 8
     expect(s.party[1]!.hp).toBe(before - 8);
-    expect(s.qi).toBe(100 - Math.ceil(80 * 0.2));
+    expect(s.qi).toBe(100 - Math.ceil(70 * 0.2));
   });
 
   it('道具：蟠桃全队回血 50% 上限封顶，次数消耗', () => {
@@ -296,9 +299,9 @@ describe('四大体系：装备被动与免死/识破', () => {
 });
 
 describe('被动 loadout 与来源归因（仅元数据）', () => {
-  it('prepareParty 返回完整 13 条 loadout（entryId/holderId/group）', () => {
+  it('prepareParty 返回完整 17 条 loadout（entryId/holderId/group）', () => {
     const prepared = prepareParty(partyUnitsForNan(17, 1));
-    expect(prepared.passiveLoadout).toHaveLength(13);
+    expect(prepared.passiveLoadout).toHaveLength(17);
     expect(
       prepared.passiveLoadout.map((entry) => `${entry.entryId}|${entry.holderId}|${entry.group}`),
     ).toEqual([
@@ -311,12 +314,16 @@ describe('被动 loadout 与来源归因（仅元数据）', () => {
       'jingu-er|sun-wukong|equipment',
       'dingfeng-dan|sun-wukong|equipment',
       'jindou-yun|sun-wukong|divine',
-      'bihuo-bishui|sun-wukong|divine',
+      'bihuo-jue|sun-wukong|divine',
+      'bishui-jue|sun-wukong|divine',
+      'tongtou-tiebi|sun-wukong|divine',
       'huoyan-jinjing|sun-wukong|divine',
       'jiuchi-dingpa|zhu-bajie|equipment',
+      'tianpeng-shuizhan|zhu-bajie|divine',
       'xiangyao-baozhang|sha-wujing|equipment',
+      'liusha-shuijiang|sha-wujing|divine',
     ]);
-    expect(new Set(prepared.passiveLoadout.map((entry) => entry.entryId)).size).toBe(13);
+    expect(new Set(prepared.passiveLoadout.map((entry) => entry.entryId)).size).toBe(17);
     // 候选目录不应进入 loadout
     expect(prepareParty(partyUnitsForNan(17, 1), candidateCatalogs()).passiveLoadout).toHaveLength(0);
   });
@@ -333,8 +340,8 @@ describe('被动 loadout 与来源归因（仅元数据）', () => {
     expect(wukong.dmgVsDemonPct).toEqual([]);
     expect(wukong.qiRegenPct).toEqual([]);
     expect(wukong.elementReduce).toEqual({
-      fire: [{ entryId: 'bihuo-bishui', value: 0.5 }],
-      water: [{ entryId: 'bihuo-bishui', value: 0.5 }],
+      fire: [{ entryId: 'bihuo-jue', value: 0.5 }],
+      water: [{ entryId: 'bishui-jue', value: 0.5 }],
     });
     expect(wukong.immuneTo).toEqual({ wind: ['dingfeng-dan'] });
     expect(wukong.firstStrike).toBe('jindou-yun');

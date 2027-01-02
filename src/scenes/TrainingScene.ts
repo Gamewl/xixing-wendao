@@ -2,8 +2,8 @@ import Phaser from 'phaser';
 import { patchDebug, resetDebugScene } from '../app/debug';
 import type { DebugButton, DebugTrainingAchievement, DebugTrainingSkill } from '../app/debug';
 import { runtime } from '../app/runtime';
-import { GAME_HEIGHT, GAME_WIDTH, PROGRESSION_RULES } from '../config/gameConfig';
-import type { DivineArtDef, EquipmentDef, PartyCharacterDef, SystemSourceRef } from '../config/gameConfig';
+import { COMBAT_FORMS_CONFIG, GAME_HEIGHT, GAME_WIDTH, PROGRESSION_RULES } from '../config/gameConfig';
+import type { CombatFormDef, DivineArtDef, EquipmentDef, PartyCharacterDef, SkillRpgDef, SkillTarget, SystemSourceRef } from '../config/gameConfig';
 import { computeAchievementState, getAchievementDefs } from '../domain/achievements';
 import { expForLevel } from '../domain/progression';
 import {
@@ -97,6 +97,8 @@ interface CatalogRow {
   meta: string;
   description: string;
   sourceText: string;
+  /** 类型徽标（技能册：招式/变化/口诵/分身/装备护持/形态/被动；取代审核标位置） */
+  badge?: string;
 }
 
 interface DetailDragState {
@@ -131,6 +133,8 @@ export class TrainingScene extends Phaser.Scene {
   private detailMask: Phaser.GameObjects.Graphics | null = null;
   private detailOutline: Phaser.GameObjects.Graphics | null = null;
   private detailSystem: SystemId | null = null;
+  /** 角色技能册明细层（issue #4 §8.3）：非 null 时明细层展示该角色技能册 */
+  private detailChar: string | null = null;
   private detailEntries: CatalogRow[] = [];
   private detailScroll = 0;
   private detailSelected = 0;
@@ -156,6 +160,7 @@ export class TrainingScene extends Phaser.Scene {
     this.detailMask = null;
     this.detailOutline = null;
     this.detailSystem = null;
+    this.detailChar = null;
     this.detailEntries = [];
     this.detailScroll = 0;
     this.detailSelected = 0;
@@ -674,6 +679,15 @@ export class TrainingScene extends Phaser.Scene {
         })
         .setOrigin(0, 0.5),
     );
+    content.add(
+      this.add
+        .text(1164, panelY + 26, '点击角色查看技能册（含变化形态与神通被动）', {
+          fontFamily: FONTS.body,
+          fontSize: '13px',
+          color: CSS.mist,
+        })
+        .setOrigin(1, 0.5),
+    );
 
     const chars = [...getPartyCharacters()].sort((a, b) => a.joinNan - b.joinNan);
     const slotW = 1160 / chars.length;
@@ -719,7 +733,193 @@ export class TrainingScene extends Phaser.Scene {
           .setOrigin(0.5)
           .setAlpha(joined ? 0.9 : 0.6),
       );
+      if (joined) {
+        // 角色技能册入口（issue #4 §8.3）：整 slot 可点，打开该角色技能册明细层
+        const zone = this.add.zone(cx, cy + 24, slotW - 24, 172).setOrigin(0.5);
+        content.add(zone);
+        zone.setInteractive({ useHandCursor: true });
+        zone.on('pointerup', () => this.openCharSkillBook(char.id));
+      }
     });
+  }
+
+  /** 技能册目标类型标签（与战斗菜单同口径）。 */
+  private static readonly SKILL_TARGET_LABELS: Record<SkillTarget, string> = {
+    'single-enemy': '单体敌方',
+    'all-enemies': '全体敌方',
+    'random-enemy': '随机敌方',
+    self: '自身',
+    'single-ally': '单体友方',
+    'all-allies': '全体友方',
+    'lowest-ally': '濒危友方',
+    none: '无目标',
+  };
+
+  /** 技能缺省 target 推导（与引擎同口径；仅展示用）。 */
+  private skillTargetType(skill: SkillRpgDef): SkillTarget {
+    if (skill.target) return skill.target;
+    const effect = (skill.effects?.length ? skill.effects : [skill.effect])[0];
+    const scope = effect?.scope;
+    if (scope === 'all-enemies') return 'all-enemies';
+    if (scope === 'party') return 'all-allies';
+    if (scope === 'lowest') return 'lowest-ally';
+    if (scope === 'self') return 'self';
+    if (effect && (effect.kind === 'heal' || effect.kind === 'buff' || effect.kind === 'revive')) return 'single-ally';
+    return 'single-enemy';
+  }
+
+  /** 出处行：origin 徽标明标（改编/游戏化必标）+ 回目「quote」。 */
+  private skillSourceText(source: SystemSourceRef): string {
+    const origin = source.origin ? `〔${source.origin}〕` : '';
+    return `${origin}${this.sourceText(source)}`;
+  }
+
+  /** 形态属性增减一句话（技能册/形态子条目共用）。 */
+  private formStatText(form: CombatFormDef): string {
+    const parts: string[] = [];
+    if (form.statMods.atkPct) parts.push(`攻 +${Math.round(form.statMods.atkPct * 100)}%`);
+    if (form.statMods.dmgTakenPct) parts.push(`受击 −${Math.round(form.statMods.dmgTakenPct * 100)}%`);
+    if (form.statMods.dodgeFirstHit) parts.push('首击必闪');
+    return parts.length > 0 ? parts.join(' · ') : '无属性增减';
+  }
+
+  /** 角色技能册（issue #4 §8.3）：按 category 分组的全部主动技 + 变化形态子条目 + 神通栏被动。 */
+  private charSkillBookRows(charId: string): CatalogRow[] {
+    const holder = this.holderName(charId);
+    const rows: CatalogRow[] = [];
+    const CATEGORY_ORDER = ['招式', '变化', '口诵', '分身', '装备护持'] as const;
+    const skills = getSkillEntries().filter((entry) => entry.holder === charId);
+    const formsBySkill = new Map<string, CombatFormDef[]>();
+    for (const form of COMBAT_FORMS_CONFIG.forms) {
+      const list = formsBySkill.get(form.viaSkill) ?? [];
+      list.push(form);
+      formsBySkill.set(form.viaSkill, list);
+    }
+    for (const category of CATEGORY_ORDER) {
+      for (const skill of skills.filter((entry) => (entry.category ?? '招式') === category)) {
+        const metaParts = [`气 ${skill.cost}`];
+        if (skill.cooldownTurns !== undefined) metaParts.push(`冷却 ${skill.cooldownTurns}`);
+        if (skill.usesPerBattle !== undefined) metaParts.push(`每场 ${skill.usesPerBattle} 次`);
+        metaParts.push(TrainingScene.SKILL_TARGET_LABELS[this.skillTargetType(skill)]);
+        rows.push({
+          id: skill.id,
+          name: skill.name,
+          holder,
+          approved: isApproved(skill),
+          badge: category,
+          meta: metaParts.join(' · '),
+          description: skill.description,
+          sourceText: this.skillSourceText(skill.source),
+        });
+        // 变化形态子条目：形态名/出处/持续/属性/形态招式/禁用提示
+        for (const form of formsBySkill.get(skill.id) ?? []) {
+          const formSkillNames = form.formSkills.map((formSkill) => formSkill.name).join('、') || '无';
+          const disabledNames = (form.limitations.disabledSkillIds ?? [])
+            .map((id) => getSkillEntries().find((entry) => entry.id === id)?.name ?? id)
+            .join('、');
+          const limitedParts = [
+            ...(form.limitations.disabledCategories ?? []).map((item) => `${item}类`),
+            ...(disabledNames ? [disabledNames] : []),
+            ...(form.limitations.allowDefend === false ? ['防御'] : []),
+          ];
+          rows.push({
+            id: `form:${form.id}`,
+            name: `↳ 形态 · ${form.name}`,
+            holder,
+            approved: true,
+            badge: '形态',
+            meta: `持续 ${form.durationOwnTurns} 行动 · ${this.formStatText(form)} · 普攻「${form.basicAttack.name}」`,
+            description: `形态招式：${formSkillNames} ｜ 禁用：${limitedParts.length > 0 ? limitedParts.join('、') : '无'}`,
+            sourceText: this.skillSourceText(form.source),
+          });
+        }
+      }
+    }
+    // 神通栏被动：只读说明 + 触发条件
+    for (const art of getDivineArtEntries().filter((entry) => entry.holder === charId && entry.mode === 'passive')) {
+      const trigger = this.divinePassiveText(art);
+      rows.push({
+        id: `passive:${art.id}`,
+        name: art.name,
+        holder,
+        approved: isApproved(art),
+        badge: '被动',
+        meta: trigger ? `被动 · 触发：${trigger}` : '被动',
+        description: art.description,
+        sourceText: this.skillSourceText(art.source),
+      });
+    }
+    return rows;
+  }
+
+  /** 打开角色技能册明细层（复用四体系明细层的滚动/选择管线；只读，不新增升级入口）。 */
+  private openCharSkillBook(charId: string): void {
+    if (this.detailRoot || this.transitioning) return;
+    const char = getPartyCharacters().find((entry) => entry.id === charId);
+    if (!char) return;
+    const rows = this.charSkillBookRows(charId);
+    this.detailSystem = null;
+    this.detailChar = charId;
+    this.detailEntries = rows;
+    this.detailScroll = 0;
+    this.detailSelected = rows.length > 0 ? 0 : -1;
+    const skillCount = rows.filter((row) => !row.id.startsWith('form:') && !row.id.startsWith('passive:')).length;
+    const formCount = rows.filter((row) => row.id.startsWith('form:')).length;
+    const passiveCount = rows.filter((row) => row.id.startsWith('passive:')).length;
+
+    const root = this.add.container(0, 0).setDepth(200);
+    const scrim = this.add.graphics();
+    scrim.fillStyle(COLORS.inkDeep, 0.82);
+    scrim.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    root.add(scrim);
+    const blockZone = this.add.zone(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT).setOrigin(0.5);
+    blockZone.setInteractive();
+    root.add(blockZone);
+    const panelG = this.add.graphics();
+    drawPanel(panelG, {
+      x: DETAIL_PANEL_X,
+      y: DETAIL_PANEL_Y,
+      width: DETAIL_PANEL_W,
+      height: DETAIL_PANEL_H,
+      fill: COLORS.ink,
+      fillAlpha: 0.97,
+      radius: 18,
+      corners: false,
+    });
+    root.add(panelG);
+    root.add(
+      this.add
+        .text(140, 96, `${char.name} · 技能册 · 主动 ${skillCount} · 形态 ${formCount} · 被动 ${passiveCount}`, {
+          fontFamily: FONTS.title,
+          fontSize: '20px',
+          fontStyle: 'bold',
+          color: CSS.goldPale,
+        })
+        .setOrigin(0, 0.5),
+    );
+    this.detailClose = createButton(this, {
+      x: 1130,
+      y: 96,
+      width: 110,
+      height: 44,
+      label: '关闭',
+      variant: 'ghost',
+      fontSize: 18,
+      parent: root,
+      onClick: () => this.closeDetail(),
+    });
+
+    const list = this.add.container(0, 0);
+    root.add(list);
+    const maskG = this.make.graphics({ x: 0, y: 0 }, false);
+    maskG.fillStyle(0xffffff, 1);
+    maskG.fillRect(0, DETAIL_LIST_TOP, GAME_WIDTH, DETAIL_LIST_BOTTOM - DETAIL_LIST_TOP);
+    list.setMask(maskG.createGeometryMask());
+    this.detailMask = maskG;
+    this.detailList = list;
+    this.renderDetailRows();
+    this.detailRoot = root;
+    this.updateDebug();
   }
 
   /** 该角色四体系条目数（法宝为队伍共用，不列；装备拆为装备/道具）。 */
@@ -760,6 +960,7 @@ export class TrainingScene extends Phaser.Scene {
     this.focusedSystem = sysId;
     const rows = this.catalogRowsFor(sysId);
     this.detailSystem = sysId;
+    this.detailChar = null;
     this.detailEntries = rows;
     this.detailScroll = 0;
     this.detailSelected = rows.length > 0 ? 0 : -1;
@@ -852,12 +1053,17 @@ export class TrainingScene extends Phaser.Scene {
       rowContainer.add(nameT);
       rowContainer.add(
         this.add
-          .text(140 + nameT.width + 14, cy - 24, row.approved ? '已审核' : '待核', {
-            fontFamily: FONTS.body,
-            fontSize: '12px',
-            fontStyle: 'bold',
-            color: row.approved ? CSS.successBright : CSS.dangerSoft,
-          })
+          .text(
+            140 + nameT.width + 14,
+            cy - 24,
+            row.badge ?? (row.approved ? '已审核' : '待核'),
+            {
+              fontFamily: FONTS.body,
+              fontSize: '12px',
+              fontStyle: 'bold',
+              color: row.badge ? CSS.goldPale : row.approved ? CSS.successBright : CSS.dangerSoft,
+            },
+          )
           .setOrigin(0, 0.5),
       );
       rowContainer.add(
@@ -947,6 +1153,7 @@ export class TrainingScene extends Phaser.Scene {
     this.detailMask = null;
     this.detailOutline = null;
     this.detailSystem = null;
+    this.detailChar = null;
     this.detailEntries = [];
     this.detailScroll = 0;
     this.detailSelected = 0;
@@ -1291,9 +1498,25 @@ export class TrainingScene extends Phaser.Scene {
           enabled: true,
         };
       });
+      // 角色技能册入口（与 buildPartyBar 的 slot 布局一致）
+      const chars = [...getPartyCharacters()].sort((a, b) => a.joinNan - b.joinNan);
+      const slotW = 1160 / chars.length;
+      chars.forEach((char, index) => {
+        const joined = char.joinNan === 1 || char.joinNan < this.save.unlockedNan;
+        if (!joined) return;
+        buttons[`party-${char.id}`] = {
+          x: 60 + slotW * (index + 0.5),
+          y: 452 + 118 + 24,
+          width: slotW - 24,
+          height: 172,
+          label: char.name,
+          enabled: true,
+        };
+      });
     }
     if (this.detailClose) buttons['sys-detail-close'] = { ...this.detailClose.rect };
-    const detailOpen = this.detailRoot !== null && this.detailSystem === this.focusedSystem;
+    const detailOpen =
+      this.detailRoot !== null && (this.detailSystem === this.focusedSystem || this.detailChar !== null);
     if (detailOpen) {
       this.detailEntries.forEach((row, index) => {
         buttons[`sys-detail-${row.id}`] = {
